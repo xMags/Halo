@@ -86,6 +86,27 @@ class CatalogRowsTest {
     }
 
     @Test
+    fun keepsOnlyMovieAndSeriesCatalogs() {
+        // AcmeCloud's "other" catalog lists the account's raw torrents, not titles.
+        val rows = catalogRows(
+            listOf(
+                addon(
+                    "acmecloud",
+                    "AcmeCloud",
+                    listOf(
+                        catalog("movie", "acmecloud-movies", "AcmeCloud Movies"),
+                        catalog("other", "acmecloud-torrents", "AcmeCloud Torrents"),
+                        catalog("series", "acmecloud-series", "AcmeCloud Series"),
+                        catalog("channel", "acmecloud-channels", "AcmeCloud Channels"),
+                    ),
+                ),
+            ),
+        )
+
+        assertEquals(listOf("acmecloud/movie/acmecloud-movies", "acmecloud/series/acmecloud-series"), rows.map { it.key })
+    }
+
+    @Test
     fun anUnnamedCatalogBorrowsItsAddonName() {
         val rows = catalogRows(listOf(addon("acmecloud", "AcmeCloud", listOf(catalog("movie", "acmecloud-movies")))))
 
