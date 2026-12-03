@@ -619,6 +619,50 @@ private slots:
         QCOMPARE(again.list(account_).size(), 1);
         QCOMPARE(again.list(account_).first().jobId, firstId);
     }
+
+    void aWriterCutOffMidWriteLeavesTheLastGoodIndex() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(40'000);
+        QString jobId;
+        {
+            DownloadEngine engine(options(u"crash-write"_s));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+            jobId = started->jobId;
+        }
+        // What a writer killed half way leaves: a stray half-written temp file
+        // beside the index. The index itself is only ever replaced whole.
+        const QString dataDir = options(u"crash-write"_s).dataDir;
+        QFile stray(dataDir + u"/downloads-index.json.partial"_s);
+        QVERIFY(stray.open(QIODevice::WriteOnly));
+        stray.write("{\"version\":1,\"entries\":[{\"job_");
+        stray.close();
+        DownloadEngine again(options(u"crash-write"_s));
+        QVERIFY(again.find(jobId).has_value());
+        QCOMPARE(again.find(jobId)->status, Status::Done);
+    }
+
+    void anIndexThatCannotBeUnderstoodIsSetAsideAndTheListStartsEmpty() {
+        const QString dataDir = options(u"bad-index"_s).dataDir;
+        QVERIFY(QDir().mkpath(dataDir));
+        QFile bad(dataDir + u"/downloads-index.json"_s);
+        QVERIFY(bad.open(QIODevice::WriteOnly));
+        bad.write("this is not json");
+        bad.close();
+        DownloadEngine engine(options(u"bad-index"_s));
+        QVERIFY(engine.list(account_).isEmpty());
+        QVERIFY(QFileInfo::exists(dataDir + u"/downloads-index.json.unreadable"_s));
+        QCOMPARE(readAll(dataDir + u"/downloads-index.json.unreadable"_s),
+                 QByteArray("this is not json"));
+    }
+
+    void aMissingIndexStartsEmptyWithoutSettingAnythingAside() {
+        const QString dataDir = options(u"no-index"_s).dataDir;
+        DownloadEngine engine(options(u"no-index"_s));
+        QVERIFY(engine.list(account_).isEmpty());
+        QVERIFY(!QFileInfo::exists(dataDir + u"/downloads-index.json.unreadable"_s));
+    }
 };
 
 QTEST_MAIN(DownloadEngineTest)
