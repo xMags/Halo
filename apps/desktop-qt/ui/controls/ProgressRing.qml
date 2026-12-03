@@ -23,8 +23,10 @@ Item {
         scale: root.size / 48
         preferredRendererType: Shape.CurveRenderer
 
-        property real sweep: 3
-        property real offset: 0
+        // The arc on the artwork's own terms: a dash of `dash` units
+        // starting `shift` units round a circle 132 units long.
+        property real dash: 1
+        property real shift: 0
 
         ShapePath {
             strokeColor: root.color
@@ -37,8 +39,9 @@ Item {
                 centerY: 24
                 radiusX: 21
                 radiusY: 21
-                startAngle: ring.offset - 90
-                sweepAngle: ring.sweep
+                startAngle: ring.shift / 132 * 360 - 90
+                // The path ends where it began, so a dash running past that point is cut.
+                sweepAngle: Math.min(ring.dash, 132 - ring.shift) / 132 * 360
             }
         }
 
@@ -50,40 +53,37 @@ Item {
             running: root.visible
         }
 
-        // The arc grows to about two thirds of the circle, then its tail
-        // catches up with its head.
+        // The dash grows to about two thirds of the circle while it starts
+        // to travel, then travels the rest of the way round at that length.
         SequentialAnimation {
             loops: Animation.Infinite
             running: root.visible
 
-            NumberAnimation {
-                target: ring
-                property: "sweep"
-                from: 3
-                to: 245
-                duration: 700
-                easing.type: Easing.InOutQuad
-            }
             ParallelAnimation {
                 NumberAnimation {
                     target: ring
-                    property: "offset"
-                    from: 0
-                    to: 275
+                    property: "dash"
+                    from: 1
+                    to: 90
                     duration: 700
                     easing.type: Easing.InOutQuad
                 }
                 NumberAnimation {
                     target: ring
-                    property: "sweep"
-                    from: 245
-                    to: 3
+                    property: "shift"
+                    from: 0
+                    to: 30
                     duration: 700
                     easing.type: Easing.InOutQuad
                 }
             }
-            ScriptAction {
-                script: ring.offset = 0
+            NumberAnimation {
+                target: ring
+                property: "shift"
+                from: 30
+                to: 131
+                duration: 700
+                easing.type: Easing.InOutQuad
             }
         }
     }

@@ -497,6 +497,49 @@ void SelfTest::addGallerySteps() {
             addGalleryShot(dark, contentWidth);
         }
     }
+    for (const bool dark : {true, false}) {
+        for (const char* const overlay : {"menu", "context", "combo", "dialog"}) {
+            addGalleryOverlayShot(dark, QString::fromLatin1(overlay));
+        }
+    }
+}
+
+void SelfTest::addGalleryOverlayShot(bool dark, const QString& overlay) {
+    const QString name = QStringLiteral("gallery-%1-%2")
+                             .arg(dark ? QStringLiteral("dark") : QStringLiteral("light"), overlay);
+    const auto showOverlay = [this](const QString& which) {
+        QObject* const gallery = interfaceWindow_.findChild<QObject*>(QStringLiteral("gallery"));
+        return gallery != nullptr &&
+               QMetaObject::invokeMethod(gallery, "showOverlay", Q_ARG(QVariant, which));
+    };
+    steps_.push_back({
+        .name = name,
+        .timeoutMilliseconds = 10000,
+        .begin =
+            [this, dark, overlay, showOverlay] {
+                theme_.setChoice(dark ? app::ThemeContext::Choice::Dark
+                                      : app::ThemeContext::Choice::Light);
+                galleryOverlayShown_ = showOverlay(overlay);
+            },
+        .poll =
+            [this, name, showOverlay] {
+                if (!galleryOverlayShown_) {
+                    detail_ = QStringLiteral("the gallery is not showing");
+                    return Outcome::Failed;
+                }
+                // Long enough for the overlay's opening animation to end.
+                if (stepClock_.elapsed() < 700) {
+                    return Outcome::Waiting;
+                }
+                const QImage shot = interfaceWindow_.grabWindow();
+                showOverlay(QString());
+                if (shot.isNull() || !shot.save(outputPath(name + QStringLiteral(".png")))) {
+                    detail_ = QStringLiteral("could not save the picture");
+                    return Outcome::Failed;
+                }
+                return Outcome::Passed;
+            },
+    });
 }
 
 void SelfTest::addGalleryShot(bool dark, int contentWidth) {
@@ -544,7 +587,8 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
                     return Outcome::Waiting;
                 }
 
-                QQuickItem* const flick = interfaceWindow_.findChild<QQuickItem*>(QStringLiteral("galleryFlick"));
+                QQuickItem* const flick =
+                    interfaceWindow_.findChild<QQuickItem*>(QStringLiteral("galleryFlick"));
                 if (flick == nullptr) {
                     detail_ = QStringLiteral("the gallery is not showing");
                     return Outcome::Failed;

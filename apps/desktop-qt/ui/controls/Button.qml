@@ -104,23 +104,33 @@ T.Button {
     // colours instead.
     opacity: enabled || kind === Button.Kind.Accent ? 1 : 0.45
 
-    contentItem: Row {
-        spacing: control.spacing
+    // Centred, so a button stretched wider than its label keeps it in the
+    // middle.
+    contentItem: Item {
+        implicitWidth: row.implicitWidth
+        implicitHeight: row.implicitHeight
 
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: control.iconName.length > 0
-            name: control.iconName.length > 0 ? control.iconName : "add"
-            color: control.ink
-        }
+        Row {
+            id: row
 
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: control.text.length > 0
-            text: control.text
-            color: control.ink
-            font.pixelSize: control.fontSize
-            font.weight: control.strong ? Font.DemiBold : Font.Normal
+            anchors.centerIn: parent
+            spacing: control.spacing
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.iconName.length > 0
+                name: control.iconName.length > 0 ? control.iconName : "add"
+                color: control.ink
+            }
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: control.text.length > 0
+                text: control.text
+                color: control.ink
+                font.pixelSize: control.fontSize
+                font.weight: control.strong ? Font.DemiBold : Font.Normal
+            }
         }
     }
 

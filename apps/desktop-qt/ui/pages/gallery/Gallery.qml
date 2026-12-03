@@ -10,9 +10,55 @@ import Halo.Ui
 Rectangle {
     id: root
 
+    objectName: "gallery"
+
     color: HaloTheme.palette.window
 
+    function openContextMenu(item) {
+        const point = item.mapToItem(null, 0, item.height)
+        contextMenu.openAt(point.x, point.y, [
+            { label: "Play", icon: "play", action: null },
+            { label: "Add to library", icon: "star", action: null },
+            { separator: true },
+            { label: "Remove from history", icon: "delete", danger: true, action: null }
+        ], false)
+    }
+
+    /// Opens one of the page's overlays, for pictures of them: "menu",
+    /// "context", "combo" or "dialog"; anything else closes them all.
+    function showOverlay(name) {
+        sortMenu.close()
+        contextMenu.close()
+        combo.closeList()
+        dialogs.dismiss()
+        flick.contentY = 0
+        if (name === "menu")
+            sortMenu.open()
+        else if (name === "context")
+            root.openContextMenu(menuButton)
+        else if (name === "combo")
+            combo.openList()
+        else if (name === "dialog")
+            dialogButton.clicked()
+    }
+
+    ContextMenu {
+        id: contextMenu
+
+        objectName: "contextMenu"
+    }
+
+    DialogHost {
+        id: dialogs
+
+        objectName: "dialogs"
+        anchors.fill: parent
+        z: 50
+    }
+
     Flickable {
+        id: flick
+
         objectName: "galleryFlick"
         anchors.fill: parent
         contentWidth: width
@@ -103,6 +149,12 @@ Rectangle {
                 Toggle { enabled: false }
                 Toggle { checked: true; enabled: false }
                 Slider { width: 240; value: 0.4 }
+                ComboBox {
+                    id: combo
+
+                    labels: ["Automatic", "English", "Hindi", "Japanese", "Spanish"]
+                    onActivated: index => combo.currentIndex = index
+                }
             }
 
             GallerySection {
@@ -112,6 +164,89 @@ Rectangle {
                 TextField { placeholderText: "Server address" }
                 TextField { text: "halo.example.org" }
                 TextField { controlHeight: 36; placeholderText: "Larger" }
+                SearchBox {}
+                SearchBox { large: true; text: "severance" }
+            }
+
+            GallerySection {
+                width: parent.width
+                title: "Menus and dialogs"
+
+                Button {
+                    id: menuButton
+
+                    objectName: "menuButton"
+                    text: "Sort"
+                    iconName: "sort"
+                    onClicked: sortMenu.opened ? sortMenu.close() : sortMenu.open()
+
+                    Menu {
+                        id: sortMenu
+
+                        objectName: "sortMenu"
+
+                        MenuItem { text: "Recently added"; checkable: true; checked: true; radio: true; onClicked: sortMenu.close() }
+                        MenuItem { text: "Title"; checkable: true; radio: true; onClicked: sortMenu.close() }
+                        MenuSeparator {}
+                        MenuItem { text: "Open folder"; iconName: "folder"; onClicked: sortMenu.close() }
+                        MenuItem { text: "Unavailable"; iconName: "lock"; enabled: false }
+                        MenuItem { text: "Remove all"; iconName: "delete"; danger: true; onClicked: sortMenu.close() }
+                    }
+                }
+                Button {
+                    objectName: "contextButton"
+                    text: "Right-click menu"
+                    onClicked: root.openContextMenu(this)
+                }
+                Button {
+                    id: dialogButton
+
+                    objectName: "dialogButton"
+                    text: "Confirm"
+                    onClicked: dialogs.show({
+                        title: "Sign out?",
+                        body: "Downloads stay on this PC. You can sign in again at any time.",
+                        primary: "Sign out",
+                        close: "Cancel",
+                        defaultButton: "close",
+                        destructive: true
+                    }, null)
+                }
+                Button {
+                    text: "Message"
+                    onClicked: dialogs.show({
+                        title: "Nothing to play",
+                        body: "No add-on returned a stream for this title.",
+                        close: "Close",
+                        defaultButton: "close"
+                    }, null)
+                }
+            }
+
+            GallerySection {
+                width: parent.width
+                title: "Info bar and skeletons"
+
+                InfoBar {
+                    width: Math.min(560, parent.width)
+                    title: "Could not reach the server"
+                    message: "Check the connection and try again."
+                    closable: true
+
+                    Button { text: "Retry" }
+                }
+                InfoBar {
+                    width: 360
+                    title: "Download failed"
+                }
+                Column {
+                    spacing: 8
+
+                    Skeleton { width: 132; height: 198; radius: 6 }
+                    Skeleton { width: 103; height: 14 }
+                    Skeleton { width: 55; height: 12 }
+                }
+                ProgressBar { width: 200 }
             }
 
             GallerySection {
