@@ -38,6 +38,8 @@ halo_add_library(halo_core
         api/Types.h
         browse/CatalogPaging.cpp
         browse/CatalogPaging.h
+        search/SearchInput.cpp
+        search/SearchInput.h
         search/SearchBoard.cpp
         search/SearchBoard.h
         history/HistoryRows.cpp
