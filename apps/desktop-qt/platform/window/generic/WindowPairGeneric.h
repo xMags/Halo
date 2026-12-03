@@ -19,6 +19,7 @@ public:
     [[nodiscard]] quintptr hostWindowId() const override;
     void attachInterface(QWindow& interfaceWindow) override;
     void show() override;
+    void showOffScreen() override;
 
     [[nodiscard]] bool maximized() const override;
     [[nodiscard]] bool fullscreen() const override;

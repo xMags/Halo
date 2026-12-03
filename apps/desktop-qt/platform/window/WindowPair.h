@@ -43,6 +43,10 @@ public:
 
     /// Shows both windows and gives the interface window keyboard focus.
     virtual void show() = 0;
+    /// Shows both windows past the right edge of the desktop without taking
+    /// focus from anything, for check runs nobody needs to see. The pair is
+    /// never activated afterwards.
+    virtual void showOffScreen() = 0;
 
     [[nodiscard]] virtual bool maximized() const = 0;
     [[nodiscard]] virtual bool fullscreen() const = 0;

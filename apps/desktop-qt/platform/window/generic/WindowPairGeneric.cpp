@@ -1,6 +1,9 @@
 #include "window/generic/WindowPairGeneric.h"
 
 #include <QEvent>
+#include <QVariant>
+#include <QRect>
+#include <QScreen>
 
 namespace halo::platform {
 
@@ -41,6 +44,23 @@ void WindowPairGeneric::show() {
     alignInterface();
     interface_->show();
     interface_->requestActivate();
+}
+
+void WindowPairGeneric::showOffScreen() {
+    host_.setProperty("_q_showWithoutActivating", QVariant(true));
+    const QScreen* const screen = host_.screen();
+    if (screen != nullptr) {
+        constexpr int kGap = 64;
+        const QRect desktop = screen->virtualGeometry();
+        host_.setFramePosition({desktop.right() + kGap, desktop.top()});
+    }
+    host_.show();
+    if (!interface_) {
+        return;
+    }
+    interface_->setProperty("_q_showWithoutActivating", QVariant(true));
+    alignInterface();
+    interface_->show();
 }
 
 bool WindowPairGeneric::maximized() const {

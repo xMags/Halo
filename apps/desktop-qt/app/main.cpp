@@ -70,6 +70,26 @@ constexpr auto kDefaultMedia = "av://lavfi:testsrc2=size=1280x720:rate=30";
 constexpr int kSecretsQuitWaitMilliseconds = 2000;
 constexpr QSize kInitialSize{1280, 720};
 
+/// The window's first client size: `WxH` when a check run names one and it
+/// is sensible, the usual size otherwise.
+QSize initialSizeFrom(const QString& text) {
+    constexpr int kSmallest = 320;
+    constexpr int kLargest = 8192;
+    const QStringList parts = text.split(u'x');
+    if (parts.size() != 2) {
+        return kInitialSize;
+    }
+    bool widthOk = false;
+    bool heightOk = false;
+    const int width = parts[0].toInt(&widthOk);
+    const int height = parts[1].toInt(&heightOk);
+    if (!widthOk || !heightOk || width < kSmallest || height < kSmallest || width > kLargest ||
+        height > kLargest) {
+        return kInitialSize;
+    }
+    return {width, height};
+}
+
 /// Keeps the picture clear of the app-drawn title bar while windowed.
 void applyVideoMargin(halo::mpv::MpvPlayer& player, const halo::platform::WindowPair& pair,
                       double devicePixelRatio) {
@@ -220,10 +240,14 @@ int main(int argc, char* argv[]) {
         QStringLiteral(
             "Open the sources sheet for <type,videoId,title> once signed in (for checks)."),
         QStringLiteral("subject"));
+    const QCommandLineOption windowSize(
+        QStringLiteral("size"),
+        QStringLiteral("Open the window with a client area of <WxH> (for checks)."),
+        QStringLiteral("WxH"));
     const QCommandLineOption autoplay(
         QStringLiteral("autoplay"),
         QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
-    parser.addOptions({autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
+    parser.addOptions({windowSize, autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
                        pacing, subtitle, gallery, themeChoice, playerMode, snapshot,
                        snapshotAfter});
     parser.process(app);
@@ -281,8 +305,8 @@ int main(int argc, char* argv[]) {
 
     // Order matters for teardown: the engine (interface window) goes first,
     // then mpv, and the host window mpv painted into goes last.
-    const std::unique_ptr<halo::platform::WindowPair> pair =
-        halo::platform::createWindowPair(QGuiApplication::applicationDisplayName(), kInitialSize);
+    const std::unique_ptr<halo::platform::WindowPair> pair = halo::platform::createWindowPair(
+        QGuiApplication::applicationDisplayName(), initialSizeFrom(parser.value(windowSize)));
     halo::mpv::MpvPlayer player(pair->hostWindowId());
     // Check runs play test pictures and tones: they start muted, so running
     // them never makes a sound. A normal launch keeps its own volume.
@@ -506,12 +530,20 @@ int main(int argc, char* argv[]) {
     // an empty rectangle with nothing to move or close it by. A page that
     // never reports in still gets a window after the fallback, so the app
     // can never start invisible.
+    // Check runs open past the edge of the desktop without taking focus, so
+    // they never cover what the person is doing. The self-test is the
+    // exception: it moves and resizes the windows on the real desktop.
+    const bool offScreen = scripted && !parser.isSet(selfTest);
     bool revealed = false;
-    const auto reveal = [&revealed, &pair, updateMargin] {
+    const auto reveal = [&revealed, &pair, updateMargin, offScreen] {
         if (std::exchange(revealed, true)) {
             return;
         }
-        pair->show();
+        if (offScreen) {
+            pair->showOffScreen();
+        } else {
+            pair->show();
+        }
         updateMargin();
     };
     QTimer revealFallback;
