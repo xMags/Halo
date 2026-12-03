@@ -31,6 +31,8 @@ Item {
     readonly property bool small: size === QualityMedal.Size.Small
     readonly property bool large: size === QualityMedal.Size.Large
     readonly property real inset: small ? 2 : 3
+    readonly property real plateSize: small ? 10.5 : (large ? 15 : 13)
+    readonly property real tagSize: small ? 8.5 : (large ? 12 : 10.5)
 
     // Top, the two stops either side of the middle, bottom.
     readonly property list<color> metal: {
@@ -117,9 +119,9 @@ Item {
             textFormat: Text.PlainText
             color: root.plain ? HaloTheme.palette.badgeTierText : "#ffffff"
             font.family: HaloTheme.monoFamily
-            font.pixelSize: root.small ? 10.5 : (root.large ? 15 : 13)
+            font.pixelSize: root.plateSize
             font.weight: Font.ExtraBold
-            font.letterSpacing: font.pixelSize * 0.04
+            font.letterSpacing: root.plateSize * 0.04
             // The metals letter the plate in a gradient: the text is the
             // mask of the gradient drawn below.
             visible: root.plain
@@ -164,8 +166,8 @@ Item {
         textFormat: Text.PlainText
         color: root.tagInk
         font.family: HaloTheme.monoFamily
-        font.pixelSize: root.small ? 8.5 : (root.large ? 12 : 10.5)
+        font.pixelSize: root.tagSize
         font.weight: Font.ExtraBold
-        font.letterSpacing: font.pixelSize * 0.1
+        font.letterSpacing: root.tagSize * 0.1
     }
 }

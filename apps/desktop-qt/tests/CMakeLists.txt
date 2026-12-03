@@ -29,6 +29,11 @@ halo_add_test(tst_app_icons GUI
     SOURCES app/tst_icons.cpp
     DEPENDS halo_app halo_ui halo_uiplugin)
 
+# The shared controls and components, against the Tauri client's sizes.
+halo_add_test(tst_ui_metrics GUI
+    SOURCES ui/tst_metrics.cpp
+    DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
+
 # qmllint over every QML module, failing on any warning (see .qmllint.ini).
 add_test(NAME qmllint
     COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target all_qmllint)

@@ -4,7 +4,7 @@
 #include <QTest>
 
 using halo::app::Navigator;
-using namespace Qt::Literals::StringLiterals;
+using Qt::Literals::StringLiterals::operator""_s;
 
 namespace {
 
