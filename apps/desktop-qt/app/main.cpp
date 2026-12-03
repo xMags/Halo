@@ -540,9 +540,13 @@ int main(int argc, char* argv[]) {
     // never reports in still gets a window after the fallback, so the app
     // can never start invisible.
     // Check runs open past the edge of the desktop without taking focus, so
-    // they never cover what the person is doing. The self-test is the
-    // exception: it moves and resizes the windows on the real desktop.
-    const bool offScreen = scripted && !parser.isSet(selfTest);
+    // they never cover what the person is doing. The exceptions show on the
+    // desktop: the self-test moves and resizes the windows there, and a run
+    // that plays video and takes a picture (`--player`, `--autoplay`)
+    // crashed inside Qt's Windows platform when its pair was off-screen
+    // (smoke runs that play without a picture do not).
+    const bool offScreen = scripted && !parser.isSet(selfTest) && !parser.isSet(playerMode) &&
+                           !parser.isSet(autoplay);
     bool revealed = false;
     const auto reveal = [&revealed, &pair, updateMargin, offScreen] {
         if (std::exchange(revealed, true)) {
