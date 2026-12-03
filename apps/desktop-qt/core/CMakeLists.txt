@@ -44,6 +44,12 @@ halo_add_library(halo_core
         search/SearchInput.h
         search/SearchBoard.cpp
         search/SearchBoard.h
+        discord/IpcTransport.cpp
+        discord/IpcTransport.h
+        discord/PresenceService.cpp
+        discord/PresenceService.h
+        discord/PresencePolicy.cpp
+        discord/PresencePolicy.h
         people/PeopleRows.cpp
         people/PeopleRows.h
         magnets/MagnetPolicy.cpp
