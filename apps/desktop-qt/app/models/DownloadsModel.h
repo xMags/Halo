@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE void remove(const QString& jobId);
     /// The file of a finished download, for playing it offline; empty when it is gone.
     Q_INVOKABLE QString fileOf(const QString& jobId) const;
+    /// Shows the download in the system file manager: its file selected where
+    /// the platform can, otherwise its folder.
+    Q_INVOKABLE void showInFolder(const QString& jobId) const;
     /// The sources-sheet subject a download plays under.
     Q_INVOKABLE QVariantMap subjectOf(const QString& jobId) const;
     /// The finished copy of a video, as the sources sheet's card shows it:
