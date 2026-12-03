@@ -18,6 +18,9 @@ class MpvPlayer;
 namespace halo::platform {
 class WindowPair;
 }
+namespace halo::app {
+class ThemeContext;
+}
 
 namespace halo::diagnostics {
 
@@ -39,10 +42,13 @@ public:
         QString subtitleFile;
         /// Above zero: only play for this long and report frame timing.
         int pacingSeconds = 0;
+        /// Only save pictures of the control gallery, in both themes and at
+        /// three content widths.
+        bool gallery = false;
     };
 
     SelfTest(QQuickWindow& interfaceWindow, platform::WindowPair& pair, mpv::MpvPlayer& player,
-             Options options, QObject* parent = nullptr);
+             app::ThemeContext& theme, Options options, QObject* parent = nullptr);
 
 private:
     enum class Outcome { Waiting, Passed, Failed, Skipped };
@@ -64,6 +70,8 @@ private:
     void addSubtitleSteps();
     void addWindowSteps();
     void addPacingStep();
+    void addGallerySteps();
+    void addGalleryShot(bool dark, int contentWidth);
 
     [[nodiscard]] static const char* outcomeName(Outcome outcome);
 
@@ -80,6 +88,7 @@ private:
     QQuickWindow& interfaceWindow_;
     platform::WindowPair& pair_;
     mpv::MpvPlayer& player_;
+    app::ThemeContext& theme_;
     Options options_;
 
     std::vector<Step> steps_;
@@ -99,6 +108,8 @@ private:
     int geometryIndex_ = -1;
     int geometryMisaligned_ = 0;
     QRect geometryArea_;
+    int galleryFrameWidth_ = 0;
+    int galleryCorrections_ = 0;
 };
 
 }  // namespace halo::diagnostics

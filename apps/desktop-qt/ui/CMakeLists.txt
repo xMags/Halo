@@ -11,6 +11,24 @@ qt_add_qml_module(halo_ui
         Main.qml
         components/HaloMark.qml
         components/Icon.qml
+        controls/Button.qml
+        controls/FocusRing.qml
+        controls/IconButton.qml
+        controls/Kicker.qml
+        controls/Label.qml
+        controls/LinkButton.qml
+        controls/MonoLabel.qml
+        controls/ProgressRing.qml
+        controls/Segmented.qml
+        controls/SelectorBar.qml
+        controls/Slider.qml
+        controls/Spinner.qml
+        controls/Surface.qml
+        controls/TextField.qml
+        controls/Toggle.qml
+        pages/gallery/Gallery.qml
+        pages/gallery/GallerySection.qml
+        pages/player/PrototypePlayer.qml
     RESOURCES
         ${_halo_icon_files}
         assets/stripe-dark.png
