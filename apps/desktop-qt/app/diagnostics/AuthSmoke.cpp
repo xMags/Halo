@@ -290,6 +290,58 @@ void AuthSmoke::poll() {
         }
         return;
     }
+    if (phase_ == u"paging"_s) {
+        // The first Home row that can page is opened as a "See all" grid and
+        // asked for more until the add-on has no more; HALO_SMOKE_TITLES, when
+        // set, is how many titles that must come to.
+        if (!session_.showApp() || pages_.home == nullptr || pages_.pager == nullptr) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            QVariantMap screen;
+            for (int row = 0; row < pages_.home->rowCount(); ++row) {
+                const QModelIndex index = pages_.home->index(row);
+                if (pages_.home->data(index, app::HomeModel::KindRole).toString() != u"catalog"_s ||
+                    pages_.home->data(index, app::HomeModel::MoreRole).toMap().isEmpty()) {
+                    continue;
+                }
+                QVariantList items;
+                for (const QVariant& item :
+                     pages_.home->data(index, app::HomeModel::AllRole).toList()) {
+                    items.append(QVariantMap{{u"meta"_s, item}});
+                }
+                screen = {{u"items"_s, items},
+                          {u"more"_s, pages_.home->data(index, app::HomeModel::MoreRole)}};
+                break;
+            }
+            if (screen.isEmpty()) {
+                return;  // the rows may not have arrived yet
+            }
+            browseStep_ = 1;
+            firstPage_ = static_cast<int>(screen.value(u"items"_s).toList().size());
+            pages_.pager->start(screen);
+        } else if (browseStep_ == 1) {
+            if (pages_.pager->loadingMore()) {
+                return;
+            }
+            if (pages_.pager->hasMore()) {
+                pages_.pager->loadMore();
+                return;
+            }
+            const int total = static_cast<int>(pages_.pager->items().size());
+            const int wanted = qEnvironmentVariableIntValue("HALO_SMOKE_TITLES");
+            QSet<QString> ids;
+            for (const QVariant& item : pages_.pager->items()) {
+                ids.insert(item.toMap().value(u"id"_s).toString());
+            }
+            const bool distinct = ids.size() == total;
+            finish(distinct && total > firstPage_ && (wanted == 0 || total == wanted),
+                   u"the grid grew from %1 to %2 titles page by page, %3 distinct"_s.arg(firstPage_)
+                       .arg(total)
+                       .arg(ids.size()));
+        }
+        return;
+    }
     if (phase_ == u"playerror"_s) {
         if (!session_.showApp() || pages_.playback == nullptr || pages_.player == nullptr) {
             return;
