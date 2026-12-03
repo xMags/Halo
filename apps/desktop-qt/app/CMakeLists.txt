@@ -13,6 +13,8 @@ qt_add_qml_module(halo_app
         models/DetailModel.h
         models/SourcesModel.cpp
         models/SourcesModel.h
+        models/PlayerTracks.cpp
+        models/PlayerTracks.h
         models/PlaybackSession.cpp
         models/PlaybackSession.h
         models/HomeModel.cpp

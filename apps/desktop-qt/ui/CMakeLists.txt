@@ -56,6 +56,7 @@ qt_add_qml_module(halo_ui
         pages/home/ContinueCard.qml
         pages/home/FeaturedHero.qml
         pages/home/HomePage.qml
+        pages/player/PlayerControls.qml
         pages/player/PrototypePlayer.qml
         pages/sources/SourcesSheet.qml
         pages/signin/PosterFan.qml

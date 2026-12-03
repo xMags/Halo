@@ -10,6 +10,8 @@ T.Button {
 
     required property string iconName
     /// 28, 30, 32, 34 or 36.
+    /// `fluent` for the shared glyphs, `player` for the player's own set.
+    property string iconSet: "fluent"
     property int controlSize: 32
     property real iconSize: 16
     property bool bare: false
@@ -32,6 +34,7 @@ T.Button {
     contentItem: Item {
         Icon {
             anchors.centerIn: parent
+            set: control.iconSet
             name: control.iconName
             size: control.iconSize
             color: control.ink
