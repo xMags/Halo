@@ -491,6 +491,134 @@ private slots:
             engine.start(request(u"http://127.0.0.1:9/x"_s), {})));
         QVERIFY(engine.list(account_).isEmpty());
     }
+
+    void aSourceThatNeverAnswersIsRetriedThenGivesUp() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(10'000);
+        source.silentRequests = 100;
+        DownloadEngine::Options opts = options(u"first-answer"_s);
+        opts.firstResponseMs = 150;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed, 15000));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::Network));
+        QCOMPARE(static_cast<int>(source.seen.size()), DownloadEngine::kTransferAttempts);
+    }
+
+    void aTransferThatStopsReceivingIsRetriedAndResumes() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.chunk = 20'000;
+        // After 100 KB the source goes quiet once, without closing the connection.
+        source.stallAfter = 100'000;
+        DownloadEngine::Options opts = options(u"stall"_s);
+        opts.stallMs = 250;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done, 15000));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        // The second request continued where the first stopped.
+        QVERIFY(source.seen.size() >= 2);
+        QVERIFY(source.seen.back().range.startsWith("bytes="));
+        QVERIFY(source.seen.back().range.mid(6).split('-').value(0).toLongLong() > 0);
+    }
+
+    void aDownloadThatCannotLeaveTheReserveFailsBeforeWritingAnything() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        DownloadEngine::Options opts = options(u"space"_s);
+        opts.spaceReserve = 1ULL << 60;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        // It starts, and fails with the storage code once the size is known.
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::StorageFull));
+        QVERIFY(!QFileInfo::exists(engine.find(started->jobId)->target()));
+    }
+
+    void aReplacementKeepsTheOldFileUntilTheNewOneIsWhole() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(120'000);
+        DownloadEngine engine(options(u"keep-old"_s));
+        const auto first = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, first->jobId, Status::Done));
+        source.chunk = 4'000;
+        source.tickMs = 20;
+        StartRequest replace = request(source.url(u"/other.mkv"_s));
+        replace.replaceExisting = true;
+        const auto second = startedOf(engine.start(replace, account_));
+        QVERIFY(second.has_value());
+        // Under way: the old file is still on disk but is no longer listed.
+        QVERIFY(QFileInfo::exists(first->target()));
+        QCOMPARE(engine.list(account_).size(), 1);
+        QCOMPARE(engine.list(account_).first().jobId, second->jobId);
+        QCOMPARE(engine.find(first->jobId)->replacedBy, second->jobId);
+        QVERIFY(waitForStatus(engine, second->jobId, Status::Done));
+        QVERIFY(!engine.find(first->jobId).has_value());
+        QVERIFY(!QFileInfo::exists(first->target()));
+        QVERIFY(QFileInfo::exists(engine.find(second->jobId)->target()));
+    }
+
+    void cancellingAReplacementBringsTheOldDownloadBack() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(120'000);
+        DownloadEngine engine(options(u"cancel-replacement"_s));
+        const auto first = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, first->jobId, Status::Done));
+        source.chunk = 2'000;
+        source.tickMs = 20;
+        StartRequest replace = request(source.url(u"/other.mkv"_s));
+        replace.replaceExisting = true;
+        const auto second = startedOf(engine.start(replace, account_));
+        QVERIFY(second.has_value());
+        QVERIFY(engine.list(account_).size() == 1 &&
+                engine.list(account_).first().jobId == second->jobId);
+        engine.remove(second->jobId);
+        const QList<Record> listed = engine.list(account_);
+        QCOMPARE(listed.size(), 1);
+        QCOMPARE(listed.first().jobId, first->jobId);
+        QVERIFY(listed.first().replacedBy.isEmpty());
+        QVERIFY(QFileInfo::exists(first->target()));
+        QCOMPARE(engine.playableFile(first->jobId), std::optional<QString>(first->target()));
+    }
+
+    void aKeptFileWhoseReplacementVanishedComesBackAtLaunch() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(60'000);
+        QString firstId;
+        {
+            DownloadEngine engine(options(u"relaunch-replacement"_s));
+            const auto first = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, first->jobId, Status::Done));
+            firstId = first->jobId;
+        }
+        // Edit the index as a crash would leave it: the old record names a replacement that is
+        // gone.
+        const QString indexPath =
+            options(u"relaunch-replacement"_s).dataDir + u"/downloads-index.json"_s;
+        QJsonObject index = QJsonDocument::fromJson(readAll(indexPath)).object();
+        QJsonArray entries = index.value(u"entries"_s).toArray();
+        QJsonObject entry = entries.at(0).toObject();
+        entry.insert(u"replaced_by"_s, u"missing-job"_s);
+        entries.replace(0, entry);
+        index.insert(u"entries"_s, entries);
+        QFile out(indexPath);
+        QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        out.write(QJsonDocument(index).toJson());
+        out.close();
+        DownloadEngine again(options(u"relaunch-replacement"_s));
+        QCOMPARE(again.list(account_).size(), 1);
+        QCOMPARE(again.list(account_).first().jobId, firstId);
+    }
 };
 
 QTEST_MAIN(DownloadEngineTest)

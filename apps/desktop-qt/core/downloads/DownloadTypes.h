@@ -101,6 +101,10 @@ struct Record {
     /// Live like the rate: never stored.
     quint64 bytesPerSecond = 0;
     bool pendingDeletion = false;
+    /// Set on a finished download while its replacement is being fetched: the
+    /// job id of that replacement. The old file is kept, out of the list,
+    /// until the replacement is done, and comes back if it is cancelled.
+    QString replacedBy;
 
     [[nodiscard]] QJsonObject toJson() const;
     [[nodiscard]] static std::optional<Record> fromJson(const QJsonObject& object);
