@@ -36,6 +36,9 @@ Window {
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
     property bool gallery: false
+    /// A check run's `--check <action>`: a state shown for a picture that no
+    /// other check run reaches. Empty in a normal run.
+    property string checkAction: ""
 
     /// Set once the first page is in place. The application keeps both
     /// windows hidden until then, so the window never appears empty.
@@ -149,6 +152,7 @@ Window {
         PlayerControls {
             anchors.fill: parent
             visible: root.playing || root.playerMode
+            pinned: root.checkAction === "controls"
             player: root.player
             tracks: root.tracks
             appVolume: root.appVolume
@@ -299,6 +303,9 @@ Window {
             }
 
             DownloadsPage {
+                id: downloadsPage
+
+                Component.onCompleted: root.checkDownloads = downloadsPage
                 anchors.fill: parent
                 visible: root.navigator.section === "downloads" && root.navigator.screen.name === "downloads"
                 model: root.downloads
@@ -430,6 +437,29 @@ Window {
             ], keyboard)
         }
     }
+
+    // Runs the check action once the first page has settled.
+    Timer {
+        interval: 2500
+        running: root.checkAction.length > 0 && root.session.showApp
+        onTriggered: {
+            switch (root.checkAction) {
+            case "delete-all":
+                root.navigator.setRoot("downloads")
+                Qt.callLater(() => root.checkDownloads.deleteAll())
+                break
+            case "title-menu":
+                root.navigator.showTitleMenu({ type: "movie", id: "tt0133093", name: "The Matrix" }, 420, 320, false)
+                break
+            case "sheet-filter-hd":
+                root.sources.filter = 3
+                break
+            }
+        }
+    }
+
+    // The Downloads page, for the check action that asks it.
+    property DownloadsPage checkDownloads: null
 
     ContextMenu {
         id: contextMenu
