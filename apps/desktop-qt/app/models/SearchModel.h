@@ -2,13 +2,14 @@
 
 #include "api/HaloClient.h"
 #include "models/AppData.h"
+#include "people/PeopleRows.h"
 #include "search/SearchBoard.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QSettings>
-#include <QElapsedTimer>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -44,6 +45,8 @@ class SearchModel : public QObject {
     Q_PROPERTY(bool skeleton READ skeleton NOTIFY viewChanged FINAL)
     Q_PROPERTY(QVariantMap topMatch READ topMatch NOTIFY viewChanged FINAL)
     Q_PROPERTY(QVariantList library READ library NOTIFY viewChanged FINAL)
+    /// Up to three people the words name: `{tmdbId, name, photo, line}`.
+    Q_PROPERTY(QVariantList people READ people NOTIFY viewChanged FINAL)
     Q_PROPERTY(QVariantList results READ results NOTIFY viewChanged FINAL)
     Q_PROPERTY(QString statusText READ statusText NOTIFY viewChanged FINAL)
     Q_PROPERTY(bool statusSpinner READ statusSpinner NOTIFY viewChanged FINAL)
@@ -81,6 +84,7 @@ public:
     [[nodiscard]] bool skeleton() const noexcept;
     [[nodiscard]] QVariantMap topMatch() const;
     [[nodiscard]] QVariantList library() const;
+    [[nodiscard]] QVariantList people() const { return cachedPeople_; }
     [[nodiscard]] QVariantList results() const;
     [[nodiscard]] QString statusText() const { return statusText_; }
     [[nodiscard]] bool statusSpinner() const noexcept { return statusSpinner_; }
@@ -138,11 +142,18 @@ private:
         bool addonsListed = false;
         QList<core::SearchTitle> library;
         QSet<QString> libraryIdentities;
+        /// The people the server found for the words, once it has answered.
+        bool peopleAsked = false;
+        bool peopleDone = false;
+        QList<core::PersonSummary> people;
+        std::optional<int> bestTier;
+        core::Call peopleCall;
     };
 
     void stopSearch();
     void restartSearch();
     void begin(const QString& query);
+    void askPeople();
     void ask(int slotIndex);
     void answered(quint64 generation, int slotIndex, core::Result<QJsonObject> answer);
     void evaluate();
@@ -177,6 +188,7 @@ private:
     QStringList suggestions_;
     QVariantList cachedResults_;
     QVariantList cachedLibrary_;
+    QVariantList cachedPeople_;
     QVariantMap cachedTop_;
 };
 
