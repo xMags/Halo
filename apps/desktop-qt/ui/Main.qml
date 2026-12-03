@@ -18,6 +18,7 @@ Window {
     required property HomeModel home
     required property DetailModel detail
     required property SourcesModel sources
+    required property CatalogPager catalogPager
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -95,8 +96,16 @@ Window {
 
             HomePage {
                 anchors.fill: parent
-                visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail"
+                visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
                 model: root.home
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+            }
+
+            CatalogPage {
+                anchors.fill: parent
+                visible: root.navigator.screen.name === "catalog"
+                pager: root.catalogPager
                 navigator: root.navigator
                 breakpoints: appShell.breakpoints
             }
@@ -129,7 +138,7 @@ Window {
 
             SignedInNote {
                 anchors.fill: parent
-                visible: root.navigator.section !== "home" && root.navigator.screen.name !== "detail"
+                visible: root.navigator.section !== "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
                 session: root.session
             }
         }

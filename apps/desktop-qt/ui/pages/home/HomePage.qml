@@ -80,6 +80,8 @@ Item {
                     required property string source
                     required property var items
                     required property bool pending
+                    required property var all
+                    required property var more
 
                     width: page.width
                     height: shelf.implicitHeight
@@ -91,6 +93,25 @@ Item {
                         width: parent.width - root.gutter * 2
                         title: row.title
                         source: row.source
+                        action: Button {
+                            kind: Button.Kind.Subtle
+                            visible: !row.pending && row.kind !== "recent"
+                            text: qsTr("See all")
+                            onClicked: {
+                                if (row.kind === "library") {
+                                    root.navigator.setRoot("library")
+                                    return
+                                }
+                                const all = row.kind === "catalog" ? row.all : row.items
+                                root.navigator.push({
+                                    name: "catalog",
+                                    title: row.title,
+                                    source: row.kind === "catalog" ? row.source : "",
+                                    items: all.map(item => ({ meta: item })),
+                                    more: row.more
+                                })
+                            }
+                        }
 
                         Repeater {
                             model: row.pending ? 6 : (row.kind === "continue" ? 0 : row.items)

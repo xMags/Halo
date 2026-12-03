@@ -11,6 +11,7 @@ class HomeModel;
 class DetailModel;
 class SourcesModel;
 class AppData;
+class CatalogPager;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -38,10 +39,11 @@ public:
         app::HomeModel* home = nullptr;
         app::DetailModel* detail = nullptr;
         app::SourcesModel* sources = nullptr;
+        app::CatalogPager* pager = nullptr;
     };
 
-    AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn,
-              Pages pages, QObject* parent = nullptr);
+    AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn, Pages pages,
+              QObject* parent = nullptr);
 
 private:
     void poll();

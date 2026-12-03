@@ -4,6 +4,7 @@
 #include "auth/SessionManager.h"
 #include "auth/SignInController.h"
 #include "data/AppData.h"
+#include "data/CatalogPager.h"
 #include "data/DetailModel.h"
 #include "data/HomeModel.h"
 #include "data/SourcesModel.h"
@@ -253,6 +254,7 @@ int main(int argc, char* argv[]) {
     halo::app::AppData appData(sessions, settings);
     halo::app::HomeModel homeModel(appData);
     halo::app::DetailModel detailModel(appData);
+    halo::app::CatalogPager catalogPager(appData);
     halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
@@ -270,6 +272,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("signIn"), QVariant::fromValue(&signIn)},
         {QStringLiteral("home"), QVariant::fromValue(&homeModel)},
         {QStringLiteral("detail"), QVariant::fromValue(&detailModel)},
+        {QStringLiteral("catalogPager"), QVariant::fromValue(&catalogPager)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
@@ -362,9 +365,9 @@ int main(int argc, char* argv[]) {
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;
     if (parser.isSet(smoke)) {
-        authSmoke.emplace(
-            parser.value(smoke), appSession, signIn,
-            halo::diagnostics::AuthSmoke::Pages{&homeModel, &detailModel, &sourcesModel});
+        authSmoke.emplace(parser.value(smoke), appSession, signIn,
+                          halo::diagnostics::AuthSmoke::Pages{&homeModel, &detailModel,
+                                                              &sourcesModel, &catalogPager});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {
