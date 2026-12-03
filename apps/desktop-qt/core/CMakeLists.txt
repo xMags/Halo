@@ -3,6 +3,8 @@
 halo_add_library(halo_core
     QT Core Network
     SOURCES
+        art/ArtworkUrl.cpp
+        art/ArtworkUrl.h
         error/Error.cpp
         error/Error.h
 )
