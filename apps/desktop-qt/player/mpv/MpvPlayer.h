@@ -28,6 +28,8 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(QString errorText READ errorText CONSTANT)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
+    /// How far ahead the demuxer has read, as a time in the file (0 when unknown).
+    Q_PROPERTY(double bufferedTo READ bufferedTo NOTIFY bufferedToChanged)
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
@@ -45,6 +47,7 @@ public:
     [[nodiscard]] QString errorText() const { return errorText_; }
     [[nodiscard]] double position() const noexcept { return position_; }
     [[nodiscard]] double duration() const noexcept { return duration_; }
+    [[nodiscard]] double bufferedTo() const noexcept { return bufferedTo_; }
     [[nodiscard]] bool paused() const noexcept { return paused_; }
     [[nodiscard]] bool buffering() const noexcept { return buffering_; }
     [[nodiscard]] double volume() const noexcept { return volume_; }
@@ -80,6 +83,7 @@ public:
 signals:
     void positionChanged();
     void durationChanged();
+    void bufferedToChanged();
     void pausedChanged();
     void bufferingChanged();
     void volumeChanged();
@@ -103,6 +107,7 @@ private:
 
     double position_ = 0.0;
     double duration_ = 0.0;
+    double bufferedTo_ = 0.0;
     bool paused_ = false;
     bool buffering_ = false;
     double volume_ = 100.0;
