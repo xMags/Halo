@@ -74,20 +74,127 @@ Item {
         gutter: root.gutter
     }
 
+    // The sections, for the rail beside the page: every titled group that shows.
+    readonly property var sectionItems: {
+        const found = []
+        for (const child of sections.children) {
+            if (child.heading !== undefined && child.visible)
+                found.push(child)
+        }
+        return found
+    }
+    // The section the page is scrolled to: the last whose top is above a
+    // quarter of the way down, or the last at all once the end is reached.
+    readonly property int activeSection: {
+        const items = sectionItems
+        const reference = scroller.contentY + scroller.height * 0.25
+        const atEnd = scroller.contentY + scroller.height >= scroller.contentHeight - 2
+        if (atEnd && items.length > 0)
+            return items.length - 1
+        if (scroller.contentY <= 2)
+            return 0
+        let active = 0
+        for (let i = 0; i < items.length; ++i) {
+            if (items[i].y <= reference)
+                active = i
+        }
+        return active
+    }
+    readonly property bool railShown: width >= 900
+
+    Column {
+        id: rail
+
+        anchors.top: head.bottom
+        anchors.topMargin: 8
+        anchors.left: parent.left
+        anchors.leftMargin: root.gutter
+        width: 168
+        spacing: 2
+        visible: root.railShown
+
+        Repeater {
+            model: root.sectionItems
+
+            delegate: Item {
+                id: railRow
+
+                required property var modelData
+                required property int index
+                readonly property bool active: index === root.activeSection
+
+                width: rail.width
+                height: 36
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 6
+                    color: railRow.active ? HaloTheme.palette.subtleHover
+                                          : (railHover.hovered ? HaloTheme.palette.subtleHover : "transparent")
+                    opacity: railRow.active ? 1 : 0.6
+                }
+
+                Rectangle {
+                    visible: railRow.active
+                    x: 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 3
+                    height: 16
+                    radius: 1.5
+                    color: HaloTheme.palette.accent
+                }
+
+                HoverHandler {
+                    id: railHover
+                }
+
+                TapHandler {
+                    onTapped: scrollTo.start(railRow.modelData.y)
+                }
+
+                Label {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: railRow.modelData.heading
+                    font.pixelSize: 14
+                    font.weight: railRow.active ? Font.DemiBold : Font.Normal
+                    color: railRow.active ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
+                }
+            }
+        }
+    }
+
     Flickable {
+        id: scroller
+
         anchors.top: head.bottom
         anchors.bottom: parent.bottom
-        anchors.left: parent.left
+        anchors.left: root.railShown ? rail.right : parent.left
         anchors.right: parent.right
         clip: true
         contentWidth: width
         contentHeight: sections.height + 32
 
+        NumberAnimation {
+            id: scrollTo
+
+            function start(top) {
+                to = Math.max(0, Math.min(top, scroller.contentHeight - scroller.height))
+                restart()
+            }
+
+            target: scroller
+            property: "contentY"
+            duration: 180
+            easing.type: Easing.OutCubic
+        }
+
         Column {
             id: sections
 
-            x: root.gutter
-            width: Math.min(parent.width - 2 * root.gutter, 760)
+            x: root.railShown ? 24 : root.gutter
+            width: Math.min(parent.width - (root.railShown ? 24 : 0) - 2 * root.gutter, 760)
             spacing: 28
 
             // A titled group of rows on one card.
@@ -279,20 +386,6 @@ Item {
             }
 
             Group {
-                heading: qsTr("Discord")
-
-                Row2 {
-                    label: qsTr("Show what I'm watching")
-                    hint: qsTr("Rich Presence in your Discord status. Only the title and poster are shared. Off by default.")
-
-                    Toggle {
-                        checked: root.model.discordPresence
-                        onToggled: root.model.setDiscordPresence(checked)
-                    }
-                }
-            }
-
-            Group {
                 heading: qsTr("Subtitles")
 
                 Row2 {
@@ -445,6 +538,20 @@ Item {
                             text: qsTr("Open")
                             onClicked: root.model.openDownloadFolder()
                         }
+                    }
+                }
+            }
+
+            Group {
+                heading: qsTr("Discord")
+
+                Row2 {
+                    label: qsTr("Show what I'm watching")
+                    hint: qsTr("Rich Presence in your Discord status. Only the title and poster are shared. Off by default.")
+
+                    Toggle {
+                        checked: root.model.discordPresence
+                        onToggled: root.model.setDiscordPresence(checked)
                     }
                 }
             }
