@@ -228,6 +228,8 @@ Window {
             navigator: root.navigator
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
+            navOpen: root.settingsModel.navPaneOpen
+            onNavToggleRequested: root.settingsModel.setNavPaneOpen(!root.settingsModel.navPaneOpen)
             nav.activeTransfers: root.downloads.active
             nav.accountName: root.session.accountName
             nav.accountRole: root.session.accountLabel
@@ -386,8 +388,11 @@ Window {
         anchors.fill: parent
         active: root.gallery
         sourceComponent: Shell {
+            id: galleryShell
+
             objectName: "shell"
             navigator: root.navigator
+            onNavToggleRequested: galleryShell.navOpen = !galleryShell.navOpen
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
 

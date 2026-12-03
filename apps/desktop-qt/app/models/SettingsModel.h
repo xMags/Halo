@@ -40,6 +40,9 @@ class SettingsModel : public QObject {
     Q_PROPERTY(int subtitleOutline READ subtitleOutline NOTIFY changed FINAL)
     Q_PROPERTY(bool subtitleShadow READ subtitleShadow NOTIFY changed FINAL)
     Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
+    /// The navigation pane is expanded: closed until the person opens it,
+    /// then as they last left it.
+    Q_PROPERTY(bool navPaneOpen READ navPaneOpen NOTIFY changed FINAL)
     Q_PROPERTY(bool discordPresence READ discordPresence NOTIFY changed FINAL)
     Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
     /// `{code, label}` for the language pickers, with "none" first.
@@ -70,6 +73,7 @@ public:
     [[nodiscard]] int subtitleOutline() const;
     [[nodiscard]] bool subtitleShadow() const;
     [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
+    [[nodiscard]] bool navPaneOpen() const { return prefs_.navPaneOpen(); }
     [[nodiscard]] bool discordPresence() const { return prefs_.discordPresence(); }
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
     [[nodiscard]] QVariantList languages() const;
@@ -90,6 +94,7 @@ public:
     Q_INVOKABLE void setSubtitleOutline(int step);
     Q_INVOKABLE void setSubtitleShadow(bool on);
     Q_INVOKABLE void setHardwareDecoding(bool on);
+    Q_INVOKABLE void setNavPaneOpen(bool open);
     Q_INVOKABLE void setResumePlayback(bool on);
     Q_INVOKABLE void setDiscordPresence(bool on);
 
