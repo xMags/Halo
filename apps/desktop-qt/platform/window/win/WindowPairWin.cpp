@@ -160,6 +160,22 @@ void WindowPairWin::startResize(int edges) {
     static_cast<void>(host_.startSystemResize(Qt::Edges::fromInt(edges)));
 }
 
+void WindowPairWin::showSystemMenu() {
+    const HWND window = asWindowHandle(hostId_);
+    const HMENU menu = GetSystemMenu(window, FALSE);
+    POINT cursor{};
+    if (menu == nullptr || !GetCursorPos(&cursor)) {
+        return;
+    }
+    // The menu's items follow the window's state (Restore is greyed when
+    // normal, Maximize when maximized): the system keeps them right.
+    const UINT command = static_cast<UINT>(TrackPopupMenu(
+        menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window, nullptr));
+    if (command != 0) {
+        PostMessageW(window, WM_SYSCOMMAND, command, 0);
+    }
+}
+
 void WindowPairWin::minimize() {
     host_.showMinimized();
 }

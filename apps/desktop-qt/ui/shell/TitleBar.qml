@@ -22,9 +22,17 @@ Item {
     // Moves the window; a double click maximises or restores it.
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        onPressed: root.windowFrame.startMove()
-        onDoubleClicked: root.windowFrame.toggleMaximized()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: mouse => {
+            if (mouse.button === Qt.RightButton)
+                root.windowFrame.showSystemMenu()
+            else
+                root.windowFrame.startMove()
+        }
+        onDoubleClicked: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                root.windowFrame.toggleMaximized()
+        }
     }
 
     // The window's own top resize border lies under this bar.
