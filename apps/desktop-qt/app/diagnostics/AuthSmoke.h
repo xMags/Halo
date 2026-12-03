@@ -41,7 +41,7 @@ public:
     };
 
     AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn,
-              Pages pages = {}, QObject* parent = nullptr);
+              Pages pages, QObject* parent = nullptr);
 
 private:
     void poll();
