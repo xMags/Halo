@@ -30,7 +30,8 @@ Window {
     required property AppVolume appVolume
     required property ScrubPreview scrubPreview
     required property SettingsModel settingsModel
-    /// Shows the Stage 0 video prototype instead of the app.
+    /// Shows the player alone, over a file given on the command line, instead
+    /// of the app (`--player`, for video checks).
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
     property bool gallery: false
@@ -109,7 +110,7 @@ Window {
         navigator.pop()
     }
 
-    // The video player: opened with `--player` for the bare prototype, or by
+    // The video player: opened with `--player` for a file alone, or by
     // choosing a source once signed in.
     Item {
         anchors.fill: parent
@@ -146,20 +147,12 @@ Window {
 
         PlayerControls {
             anchors.fill: parent
-            visible: root.playing
+            visible: root.playing || root.playerMode
             player: root.player
             tracks: root.tracks
             appVolume: root.appVolume
             scrubPreview: root.scrubPreview
             windowFrame: root.windowFrame
-        }
-
-        PrototypePlayer {
-            anchors.fill: parent
-            visible: root.playerMode
-            player: root.player
-            windowFrame: root.windowFrame
-            titleBarShown: root.titleBarShown
         }
 
         // The way back, and what is playing.

@@ -96,10 +96,11 @@ scripts use.
 Format with `clang-format -i` (`.clang-format`); `.clang-tidy` holds the
 project's checkable C++ rules: `clang-tidy -p build/<preset> <file.cpp>`.
 
-`--player [file-or-url]` shows the video prototype instead of the app (mpv's
-generated test pattern when no file is given). `HALO_LIBMPV` overrides where
-libmpv is loaded from; `HALO_MPV_LOG=<file>` writes mpv's verbose log. Keys
-in the prototype: Space, Left/Right (10 s), F, Esc.
+`--player [file-or-url]` plays a file in the app's own player controls,
+without signing in (mpv's generated test pattern when no file is given).
+`HALO_LIBMPV` overrides where libmpv is loaded from; `HALO_MPV_LOG=<file>`
+writes mpv's verbose log. Keys: Space, Left/Right (10 s), Up/Down (volume),
+M, F, Z, Esc.
 
 **The server** the app signs in to is built in, as in the Tauri app: the CMake
 cache variable `HALO_SERVER_URL`, which defaults to `VITE_HALO_SERVER_URL` of

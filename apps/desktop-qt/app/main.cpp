@@ -187,7 +187,7 @@ int main(int argc, char* argv[]) {
         QStringLiteral("name"));
     const QCommandLineOption playerMode(
         QStringLiteral("player"),
-        QStringLiteral("Show the video prototype (the Stage 0 player) instead of the app."));
+        QStringLiteral("Play a file in the player alone, without signing in (for video checks)."));
     const QCommandLineOption snapshot(
         QStringLiteral("snapshot"),
         QStringLiteral("Save a picture of the interface window to <file> after a while and exit."),
