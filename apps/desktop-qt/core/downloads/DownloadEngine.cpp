@@ -279,6 +279,10 @@ QList<Record> DownloadEngine::list(const QString& accountKey) const {
     return list;
 }
 
+QList<Record> DownloadEngine::snapshot() const {
+    return records_.values();
+}
+
 std::optional<Record> DownloadEngine::find(const QString& jobId) const {
     const auto found = records_.constFind(jobId);
     return found == records_.constEnd() ? std::nullopt : std::optional(*found);

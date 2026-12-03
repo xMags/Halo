@@ -541,15 +541,20 @@ void AuthSmoke::poll() {
                 downloads.data(downloads.index(0), DownloadsModel::SizeRole).toDouble();
             // HALO_SMOKE_KEEP leaves the download for a picture of the page.
             const bool keep = qEnvironmentVariableIsSet("HALO_SMOKE_KEEP");
-            if (!keep) {
-                downloads.remove(jobId_);
-            }
             // The language preference was only for this check.
             pages_.data->settings.update({{u"preferredSubtitleLang"_s, QJsonValue::Null}},
                                          [](core::Result<std::monostate>) {});
-            finish(keep || downloads.rowCount() == 0,
-                   u"saved %1 bytes with a subtitle, played it offline, %2"_s.arg(size).arg(
-                       keep ? u"kept it"_s : u"deleted it"_s));
+            savedNote_ = u"saved %1 bytes with a subtitle, played it offline, %2"_s.arg(size).arg(
+                keep ? u"kept it"_s : u"deleted it"_s);
+            if (keep) {
+                finish(true, savedNote_);
+                return;
+            }
+            // The engine thread deletes it; the list empties when that is done.
+            downloads.remove(jobId_);
+            browseStep_ = 4;
+        } else if (browseStep_ == 4 && downloads.rowCount() == 0) {
+            finish(true, savedNote_);
         }
         return;
     }

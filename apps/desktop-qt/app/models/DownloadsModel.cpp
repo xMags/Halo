@@ -26,10 +26,10 @@ std::optional<QString> optionalText(const QVariantMap& map, const QString& key) 
 
 }  // namespace
 
-DownloadsModel::DownloadsModel(DownloadEngine& engine, AppData& data, QObject* parent)
+DownloadsModel::DownloadsModel(DownloadService& engine, AppData& data, QObject* parent)
     : QAbstractListModel(parent), engine_(engine), data_(data) {
-    connect(&engine_, &DownloadEngine::changed, this, [this] { reload(); });
-    connect(&engine_, &DownloadEngine::removed, this, [this] { reload(); });
+    connect(&engine_, &DownloadService::changed, this, [this] { reload(); });
+    connect(&engine_, &DownloadService::removed, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::accountIdChanged, this, [this] { reload(); });
     reload();

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "auth/AppSession.h"
-#include "downloads/DownloadEngine.h"
+#include "downloads/DownloadService.h"
 #include "models/AppData.h"
 #include "sync/LocalPrefs.h"
 
@@ -56,7 +56,7 @@ class SettingsModel : public QObject {
 public:
     /// `data`, `prefs`, `engine` and `settings` outlive this.
     SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
-                  core::downloads::DownloadEngine& engine, QSettings& settings,
+                  core::downloads::DownloadService& engine, QSettings& settings,
                   QObject* parent = nullptr);
 
     [[nodiscard]] bool ready() const;
@@ -122,7 +122,7 @@ private:
     AppData& data_;
     AppSession& session_;
     core::LocalPrefs& prefs_;
-    core::downloads::DownloadEngine& engine_;
+    core::downloads::DownloadService& engine_;
     QSettings& settings_;
 };
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "downloads/DownloadEngine.h"
+#include "downloads/DownloadService.h"
 #include "models/AppData.h"
 
 #include <QAbstractListModel>
@@ -40,7 +40,7 @@ public:
     };
 
     /// `engine` and `data` outlive this.
-    DownloadsModel(core::downloads::DownloadEngine& engine, AppData& data,
+    DownloadsModel(core::downloads::DownloadService& engine, AppData& data,
                    QObject* parent = nullptr);
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
@@ -79,7 +79,7 @@ private:
     void reload();
     void saveSubtitleOf(const QString& jobId, const QVariantMap& subject);
 
-    core::downloads::DownloadEngine& engine_;
+    core::downloads::DownloadService& engine_;
     AppData& data_;
     QList<core::downloads::Record> rows_;
     int active_ = 0;
