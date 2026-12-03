@@ -6,5 +6,7 @@ halo_add_library(halo_platform_process
     SOURCES
         ProcessHardening.cpp
         ProcessHardening.h
+        SleepInhibitor.cpp
+        SleepInhibitor.h
     INCLUDE_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..
 )
