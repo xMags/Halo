@@ -77,8 +77,14 @@ halo_add_library(halo_core
         downloads/DownloadService.h
         downloads/DownloadTypes.cpp
         downloads/DownloadTypes.h
+        downloads/HttpAnswer.cpp
+        downloads/HttpAnswer.h
         downloads/Naming.cpp
         downloads/Naming.h
+        downloads/FileSync.cpp
+        downloads/FileSync.h
+        downloads/SegmentedRun.cpp
+        downloads/SegmentedRun.h
         downloads/SegmentPlan.cpp
         downloads/SegmentPlan.h
         downloads/SegmentTable.cpp

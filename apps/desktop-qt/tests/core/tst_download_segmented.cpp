@@ -1,0 +1,240 @@
+#include "TestHttpSource.h"
+#include "downloads/DownloadEngine.h"
+#include "downloads/SegmentTable.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <algorithm>
+
+using namespace halo::core::downloads;
+using halo::testing::TestHttpSource;
+using Qt::Literals::StringLiterals::operator""_s;
+using namespace std::chrono_literals;
+
+namespace {
+
+class MarkerProtector final : public DataProtector {
+public:
+    std::optional<QByteArray> protect(QByteArrayView plain) const override {
+        return QByteArray("SEALED:") + plain.toByteArray();
+    }
+    std::optional<QByteArray> unprotect(QByteArrayView sealed) const override {
+        if (!sealed.startsWith("SEALED:")) {
+            return std::nullopt;
+        }
+        return sealed.sliced(7).toByteArray();
+    }
+};
+
+QByteArray pattern(qsizetype size) {
+    QByteArray bytes(size, 0);
+    for (qsizetype index = 0; index < size; ++index) {
+        bytes[index] = static_cast<char>((index * 7 + index / 251) % 256);
+    }
+    return bytes;
+}
+
+QByteArray readAll(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+constexpr qsizetype kFileSize = 3'000'000;
+
+}  // namespace
+
+/// Downloads over several connections, against a source that serves ranges.
+class DownloadSegmentedTest : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir dir_;
+    MarkerProtector protector_;
+    const QString account_ = u"account-one"_s;
+
+    DownloadEngine::Options options(const QString& name, int connections = 4) {
+        DownloadEngine::Options opts;
+        opts.dataDir = dir_.filePath(name);
+        opts.downloadRoot = dir_.filePath(name + u"-files"_s);
+        opts.protector = &protector_;
+        opts.spaceReserve = 1024;
+        opts.retryDelayMs = 20;
+        opts.durableMs = 50;
+        opts.stallMs = 4000;
+        opts.firstResponseMs = 4000;
+        opts.maxConnections = connections;
+        opts.minSplitBytes = 200'000;
+        opts.rampInterval = 15ms;
+        opts.retryUnit = 5ms;
+        return opts;
+    }
+
+    static StartRequest request(const QString& url) {
+        StartRequest start;
+        start.media.videoId = u"tt1"_s;
+        start.media.itemId = u"movie:tt1"_s;
+        start.media.mediaType = u"movie"_s;
+        start.media.title = u"Test Film"_s;
+        start.media.filename = u"Test.Film.1080p.mkv"_s;
+        start.source.url = url;
+        return start;
+    }
+
+    static std::optional<Record> startedOf(const StartOutcome& outcome) {
+        const auto* started = std::get_if<Started>(&outcome);
+        return started != nullptr ? std::optional(started->download) : std::nullopt;
+    }
+
+    static bool waitForStatus(DownloadEngine& engine, const QString& jobId, Status status) {
+        return QTest::qWaitFor(
+            [&] {
+                const auto record = engine.find(jobId);
+                return record.has_value() && record->status == status;
+            },
+            15000);
+    }
+
+    static void slow(TestHttpSource& source) {
+        source.body = pattern(kFileSize);
+        source.chunk = 20'000;
+        source.tickMs = 4;
+    }
+
+private slots:
+    void initTestCase() { QVERIFY(dir_.isValid()); }
+
+    void aBigFileArrivesWholeOverSeveralConnections() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        DownloadEngine engine(options(u"a"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const Record done = *engine.find(started->jobId);
+        QCOMPARE(readAll(done.target()), source.body);
+        QCOMPARE(done.downloadedBytes, quint64(kFileSize));
+        QVERIFY2(source.peakLive >= 2, "no second connection was ever open");
+        const auto ranged = std::ranges::count_if(
+            source.seen, [](const auto& seen) { return seen.range.contains('-'); });
+        QVERIFY(ranged >= 2);
+        QVERIFY(!QFileInfo::exists(tablePath(done.partPath())));
+        QVERIFY(!QFileInfo::exists(done.partPath()));
+    }
+
+    void oneConnectionStaysOneConnection() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        DownloadEngine engine(options(u"b"_s, 1));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        QCOMPARE(source.peakLive, 1);
+    }
+
+    void aSourceThatIgnoresRangesFallsBackToOneConnection() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.supportRanges = false;
+        DownloadEngine engine(options(u"c"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const Record done = *engine.find(started->jobId);
+        QCOMPARE(readAll(done.target()), source.body);
+        QVERIFY(!QFileInfo::exists(tablePath(done.partPath())));
+    }
+
+    void aRefusedConnectionIsAskedForAgain() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        // The first request is the whole-file one; the next two are refused.
+        source.passFirst = 1;
+        source.statuses = {503, 429};
+        DownloadEngine engine(options(u"d"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        QVERIFY(source.statuses.empty());
+    }
+
+    void aPausedDownloadResumesPieceByPieceFromItsTable() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        DownloadEngine engine(options(u"e"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 900'000; }, 15000));
+        const QString part = engine.find(started->jobId)->partPath();
+        engine.pause(started->jobId);
+        QCOMPARE(engine.find(started->jobId)->status, Status::Paused);
+        // The part keeps its full length and the table says what arrived.
+        QCOMPARE(QFileInfo(part).size(), qint64(kFileSize));
+        const auto saved = decodeTable(readAll(tablePath(part)));
+        QVERIFY(saved.has_value());
+        quint64 saidDone = 0;
+        for (const SavedSegment& segment : saved->segments) {
+            saidDone += segment.done;
+        }
+        QVERIFY(saidDone > 0 && saidDone < quint64(kFileSize));
+        const auto before = source.seen.size();
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        // It asked only for what was missing: no request starts at byte 0.
+        for (std::size_t index = before; index < source.seen.size(); ++index) {
+            QVERIFY2(!source.seen[index].range.startsWith("bytes=0-"),
+                     "a resumed piece was fetched again from the start");
+        }
+    }
+
+    void aTableThatNoLongerFitsStartsTheFileOver() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        DownloadEngine engine(options(u"f"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 600'000; }, 15000));
+        const QString part = engine.find(started->jobId)->partPath();
+        engine.pause(started->jobId);
+        QFile table(tablePath(part));
+        QVERIFY(table.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        table.write("{ not a table");
+        table.close();
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void removingADownloadRemovesItsTable() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        DownloadEngine engine(options(u"g"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 500'000; }, 15000));
+        const QString part = engine.find(started->jobId)->partPath();
+        engine.pause(started->jobId);
+        QVERIFY(QFileInfo::exists(tablePath(part)));
+        engine.remove(started->jobId);
+        QTRY_VERIFY_WITH_TIMEOUT(!QFileInfo::exists(tablePath(part)), 5000);
+        QVERIFY(!QFileInfo::exists(part));
+    }
+};
+
+QTEST_MAIN(DownloadSegmentedTest)
+#include "tst_download_segmented.moc"

@@ -1,0 +1,39 @@
+#include "downloads/HttpAnswer.h"
+
+#include <QRegularExpression>
+
+namespace halo::core::downloads {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+std::optional<ContentRange> parseContentRange(const QString& value) {
+    static const QRegularExpression pattern(u"^bytes (\\d+)-(\\d+)/(\\d+)$"_s);
+    const auto match = pattern.match(value.trimmed());
+    if (!match.hasMatch()) {
+        return std::nullopt;
+    }
+    const ContentRange range{match.captured(1).toULongLong(), match.captured(2).toULongLong(),
+                             match.captured(3).toULongLong()};
+    if (range.end < range.start || range.total == 0 || range.end >= range.total) {
+        return std::nullopt;
+    }
+    return range;
+}
+
+Classified classify(int status) {
+    if (status == 200 || status == 206) {
+        return {Verdict::Ok, Failure::Unknown};
+    }
+    if (status == 401 || status == 403 || status == 404) {
+        return {Verdict::Permanent, Failure::SourceExpired};
+    }
+    if (status == 416) {
+        return {Verdict::Permanent, Failure::InvalidRange};
+    }
+    if (status == 408 || status == 425 || status == 429 || (status >= 500 && status <= 599)) {
+        return {Verdict::Retryable, Failure::ServerUnavailable};
+    }
+    return {Verdict::Permanent, Failure::SourceRejected};
+}
+
+}  // namespace halo::core::downloads

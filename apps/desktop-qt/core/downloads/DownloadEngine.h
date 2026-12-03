@@ -3,6 +3,8 @@
 #include "downloads/DataProtector.h"
 #include "downloads/DownloadTypes.h"
 #include "downloads/RateWindow.h"
+#include "downloads/SegmentPlan.h"
+#include "downloads/SegmentTable.h"
 
 #include <QHash>
 #include <QNetworkAccessManager>
@@ -10,6 +12,7 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <chrono>
 #include <memory>
 #include <variant>
 
@@ -67,6 +70,15 @@ public:
         int durableMs = 2'000;
         /// Pause before a transfer is tried again, per attempt.
         int retryDelayMs = 1'000;
+        /// Connections one download may use at once; 1 keeps it to a single
+        /// connection. More are used only when the source states the size,
+        /// gives a validator and serves ranges.
+        int maxConnections = kMaxConnections;
+        /// A file is fetched in pieces only when it is at least twice this.
+        quint64 minSplitBytes = kMinSplitBytes;
+        std::chrono::milliseconds rampInterval = kRampInterval;
+        /// What one second of a refused segment's wait is worth (tests shorten it).
+        std::chrono::milliseconds retryUnit{1'000};
     };
 
     static constexpr int kTransferAttempts = 3;
@@ -134,6 +146,9 @@ private:
     void complete(Transfer& transfer);
     void stopTransfer(bool keepPart);
     void deleteFiles(const Record& record);
+    /// Starts fetching `transfer`'s file over several connections.
+    void startSegmented(Transfer& transfer, SegmentTable table);
+    void onSegmentedProgress(Transfer& transfer);
     /// Saves the chosen subtitle beside the finished video, best effort: a
     /// subtitle that cannot be had never fails the download.
     void fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle);
