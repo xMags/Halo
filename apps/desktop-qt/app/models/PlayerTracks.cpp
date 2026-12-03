@@ -10,6 +10,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <cmath>
 
 namespace halo::app {
 
@@ -33,6 +34,8 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
     : QObject(parent), data_(data), player_(player), memory_(memory) {
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
         fileReady_ = true;
+        // The delay belongs to one file.
+        setDelay(0.0);
         applyPreferences(read());
         refresh();
         restoreRemembered();
@@ -179,6 +182,19 @@ void PlayerTracks::addExternal(int index) {
     if (id != 0) {
         adding_.insert(id, index);
     }
+}
+
+void PlayerTracks::setDelay(double seconds) {
+    const double rounded = std::round(std::clamp(seconds, -30.0, 30.0) * 10.0) / 10.0;
+    static_cast<void>(player_.setPropertyString("sub-delay", QByteArray::number(rounded, 'f', 1)));
+    if (delay_ != rounded) {
+        delay_ = rounded;
+        emit delayChanged();
+    }
+}
+
+void PlayerTracks::nudgeSubtitleDelay(double seconds) {
+    setDelay(seconds == 0.0 ? 0.0 : delay_ + seconds);
 }
 
 void PlayerTracks::selectSubtitle(int id) {

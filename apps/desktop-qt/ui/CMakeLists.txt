@@ -17,6 +17,7 @@ qt_add_qml_module(halo_ui
         components/Icon.qml
         components/PosterCard.qml
         components/PosterCardSkeleton.qml
+        components/SubtitlePreview.qml
         components/QualityMedal.qml
         components/RoundedClip.qml
         components/ScrollRow.qml

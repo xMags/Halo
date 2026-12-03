@@ -175,6 +175,13 @@ void AuthSmoke::poll() {
             if (!shown || pages_.player->position() < 6.0) {
                 return;
             }
+            // The subtitles can be shifted, and the player is told.
+            pages_.tracks->nudgeSubtitleDelay(0.5);
+            pages_.tracks->nudgeSubtitleDelay(0.2);
+            if (std::abs(pages_.player->propertyString("sub-delay").toDouble() - 0.7) > 0.001) {
+                finish(false, u"the subtitle delay did not reach the player"_s);
+                return;
+            }
             browseStep_ = 3;
             playedTo_ = pages_.player->position();
             pages_.playback->stop();
