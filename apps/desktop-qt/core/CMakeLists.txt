@@ -54,6 +54,17 @@ halo_add_library(halo_core
         subtitles/Languages.h
         subtitles/VideoHash.cpp
         subtitles/VideoHash.h
+        sync/Capabilities.cpp
+        sync/Capabilities.h
+        sync/ClientSource.h
+        sync/LocalPrefs.cpp
+        sync/LocalPrefs.h
+        sync/Repositories.cpp
+        sync/Repositories.h
+        sync/SyncedSettings.cpp
+        sync/SyncedSettings.h
+        sync/WatchOutbox.cpp
+        sync/WatchOutbox.h
         rules/ActionEntries.cpp
         rules/ActionEntries.h
 )

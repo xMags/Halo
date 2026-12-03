@@ -1,0 +1,67 @@
+#pragma once
+
+#include "api/HaloClient.h"
+#include "api/Types.h"
+
+#include <QList>
+#include <QSettings>
+
+#include <optional>
+
+namespace halo::core {
+
+/// Watch progress that has not reached the backend yet, kept on this PC.
+///
+/// The player stages its position here every couple of seconds and before
+/// every report, and a report sends everything staged and removes what was
+/// accepted. So progress survives the two ways it used to be lost: the window
+/// closing mid-playback (nothing runs at that point, but the last staged
+/// position is already on disk and goes out at the next launch), and a report
+/// that fails, such as every report while a download plays offline.
+///
+/// Rows keep the `updatedAt` of the moment they were watched, so a row sent
+/// late still loses to anything newer the account already has. The outbox
+/// belongs to one backend (an account): it is cleared whenever the account
+/// changes. The same rules as `apps/desktop/src/player/watchOutbox.ts`.
+class WatchOutbox {
+public:
+    /// Far more videos than one sitting leaves unsent; a bound against a
+    /// store that only ever grows.
+    static constexpr qsizetype kMaxPending = 200;
+
+    /// `settings` outlives this object.
+    explicit WatchOutbox(QSettings& settings);
+
+    /// `incoming` over `pending`, one row per video: the newer `updatedAt`
+    /// wins, a tie keeps what was there. Newest last; when over the bound the
+    /// oldest rows are dropped.
+    [[nodiscard]] static QList<WatchState> mergePending(const QList<WatchState>& pending,
+                                                        const QList<WatchState>& incoming);
+
+    /// `pending` without the rows `sent` covered. A row staged again since,
+    /// with a newer time, stays.
+    [[nodiscard]] static QList<WatchState> withoutSettled(const QList<WatchState>& pending,
+                                                          const QList<WatchState>& sent);
+
+    void stage(const QList<WatchState>& states);
+    [[nodiscard]] QList<WatchState> pending() const;
+    /// Call once the backend has accepted `sent`.
+    void settle(const QList<WatchState>& sent);
+    void clear();
+
+    /// Stages `states`, sends everything staged and settles what the server
+    /// accepted: a report that fails therefore goes out with the next one
+    /// instead of being lost. An empty report just sends what is waiting.
+    /// The answer is the server's list of watch states, or nothing when
+    /// nothing was staged and no request was made. The outbox must outlive
+    /// the call.
+    Call report(HaloClient& client, const QList<WatchState>& states,
+                Reply<std::optional<QList<WatchState>>> reply);
+
+private:
+    void write(const QList<WatchState>& states);
+
+    QSettings& settings_;
+};
+
+}  // namespace halo::core

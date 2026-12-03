@@ -1,0 +1,114 @@
+#include "sync/LocalPrefs.h"
+
+#include <cmath>
+
+namespace halo::core {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+constexpr auto kGroup = "prefs";
+
+QString themeName(ThemeChoice theme) {
+    switch (theme) {
+    case ThemeChoice::System:
+        return u"system"_s;
+    case ThemeChoice::Light:
+        return u"light"_s;
+    case ThemeChoice::Dark:
+        break;
+    }
+    return u"dark"_s;
+}
+
+ThemeChoice themeFrom(const QString& name) {
+    if (name == u"system"_s) {
+        return ThemeChoice::System;
+    }
+    if (name == u"light"_s) {
+        return ThemeChoice::Light;
+    }
+    return ThemeChoice::Dark;
+}
+
+double finiteLine(double value) {
+    if (!std::isfinite(value) || value <= 0.0) {
+        return 0.0;
+    }
+    return std::min(value, LocalPrefs::kMaxLineMbps);
+}
+
+}  // namespace
+
+LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
+    : QObject(parent), settings_(settings) {
+    settings_.beginGroup(QString::fromLatin1(kGroup));
+    const auto flag = [this](const QString& key, bool fallback) {
+        // A store written as text (an .ini file) holds "true" or "false".
+        const QVariant value = settings_.value(key);
+        if (value.typeId() == QMetaType::Bool) {
+            return value.toBool();
+        }
+        const QString text = value.toString();
+        if (text == u"true"_s) {
+            return true;
+        }
+        return text == u"false"_s ? false : fallback;
+    };
+    theme_ = themeFrom(settings_.value(u"theme"_s).toString());
+    hardwareDecoding_ = flag(u"hardwareDecoding"_s, true);
+    resumePlayback_ = flag(u"resumePlayback"_s, true);
+    subtitleTrackStyling_ = flag(u"subtitleTrackStyling"_s, true);
+    bool ok = false;
+    const double line = settings_.value(u"measuredLineMbps"_s).toDouble(&ok);
+    measuredLineMbps_ = ok ? finiteLine(line) : 0.0;
+    discordPresence_ = flag(u"discordPresence"_s, true);
+    fillPicture_ = flag(u"fillPicture"_s, false);
+    navPaneOpen_ = flag(u"navPaneOpen"_s, false);
+    settings_.endGroup();
+}
+
+template <typename T>
+void LocalPrefs::assign(T& field, T value, const char* key) {
+    if (field == value) {
+        return;
+    }
+    field = value;
+    const QString name = QString::fromLatin1(key);
+    settings_.beginGroup(QString::fromLatin1(kGroup));
+    if constexpr (std::is_same_v<T, ThemeChoice>) {
+        settings_.setValue(name, themeName(value));
+    } else {
+        settings_.setValue(name, value);
+    }
+    settings_.endGroup();
+    emit changed(name);
+}
+
+void LocalPrefs::setTheme(ThemeChoice theme) {
+    assign(theme_, theme, "theme");
+}
+void LocalPrefs::setHardwareDecoding(bool value) {
+    assign(hardwareDecoding_, value, "hardwareDecoding");
+}
+void LocalPrefs::setResumePlayback(bool value) {
+    assign(resumePlayback_, value, "resumePlayback");
+}
+void LocalPrefs::setSubtitleTrackStyling(bool value) {
+    assign(subtitleTrackStyling_, value, "subtitleTrackStyling");
+}
+void LocalPrefs::setMeasuredLineMbps(double value) {
+    assign(measuredLineMbps_, finiteLine(value), "measuredLineMbps");
+}
+void LocalPrefs::setDiscordPresence(bool value) {
+    assign(discordPresence_, value, "discordPresence");
+}
+void LocalPrefs::setFillPicture(bool value) {
+    assign(fillPicture_, value, "fillPicture");
+}
+void LocalPrefs::setNavPaneOpen(bool value) {
+    assign(navPaneOpen_, value, "navPaneOpen");
+}
+
+}  // namespace halo::core
