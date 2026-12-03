@@ -105,10 +105,12 @@ Item {
         PaneRow {
             x: root.open ? 0 : 4
             width: 40
-            height: 36
+            // A 36 px button with 6 px above and 2 below, as the pane toggle is.
+            height: 44
             topInset: 6
             bottomInset: 2
-            implicitHeight: 44
+            topPadding: 6
+            bottomPadding: 2
             tip: root.open ? qsTr("Close Navigation") : qsTr("Open Navigation")
             Accessible.name: tip
             onClicked: root.toggleRequested()
