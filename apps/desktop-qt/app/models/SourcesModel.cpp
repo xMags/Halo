@@ -61,6 +61,11 @@ void SourcesModel::clear() {
     present();
 }
 
+void SourcesModel::revealCold() {
+    coldRevealed_ = true;
+    present();
+}
+
 void SourcesModel::retry() {
     if (!subject_.isEmpty()) {
         load(subject_);
@@ -71,6 +76,7 @@ void SourcesModel::load(const QVariantMap& subject) {
     const quint64 generation = ++generation_;
     subject_ = subject;
     entries_.clear();
+    coldRevealed_ = false;
     availability_.clear();
     failedNames_.clear();
     loading_ = true;
@@ -160,6 +166,11 @@ void SourcesModel::load(const QVariantMap& subject) {
                         {u"meta"_s, core::metaLine(info)},
                         {u"status"_s, core::statusLabel(status)},
                         {u"instant"_s, status == core::SourceStatus::Instant},
+                        // The status dot's tone: instant green, caching amber, a wait grey.
+                        {u"statusKind"_s, status == core::SourceStatus::Instant
+                                              ? u"instant"_s
+                                              : (status == core::SourceStatus::Caching ? u"caching"_s
+                                                                                        : u"cold"_s)},
                         {u"warning"_s, rank ? core::bitrateWarning(rank->fit) : QString()},
                         {u"languages"_s, info.languages.join(u" · "_s)},
                         {u"best"_s, false},
@@ -232,6 +243,53 @@ void SourcesModel::present() {
         fields.insert(u"best"_s, kept.at(index).rank == 0 && sort_ == 0);
         shown_.append(fields);
     }
+    // The pick is the whole pool's top-ranked source, shown in its own block
+    // and not repeated below; the rest group by provider in the order shown,
+    // and under Recommended the ones that must download first wait behind
+    // one row.
+    const auto top = std::ranges::min_element(
+        entries_, [](const Entry& a, const Entry& b) { return a.rank < b.rank; });
+    const bool pickShown = sort_ == 0 && top != entries_.end() &&
+                           (filter_ == 0 || top->tier == filter_ - 1);
+    constexpr int kNeedsDownload = 2;
+    QList<std::pair<QString, QVariantList>> buckets;
+    int hiddenCold = 0;
+    for (const Entry& entry : std::as_const(kept)) {
+        if (pickShown && entry.rank == top->rank &&
+            entry.fields.value(u"url"_s) == top->fields.value(u"url"_s)) {
+            continue;
+        }
+        if (sort_ == 0 && !coldRevealed_ && entry.speed == kNeedsDownload) {
+            ++hiddenCold;
+            continue;
+        }
+        const QString provider = entry.fields.value(u"provider"_s).toString();
+        auto bucket = std::ranges::find_if(
+            buckets, [&provider](const auto& candidate) { return candidate.first == provider; });
+        QVariantMap row = entry.fields;
+        row.insert(u"kind"_s, u"row"_s);
+        if (bucket != buckets.end()) {
+            bucket->second.append(row);
+        } else {
+            buckets.append({provider, {row}});
+        }
+    }
+    QVariantList items;
+    for (const auto& [provider, rows] : std::as_const(buckets)) {
+        items.append(QVariantMap{
+            {u"kind"_s, u"header"_s}, {u"name"_s, provider}, {u"count"_s, rows.size()}});
+        items.append(rows);
+    }
+    if (hiddenCold > 0) {
+        items.append(QVariantMap{
+            {u"kind"_s, u"more"_s},
+            {u"label"_s, hiddenCold == 1 ? tr("Show 1 source that needs downloading first")
+                                         : tr("Show %1 sources that need downloading first")
+                                               .arg(hiddenCold)}});
+    }
+    listing_ = {{u"pick"_s, pickShown ? QVariant(top->fields) : QVariant(QVariantMap())},
+                {u"items"_s, items}};
+
     if (loading_) {
         summary_ = tr("Asking your add-ons…");
     } else if (entries_.isEmpty() && answered_ == 0 && failed_ > 0) {

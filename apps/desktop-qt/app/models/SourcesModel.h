@@ -38,6 +38,13 @@ class SourcesModel : public QObject {
     /// The names of the add-ons that did not answer ("An add-on" when one
     /// has no name).
     Q_PROPERTY(QStringList failedNames READ failedNames NOTIFY changed FINAL)
+    /// What the sheet lists (`buildListing` in sourcesModel.ts): `pick`, the
+    /// recommended source in its own block (empty when another order is
+    /// chosen or the filter hides it), and `items`, the rest grouped by
+    /// provider: `{kind: "header", name, count}`, `{kind: "row", ...entry}`,
+    /// and under Recommended one `{kind: "more", label}` standing for the
+    /// sources that must download first, until they are revealed.
+    Q_PROPERTY(QVariantMap listing READ listing NOTIFY changed FINAL)
     Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY changed FINAL)
     Q_PROPERTY(int sort READ sort WRITE setSort NOTIFY changed FINAL)
     Q_PROPERTY(QStringList sortNames READ sortNames CONSTANT FINAL)
@@ -54,6 +61,7 @@ public:
     [[nodiscard]] QString summary() const { return summary_; }
     [[nodiscard]] QVariantMap availability() const { return availability_; }
     [[nodiscard]] QStringList failedNames() const { return failedNames_; }
+    [[nodiscard]] QVariantMap listing() const { return listing_; }
     [[nodiscard]] int filter() const noexcept { return filter_; }
     [[nodiscard]] int sort() const noexcept { return sort_; }
     [[nodiscard]] QStringList sortNames() const;
@@ -67,6 +75,8 @@ public:
     Q_INVOKABLE void clear();
     /// Asks the add-ons again for the same subject.
     Q_INVOKABLE void retry();
+    /// Lists the sources that must download first, which Recommended folds away.
+    Q_INVOKABLE void revealCold();
 
 signals:
     void changed();
@@ -92,6 +102,8 @@ private:
     QString summary_;
     QVariantMap availability_;
     QStringList failedNames_;
+    QVariantMap listing_;
+    bool coldRevealed_ = false;
     int filter_ = 0;
     int sort_ = 0;
     int answered_ = 0;
