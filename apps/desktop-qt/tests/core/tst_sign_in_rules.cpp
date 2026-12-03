@@ -1,3 +1,4 @@
+#include "auth/AccountLabel.h"
 #include "auth/ServerAddress.h"
 #include "auth/SignInFailure.h"
 
@@ -95,6 +96,23 @@ private slots:
         QCOMPARE(failure.message, u"invalid_client"_s);
         QCOMPARE(tokenEndpointFailure(u"access_denied"_s, u"This account is disabled."_s).message,
                  u"This account is disabled."_s);
+    }
+
+    void theAccountCaptionNamesTierOrRole() {
+        Me me;
+        me.isAdmin = true;
+        me.plan = u"premium"_s;
+        QCOMPARE(accountLabel(&me), u"PREMIUM"_s);
+        me.plan = u"free"_s;
+        me.isAdmin = false;
+        QCOMPARE(accountLabel(&me), u"FREE"_s);
+        me.plan.reset();
+        QCOMPARE(accountLabel(&me), u"HALO ACCOUNT"_s);
+        me.isAdmin = true;
+        QCOMPARE(accountLabel(&me), u"ADMIN \u00B7 HALO ACCOUNT"_s);
+        QCOMPARE(accountLabel(nullptr), u"HALO ACCOUNT"_s);
+        QCOMPARE(accountDisplayName(u"kenneth"_s), u"Kenneth"_s);
+        QCOMPARE(accountDisplayName({}), QString());
     }
 
     void theLocalFormNamesWhatWentWrong() {

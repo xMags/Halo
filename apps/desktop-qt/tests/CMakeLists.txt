@@ -80,6 +80,11 @@ halo_add_test(tst_app_navigator
     SOURCES app/tst_navigator.cpp
     DEPENDS halo_app)
 
+halo_add_test(tst_app_sign_in_controller
+    SOURCES app/tst_sign_in_controller.cpp
+    DEPENDS halo_app halo_appplugin)
+target_include_directories(tst_app_sign_in_controller PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
 halo_add_test(tst_app_icons GUI
     SOURCES app/tst_icons.cpp
     DEPENDS halo_app halo_ui halo_uiplugin)

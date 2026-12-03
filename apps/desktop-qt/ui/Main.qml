@@ -13,6 +13,10 @@ Window {
     required property WindowPair windowFrame
     required property ThemeContext theme
     required property Navigator navigator
+    required property AppSession session
+    required property SignInController signIn
+    /// Shows the Stage 0 video prototype instead of the app.
+    property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
     property bool gallery: false
 
@@ -34,10 +38,10 @@ Window {
 
     Component.onCompleted: pageReady = true
 
-    // The Stage 0 player: what the app shows until the real pages exist.
+    // The Stage 0 player: the video prototype, opened with `--player`.
     Item {
         anchors.fill: parent
-        visible: !root.gallery
+        visible: root.playerMode && !root.gallery
         enabled: visible
         // Dark in both themes, as the player is.
         HaloTheme.scheme: HaloTheme.Dark
@@ -59,6 +63,34 @@ Window {
             TitleBar {
                 anchors.fill: parent
                 windowFrame: root.windowFrame
+            }
+        }
+    }
+
+    // The sign-in page, until there is an account to show the app to.
+    SignInPage {
+        anchors.fill: parent
+        visible: !root.playerMode && !root.gallery && !root.session.showApp
+        controller: root.signIn
+        windowFrame: root.windowFrame
+        titleBarShown: root.titleBarShown
+    }
+
+    // The signed-in app. Its pages come with the stages that build them; for
+    // now it is the shell around a note saying who is signed in.
+    Loader {
+        anchors.fill: parent
+        active: !root.playerMode && !root.gallery && root.session.showApp
+        sourceComponent: Shell {
+            navigator: root.navigator
+            windowFrame: root.windowFrame
+            titleBarShown: root.titleBarShown
+            nav.accountName: root.session.accountName
+            nav.accountRole: root.session.accountLabel
+
+            SignedInNote {
+                anchors.fill: parent
+                session: root.session
             }
         }
     }

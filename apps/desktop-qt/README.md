@@ -2,9 +2,11 @@
 
 Qt 6 / QML / C++ desktop client, being built to replace the Tauri client in
 `apps/desktop`. Today it has the video foundation, the theme, the shared
-controls and components, the shell and a gallery page; the app screens
-themselves are not built yet, so a normal run still shows the placeholder
-player.
+controls and components, the shell, the API client with the three ways of
+signing in (OIDC, local accounts, sign-in add-ons), the shared rules and the
+sign-in page. A run signs in and then shows the shell with a note naming the
+account; the screens come with the later stages. It is signed-in only: there
+is no "without an account" mode.
 
 ## How video is shown
 
@@ -29,11 +31,11 @@ include what it does not link.
 
 | Path | Target | May use | What |
 | --- | --- | --- | --- |
-| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call. Today: the `Error` and `Result` types, `art/` (artwork URL rules) |
+| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/` and `subtitles/` (the rules shared with `packages/core`), `sync/` (preferences, synced settings, repositories, the watch outbox), `art/` |
 | `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer`. `layout/`: video placement rules |
 | `platform/window/` | `halo_window` | QtCore, QtGui | `WindowPair` and its Windows and generic implementations |
-| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `art/`, the self-test, `main.cpp` |
-| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery and, later, the app's pages) |
+| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `diagnostics/` (self-tests), `main.cpp` |
+| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery, the sign-in page and, later, the app's pages) |
 | `tests/` | `tst_*` | Qt Test | One folder per library |
 | `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` (pinned fetch) |
 | `third_party/mpv/include` | | | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
@@ -84,15 +86,41 @@ scripts use.
 Format with `clang-format -i` (`.clang-format`); `.clang-tidy` holds the
 project's checkable C++ rules: `clang-tidy -p build/<preset> <file.cpp>`.
 
-With no argument the app plays mpv's generated test pattern. `HALO_LIBMPV`
-overrides where libmpv is loaded from; `HALO_MPV_LOG=<file>` writes mpv's
-verbose log. Keys: Space, Left/Right (10 s), F, Esc.
+`--player [file-or-url]` shows the video prototype instead of the app (mpv's
+generated test pattern when no file is given). `HALO_LIBMPV` overrides where
+libmpv is loaded from; `HALO_MPV_LOG=<file>` writes mpv's verbose log. Keys
+in the prototype: Space, Left/Right (10 s), F, Esc.
+
+**The server** the app signs in to is built in, as in the Tauri app: the CMake
+cache variable `HALO_SERVER_URL`, which defaults to `VITE_HALO_SERVER_URL` of
+`apps/desktop/.env.local` when that file is there. The environment variable of
+the same name overrides it at run time (used to point a run at the fixture
+server, `http://127.0.0.1:18790`). A server on this PC may use http; any other
+must use https. The app refuses to start without a usable address.
+
+**Where things are kept**: preferences and the last self-hosted server in
+`%APPDATA%\HaloPreview\HaloPreview.ini`; the session in the system credential
+store (Windows Credential Manager, the Secret Service on Linux) under the
+service name `HaloPreview`. Without a credential service the session lives in
+memory only and the person signs in at the next start; nothing is ever written
+to a plain file.
+
+`HALO_LOG=<file>` writes the application's messages to a file (a Windows build
+has no console). `--snapshot <file> [--snapshot-after <ms>]` saves a picture of
+the interface window and exits. The window opens only once the first page is in
+place (4 s at the latest).
+
+**Local sign-in add-ons**: a git-ignored `local/desktop-qt/` at the repository
+root with an `addons.cmake` (it sets `HALO_LOCAL_ADDON_SOURCES` and
+`HALO_LOCAL_ADDON_TESTS`) is compiled into `halo_core`, and its
+`installedSignInAddons` replaces the empty public one (`core/auth/SignInAddon.h`).
+Without the folder the build carries none.
 
 ## Self-test
 
 ```powershell
-halo-preview.exe --selftest <output-folder> [--sub <subtitle-file>] [file-or-url]
-halo-preview.exe --selftest <output-folder> --pacing <seconds> [file-or-url]
+halo-preview.exe --player --selftest <output-folder> [--sub <subtitle-file>] [file-or-url]
+halo-preview.exe --player --selftest <output-folder> --pacing <seconds> [file-or-url]
 ```
 
 The first form plays, pauses, seeks, changes volume and speed, loads the
@@ -124,3 +152,20 @@ Tauri app. The windows move on the real desktop while it runs.
 Colours come from `app/theme/Palette.*`, which `tst_app_theme` holds equal
 to `apps/desktop/src/styles/tokens.css`; sizes of the controls are held to
 the Tauri CSS by `tst_ui_metrics`.
+
+## Sign-in smoke test
+
+Needs the fixture server (`corepack pnpm --filter @halo/api dev:fixtures` from
+the repository root, which serves `admin` / `fixture-pass`):
+
+```powershell
+$env:HALO_SERVER_URL = "http://127.0.0.1:18790"
+foreach ($phase in "signin", "restore", "signout", "none") { halo-preview.exe --smoke $phase }
+```
+
+One phase per launch, so "still signed in after a restart" is a real restart:
+`signin` signs in through the sign-in controller, `restore` expects the saved
+session to bring the app up by itself, `signout` signs out, `none` expects no
+saved session. Each prints one `SMOKE` line and exits 0 when it held. The
+session goes through the real credential store, so `signout` leaves the
+machine as it was found.
