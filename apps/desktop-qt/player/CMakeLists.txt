@@ -8,6 +8,10 @@ halo_add_library(halo_player
         mpv/MpvApi.h
         mpv/MpvHandle.cpp
         mpv/MpvHandle.h
+        mpv/ScrubFrame.cpp
+        mpv/ScrubFrame.h
+        mpv/ScrubPreviewSource.cpp
+        mpv/ScrubPreviewSource.h
         mpv/MpvPlayer.cpp
         mpv/MpvPlayer.h
 )

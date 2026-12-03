@@ -12,6 +12,7 @@
 #include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
+#include "models/ScrubPreview.h"
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
@@ -247,6 +248,37 @@ void AuthSmoke::poll() {
         } else if (browseStep_ == 3 && pages_.playback->subject().value(u"videoId"_s) == second) {
             finish(true, u"the first episode ended and the second started: %1 %2"_s.arg(
                              pages_.playback->subtitle(), pages_.playback->title()));
+        }
+        return;
+    }
+    if (phase_ == u"scrub"_s) {
+        if (!session_.showApp() || pages_.sources == nullptr || pages_.scrub == nullptr) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.sources->load({{u"type"_s, u"movie"_s},
+                                  {u"videoId"_s, u"tt0133093"_s},
+                                  {u"itemId"_s, u"movie:tt0133093"_s},
+                                  {u"title"_s, u"The Matrix"_s}});
+        } else if (browseStep_ == 1 && !pages_.sources->loading() &&
+                   !pages_.sources->entries().isEmpty()) {
+            browseStep_ = 2;
+            pages_.playback->start(pages_.sources->subject(),
+                                   pages_.sources->entries().first().toMap());
+        } else if (browseStep_ == 2 && pages_.player->duration() > 0.0) {
+            browseStep_ = 3;
+            pages_.scrub->requestAt(pages_.player->duration() / 2.0);
+        } else if (browseStep_ == 3 && pages_.scrub->serial() > 0) {
+            const QImage picture = pages_.scrub->store()->get();
+            pages_.playback->stop();
+            if (picture.isNull() || picture.width() < 16) {
+                finish(false, u"the preview frame came back empty"_s);
+                return;
+            }
+            finish(true, u"a %1x%2 preview frame arrived for the middle of the video"_s
+                             .arg(picture.width())
+                             .arg(picture.height()));
         }
         return;
     }

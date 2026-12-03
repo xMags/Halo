@@ -129,6 +129,10 @@ halo_add_test(tst_core_crash_log
     SOURCES core/tst_crash_log.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_scrub_frame
+    SOURCES core/tst_scrub_frame.cpp
+    DEPENDS halo_player)
+
 halo_add_test(tst_sleep_inhibitor
     SOURCES instance/tst_sleep_inhibitor.cpp
     DEPENDS halo_platform_process)

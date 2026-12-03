@@ -24,6 +24,7 @@ class SearchModel;
 class SettingsModel;
 class PlayerTracks;
 class AppVolume;
+class ScrubPreview;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -45,6 +46,8 @@ namespace halo::diagnostics {
 ///   marks     marks an episode watched and unwatched on its title page
 ///   volume    plays, sets the volume to 40 and reads it back from the Windows
 ///             mixer session (Windows only), then restores it
+///   scrub     plays, asks the hover preview for a frame and checks a picture
+///             arrives from the second mpv instance
 ///   addons    removes an add-on installed for everyone and installs it again
 ///   settings  turns a synced setting off, reads it back from the server,
 ///             and puts it back
@@ -75,6 +78,7 @@ public:
         app::SettingsModel* settings = nullptr;
         app::PlayerTracks* tracks = nullptr;
         app::AppVolume* volume = nullptr;
+        app::ScrubPreview* scrub = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 
