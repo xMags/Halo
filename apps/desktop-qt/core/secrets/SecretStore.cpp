@@ -1,5 +1,6 @@
 #include "secrets/SecretStore.h"
 
+#include <QEventLoop>
 #include <QTimer>
 
 #include <keychain.h>
@@ -56,6 +57,30 @@ KeychainSecretStore::KeychainSecretStore(QString service) : service_(std::move(s
 
 KeychainSecretStore::~KeychainSecretStore() = default;
 
+void KeychainSecretStore::started(QKeychain::Job& job) {
+    ++pending_;
+    QObject::connect(&job, &QKeychain::Job::finished, &job, [this] { --pending_; });
+}
+
+void KeychainSecretStore::waitUntilIdle(int milliseconds) {
+    if (pending_ == 0) {
+        return;
+    }
+    QEventLoop loop;
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    QObject::connect(&deadline, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, &loop, [this, &loop] {
+        if (pending_ == 0) {
+            loop.quit();
+        }
+    });
+    deadline.start(milliseconds);
+    poll.start(10);
+    loop.exec();
+}
+
 void KeychainSecretStore::read(const QString& key, Reply<std::optional<QByteArray>> reply) {
     if (fellBack_) {
         memory_.read(key, std::move(reply));
@@ -64,6 +89,7 @@ void KeychainSecretStore::read(const QString& key, Reply<std::optional<QByteArra
     auto* const job =
         new QKeychain::ReadPasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
+    started(*job);
     job->setKey(key);
     QObject::connect(job, &QKeychain::Job::finished, job,
                      [this, key, reply = std::move(reply)](QKeychain::Job* finished) mutable {
@@ -96,6 +122,7 @@ void KeychainSecretStore::write(const QString& key, const QByteArray& value,
     auto* const job =
         new QKeychain::WritePasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
+    started(*job);
     job->setKey(key);
     job->setBinaryData(value);
     QObject::connect(
@@ -123,6 +150,7 @@ void KeychainSecretStore::remove(const QString& key, Reply<std::monostate> reply
     auto* const job =
         new QKeychain::DeletePasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
+    started(*job);
     job->setKey(key);
     QObject::connect(job, &QKeychain::Job::finished, job,
                      [this, key, reply = std::move(reply)](QKeychain::Job* finished) mutable {

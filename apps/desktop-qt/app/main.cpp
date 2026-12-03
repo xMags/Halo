@@ -1,17 +1,28 @@
+#include "auth/AppSession.h"
+#include "auth/DesktopUrlOpener.h"
+#include "auth/ServerAddress.h"
+#include "auth/SessionManager.h"
+#include "auth/SignInController.h"
+#include "diagnostics/AuthSmoke.h"
 #include "diagnostics/SelfTest.h"
 #include "icons/IconImageProvider.h"
 #include "layout/VideoMargin.h"
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
+#include "net/NetworkTransport.h"
+#include "secrets/SecretStore.h"
+#include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
 #include "window/WindowPair.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QStyleHints>
 #include <QTimer>
 
@@ -25,6 +36,7 @@ namespace {
 // With no media given, play mpv's own generated test pattern so the app is
 // self-contained and needs no file on disk.
 constexpr auto kDefaultMedia = "av://lavfi:testsrc2=size=1280x720:rate=30";
+constexpr int kSecretsQuitWaitMilliseconds = 2000;
 constexpr QSize kInitialSize{1280, 720};
 
 /// Keeps the picture clear of the app-drawn title bar while windowed.
@@ -39,7 +51,47 @@ void applyVideoMargin(halo::mpv::MpvPlayer& player, const halo::platform::Window
 
 }  // namespace
 
+namespace {
+
+/// The file `HALO_LOG` names, when it names one: the application has no
+/// console on Windows, so this is how a run's messages are read.
+QFile*& logFile() {
+    static QFile* file = nullptr;
+    return file;
+}
+
+void writeLog(QtMsgType, const QMessageLogContext&, const QString& message) {
+    if (QFile* const file = logFile()) {
+        file->write(message.toUtf8() + QByteArrayLiteral("\n"));
+        file->flush();
+    }
+}
+
+void openLog() {
+    const QString path = qEnvironmentVariable("HALO_LOG");
+    if (path.isEmpty()) {
+        return;
+    }
+    auto* const file = new QFile(path);  // NOLINT(cppcoreguidelines-owning-memory)
+    if (!file->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        delete file;  // NOLINT(cppcoreguidelines-owning-memory)
+        return;
+    }
+    logFile() = file;
+    qInstallMessageHandler(writeLog);
+}
+
+}  // namespace
+
 int main(int argc, char* argv[]) {
+    openLog();
+    // The threaded render loop stalls the GUI thread's timers and animations
+    // while the interface window sits over the video window (QML `Timer`
+    // never fires, `Behavior`s never move), so the basic loop is used: the
+    // video is drawn by mpv in its own window and does not depend on it.
+    if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) {
+        qputenv("QSG_RENDER_LOOP", "basic");
+    }
 #if defined(Q_OS_LINUX)
     // The interface window has to sit exactly over the video window, and mpv
     // has to embed into a window id. Wayland allows neither; X11 does.
@@ -76,9 +128,27 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption gallery(
         QStringLiteral("gallery"), QStringLiteral("Show the control gallery instead of the app."));
     const QCommandLineOption themeChoice(
-        QStringLiteral("theme"), QStringLiteral("Start in this theme: light, dark or system."),
-        QStringLiteral("name"), QStringLiteral("system"));
-    parser.addOptions({selfTest, pacing, subtitle, gallery, themeChoice});
+        QStringLiteral("theme"),
+        QStringLiteral("Start in this theme: light, dark or system (default: the last choice)."),
+        QStringLiteral("name"));
+    const QCommandLineOption playerMode(
+        QStringLiteral("player"),
+        QStringLiteral("Show the video prototype (the Stage 0 player) instead of the app."));
+    const QCommandLineOption snapshot(
+        QStringLiteral("snapshot"),
+        QStringLiteral("Save a picture of the interface window to <file> after a while and exit."),
+        QStringLiteral("file"));
+    const QCommandLineOption snapshotAfter(
+        QStringLiteral("snapshot-after"),
+        QStringLiteral("Milliseconds to wait before the --snapshot picture (default 4000)."),
+        QStringLiteral("ms"), QStringLiteral("4000"));
+    const QCommandLineOption smoke(
+        QStringLiteral("smoke"),
+        QStringLiteral("Check signing in against the server, one phase per launch: signin, "
+                       "restore, signout or none."),
+        QStringLiteral("phase"));
+    parser.addOptions({smoke, selfTest, pacing, subtitle, gallery, themeChoice, playerMode,
+                       snapshot, snapshotAfter});
     parser.process(app);
 
     // Order matters for teardown: the engine (interface window) goes first,
@@ -91,14 +161,77 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    halo::app::ThemeContext theme(*QGuiApplication::styleHints(), halo::app::loadFontFamilies());
-    if (parser.value(themeChoice) == QLatin1StringView("light")) {
-        theme.setChoice(halo::app::ThemeContext::Choice::Light);
-    } else if (parser.value(themeChoice) == QLatin1StringView("dark")) {
-        theme.setChoice(halo::app::ThemeContext::Choice::Dark);
+    halo::app::Navigator navigator;
+
+    // The server this build signs in to: compiled in, and overridable at run
+    // time by the environment to point a run at the fixture server.
+    const QString serverText = qEnvironmentVariableIsSet("HALO_SERVER_URL")
+                                   ? qEnvironmentVariable("HALO_SERVER_URL")
+                                   : QStringLiteral(HALO_BUILT_IN_SERVER_URL);
+    const auto serverUrl = halo::core::parseServerUrl(serverText);
+    const bool needsServer = !parser.isSet(gallery) && !parser.isSet(playerMode);
+    if (!serverUrl && needsServer) {
+        qCritical().noquote()
+            << "HALO_SERVER_URL is not a usable server address (an https URL, or http for a "
+               "server on this PC). Set it at build time with -DHALO_SERVER_URL=... or in the "
+               "environment.";
+        return 2;
     }
 
-    halo::app::Navigator navigator;
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("HaloPreview"),
+                       QStringLiteral("HaloPreview"));
+
+    // The theme: the person's last choice (dark until they make one), unless
+    // this run names one. Later changes are kept for the next start.
+    using ThemeChoice = halo::app::ThemeContext::Choice;
+    halo::core::LocalPrefs prefs(settings);
+    halo::app::ThemeContext theme(*QGuiApplication::styleHints(), halo::app::loadFontFamilies());
+    const QString themeName = parser.value(themeChoice);
+    if (themeName == QLatin1StringView("light")) {
+        theme.setChoice(ThemeChoice::Light);
+    } else if (themeName == QLatin1StringView("dark")) {
+        theme.setChoice(ThemeChoice::Dark);
+    } else if (themeName == QLatin1StringView("system")) {
+        theme.setChoice(ThemeChoice::System);
+    } else {
+        switch (prefs.theme()) {
+        case halo::core::ThemeChoice::System:
+            theme.setChoice(ThemeChoice::System);
+            break;
+        case halo::core::ThemeChoice::Light:
+            theme.setChoice(ThemeChoice::Light);
+            break;
+        case halo::core::ThemeChoice::Dark:
+            theme.setChoice(ThemeChoice::Dark);
+            break;
+        }
+        QObject::connect(&theme, &halo::app::ThemeContext::choiceChanged, &prefs, [&theme, &prefs] {
+            switch (theme.choice()) {
+            case ThemeChoice::System:
+                prefs.setTheme(halo::core::ThemeChoice::System);
+                break;
+            case ThemeChoice::Light:
+                prefs.setTheme(halo::core::ThemeChoice::Light);
+                break;
+            case ThemeChoice::Dark:
+                prefs.setTheme(halo::core::ThemeChoice::Dark);
+                break;
+            }
+        });
+    }
+
+    const auto transport = std::make_shared<halo::core::NetworkTransport>();
+    const auto secrets =
+        std::make_shared<halo::core::KeychainSecretStore>(QStringLiteral("HaloPreview"));
+    // A session just forgotten must not be left behind by a request to the
+    // credential service that had not finished when the window closed.
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
+                     [secrets] { secrets->waitUntilIdle(kSecretsQuitWaitMilliseconds); });
+    halo::app::DesktopUrlOpener opener;
+    halo::core::SessionManager sessions(
+        {serverUrl.value_or(QString()), transport, secrets, &opener, {}});
+    halo::app::AppSession appSession(sessions);
+    halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;
     // The engine owns its image providers.
@@ -110,6 +243,9 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("windowFrame"), QVariant::fromValue(pair.get())},
         {QStringLiteral("theme"), QVariant::fromValue(&theme)},
         {QStringLiteral("navigator"), QVariant::fromValue(&navigator)},
+        {QStringLiteral("session"), QVariant::fromValue(&appSession)},
+        {QStringLiteral("signIn"), QVariant::fromValue(&signIn)},
+        {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
     engine.loadFromModule("Halo.Ui", "Main");
@@ -161,7 +297,11 @@ int main(int argc, char* argv[]) {
     }
 
     const QStringList positional = parser.positionalArguments();
-    if (!parser.isSet(gallery)) {
+    if (needsServer) {
+        appSession.restore();
+        signIn.discover();
+    }
+    if (parser.isSet(playerMode)) {
         player.loadFile(positional.isEmpty() ? QString::fromLatin1(kDefaultMedia)
                                              : positional.constFirst());
     }
@@ -175,6 +315,17 @@ int main(int argc, char* argv[]) {
         options.pacingSeconds = parser.value(pacing).toInt();
         options.gallery = parser.isSet(gallery);
         selfTestRun.emplace(*interfaceWindow, *pair, player, theme, std::move(options));
+    }
+
+    std::optional<halo::diagnostics::AuthSmoke> authSmoke;
+    if (parser.isSet(smoke)) {
+        authSmoke.emplace(parser.value(smoke), appSession, signIn);
+    }
+    if (parser.isSet(snapshot)) {
+        QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {
+            const bool saved = interfaceWindow->grabWindow().save(parser.value(snapshot));
+            QCoreApplication::exit(saved ? 0 : 1);
+        });
     }
 
     return QGuiApplication::exec();

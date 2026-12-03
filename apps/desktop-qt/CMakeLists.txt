@@ -22,6 +22,21 @@ endif()
 set(HALO_MPV_LIBRARY "${_halo_default_mpv}" CACHE FILEPATH
     "libmpv shared library to copy beside the executable")
 
+# The Halo server this build signs in to. Defaults to the one the Tauri app is
+# built for (apps/desktop/.env.local), when that file is there; the
+# HALO_SERVER_URL environment variable overrides it at run time.
+set(_halo_server_default "")
+set(_halo_tauri_env "${CMAKE_CURRENT_SOURCE_DIR}/../desktop/.env.local")
+if(EXISTS "${_halo_tauri_env}")
+    file(STRINGS "${_halo_tauri_env}" _halo_server_line REGEX "^VITE_HALO_SERVER_URL=")
+    if(_halo_server_line)
+        string(REGEX REPLACE "^VITE_HALO_SERVER_URL=" "" _halo_server_default "${_halo_server_line}")
+        string(STRIP "${_halo_server_default}" _halo_server_default)
+    endif()
+endif()
+set(HALO_SERVER_URL "${_halo_server_default}" CACHE STRING
+    "The Halo server this build signs in to (an https URL)")
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(HaloTargets)
 include(QtKeychain)

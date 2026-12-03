@@ -52,6 +52,16 @@ qt_add_qml_module(halo_ui
         pages/gallery/Gallery.qml
         pages/gallery/GallerySection.qml
         pages/player/PrototypePlayer.qml
+        pages/signin/PosterFan.qml
+        pages/signin/SignInBackdrop.qml
+        pages/signin/SignInButton.qml
+        pages/signin/SignInCard.qml
+        pages/signin/SignInField.qml
+        pages/signin/SignInLink.qml
+        pages/signin/SignInPage.qml
+        pages/signin/SignInStatus.qml
+        pages/signin/SignedInNote.qml
+        pages/signin/SignInSteps.qml
         shell/Glow.qml
         shell/NavRail.qml
         shell/Shell.qml

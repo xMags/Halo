@@ -6,6 +6,10 @@
 #include <QString>
 
 #include <functional>
+
+namespace QKeychain {
+class Job;
+}
 #include <map>
 #include <memory>
 #include <optional>
@@ -65,7 +69,17 @@ public:
     void write(const QString& key, const QByteArray& value, Reply<std::monostate> reply) override;
     void remove(const QString& key, Reply<std::monostate> reply) override;
 
+    /// Waits (spinning the event loop) until every request to the credential
+    /// service has finished, or `milliseconds` have passed. Called as the
+    /// application quits, so a session just forgotten is not left behind by
+    /// a request that had not completed.
+    void waitUntilIdle(int milliseconds);
+
 private:
+    /// Counts a request to the credential service as running until it ends.
+    void started(QKeychain::Job& job);
+
+    int pending_ = 0;
     QString service_;
     /// Set once the credential service proved unavailable; from then on
     /// every call is answered from `memory_`.

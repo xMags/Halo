@@ -4,8 +4,12 @@ halo_add_library(halo_core
     QT Core Network
     SOURCES
         async/Reply.h
+        auth/AccountLabel.cpp
+        auth/AccountLabel.h
         auth/BrowserSignIn.cpp
         auth/BrowserSignIn.h
+        auth/DefaultAddons.cpp
+        auth/DefaultAddons.h
         auth/LocalAuth.cpp
         auth/LocalAuth.h
         auth/LoopbackListener.cpp
