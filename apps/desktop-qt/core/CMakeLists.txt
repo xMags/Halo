@@ -36,6 +36,10 @@ halo_add_library(halo_core
         api/Json.h
         api/TokenProvider.h
         api/Types.h
+        browse/CatalogPaging.cpp
+        browse/CatalogPaging.h
+        browse/HomeRows.cpp
+        browse/HomeRows.h
         error/Error.cpp
         error/Error.h
         net/HttpTransport.cpp
