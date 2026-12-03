@@ -59,7 +59,11 @@ $env:PATH = "C:\Qt.10.3\msvc2022_64in;$env:PATH"
 **Linux** (Ubuntu 26.04):
 
 ```sh
-sudo apt install build-essential cmake ninja-build git pkg-config   qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools   qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml   qml6-module-qtqml-workerscript qml6-module-qtquick-templates   libsecret-1-dev libmpv2
+sudo apt install build-essential cmake ninja-build git pkg-config \
+  qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+  qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml \
+  qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
+  libsecret-1-dev libmpv2
 scripts/check.sh             # or: scripts/check.sh --debug
 ./build/linux-gcc-release/halo-preview
 ```
@@ -85,8 +89,8 @@ verbose log. Keys: Space, Left/Right (10 s), F, Esc.
 ## Self-test
 
 ```powershell
-.\build\halo-preview.exe --selftest <output-folder> [--sub <subtitle-file>] [file-or-url]
-.\build\halo-preview.exe --selftest <output-folder> --pacing <seconds> [file-or-url]
+halo-preview.exe --selftest <output-folder> [--sub <subtitle-file>] [file-or-url]
+halo-preview.exe --selftest <output-folder> --pacing <seconds> [file-or-url]
 ```
 
 The first form plays, pauses, seeks, changes volume and speed, loads the
