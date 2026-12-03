@@ -275,6 +275,8 @@ Item {
                     model: factGrid.cells
 
                     Rectangle {
+                        id: factCell
+
                         required property var modelData
 
                         width: (factGrid.width - 1) / 2
@@ -288,7 +290,7 @@ Item {
                             spacing: 4
 
                             Text {
-                                text: parent.parent.modelData.label.toUpperCase()
+                                text: factCell.modelData.label.toUpperCase()
                                 color: HaloTheme.palette.textQuaternary
                                 font.family: HaloTheme.monoFamily
                                 font.pixelSize: 11
@@ -299,7 +301,7 @@ Item {
                             Text {
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: parent.parent.modelData.value
+                                text: factCell.modelData.value
                                 color: HaloTheme.palette.textPrimary
                                 font.family: HaloTheme.sansFamily
                                 font.pixelSize: 14
