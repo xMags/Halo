@@ -369,6 +369,16 @@ void AuthSmoke::poll() {
             return;
         }
         DownloadsModel& downloads = *pages_.downloads;
+        // The account's subtitle language, so a subtitle is saved with the video.
+        if (!prefSet_) {
+            if (!pages_.data->settings.loaded()) {
+                return;
+            }
+            prefSet_ = true;
+            pages_.data->settings.update({{u"preferredSubtitleLang"_s, u"eng"_s}},
+                                         [](core::Result<std::monostate>) {});
+            return;
+        }
         if (browseStep_ == 0) {
             browseStep_ = 1;
             pages_.sources->load({{u"type"_s, u"movie"_s},
@@ -397,21 +407,30 @@ void AuthSmoke::poll() {
                                   downloads.data(row, DownloadsModel::FailureRole).toString()));
             } else if (status == u"done"_s) {
                 jobId_ = downloads.data(row, DownloadsModel::JobIdRole).toString();
+                // The subtitle arrives a moment after the video.
+                if (downloads.subtitleOf(jobId_).isEmpty()) {
+                    return;
+                }
                 const QString file = downloads.fileOf(jobId_);
                 if (file.isEmpty()) {
                     finish(false, u"the finished download has no file"_s);
                     return;
                 }
                 browseStep_ = 3;
-                pages_.playback->start(downloads.subjectOf(jobId_), {{u"url"_s, file}});
+                pages_.playback->start(
+                    downloads.subjectOf(jobId_),
+                    {{u"url"_s, file}, {u"subtitle"_s, downloads.subtitleOf(jobId_)}});
             }
         } else if (browseStep_ == 3 && pages_.player->position() > 1.0) {
             pages_.playback->stop();
             const double size =
                 downloads.data(downloads.index(0), DownloadsModel::SizeRole).toDouble();
             downloads.remove(jobId_);
+            // The language preference was only for this check.
+            pages_.data->settings.update({{u"preferredSubtitleLang"_s, QJsonValue::Null}},
+                                         [](core::Result<std::monostate>) {});
             finish(downloads.rowCount() == 0,
-                   u"saved %1 bytes, played it offline, deleted it"_s.arg(size));
+                   u"saved %1 bytes with a subtitle, played it offline, deleted it"_s.arg(size));
         }
         return;
     }

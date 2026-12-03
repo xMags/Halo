@@ -32,7 +32,7 @@ Item {
         const file = model.fileOf(jobId)
         if (file.length === 0)
             return
-        playback.start(model.subjectOf(jobId), { url: file })
+        playback.start(model.subjectOf(jobId), { url: file, subtitle: model.subtitleOf(jobId) })
         navigator.push({ name: "player" })
     }
 

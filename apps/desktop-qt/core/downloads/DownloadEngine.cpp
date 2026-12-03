@@ -442,7 +442,11 @@ void DownloadEngine::resume(const QString& jobId) {
 void DownloadEngine::deleteFiles(const Record& record) {
     // Only inside the download folder, and never through a link.
     const QStringList roots = resolveRoots(approvedRoots());
-    for (const QString& path : {record.target(), record.partPath()}) {
+    QStringList files{record.target(), record.partPath()};
+    if (record.subtitleFileName.has_value()) {
+        files.append(QDir(record.rootPath).filePath(*record.subtitleFileName));
+    }
+    for (const QString& path : files) {
         if (QFileInfo::exists(path) && isContained(path, roots)) {
             QFile::remove(path);
         }
@@ -795,11 +799,94 @@ void DownloadEngine::complete(Transfer& transfer) {
     record.totalBytes = std::max(record.totalBytes, record.downloadedBytes);
     touch(record);
     QFile::remove(vaultPath(transfer.jobId));
+    const std::optional<SubtitleRequest> subtitle = transfer.source.subtitle;
     const Record done = record;
     stopTransfer(true);
     save();
     announce(done);
+    if (subtitle.has_value() && isHttpUrl(subtitle->url)) {
+        fetchSubtitle(done.jobId, *subtitle);
+    }
     QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::attachSubtitle(const QString& jobId, const SubtitleRequest& subtitle) {
+    const auto found = records_.constFind(jobId);
+    if (found == records_.constEnd() || !isHttpUrl(subtitle.url)) {
+        return;
+    }
+    if (found->status == Status::Done) {
+        fetchSubtitle(jobId, subtitle);
+        return;
+    }
+    // Under way: it joins the sealed request and is saved when the video is.
+    std::optional<SourceRequest> request = readRequest(jobId);
+    if (!request.has_value()) {
+        return;
+    }
+    request->subtitle = subtitle;
+    writeRequest(jobId, *request);
+    if (active_ && active_->jobId == jobId) {
+        active_->source.subtitle = subtitle;
+    }
+}
+
+std::optional<QString> DownloadEngine::subtitleFile(const QString& jobId) const {
+    const auto found = records_.constFind(jobId);
+    if (found == records_.constEnd() || found->status != Status::Done ||
+        !found->subtitleFileName.has_value()) {
+        return std::nullopt;
+    }
+    const QString path = QDir(found->rootPath).filePath(*found->subtitleFileName);
+    if (!QFileInfo::exists(path) || !isContained(path, resolveRoots(approvedRoots()))) {
+        return std::nullopt;
+    }
+    return path;
+}
+
+void DownloadEngine::fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle) {
+    constexpr qint64 kMaximumSubtitleBytes = 5LL * 1024 * 1024;
+    QNetworkRequest request{QUrl(subtitle.url)};
+    request.setTransferTimeout(30'000);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    for (auto it = subtitle.headers.cbegin(); it != subtitle.headers.cend(); ++it) {
+        request.setRawHeader(it.key().toUtf8(), it.value().toUtf8());
+    }
+    QNetworkReply* const reply = network_.get(request);
+    const QPointer<DownloadEngine> self(this);
+    connect(reply, &QNetworkReply::finished, this, [self, reply, jobId, subtitle] {
+        reply->deleteLater();
+        if (!self || reply->error() != QNetworkReply::NoError) {
+            return;
+        }
+        const QByteArray body = reply->read(kMaximumSubtitleBytes + 1);
+        const auto found = self->records_.find(jobId);
+        if (body.isEmpty() || body.size() > kMaximumSubtitleBytes ||
+            found == self->records_.end() || found->status != Status::Done) {
+            return;
+        }
+        // Named after the video, with the language, in the video's own folder.
+        const QString path = QUrl(subtitle.url).path().toLower();
+        const QString extension = path.endsWith(u".vtt"_s) ? u"vtt"_s : u"srt"_s;
+        const QString language = subtitle.lang.isEmpty() ? u"und"_s : subtitle.lang;
+        QString stem = found->fileName;
+        stem.truncate(stem.lastIndexOf(u'.') > 0 ? stem.lastIndexOf(u'.') : stem.size());
+        const QString name = u"%1.%2.%3"_s.arg(stem, downloadFolderName(language), extension);
+        const QString target = QDir(found->rootPath).filePath(name);
+        if (!isContained(target, resolveRoots(self->approvedRoots()))) {
+            return;
+        }
+        QSaveFile file(target);
+        if (!file.open(QIODevice::WriteOnly) || file.write(body) != body.size() || !file.commit()) {
+            return;
+        }
+        found->subtitleFileName = name;
+        found->subtitleLang = language;
+        self->touch(*found);
+        self->save();
+        self->announce(*found);
+    });
 }
 
 void DownloadEngine::fail(Transfer& transfer, Failure failure) {

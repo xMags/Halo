@@ -22,6 +22,12 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject*
         // is not resumed.
         const bool inside =
             player_.duration() <= 0.0 || resumeAt_ < player_.duration() - kResumeMinimumSeconds;
+        if (active_ && !localSubtitle_.isEmpty()) {
+            // The subtitle saved with this download, chosen when the video is in.
+            static_cast<void>(
+                player_.commandAsync({u"sub-add"_s, localSubtitle_, u"select"_s, u"Downloaded"_s}));
+            localSubtitle_.clear();
+        }
         if (active_ && !seeked_ && resumeAt_ > kResumeMinimumSeconds && inside) {
             seeked_ = true;
             player_.seekAbsolute(resumeAt_);
@@ -44,6 +50,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
         return;
     }
     subject_ = subject;
+    localSubtitle_ = source.value(u"subtitle"_s).toString();
     itemId_ = subject.value(u"itemId"_s).toString();
     videoId_ = subject.value(u"videoId"_s).toString();
     name_ = subject.value(u"showName"_s).toString();

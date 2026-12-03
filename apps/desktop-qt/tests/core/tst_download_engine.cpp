@@ -432,6 +432,44 @@ private slots:
         QCOMPARE(engine.downloadRoot(), elsewhere);
     }
 
+    void theChosenSubtitleIsSavedBesideTheVideoAndIsDeletedWithIt() {
+        TestHttpSource video;
+        TestHttpSource captions;
+        QVERIFY(video.listen() && captions.listen());
+        video.body = pattern(20'000);
+        captions.body =
+            QByteArray("1") + char(10) + "00:00:01,000 --> 00:00:02,000" + char(10) + "Hello";
+        DownloadEngine engine(options(u"d20"_s));
+        StartRequest start = request(video.url());
+        start.source.subtitle = SubtitleRequest{captions.url(u"/en.srt"_s), u"eng"_s, u"s1"_s, {}};
+        const auto started = startedOf(engine.start(start, account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QTRY_VERIFY(engine.subtitleFile(started->jobId).has_value());
+        const QString subtitle = *engine.subtitleFile(started->jobId);
+        QCOMPARE(readAll(subtitle), captions.body);
+        QVERIFY(subtitle.endsWith(u".srt"_s));
+        QCOMPARE(QFileInfo(subtitle).absolutePath(),
+                 QFileInfo(engine.find(started->jobId)->target()).absolutePath());
+        engine.remove(started->jobId);
+        QVERIFY(!QFileInfo::exists(subtitle));
+    }
+
+    void aSubtitleThatCannotBeHadNeverFailsTheDownload() {
+        TestHttpSource video;
+        TestHttpSource captions;
+        QVERIFY(video.listen() && captions.listen());
+        video.body = pattern(20'000);
+        captions.statuses = {404};
+        DownloadEngine engine(options(u"d21"_s));
+        StartRequest start = request(video.url());
+        start.source.subtitle = SubtitleRequest{captions.url(u"/en.srt"_s), u"eng"_s, u"s1"_s, {}};
+        const auto started = startedOf(engine.start(start, account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QTest::qWait(150);
+        QVERIFY(!engine.subtitleFile(started->jobId).has_value());
+        QCOMPARE(engine.find(started->jobId)->status, Status::Done);
+    }
+
     void withoutAProtectorNothingIsStarted() {
         auto opts = options(u"d17"_s);
         opts.protector = nullptr;
