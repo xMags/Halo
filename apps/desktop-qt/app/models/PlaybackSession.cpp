@@ -83,8 +83,9 @@ core::WatchState PlaybackSession::snapshot(bool final) const {
 
 void PlaybackSession::stage(bool final) {
     // Nothing to say before the file has a length: an unloaded player would
-    // overwrite real progress with zeros.
-    if (!active_ || player_.duration() <= 0.0) {
+    // overwrite real progress with zeros. A video with no identity (a pasted
+    // web link) is played away from the history.
+    if (!active_ || videoId_.isEmpty() || itemId_.isEmpty() || player_.duration() <= 0.0) {
         return;
     }
     data_.outbox.stage({snapshot(final)});
