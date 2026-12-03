@@ -205,12 +205,20 @@ bool DownloadEngine::writeRequest(const QString& jobId, const SourceRequest& req
 
 void DownloadEngine::load() {
     QFile file(indexPath());
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!file.exists()) {
         return;
     }
-    const QJsonObject index = QJsonDocument::fromJson(file.readAll()).object();
+    QJsonObject index;
+    if (file.open(QIODevice::ReadOnly)) {
+        index = QJsonDocument::fromJson(file.readAll()).object();
+    }
+    file.close();
     if (index.value(u"version"_s).toInt() != kIndexVersion) {
         qCWarning(lcDownloads) << "the download index is unreadable or of another version";
+        // Set aside, not overwritten by the empty list that starts in its place.
+        const QString aside = indexPath() + u".unreadable"_s;
+        QFile::remove(aside);
+        QFile::rename(indexPath(), aside);
         return;
     }
     QStringList finishing;
