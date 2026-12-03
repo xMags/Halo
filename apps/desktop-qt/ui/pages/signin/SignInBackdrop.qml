@@ -35,13 +35,17 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 opacity: status === Image.Ready && fader.shown === index ? 1 : 0
+                // CSS blur(30px) is far past what MultiEffect reaches at full
+                // size: blurred on a copy a sixth of the size.
                 layer.enabled: true
+                layer.smooth: true
+                layer.textureSize: Qt.size(Math.max(1, Math.round(width / 6)), Math.max(1, Math.round(height / 6)))
                 layer.effect: MultiEffect {
+                    autoPaddingEnabled: false
                     blurEnabled: true
                     blur: 1
-                    blurMax: 32
-                    saturation: -0.5
-                    brightness: -0.58
+                    blurMax: 64
+                    saturation: 0.25
                 }
 
                 Behavior on opacity {
@@ -50,6 +54,14 @@ Item {
                     }
                 }
             }
+        }
+
+        // brightness(0.42): a multiply, which the effect's additive
+        // brightness is not.
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: 0.58
         }
 
         Timer {
