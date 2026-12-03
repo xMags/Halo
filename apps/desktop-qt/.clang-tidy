@@ -1,0 +1,42 @@
+# The C++ rules of this project that a tool can check. Run against the
+# compile_commands.json the build writes:
+#   clang-tidy -p build/<preset> <file.cpp>
+# Left out on purpose: the include-what-you-use check (it cannot see through
+# windows.h or Qt's forwarding headers) and the special-member-functions
+# check (every QObject subclass with a destructor trips it, and QObject is
+# already neither copyable nor movable).
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  cppcoreguidelines-avoid-non-const-global-variables,
+  cppcoreguidelines-no-malloc,
+  cppcoreguidelines-owning-memory,
+  cppcoreguidelines-pro-type-cstyle-cast,
+  cppcoreguidelines-pro-type-const-cast,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-virtual-class-destructor,
+  google-build-using-namespace,
+  google-explicit-constructor,
+  google-global-names-in-headers,
+  google-readability-casting,
+  misc-definitions-in-headers,
+  misc-unused-using-decls,
+  modernize-avoid-c-arrays,
+  modernize-make-shared,
+  modernize-make-unique,
+  modernize-use-nullptr,
+  modernize-use-override,
+  performance-*,
+  -performance-enum-size,
+  -performance-no-int-to-ptr,
+  readability-braces-around-statements,
+  readability-container-size-empty,
+  readability-else-after-return,
+  readability-redundant-smartptr-get
+WarningsAsErrors: ''
+HeaderFilterRegex: 'apps[/\]desktop-qt[/\](app|core|downloads|platform|player|presence|tests)[/\]'
+CheckOptions:
+  - key: performance-unnecessary-value-param.AllowedTypes
+    value: 'QStringView;QLatin1StringView;QByteArrayView'

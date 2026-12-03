@@ -1,5 +1,5 @@
 import QtQuick
-import Halo.Ui
+import Halo.App
 
 // The interface window: frameless and see-through, kept exactly over the
 // window mpv paints. Whatever is not drawn here shows the video beneath.

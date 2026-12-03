@@ -169,7 +169,7 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
 
     // Assigns and signals only on change, so QML bindings are not re-run by
     // mpv's repeated identical updates.
-    const auto assign = [this](auto& field, auto value, void (MpvPlayer::*signal)()) {
+    const auto assign = [this](auto& field, const auto& value, void (MpvPlayer::*signal)()) {
         if (field == value) {
             return;
         }
@@ -179,7 +179,9 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
     const auto number = [&](double fallback) {
         return hasValue ? *static_cast<const double*>(property.data) : fallback;
     };
-    const auto flag = [&] { return hasValue && *static_cast<const int*>(property.data) != 0; };
+    const auto flag = [&] {
+        return hasValue && *static_cast<const int*>(property.data) != 0;
+    };
 
     if (std::strcmp(property.name, "time-pos") == 0) {
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
@@ -247,7 +249,8 @@ quint64 MpvPlayer::commandAsync(const QStringList& arguments) {
 }
 
 void MpvPlayer::loadFile(const QString& target) {
-    static_cast<void>(commandAsync({QStringLiteral("loadfile"), target, QStringLiteral("replace")}));
+    static_cast<void>(
+        commandAsync({QStringLiteral("loadfile"), target, QStringLiteral("replace")}));
 }
 
 void MpvPlayer::togglePause() {
@@ -255,13 +258,13 @@ void MpvPlayer::togglePause() {
 }
 
 void MpvPlayer::seekRelative(double seconds) {
-    static_cast<void>(commandAsync({QStringLiteral("seek"), QString::number(seconds, 'f', 3),
-                                    QStringLiteral("relative")}));
+    static_cast<void>(commandAsync(
+        {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("relative")}));
 }
 
 void MpvPlayer::seekAbsolute(double seconds) {
-    static_cast<void>(commandAsync({QStringLiteral("seek"), QString::number(seconds, 'f', 3),
-                                    QStringLiteral("absolute")}));
+    static_cast<void>(commandAsync(
+        {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("absolute")}));
 }
 
 void MpvPlayer::setPaused(bool paused) {

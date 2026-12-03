@@ -2,9 +2,9 @@
 
 #include <QString>
 
-#include <memory>
-
 #include <mpv/client.h>
+
+#include <memory>
 
 class QLibrary;
 

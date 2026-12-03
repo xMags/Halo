@@ -2,8 +2,8 @@
 
 namespace halo::mpv {
 
-std::shared_ptr<MpvHandle> MpvHandle::create(
-    std::shared_ptr<const MpvApi> api, std::span<const Option> options, QString& error) {
+std::shared_ptr<MpvHandle> MpvHandle::create(const std::shared_ptr<const MpvApi>& api,
+                                             std::span<const Option> options, QString& error) {
     mpv_handle* handle = api->create();
     if (handle == nullptr) {
         error = QStringLiteral("mpv_create failed");

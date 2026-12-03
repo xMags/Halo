@@ -18,8 +18,9 @@ public:
 
     /// Creates and initializes a handle with the given options applied first.
     /// Returns null and fills `error` on failure.
-    [[nodiscard]] static std::shared_ptr<MpvHandle> create(
-        std::shared_ptr<const MpvApi> api, std::span<const Option> options, QString& error);
+    [[nodiscard]] static std::shared_ptr<MpvHandle> create(const std::shared_ptr<const MpvApi>& api,
+                                                           std::span<const Option> options,
+                                                           QString& error);
 
     /// Construction is reserved for `create()`.
     struct Key {
