@@ -6,6 +6,8 @@ qt_add_qml_module(halo_app
     SOURCES
         diagnostics/SelfTest.cpp
         diagnostics/SelfTest.h
+        icons/IconImageProvider.cpp
+        icons/IconImageProvider.h
         qml/ForeignTypes.h
         theme/Fonts.cpp
         theme/Fonts.h
@@ -29,7 +31,7 @@ target_include_directories(halo_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(halo_app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/qml
     ${CMAKE_CURRENT_SOURCE_DIR}/theme)
-target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 halo_core halo_player halo_window)
+target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_window)
 halo_apply_warnings(halo_app)
 
 qt_add_executable(halo-preview main.cpp)

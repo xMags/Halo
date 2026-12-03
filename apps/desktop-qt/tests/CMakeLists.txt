@@ -17,6 +17,10 @@ halo_add_test(tst_app_theme GUI
 target_compile_definitions(tst_app_theme PRIVATE
     HALO_TOKENS_CSS="${CMAKE_SOURCE_DIR}/../desktop/src/styles/tokens.css")
 
+halo_add_test(tst_app_icons GUI
+    SOURCES app/tst_icons.cpp
+    DEPENDS halo_app halo_ui halo_uiplugin)
+
 # qmllint over every QML module, failing on any warning (see .qmllint.ini).
 add_test(NAME qmllint
     COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target all_qmllint)
