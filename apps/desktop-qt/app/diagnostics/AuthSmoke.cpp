@@ -10,6 +10,7 @@
 #include "models/HomeModel.h"
 #include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
+#include "models/SearchModel.h"
 #include "models/SourcesModel.h"
 
 #include <QCoreApplication>
@@ -21,6 +22,7 @@ using app::AppSession;
 using app::DownloadsModel;
 using app::HistoryModel;
 using app::LibraryModel;
+using app::SearchModel;
 using app::SignInController;
 
 namespace {
@@ -151,6 +153,46 @@ void AuthSmoke::poll() {
             } else {
                 finish(false, u"the server did not get the position"_s);
             }
+        }
+        return;
+    }
+    if (phase_ == u"search"_s) {
+        if (!session_.showApp() || pages_.search == nullptr) {
+            return;
+        }
+        SearchModel& search = *pages_.search;
+        const auto found = [&search](const QString& id) {
+            if (search.topMatch().value(u"id"_s).toString() == id) {
+                return true;
+            }
+            // The fixture account has saved this title, so it shows in the
+            // library row instead of among the results.
+            for (const QVariantList& titles : {search.results(), search.library()}) {
+                for (const QVariant& title : titles) {
+                    if (title.toMap().value(u"id"_s).toString() == id) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        if (browseStep_ == 0 && pages_.data->addons.loaded()) {
+            browseStep_ = 1;
+            search.submit(u"matrix"_s);
+        } else if (browseStep_ == 1 && found(u"tt0133093"_s) && !search.stale() &&
+                   !search.skeleton()) {
+            browseStep_ = 2;
+            search.setText(
+                u"magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=Film"_s);
+        } else if (browseStep_ == 2 && search.pasted().value(u"kind"_s).toString() == u"magnet"_s &&
+                   search.idle()) {
+            browseStep_ = 3;
+            search.setText(u"https://cdn.example.com/films/Some%20Film.mkv"_s);
+        } else if (browseStep_ == 3 &&
+                   search.pasted().value(u"kind"_s).toString() == u"webLink"_s) {
+            search.clear();
+            finish(search.idle() && search.pasted().isEmpty(),
+                   u"searched, found The Matrix; a magnet and a web link read as cards"_s);
         }
         return;
     }

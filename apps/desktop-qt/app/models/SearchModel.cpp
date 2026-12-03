@@ -1,0 +1,633 @@
+#include "models/SearchModel.h"
+
+#include "rules/SearchResults.h"
+#include "search/SearchInput.h"
+
+#include <QDateTime>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include <algorithm>
+#include <memory>
+
+namespace halo::app {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+/// How often an unrevealed query checks whether its reveal is due.
+constexpr int kRevealCheckMs = 100;
+/// At most this many recent searches are kept.
+constexpr qsizetype kRecentLimit = 20;
+const QString kRecentKey = u"search/history"_s;
+
+QVariantMap toMap(const core::SearchTitle& title) {
+    return title.toVariantMap();
+}
+
+QVariantList toList(const QList<core::SearchTitle>& titles) {
+    QVariantList list;
+    list.reserve(titles.size());
+    for (const core::SearchTitle& title : titles) {
+        list.append(toMap(title));
+    }
+    return list;
+}
+
+QString kindOf(int filter) {
+    return filter == SearchModel::Movies
+               ? u"movie"_s
+               : (filter == SearchModel::Series ? u"series"_s : QString());
+}
+
+QSet<QString> identitiesOf(const QList<core::SearchTitle>& titles) {
+    QSet<QString> identities;
+    for (const core::SearchTitle& title : titles) {
+        for (const QString& identity : core::titleIdentities(title)) {
+            identities.insert(identity);
+        }
+    }
+    return identities;
+}
+
+}  // namespace
+
+SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
+    : QObject(parent), data_(data), settings_(settings) {
+    debounce_.setSingleShot(true);
+    debounce_.setInterval(core::kSearchDebounceMs);
+    connect(&debounce_, &QTimer::timeout, this, &SearchModel::restartSearch);
+    revealCheck_.setInterval(kRevealCheckMs);
+    connect(&revealCheck_, &QTimer::timeout, this, &SearchModel::evaluate);
+    connect(&data_.addons, &core::AddonRepository::changed, this, &SearchModel::evaluate);
+    connect(&data_.library, &core::LibraryRepository::changed, this, &SearchModel::rebuildView);
+}
+
+SearchModel::~SearchModel() {
+    ++generation_;
+    if (session_) {
+        for (Slot& slot : session_->catalogs) {
+            if (slot.call) {
+                slot.call->cancel();
+            }
+        }
+    }
+}
+
+bool SearchModel::idle() const noexcept {
+    return !session_;
+}
+
+bool SearchModel::stale() const noexcept {
+    return session_ && !session_->revealed && shown_ != nullptr;
+}
+
+bool SearchModel::skeleton() const noexcept {
+    return session_ && !session_->revealed && shown_ == nullptr;
+}
+
+QVariantMap SearchModel::topMatch() const {
+    return cachedTop_;
+}
+
+QVariantList SearchModel::library() const {
+    return cachedLibrary_;
+}
+
+QVariantList SearchModel::results() const {
+    return cachedResults_;
+}
+
+QStringList SearchModel::suggestions() const {
+    return suggestions_;
+}
+
+QVariantList SearchModel::recent() const {
+    QVariantList list;
+    for (const auto& [term, at] : readRecent()) {
+        list.append(QVariantMap{{u"term"_s, term}, {u"at"_s, at}});
+    }
+    return list;
+}
+
+QList<QPair<QString, qint64>> SearchModel::readRecent() const {
+    QList<QPair<QString, qint64>> entries;
+    const QJsonArray stored =
+        QJsonDocument::fromJson(settings_.value(kRecentKey).toString().toUtf8()).array();
+    for (const QJsonValue& value : stored) {
+        const QJsonObject row = value.toObject();
+        const QString term = row.value(u"term"_s).toString();
+        if (!term.isEmpty()) {
+            entries.append({term, static_cast<qint64>(row.value(u"at"_s).toDouble())});
+        }
+    }
+    return entries;
+}
+
+void SearchModel::writeRecent(const QList<QPair<QString, qint64>>& entries) {
+    QJsonArray array;
+    for (const auto& [term, at] : entries) {
+        array.append(QJsonObject{{u"term"_s, term}, {u"at"_s, static_cast<double>(at)}});
+    }
+    settings_.setValue(kRecentKey,
+                       QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+    emit recentChanged();
+}
+
+void SearchModel::rememberTerm(const QString& term) {
+    const QString trimmed = term.trimmed();
+    if (trimmed.size() < 2) {
+        return;
+    }
+    QList<QPair<QString, qint64>> entries = readRecent();
+    entries.removeIf([&trimmed](const auto& entry) {
+        return entry.first.compare(trimmed, Qt::CaseInsensitive) == 0;
+    });
+    entries.prepend({trimmed, QDateTime::currentMSecsSinceEpoch()});
+    while (entries.size() > kRecentLimit) {
+        entries.removeLast();
+    }
+    writeRecent(entries);
+}
+
+void SearchModel::removeRecent(const QString& term) {
+    QList<QPair<QString, qint64>> entries = readRecent();
+    entries.removeIf([&term](const auto& entry) { return entry.first == term; });
+    writeRecent(entries);
+}
+
+void SearchModel::clearRecent() {
+    writeRecent({});
+}
+
+void SearchModel::setFilter(int filter) {
+    if (filter_ == filter) {
+        return;
+    }
+    filter_ = filter;
+    emit filterChanged();
+    rebuildView();
+}
+
+void SearchModel::setText(const QString& text) {
+    const QString capped = core::cappedQuery(text);
+    if (text_ == capped) {
+        return;
+    }
+    text_ = capped;
+    emit textChanged();
+    classifyPasted(capped.trimmed());
+    if (!pasted_.isEmpty() || !core::isSearchableQuery(capped)) {
+        debounce_.stop();
+        stopSearch();
+        return;
+    }
+    debounce_.start();
+}
+
+void SearchModel::submit(const QString& text) {
+    if (text_ != text) {
+        text_ = core::cappedQuery(text);
+        emit textChanged();
+        classifyPasted(text_.trimmed());
+    }
+    if (!pasted_.isEmpty() || !core::isSearchableQuery(text_)) {
+        return;
+    }
+    debounce_.stop();
+    rememberTerm(text_);
+    restartSearch();
+}
+
+void SearchModel::stopSearch() {
+    revealCheck_.stop();
+    ++generation_;
+    if (session_) {
+        for (Slot& slot : session_->catalogs) {
+            if (slot.call) {
+                slot.call->cancel();
+            }
+        }
+    }
+    session_.reset();
+    shown_.reset();
+    rebuildView();
+}
+
+void SearchModel::clear() {
+    debounce_.stop();
+    stopSearch();
+    if (!text_.isEmpty()) {
+        text_.clear();
+        emit textChanged();
+    }
+    classifyPasted({});
+}
+
+void SearchModel::openPasted() {
+    const QString kind = pasted_.value(u"kind"_s).toString();
+    if (kind == u"webLink"_s) {
+        emit playLink(pasted_.value(u"url"_s).toString(), pasted_.value(u"title"_s).toString());
+        return;
+    }
+    if (kind != u"imdbTitle"_s) {
+        return;
+    }
+    // An IMDb id names a film or a series: ask the add-ons for both at once.
+    const QString id = pasted_.value(u"imdbId"_s).toString();
+    struct Pending {
+        int left = 2;
+        QString found;
+    };
+    auto pending = std::make_shared<Pending>();
+    const quint64 generation = ++lookupGeneration_;
+    for (const QString& type : {u"movie"_s, u"series"_s}) {
+        data_.metas.get(
+            type, id, [this, pending, generation, type, id](core::Result<QJsonObject> answer) {
+                if (generation != lookupGeneration_) {
+                    return;
+                }
+                if (answer.has_value() && pending->found.isEmpty()) {
+                    pending->found = type;
+                    emit openTitle(type, id);
+                }
+                if (--pending->left == 0 && pending->found.isEmpty()) {
+                    pasted_.insert(u"title"_s, tr("No add-on knows this title"));
+                    pasted_.insert(u"tone"_s, u"bad"_s);
+                    pasted_.insert(u"message"_s,
+                                   tr("%1 was not found by any of your add-ons.").arg(id));
+                    emit pastedChanged();
+                }
+            });
+    }
+}
+
+void SearchModel::retry() {
+    if (!core::isSearchableQuery(text_)) {
+        return;
+    }
+    data_.addons.refresh();
+    restartSearch();
+}
+
+void SearchModel::restartSearch() {
+    const QString query = text_.trimmed();
+    if (!core::isSearchableQuery(query) || !pasted_.isEmpty()) {
+        return;
+    }
+    begin(query);
+}
+
+void SearchModel::begin(const QString& query) {
+    ++generation_;
+    if (session_) {
+        for (Slot& slot : session_->catalogs) {
+            if (slot.call) {
+                slot.call->cancel();
+            }
+        }
+        if (session_->revealed) {
+            shown_ = std::move(session_);
+        }
+    }
+    session_ = std::make_unique<Session>();
+    session_->query = query;
+    session_->askedAt.start();
+    if (!data_.addons.loaded()) {
+        data_.addons.refresh();
+    }
+    evaluate();
+    revealCheck_.start();
+    rebuildView();
+}
+
+void SearchModel::ask(int slotIndex) {
+    core::HaloClient* const client = data_.client();
+    Slot& slot = session_->catalogs[slotIndex];
+    if (client == nullptr) {
+        slot.phase = Phase::Failed;
+        return;
+    }
+    const quint64 generation = generation_;
+    slot.call = client->getCatalog(slot.target.addonId, slot.target.type, slot.target.id,
+                                   {{u"search"_s, session_->query}},
+                                   [this, generation, slotIndex](core::Result<QJsonObject> answer) {
+                                       answered(generation, slotIndex, std::move(answer));
+                                   });
+}
+
+void SearchModel::answered(quint64 generation, int slotIndex, core::Result<QJsonObject> answer) {
+    if (generation != generation_ || !session_ || slotIndex >= session_->catalogs.size()) {
+        return;
+    }
+    Slot& slot = session_->catalogs[slotIndex];
+    slot.call.reset();
+    if (!answer.has_value()) {
+        const core::Error& error = answer.error();
+        if (error.kind == core::ErrorKind::Cancelled) {
+            return;
+        }
+        // One immediate second try, none after "slow down".
+        if (!slot.retried && error.status != 429) {
+            slot.retried = true;
+            ask(slotIndex);
+            return;
+        }
+        slot.phase = Phase::Failed;
+        evaluate();
+        return;
+    }
+    slot.titles.clear();
+    for (const QJsonValue& value : core::uniqueMetas(answer->value(u"metas"_s).toArray())) {
+        slot.titles.append(value.toObject());
+    }
+    slot.phase = Phase::Done;
+    evaluate();
+}
+
+QList<core::SearchAnswer> SearchModel::collect(bool onlyNew) {
+    QList<core::SearchAnswer> answers;
+    for (Slot& slot : session_->catalogs) {
+        if (slot.phase == Phase::Pending) {
+            continue;
+        }
+        const bool fresh = !slot.absorbed;
+        slot.absorbed = true;
+        if ((onlyNew && !fresh) || slot.phase != Phase::Done || slot.titles.isEmpty()) {
+            continue;
+        }
+        answers.append(core::SearchAnswer{slot.target, slot.titles, slot.addonRank});
+    }
+    return answers;
+}
+
+QList<core::SearchTitle> SearchModel::libraryMatches(const QString& query) const {
+    const QStringList words = core::foldedText(query).split(QChar::Space, Qt::SkipEmptyParts);
+    if (words.isEmpty()) {
+        return {};
+    }
+    QList<core::LibraryItem> matching;
+    for (const core::LibraryItem& item : data_.library.visible()) {
+        const QString name = core::foldedText(item.name);
+        if (std::ranges::all_of(words,
+                                [&name](const QString& word) { return name.contains(word); })) {
+            matching.append(item);
+        }
+    }
+    std::ranges::stable_sort(matching, [](const core::LibraryItem& a, const core::LibraryItem& b) {
+        return a.addedAt > b.addedAt;
+    });
+    QList<core::SearchTitle> titles;
+    for (const core::LibraryItem& item : matching) {
+        QJsonObject title{{u"id"_s, item.id.mid(item.type.size() + 1)},
+                          {u"type"_s, item.type},
+                          {u"name"_s, item.name}};
+        if (item.poster.has_value() && !item.poster->isEmpty()) {
+            title.insert(u"poster"_s, *item.poster);
+        }
+        titles.append(title);
+    }
+    return titles;
+}
+
+void SearchModel::evaluate() {
+    if (!session_) {
+        revealCheck_.stop();
+        return;
+    }
+    Session& session = *session_;
+    if (!session.addonsListed) {
+        if (!data_.addons.loaded()) {
+            // The add-on list is waited for; a list that cannot be had at
+            // all is told by the page once its refresh fails.
+            return;
+        }
+        session.addonsListed = true;
+        const QList<core::AddonEntry> addons = data_.addons.effective();
+        QJsonArray described;
+        QHash<QString, int> rank;
+        for (int index = 0; index < addons.size(); ++index) {
+            described.append(QJsonObject{{u"id"_s, addons.at(index).id},
+                                         {u"manifest"_s, addons.at(index).manifest}});
+            rank.insert(addons.at(index).id, index);
+        }
+        for (const core::BoardTarget& target : core::searchTargets(described)) {
+            Slot slot;
+            slot.target = target;
+            slot.addonRank = rank.value(target.addonId, static_cast<int>(addons.size()));
+            session.catalogs.append(std::move(slot));
+        }
+        for (int index = 0; index < session.catalogs.size(); ++index) {
+            ask(index);
+        }
+    }
+    int pending = 0;
+    int answeredWithItems = 0;
+    for (const Slot& slot : session.catalogs) {
+        pending += slot.phase == Phase::Pending ? 1 : 0;
+        answeredWithItems += (slot.phase == Phase::Done && !slot.titles.isEmpty()) ? 1 : 0;
+    }
+    if (!session.revealed) {
+        const core::SearchQueryParts parts = core::parseSearchQuery(session.query);
+        const core::RevealDecision decision =
+            core::decideReveal(pending, static_cast<int>(session.catalogs.size()),
+                               answeredWithItems, session.askedAt.elapsed());
+        if (decision == core::RevealDecision::Reveal) {
+            session.board.reveal(collect(false), parts);
+            session.revealed = true;
+            const QList<core::SearchTitle> saved = libraryMatches(session.query);
+            session.libraryIdentities = identitiesOf(saved);
+            // The top match is shown once: its card says "In library", so the row leaves it out.
+            const std::optional<core::SearchTitle>& top = session.board.topMatch();
+            QList<core::SearchTitle> kept;
+            for (const core::SearchTitle& title : saved) {
+                if (!top.has_value() || core::metaKey(title) != core::metaKey(*top)) {
+                    kept.append(title);
+                }
+            }
+            session.library = kept;
+            shown_.reset();
+            if (pending == 0) {
+                revealCheck_.stop();
+            }
+            rebuildView();
+        }
+        return;
+    }
+    bool changed = false;
+    for (const core::SearchAnswer& answer : collect(true)) {
+        changed = !session.board.absorb(answer).isEmpty() || changed;
+    }
+    if (pending == 0) {
+        revealCheck_.stop();
+        changed = true;
+    }
+    if (changed) {
+        rebuildView();
+    }
+}
+
+QList<core::SearchTitle> SearchModel::ofKind(const QList<core::SearchTitle>& titles) const {
+    const QString kind = kindOf(filter_);
+    if (kind.isEmpty()) {
+        return titles;
+    }
+    QList<core::SearchTitle> kept;
+    for (const core::SearchTitle& title : titles) {
+        if (title.value(u"type"_s).toString() == kind) {
+            kept.append(title);
+        }
+    }
+    return kept;
+}
+
+void SearchModel::rebuildView() {
+    statusText_.clear();
+    statusSpinner_ = false;
+    statusFailed_ = false;
+    noAddons_ = false;
+    addonsUnreachable_ = false;
+    nothingFound_ = false;
+    filteredEmpty_ = false;
+    cachedResults_.clear();
+    cachedLibrary_.clear();
+    cachedTop_.clear();
+    suggestions_.clear();
+    if (!session_) {
+        emit viewChanged();
+        return;
+    }
+    const Session& session = *session_;
+    const Session* const shown = session.revealed ? &session : shown_.get();
+    QList<core::SearchTitle> libraryShown;
+    QList<core::SearchTitle> results;
+    if (shown != nullptr) {
+        libraryShown = ofKind(shown->library);
+        for (const core::SearchTitle& title : ofKind(shown->board.titles())) {
+            const QStringList identities = core::titleIdentities(title);
+            const bool saved = std::ranges::any_of(identities, [shown](const QString& id) {
+                return shown->libraryIdentities.contains(id);
+            });
+            if (!saved) {
+                results.append(title);
+            }
+        }
+        cachedLibrary_ = toList(libraryShown);
+        cachedResults_ = toList(results);
+        if (shown->board.topMatch().has_value()) {
+            cachedTop_ = toMap(*shown->board.topMatch());
+        }
+    }
+    int pending = 0;
+    int answeredWithItems = 0;
+    QStringList failedNames;
+    for (const Slot& slot : session.catalogs) {
+        pending += slot.phase == Phase::Pending ? 1 : 0;
+        answeredWithItems += (slot.phase == Phase::Done && !slot.titles.isEmpty()) ? 1 : 0;
+        if (slot.phase == Phase::Failed) {
+            failedNames.append(slot.target.addonName);
+        }
+    }
+    const int total = static_cast<int>(session.catalogs.size());
+    noAddons_ = session.addonsListed && total == 0;
+    if (!session.revealed) {
+        statusText_ = tr("Searching…");
+        statusSpinner_ = true;
+    } else {
+        const bool settledEmpty = pending == 0 && libraryShown.isEmpty() && results.isEmpty();
+        const bool noTop = !session.board.topMatch().has_value();
+        filteredEmpty_ = settledEmpty && noTop && filter_ != All && answeredWithItems > 0;
+        nothingFound_ =
+            settledEmpty && noTop && filter_ == All && total > 0 && failedNames.size() < total;
+        const bool everyOneFailed = pending == 0 && total > 0 && failedNames.size() >= total;
+        addonsUnreachable_ = everyOneFailed && settledEmpty && noTop;
+        if (addonsUnreachable_) {
+            // The page shows its own message with a retry button.
+        } else if (pending > 0) {
+            statusText_ = core::searchStillAskingNote(pending);
+            statusSpinner_ = true;
+        } else {
+            const QString note = core::searchFailureNote(failedNames, total);
+            statusText_ = note;
+            statusFailed_ = !note.isEmpty();
+        }
+        // Past searches holding what is typed, then the names found for it.
+        QStringList found;
+        if (session.board.topMatch().has_value()) {
+            found.append(session.board.topMatch()->value(u"name"_s).toString());
+        }
+        for (const core::SearchTitle& title : session.board.titles()) {
+            if (found.size() >= core::kSearchSuggestionLimit * 2) {
+                break;
+            }
+            found.append(title.value(u"name"_s).toString());
+        }
+        QStringList history;
+        for (const auto& [term, at] : readRecent()) {
+            history.append(term);
+        }
+        suggestions_ = core::searchSuggestions(history, text_, found);
+    }
+    emit viewChanged();
+}
+
+void SearchModel::classifyPasted(const QString& trimmed) {
+    const core::SearchInput input = core::classifySearchInput(trimmed);
+    QVariantMap card;
+    switch (input.kind) {
+    case core::SearchInput::Kind::Text:
+        break;
+    case core::SearchInput::Kind::Unsupported:
+        card = {{u"kind"_s, u"unsupported"_s},
+                {u"tone"_s, u"warn"_s},
+                {u"title"_s, tr("This link can't be opened")},
+                {u"message"_s, input.reason}};
+        break;
+    case core::SearchInput::Kind::ImdbTitle:
+        card = {{u"kind"_s, u"imdbTitle"_s},
+                {u"tone"_s, u"accent"_s},
+                {u"title"_s, input.imdbId},
+                {u"message"_s, tr("Press Enter to open this title.")},
+                {u"imdbId"_s, input.imdbId}};
+        break;
+    case core::SearchInput::Kind::WebLink:
+        card = {{u"kind"_s, u"webLink"_s},
+                {u"tone"_s, u"accent"_s},
+                {u"title"_s, input.displayName},
+                {u"message"_s, tr("Plays straight from this address. Not added to your history.")},
+                {u"url"_s, input.url},
+                {u"host"_s, input.host}};
+        break;
+    case core::SearchInput::Kind::Magnet:
+        card = {
+            {u"kind"_s, u"magnet"_s},
+            {u"tone"_s, u"mute"_s},
+            {u"title"_s, data_.capabilities.capabilities().magnets
+                             ? tr("Magnet links aren't supported in this build yet")
+                             : tr("Magnet links aren't available")},
+            {u"message"_s, data_.capabilities.capabilities().magnets
+                               ? tr("Use the Halo web client to add this magnet for now.")
+                               : tr("This server doesn't open magnet links for your account.")}};
+        break;
+    case core::SearchInput::Kind::ImdbPerson:
+    case core::SearchInput::Kind::TvdbNumeric:
+    case core::SearchInput::Kind::TvdbSlug:
+        card = {{u"kind"_s, u"unsupported"_s},
+                {u"tone"_s, u"mute"_s},
+                {u"title"_s, tr("This link can't be looked up")},
+                {u"message"_s,
+                 input.kind == core::SearchInput::Kind::TvdbSlug
+                     ? tr("This TVDB link has no number in it. Paste the IMDb link instead.")
+                     : tr("This build can't look up this kind of link yet.")}};
+        break;
+    }
+    if (card != pasted_) {
+        pasted_ = card;
+        emit pastedChanged();
+    }
+}
+
+}  // namespace halo::app

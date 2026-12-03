@@ -17,6 +17,7 @@
 #include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
+#include "models/SearchModel.h"
 #include "models/SourcesModel.h"
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
@@ -165,6 +166,10 @@ int main(int argc, char* argv[]) {
         QStringLiteral("Open the title page of <type:id>, or a section by name, once signed in "
                        "(for checks)."),
         QStringLiteral("title"));
+    const QCommandLineOption searchFor(
+        QStringLiteral("search"),
+        QStringLiteral("Open Search with <text> typed in, once signed in (for checks)."),
+        QStringLiteral("text"));
     const QCommandLineOption openSheet(
         QStringLiteral("open-sheet"),
         QStringLiteral(
@@ -173,8 +178,8 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption autoplay(
         QStringLiteral("autoplay"),
         QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
-    parser.addOptions({autoplay, openSheet, openTitle, smoke, selfTest, pacing, subtitle, gallery,
-                       themeChoice, playerMode, snapshot, snapshotAfter});
+    parser.addOptions({autoplay, searchFor, openSheet, openTitle, smoke, selfTest, pacing, subtitle,
+                       gallery, themeChoice, playerMode, snapshot, snapshotAfter});
     parser.process(app);
 
     // Order matters for teardown: the engine (interface window) goes first,
@@ -282,6 +287,7 @@ int main(int argc, char* argv[]) {
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
+    halo::app::SearchModel searchModel(appData, settings);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
     halo::app::SourcesModel sourcesModel(appData, prefs);
@@ -306,6 +312,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("downloads"), QVariant::fromValue(&downloadsModel)},
         {QStringLiteral("library"), QVariant::fromValue(&libraryModel)},
         {QStringLiteral("history"), QVariant::fromValue(&historyModel)},
+        {QStringLiteral("search"), QVariant::fromValue(&searchModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
@@ -390,6 +397,10 @@ int main(int argc, char* argv[]) {
             navigator.setRoot(parts[0]);
         }
     }
+    if (parser.isSet(searchFor)) {
+        navigator.setRoot(QStringLiteral("search"));
+        searchModel.submit(parser.value(searchFor));
+    }
     if (needsServer) {
         appSession.restore();
         signIn.discover();
@@ -412,10 +423,11 @@ int main(int argc, char* argv[]) {
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;
     if (parser.isSet(smoke)) {
-        authSmoke.emplace(parser.value(smoke), appSession, signIn,
-                          halo::diagnostics::AuthSmoke::Pages{
-                              &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
-                              &appData, &downloadsModel, &libraryModel, &historyModel, &player});
+        authSmoke.emplace(
+            parser.value(smoke), appSession, signIn,
+            halo::diagnostics::AuthSmoke::Pages{
+                &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback, &appData,
+                &downloadsModel, &libraryModel, &historyModel, &searchModel, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

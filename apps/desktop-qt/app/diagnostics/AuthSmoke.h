@@ -20,6 +20,7 @@ class PlaybackSession;
 class DownloadsModel;
 class LibraryModel;
 class HistoryModel;
+class SearchModel;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -37,6 +38,7 @@ namespace halo::diagnostics {
 ///             it advances, and that the stopped position reached the server
 ///   download  saves the best source of a film, waits for it, plays the saved
 ///             file and deletes it again
+///   search    searches for a known title, finds it, then pastes a link
 ///   library   saves a film to the library, finds it, removes it, then
 ///             plays it to leave history, finds that and forgets it
 ///   none      expects no saved session after the start-up look for one
@@ -59,6 +61,7 @@ public:
         app::DownloadsModel* downloads = nullptr;
         app::LibraryModel* library = nullptr;
         app::HistoryModel* history = nullptr;
+        app::SearchModel* search = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 

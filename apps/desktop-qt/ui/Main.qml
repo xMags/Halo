@@ -24,6 +24,7 @@ Window {
     required property DownloadsModel downloads
     required property LibraryModel library
     required property HistoryModel history
+    required property SearchModel search
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -235,6 +236,39 @@ Window {
                 breakpoints: appShell.breakpoints
             }
 
+            SearchPage {
+                id: searchPage
+
+                anchors.fill: parent
+                visible: root.navigator.section === "search" && root.navigator.screen.name === "search"
+                model: root.search
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+
+                Connections {
+                    target: root.search
+
+                    function onOpenTitle(type, id) {
+                        root.navigator.push({ name: "detail", type: type, id: id })
+                    }
+
+                    function onPlayLink(url, title) {
+                        root.playback.start({ type: "movie", title: title, videoId: "", itemId: "" }, { url: url })
+                        root.navigator.push({ name: "player" })
+                    }
+                }
+
+                // Ctrl+K from any browse page lands here with the box focused.
+                Shortcut {
+                    sequence: "Ctrl+K"
+                    enabled: root.session.showApp && !root.playing
+                    onActivated: {
+                        root.navigator.setRoot("search")
+                        searchPage.focusBox()
+                    }
+                }
+            }
+
             LibraryPage {
                 anchors.fill: parent
                 visible: root.navigator.section === "library" && root.navigator.screen.name === "library"
@@ -256,7 +290,7 @@ Window {
 
             SignedInNote {
                 anchors.fill: parent
-                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
+                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
                 session: root.session
             }
         }
