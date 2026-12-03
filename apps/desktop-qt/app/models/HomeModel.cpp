@@ -1,10 +1,12 @@
 #include "models/HomeModel.h"
 
 #include "browse/CatalogPaging.h"
+#include "browse/DetailFacts.h"
 
 #include <QJsonArray>
 
 #include <algorithm>
+#include <cmath>
 
 namespace halo::app {
 
@@ -23,8 +25,27 @@ QString requestKey(const core::ContinueNextRequest& request) {
     return request.type + u'\n' + request.metaId + u'\n' + request.videoId;
 }
 
+/// `mm:ss`, or `h:mm:ss` from an hour, as the Tauri app's `formatClock`.
+QString clockOf(double seconds) {
+    const auto total = static_cast<qint64>(std::max(0.0, std::floor(seconds)));
+    const qint64 hours = total / 3600;
+    const QString minutes = u"%1"_s.arg(total % 3600 / 60, 2, 10, QChar(u'0'));
+    const QString secs = u"%1"_s.arg(total % 60, 2, 10, QChar(u'0'));
+    return hours > 0 ? u"%1:%2:%3"_s.arg(hours).arg(minutes, secs) : minutes + u':' + secs;
+}
+
+QString stillKey(const QString& type, const QString& metaId, const QString& videoId) {
+    return type + u':' + metaId + u':' + videoId;
+}
+
 QVariantMap cardOf(const core::ContinueCard& card) {
+    const bool next = card.kind == core::ContinueCard::Kind::Next;
     QVariantMap item{{u"id"_s, card.metaId},
+                     // `S02E04`, `MOVIE` or `SERIES`, as the Tauri card prints it.
+                     {u"tag"_s, core::videoIdTag(card.videoId, card.metaId)},
+                     // `27:00 LEFT`, or `UP NEXT` for the next episode.
+                     {u"left"_s, next ? u"UP NEXT"_s
+                                      : clockOf(card.durationSec - card.positionSec) + u" LEFT"_s},
                      {u"type"_s, card.type},
                      {u"name"_s, card.name},
                      {u"videoId"_s, card.videoId},
@@ -120,6 +141,55 @@ void HomeModel::refresh() {
     scheduleRebuild();
 }
 
+QVariantMap HomeModel::playSubject(const QVariantMap& meta) const {
+    const QJsonObject preview = QJsonObject::fromVariantMap(meta);
+    const QString type = preview.value(u"type"_s).toString();
+    if (type == u"series"_s || !core::playableFromPreview(preview)) {
+        return {};
+    }
+    const QString id = preview.value(u"id"_s).toString();
+    QVariantMap subject{{u"type"_s, type},
+                        {u"videoId"_s, core::movieVideoId(preview)},
+                        {u"itemId"_s, type + u':' + id},
+                        {u"metaId"_s, id},
+                        {u"title"_s, preview.value(u"name"_s).toString()},
+                        {u"showName"_s, preview.value(u"name"_s).toString()}};
+    if (const QString poster = preview.value(u"poster"_s).toString(); !poster.isEmpty()) {
+        subject.insert(u"poster"_s, poster);
+    }
+    return subject;
+}
+
+void HomeModel::askForStill(const QString& type, const QString& metaId, const QString& videoId) {
+    const QString key = stillKey(type, metaId, videoId);
+    if (stillsAsked_.contains(key)) {
+        return;
+    }
+    stillsAsked_.insert(key);
+    data_.metas.get(type, metaId, [this, key, videoId](core::Result<QJsonObject> answer) {
+        if (!answer) {
+            // Asked again on the next visit.
+            stillsAsked_.remove(key);
+            return;
+        }
+        // `GET /meta` answers `{ meta: { ... } }`.
+        const QJsonObject meta = answer->value(u"meta"_s).toObject();
+        QString still;
+        for (const QJsonValue& value : meta.value(u"videos"_s).toArray()) {
+            const QJsonObject video = value.toObject();
+            if (video.value(u"id"_s).toString() == videoId) {
+                still = video.value(u"thumbnail"_s).toString();
+                break;
+            }
+        }
+        if (still.isEmpty()) {
+            still = meta.value(u"background"_s).toString();
+        }
+        stills_.insert(key, still);
+        scheduleRebuild();
+    });
+}
+
 core::NextEpisodeLookup HomeModel::lookupFor(const core::ContinueNextRequest& request) {
     return nextEpisodes_.value(requestKey(request));
 }
@@ -174,7 +244,14 @@ void HomeModel::rebuild() {
                 {},
                 {}};
         for (const core::ContinueCard& card : shelf.cards) {
-            row.items.append(cardOf(card));
+            QVariantMap item = cardOf(card);
+            const QString key = stillKey(card.type, card.metaId, card.videoId);
+            if (const auto still = stills_.constFind(key); still != stills_.constEnd()) {
+                item.insert(u"still"_s, *still);
+            } else {
+                askForStill(card.type, card.metaId, card.videoId);
+            }
+            row.items.append(item);
             onContinue.insert(card.itemId);
         }
         rows.append(row);
