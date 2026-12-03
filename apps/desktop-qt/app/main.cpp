@@ -1,3 +1,4 @@
+#include "art/CachedNetworkFactory.h"
 #include "auth/AppSession.h"
 #include "auth/DesktopUrlOpener.h"
 #include "auth/ServerAddress.h"
@@ -373,7 +374,13 @@ int main(int argc, char* argv[]) {
     halo::app::ScreenAwake screenAwake(playback, player, *sleepInhibitor);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
+    // Posters and backdrops are kept on disk, so the next visit (and the next
+    // launch) draws them without asking the network again.
+    halo::app::CachedNetworkFactory imageCache(
+        QStandardPaths::writableLocation(QStandardPaths::CacheLocation) +
+        QStringLiteral("/images"));
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&imageCache);
     // The engine owns its image providers.
     engine.addImageProvider(
         QString::fromLatin1(halo::app::IconImageProvider::kProviderId),
