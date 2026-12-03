@@ -2,6 +2,7 @@
 
 #include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
+#include "downloads/Naming.h"
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
 
@@ -9,8 +10,11 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QPointer>
 #include <QProcess>
 #include <QUrl>
@@ -84,8 +88,14 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
                    ? (tag.isEmpty() ? record.media.title : tag + u"  ·  "_s + record.media.title)
                    : QString();
     }
-    case PosterRole:
+    case PosterRole: {
+        // The picture saved beside the video, so it shows with no network.
+        const QString saved = posterSidecarPath(record.target());
+        if (record.status == Status::Done && QFileInfo::exists(saved)) {
+            return QUrl::fromLocalFile(saved).toString();
+        }
         return record.media.poster.value_or(QString());
+    }
     case StatusRole:
         return statusName(record.status);
     case ProgressRole:
@@ -113,6 +123,47 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
     return {};
 }
 
+void DownloadsModel::saveArtwork(const core::downloads::Record& record) {
+    if (record.status != Status::Done || !record.media.poster.has_value() ||
+        artworkTried_.contains(record.jobId)) {
+        return;
+    }
+    const QUrl url(*record.media.poster);
+    const QString saved = posterSidecarPath(record.target());
+    if (url.scheme() != u"https"_s || url.host().isEmpty() || QFileInfo::exists(saved)) {
+        return;
+    }
+    artworkTried_.insert(record.jobId);
+    QNetworkRequest request(url);
+    request.setTransferTimeout(20'000);
+    QNetworkReply* const reply = artwork_.get(request);
+    const QPointer<DownloadsModel> self(this);
+    connect(reply, &QNetworkReply::finished, this, [self, reply, saved, jobId = record.jobId] {
+        reply->deleteLater();
+        // Picture bytes are untrusted: they must decode, and are saved
+        // re-encoded and scaled down, never as received.
+        constexpr qint64 kMaxBytes = 8LL * 1024 * 1024;
+        if (!self || reply->error() != QNetworkReply::NoError || reply->size() > kMaxBytes) {
+            return;
+        }
+        QImage image;
+        if (!image.loadFromData(reply->readAll()) || image.isNull() || image.width() > 8192 ||
+            image.height() > 8192) {
+            return;
+        }
+        // The download may have been deleted while the picture was on its way.
+        if (!self->engine_.find(jobId).has_value()) {
+            return;
+        }
+        if (image.width() > 600) {
+            image = image.scaledToWidth(600, Qt::SmoothTransformation);
+        }
+        if (image.save(saved, "JPG", 85)) {
+            self->reload();
+        }
+    });
+}
+
 void DownloadsModel::reload() {
     const QString key = accountKey();
     QList<Record> next = key.isEmpty() ? QList<Record>() : engine_.list(key);
@@ -132,6 +183,9 @@ void DownloadsModel::reload() {
         rows_ = std::move(next);
         endResetModel();
         emit countChanged();
+    }
+    for (const Record& record : std::as_const(rows_)) {
+        saveArtwork(record);
     }
     int active = 0;
     for (const Record& record : rows_) {

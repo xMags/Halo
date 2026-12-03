@@ -1,5 +1,6 @@
 #include "TestHttpSource.h"
 #include "downloads/DownloadEngine.h"
+#include "downloads/Naming.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -662,6 +663,25 @@ private slots:
         DownloadEngine engine(options(u"no-index"_s));
         QVERIFY(engine.list(account_).isEmpty());
         QVERIFY(!QFileInfo::exists(dataDir + u"/downloads-index.json.unreadable"_s));
+    }
+
+    void aPictureSavedBesideTheVideoIsDeletedWithIt() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        DownloadEngine engine(options(u"poster-sidecar"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const Record done = *engine.find(started->jobId);
+        const QString poster = posterSidecarPath(done.target());
+        QVERIFY(poster.endsWith(u".poster.jpg"_s));
+        QFile picture(poster);
+        QVERIFY(picture.open(QIODevice::WriteOnly));
+        picture.write("not really a picture");
+        picture.close();
+        engine.remove(done.jobId);
+        QVERIFY(!QFileInfo::exists(poster));
+        QVERIFY(!QFileInfo::exists(done.rootPath));
     }
 };
 

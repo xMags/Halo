@@ -1,5 +1,6 @@
 #include "downloads/Naming.h"
 
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <QStringList>
 
@@ -182,6 +183,11 @@ QString subtitleExtension(const QString& url) {
         }
     }
     return u"srt"_s;
+}
+
+QString posterSidecarPath(const QString& videoPath) {
+    const QFileInfo info(videoPath);
+    return info.path() + u'/' + info.completeBaseName() + u".poster.jpg"_s;
 }
 
 }  // namespace halo::core::downloads
