@@ -18,6 +18,7 @@ Window {
     required property HomeModel home
     required property DetailModel detail
     required property SourcesModel sources
+    required property SourcesModel availability
     required property CatalogPager catalogPager
     required property PlaybackSession playback
     required property PlayerTracks tracks
@@ -228,6 +229,7 @@ Window {
                 anchors.fill: parent
                 visible: root.navigator.screen.name === "detail"
                 model: root.detail
+                availability: root.availability
                 navigator: root.navigator
                 contextMenu: contextMenu
                 breakpoints: appShell.breakpoints

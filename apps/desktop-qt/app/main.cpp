@@ -380,6 +380,8 @@ int main(int argc, char* argv[]) {
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
                      &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);
+    // The title page's "Ways to watch" asks for the same list, apart from the sheet.
+    halo::app::SourcesModel availabilityModel(appData, prefs);
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);
@@ -432,6 +434,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
+        {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
