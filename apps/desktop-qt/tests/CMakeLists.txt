@@ -39,6 +39,20 @@ halo_add_test(tst_core_session_manager
     SOURCES core/tst_session_manager.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_rules
+    SOURCES core/tst_rules.cpp
+    DEPENDS halo_core)
+target_compile_definitions(tst_core_rules PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
+
+halo_add_test(tst_core_video_hash
+    SOURCES core/tst_video_hash.cpp
+    DEPENDS halo_core)
+target_compile_definitions(tst_core_video_hash PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
+
+halo_add_test(tst_core_network_transport
+    SOURCES core/tst_network_transport.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)

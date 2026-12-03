@@ -19,10 +19,22 @@ struct HttpRequest {
     QUrl url;
     QList<QPair<QByteArray, QByteArray>> headers;
     QByteArray body;
+    /// The request ends as soon as the headers are in: the answer has the
+    /// status and headers and an empty body, and the rest of the transfer is
+    /// dropped. For asking what a link is without downloading it.
+    bool headersOnly = false;
+    /// A body longer than this (when above zero) fails the request instead
+    /// of being downloaded: a ranged request answered with the whole file
+    /// must not fetch gigabytes. The failure is `ErrorKind::InvalidResponse`.
+    qint64 maxBodyBytes = 0;
+    /// Overrides the transport's total timeout when above zero.
+    int timeoutMilliseconds = 0;
 };
 
 struct HttpResponse {
     int status = 0;
+    /// Where the request ended up after redirects.
+    QUrl finalUrl;
     QList<QPair<QByteArray, QByteArray>> headers;
     QByteArray body;
 

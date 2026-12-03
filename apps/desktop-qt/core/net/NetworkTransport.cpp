@@ -28,6 +28,7 @@ private:
 HttpResponse readResponse(QNetworkReply& reply) {
     HttpResponse response;
     response.status = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    response.finalUrl = reply.url();
     for (const auto& [key, value] : reply.rawHeaderPairs()) {
         response.headers.append({key, value});
     }
@@ -45,31 +46,63 @@ NetworkTransport::~NetworkTransport() = default;
 
 std::shared_ptr<HttpCall> NetworkTransport::send(HttpRequest request, HttpCallback callback) {
     QNetworkRequest networkRequest(request.url);
-    networkRequest.setTransferTimeout(kTimeoutMilliseconds);
+    networkRequest.setTransferTimeout(request.timeoutMilliseconds > 0 ? request.timeoutMilliseconds
+                                                                     : kTimeoutMilliseconds);
     for (const auto& [key, value] : request.headers) {
         networkRequest.setRawHeader(key, value);
     }
 
     QNetworkReply* const reply =
         manager_.sendCustomRequest(networkRequest, request.method, request.body);
+    // Whichever path answers first wins; the rest are ignored.
+    auto delivered = std::make_shared<bool>(false);
+    auto deliver = [delivered, callback = std::move(callback)](Result<HttpResponse> answer) {
+        if (std::exchange(*delivered, true)) {
+            return;
+        }
+        callback(std::move(answer));
+    };
 
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)] {
+    if (request.headersOnly) {
+        connect(reply, &QNetworkReply::metaDataChanged, this, [reply, deliver] {
+            if (!reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid()) {
+                return;
+            }
+            HttpResponse response = readResponse(*reply);
+            response.body.clear();
+            deliver(std::move(response));
+            reply->abort();
+        });
+    }
+    if (request.maxBodyBytes > 0) {
+        connect(reply, &QNetworkReply::downloadProgress, this,
+                [reply, deliver, limit = request.maxBodyBytes](qint64 received, qint64) {
+                    if (received <= limit) {
+                        return;
+                    }
+                    deliver(std::unexpected(
+                        Error{ErrorKind::InvalidResponse,
+                              QStringLiteral("the answer is longer than the %1 bytes asked for")
+                                  .arg(limit)}));
+                    reply->abort();
+                });
+    }
+    connect(reply, &QNetworkReply::finished, this, [reply, deliver = std::move(deliver)] {
         reply->deleteLater();
+        if (reply->error() == QNetworkReply::OperationCanceledError) {
+            deliver(std::unexpected(Error{ErrorKind::Cancelled, reply->errorString()}));
+            return;
+        }
+        if (reply->error() == QNetworkReply::TimeoutError) {
+            deliver(std::unexpected(Error{ErrorKind::Network, reply->errorString()}));
+            return;
+        }
         // A status line means the server answered, whatever the status.
-        const bool answered = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid();
-        if (answered) {
-            callback(readResponse(*reply));
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid()) {
+            deliver(readResponse(*reply));
             return;
         }
-        if (reply->error() == QNetworkReply::OperationCanceledError ||
-            reply->error() == QNetworkReply::TimeoutError) {
-            callback(std::unexpected(Error{reply->error() == QNetworkReply::TimeoutError
-                                               ? ErrorKind::Network
-                                               : ErrorKind::Cancelled,
-                                           reply->errorString()}));
-            return;
-        }
-        callback(std::unexpected(Error{ErrorKind::Network, reply->errorString()}));
+        deliver(std::unexpected(Error{ErrorKind::Network, reply->errorString()}));
     });
     return std::make_shared<NetworkCall>(QPointer<QNetworkReply>(reply));
 }

@@ -40,6 +40,20 @@ halo_add_library(halo_core
         net/NetworkTransport.h
         secrets/SecretStore.cpp
         secrets/SecretStore.h
+        rules/NextVideo.cpp
+        rules/NextVideo.h
+        rules/Ranking.cpp
+        rules/Ranking.h
+        rules/SearchResults.cpp
+        rules/SearchResults.h
+        rules/StatusVideo.cpp
+        rules/StatusVideo.h
+        rules/StreamInfo.cpp
+        rules/StreamInfo.h
+        subtitles/Languages.cpp
+        subtitles/Languages.h
+        subtitles/VideoHash.cpp
+        subtitles/VideoHash.h
         rules/ActionEntries.cpp
         rules/ActionEntries.h
 )
