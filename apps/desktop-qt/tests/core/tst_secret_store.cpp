@@ -63,6 +63,25 @@ private slots:
             QSKIP("this machine has no credential service; the store fell back to memory");
         }
     }
+
+    // Two service names keep two entries under the same key: a check run's
+    // session never becomes the person's own.
+    void twoServicesNeverShareAnEntry() {
+        using Value = std::optional<QByteArray>;
+        const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        KeychainSecretStore first(u"HaloPreviewTestA-"_s + suffix);
+        KeychainSecretStore second(u"HaloPreviewTestB-"_s + suffix);
+        const QString key = u"session"_s;
+        QVERIFY(
+            run<std::monostate>([&](auto reply) { first.write(key, "mine", reply); }).has_value());
+        const Result<Value> other = run<Value>([&](auto reply) { second.read(key, reply); });
+        QVERIFY(run<std::monostate>([&](auto reply) { first.remove(key, reply); }).has_value());
+        if (!first.persistent()) {
+            QSKIP("this machine has no credential service; the store fell back to memory");
+        }
+        QVERIFY(other.has_value());
+        QVERIFY(!other->has_value());
+    }
 };
 
 QTEST_GUILESS_MAIN(SecretStoreTest)

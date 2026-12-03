@@ -78,6 +78,8 @@ public:
 private:
     /// Counts a request to the credential service as running until it ends.
     void started(QKeychain::Job& job);
+    /// The name `key` is filed under: `<service>/<key>`.
+    [[nodiscard]] QString entryKey(const QString& key) const;
 
     int pending_ = 0;
     QString service_;

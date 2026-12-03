@@ -57,6 +57,13 @@ KeychainSecretStore::KeychainSecretStore(QString service) : service_(std::move(s
 
 KeychainSecretStore::~KeychainSecretStore() = default;
 
+// Windows' credential store files an entry under its key alone and ignores
+// the service name, so the service goes into the key: otherwise two services
+// (or another program using the same key) would share one entry.
+QString KeychainSecretStore::entryKey(const QString& key) const {
+    return service_ + u'/' + key;
+}
+
 void KeychainSecretStore::started(QKeychain::Job& job) {
     ++pending_;
     QObject::connect(&job, &QKeychain::Job::finished, &job, [this] { --pending_; });
@@ -90,7 +97,7 @@ void KeychainSecretStore::read(const QString& key, Reply<std::optional<QByteArra
         new QKeychain::ReadPasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
     started(*job);
-    job->setKey(key);
+    job->setKey(entryKey(key));
     QObject::connect(job, &QKeychain::Job::finished, job,
                      [this, key, reply = std::move(reply)](QKeychain::Job* finished) mutable {
                          const auto* const read =
@@ -123,7 +130,7 @@ void KeychainSecretStore::write(const QString& key, const QByteArray& value,
         new QKeychain::WritePasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
     started(*job);
-    job->setKey(key);
+    job->setKey(entryKey(key));
     job->setBinaryData(value);
     QObject::connect(
         job, &QKeychain::Job::finished, job,
@@ -151,7 +158,7 @@ void KeychainSecretStore::remove(const QString& key, Reply<std::monostate> reply
         new QKeychain::DeletePasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
     started(*job);
-    job->setKey(key);
+    job->setKey(entryKey(key));
     QObject::connect(job, &QKeychain::Job::finished, job,
                      [this, key, reply = std::move(reply)](QKeychain::Job* finished) mutable {
                          if (finished->error() == QKeychain::NoError ||
