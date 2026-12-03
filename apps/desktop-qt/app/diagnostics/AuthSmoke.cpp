@@ -17,6 +17,10 @@
 #include "models/SourcesModel.h"
 #include "process/AudioSession.h"
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 #include <QCoreApplication>
 #include <QTextStream>
 
@@ -263,6 +267,15 @@ void AuthSmoke::poll() {
                                    pages_.sources->entries().first().toMap());
         } else if (browseStep_ == 2 && pages_.volume->usesMixer()) {
             // The session exists once audio flows: remember its level, then set ours.
+#ifdef Q_OS_WIN
+            // While a video plays the display is held awake: setting the state
+            // back to plain `ES_CONTINUOUS` answers with what was held.
+            const EXECUTION_STATE held = SetThreadExecutionState(ES_CONTINUOUS);
+            if ((held & ES_DISPLAY_REQUIRED) == 0) {
+                finish(false, u"the display was not held awake while playing"_s);
+                return;
+            }
+#endif
             const auto before = platform::readAudioSession();
             playedTo_ = before ? before->volume : 1.0;
             browseStep_ = 3;
@@ -272,7 +285,9 @@ void AuthSmoke::poll() {
             if (now.has_value() && std::abs(now->volume - 0.4F) < 0.02F) {
                 pages_.volume->setVolume(static_cast<int>(std::lround(playedTo_ * 100.0)));
                 pages_.playback->stop();
-                finish(true, u"the volume slider moved the mixer session to 40%, then back"_s);
+                finish(
+                    true,
+                    u"the display was held awake while playing; the volume slider moved the mixer session to 40%, then back"_s);
             }
         }
         return;
