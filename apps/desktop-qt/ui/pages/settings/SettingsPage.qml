@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import QtQuick.Dialogs
 import Halo.App
 import Halo.Ui
@@ -66,12 +67,25 @@ Item {
         onAccepted: root.model.setDownloadFolder(selectedFolder)
     }
 
-    SectionHeader {
+    Item {
         id: head
 
         width: parent.width
-        title: qsTr("Settings")
-        gutter: root.gutter
+        height: 20
+    }
+
+    Text {
+        id: pageTitle
+
+        x: root.gutter
+        y: head.height + 8
+        text: qsTr("Settings")
+        color: HaloTheme.palette.textPrimary
+        font.family: HaloTheme.displayFamily
+        font.pixelSize: 30
+        font.weight: Font.DemiBold
+        font.letterSpacing: -0.3
+        textFormat: Text.PlainText
     }
 
     // The sections, for the rail beside the page: every titled group that shows.
@@ -105,12 +119,12 @@ Item {
     Column {
         id: rail
 
-        anchors.top: head.bottom
-        anchors.topMargin: 8
+        anchors.top: pageTitle.bottom
+        anchors.topMargin: 20
         anchors.left: parent.left
         anchors.leftMargin: root.gutter
-        width: 168
-        spacing: 2
+        width: 240
+        spacing: 3
         visible: root.railShown
 
         Repeater {
@@ -124,14 +138,20 @@ Item {
                 readonly property bool active: index === root.activeSection
 
                 width: rail.width
-                height: 36
+                height: 38
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 6
-                    color: railRow.active ? HaloTheme.palette.subtleHover
-                                          : (railHover.hovered ? HaloTheme.palette.subtleHover : "transparent")
-                    opacity: railRow.active ? 1 : 0.6
+                    radius: 5
+                    color: railRow.active || railHover.hovered ? HaloTheme.palette.subtleHover : "transparent"
+                }
+
+                Icon {
+                    x: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: railRow.modelData.icon
+                    size: 16
+                    color: HaloTheme.palette.textPrimary
                 }
 
                 Rectangle {
@@ -154,12 +174,10 @@ Item {
 
                 Label {
                     anchors.left: parent.left
-                    anchors.leftMargin: 14
+                    anchors.leftMargin: 14 + 16 + 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: railRow.modelData.heading
                     font.pixelSize: 14
-                    font.weight: railRow.active ? Font.DemiBold : Font.Normal
-                    color: railRow.active ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
                 }
             }
         }
@@ -168,7 +186,8 @@ Item {
     Flickable {
         id: scroller
 
-        anchors.top: head.bottom
+        anchors.top: root.railShown ? head.bottom : pageTitle.bottom
+        anchors.topMargin: root.railShown ? 0 : 16
         anchors.bottom: parent.bottom
         anchors.left: root.railShown ? rail.right : parent.left
         anchors.right: parent.right
@@ -195,37 +214,36 @@ Item {
 
             x: root.railShown ? 24 : root.gutter
             width: Math.min(parent.width - (root.railShown ? 24 : 0) - 2 * root.gutter, 760)
-            spacing: 28
+            spacing: 36
 
             // A titled group of rows on one card.
             component Group: Column {
                 id: group
 
                 property string heading
+                /// The rail's glyph for this section.
+                property string icon: "settings"
                 default property alias rows: card.data
 
                 width: parent.width
                 spacing: 8
 
-                Label {
+                Text {
                     text: group.heading
-                    font.pixelSize: 16
+                    color: HaloTheme.palette.textPrimary
+                    font.family: HaloTheme.displayFamily
+                    font.pixelSize: 20
                     font.weight: Font.DemiBold
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: 28
+                    textFormat: Text.PlainText
                 }
 
-                Rectangle {
+                Column {
+                    id: card
+
                     width: parent.width
-                    height: card.childrenRect.height
-                    radius: 10
-                    color: HaloTheme.palette.cardFill
-                    border.width: 1
-                    border.color: HaloTheme.palette.cardStroke
-
-                    Column {
-                        id: card
-
-                        width: parent.width
-                    }
+                    spacing: 4
                 }
             }
 
@@ -235,16 +253,36 @@ Item {
 
                 property string label
                 property string hint
+                property string iconName: ""
                 default property alias control: slot.data
 
                 width: parent.width
-                height: Math.max(56, text.height + 24, slot.height + 24)
+                height: Math.max(66, text.height + 24, slot.height + 24)
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 6
+                    color: HaloTheme.palette.cardFill
+                    border.width: 1
+                    border.color: HaloTheme.palette.cardStroke
+                }
+
+                Icon {
+                    id: glyph
+
+                    x: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.iconName.length > 0
+                    name: row.iconName.length > 0 ? row.iconName : "settings"
+                    size: 16
+                    color: HaloTheme.palette.textPrimary
+                }
 
                 Column {
                     id: text
 
                     anchors.left: parent.left
-                    anchors.leftMargin: 16
+                    anchors.leftMargin: row.iconName.length > 0 ? 16 + 16 + 16 : 16
                     anchors.right: slot.left
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
@@ -262,7 +300,7 @@ Item {
                         visible: row.hint.length > 0
                         text: row.hint
                         font.pixelSize: 12
-                        color: HaloTheme.palette.textTertiary
+                        color: HaloTheme.palette.textSecondary
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -280,14 +318,80 @@ Item {
 
             Group {
                 heading: qsTr("Account")
+                icon: "person"
 
+                // Who is signed in, and where.
+                Rectangle {
+                    width: parent.width
+                    height: 96
+                    radius: 6
+                    color: HaloTheme.palette.cardFill
+                    border.width: 1
+                    border.color: HaloTheme.palette.cardStroke
+
+                    Rectangle {
+                        id: avatar
+
+                        x: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 64
+                        height: 64
+                        radius: 32
+                        color: HaloTheme.palette.accentTint
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.session.accountName.split(/\s+/).filter(part => part.length > 0).slice(0, 2)
+                                  .map(part => part[0].toUpperCase()).join("")
+                            color: HaloTheme.palette.accent
+                            font.family: HaloTheme.displayFamily
+                            font.pixelSize: 24
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                        }
+                    }
+
+                    Column {
+                        x: avatar.x + avatar.width + 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x - 16
+                        spacing: 4
+
+                        Text {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: root.session.accountName
+                            color: HaloTheme.palette.textPrimary
+                            font.family: HaloTheme.sansFamily
+                            font.pixelSize: 18
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                        }
+
+                        MonoLabel {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: root.session.accountLabel
+                        }
+
+                        Label {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: root.model.serverUrl
+                            font.pixelSize: 12
+                            color: HaloTheme.palette.textTertiary
+                        }
+                    }
+                }
+
+                // Signing out is destructive: red.
                 Row2 {
-                    label: root.session.accountName
-                    hint: root.session.accountLabel + "  ·  " + root.model.serverUrl
+                    label: qsTr("Sign out")
+                    iconName: "signOut"
+                    hint: qsTr("Library, watch progress and add-on order sync through this server")
 
                     Button {
-                        kind: Button.Kind.DangerFill
-                        iconName: "signOut"
+                        kind: Button.Kind.Danger
                         text: qsTr("Sign out")
                         onClicked: root.confirmSignOut()
                     }
@@ -296,24 +400,195 @@ Item {
 
             Group {
                 heading: qsTr("Appearance")
+                icon: "theme"
 
-                Row2 {
-                    label: qsTr("Theme")
-                    hint: qsTr("System follows your Windows setting")
+                // The theme, chosen from three small pictures of the window.
+                Rectangle {
+                    width: parent.width
+                    height: themeColumn.height + 28
+                    radius: 6
+                    color: HaloTheme.palette.cardFill
+                    border.width: 1
+                    border.color: HaloTheme.palette.cardStroke
 
-                    Segmented {
-                        labels: [qsTr("System"), qsTr("Light"), qsTr("Dark")]
-                        currentIndex: root.theme.choice
-                        onActivated: index => root.theme.choice = index
+                    Column {
+                        id: themeColumn
+
+                        x: 16
+                        y: 14
+                        width: parent.width - 32
+                        spacing: 14
+
+                        Row {
+                            spacing: 16
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "theme"
+                                size: 16
+                                color: HaloTheme.palette.textPrimary
+                            }
+
+                            Column {
+                                spacing: 2
+
+                                Label {
+                                    text: qsTr("Theme")
+                                    font.pixelSize: 14
+                                }
+
+                                Label {
+                                    text: qsTr("System follows your Windows setting")
+                                    font.pixelSize: 12
+                                    color: HaloTheme.palette.textSecondary
+                                }
+                            }
+                        }
+
+                        Row {
+                            x: 32
+                            spacing: 8
+
+                            Repeater {
+                                // Light, Dark and System, with the theme's own choice index.
+                                model: [{ label: qsTr("Light"), choice: 1 }, { label: qsTr("Dark"), choice: 2 },
+                                        { label: qsTr("System"), choice: 0 }]
+
+                                T.AbstractButton {
+                                    id: tile
+
+                                    required property var modelData
+                                    readonly property bool chosen: root.theme.choice === modelData.choice
+
+                                    width: 154
+                                    height: 128
+                                    focusPolicy: Qt.TabFocus
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: modelData.label
+                                    Accessible.checked: chosen
+                                    onClicked: root.theme.choice = modelData.choice
+
+                                    // A tiny window in the theme's colours.
+                                    component Preview: Rectangle {
+                                        property bool dark: false
+
+                                        radius: 4
+                                        color: dark ? "#202020" : "#f3f3f3"
+                                        border.width: 1
+                                        border.color: dark ? "#3a3a3a" : "#d6d6d6"
+                                        clip: true
+
+                                        Rectangle {
+                                            x: 6
+                                            y: 6
+                                            width: 22
+                                            height: parent.height - 12
+                                            radius: 2
+                                            color: parent.dark ? "#2b2b2b" : "#e5e5e5"
+                                        }
+
+                                        Rectangle {
+                                            x: 34
+                                            y: 10
+                                            width: parent.width - 46
+                                            height: 6
+                                            radius: 3
+                                            color: parent.dark ? "#5a5a5a" : "#c8c8c8"
+                                        }
+
+                                        Rectangle {
+                                            x: 34
+                                            y: 22
+                                            width: (parent.width - 46) * 0.7
+                                            height: 6
+                                            radius: 3
+                                            color: parent.dark ? "#5a5a5a" : "#c8c8c8"
+                                        }
+
+                                        Rectangle {
+                                            x: 34
+                                            y: 34
+                                            width: (parent.width - 46) * 0.45
+                                            height: 6
+                                            radius: 3
+                                            color: HaloTheme.palette.accent
+                                        }
+                                    }
+
+                                    background: Rectangle {
+                                        radius: 6
+                                        color: tile.chosen ? HaloTheme.palette.accentTint
+                                                           : (tile.hovered ? HaloTheme.palette.subtleHover : HaloTheme.palette.controlFill)
+                                        border.width: tile.chosen ? 2 : 1
+                                        border.color: tile.chosen ? HaloTheme.palette.accent : HaloTheme.palette.controlStroke
+
+                                        FocusRing {
+                                            controlRadius: 6
+                                            visible: tile.visualFocus
+                                        }
+                                    }
+
+                                    contentItem: Item {
+                                        Preview {
+                                            visible: tile.modelData.choice !== 0
+                                            x: 12
+                                            y: 12
+                                            width: tile.width - 24
+                                            height: 72
+                                            dark: tile.modelData.choice === 2
+                                        }
+
+                                        // System: half light, half dark.
+                                        Item {
+                                            visible: tile.modelData.choice === 0
+                                            x: 12
+                                            y: 12
+                                            width: tile.width - 24
+                                            height: 72
+
+                                            Preview {
+                                                anchors.fill: parent
+                                            }
+
+                                            Item {
+                                                x: parent.width / 2
+                                                width: parent.width / 2
+                                                height: parent.height
+                                                clip: true
+
+                                                Preview {
+                                                    x: -parent.x
+                                                    width: parent.parent.width
+                                                    height: parent.height
+                                                    dark: true
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: 12 + 72 + 12
+                                            text: tile.modelData.label
+                                            color: HaloTheme.palette.textPrimary
+                                            font.family: HaloTheme.sansFamily
+                                            font.pixelSize: 13
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             Group {
                 heading: qsTr("Playback")
+                icon: "play"
 
                 Row2 {
                     label: qsTr("Audio language")
+                    iconName: "audio"
                     hint: qsTr("Picked when the file offers a match")
                     enabled: root.model.ready
 
@@ -326,6 +601,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Subtitle language")
+                    iconName: "captions"
                     hint: qsTr("Falls back to add-on results")
                     enabled: root.model.ready
 
@@ -338,6 +614,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Play the next episode")
+                    iconName: "autoplay"
                     hint: qsTr("Starts the next episode when one ends")
                     enabled: root.model.ready
 
@@ -349,6 +626,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Resume where you stopped")
+                    iconName: "resume"
                     hint: qsTr("Opens a video at its saved position")
 
                     Toggle {
@@ -359,6 +637,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Hardware decoding")
+                    iconName: "decoding"
                     hint: qsTr("Uses the graphics card; turn off if video looks wrong. Applies to the next video.")
 
                     Toggle {
@@ -370,10 +649,12 @@ Item {
 
             Group {
                 heading: qsTr("Home")
+                icon: "home"
                 visible: root.model.catalogLanguages.length > 0
 
                 Row2 {
                     label: qsTr("Language rows")
+                    iconName: "globe"
                     hint: qsTr("Rows such as TMDB's Language row show titles in this language")
                     enabled: root.model.ready
 
@@ -387,9 +668,11 @@ Item {
 
             Group {
                 heading: qsTr("Subtitles")
+                icon: "captions"
 
                 Row2 {
                     label: qsTr("Font")
+                    iconName: "font"
                     enabled: root.model.ready
 
                     ComboBox {
@@ -452,6 +735,7 @@ Item {
 
             Group {
                 heading: qsTr("Add-ons")
+                icon: "plugin"
 
                 Repeater {
                     model: root.model.addons
@@ -462,6 +746,7 @@ Item {
                         required property var modelData
 
                         label: modelData.name + (modelData.version.length > 0 ? "  " + modelData.version : "")
+                        iconName: "plugin"
                         hint: modelData.global ? qsTr("Installed for everyone by the admin") : modelData.description
 
                         Row {
@@ -491,6 +776,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Add an add-on")
+                    iconName: "add"
                     hint: root.addonError.length > 0 ? root.addonError : qsTr("Paste its address; it ends in manifest.json")
 
                     Row {
@@ -531,9 +817,11 @@ Item {
 
             Group {
                 heading: qsTr("Downloads")
+                icon: "downloads"
 
                 Row2 {
                     label: qsTr("Download folder")
+                    iconName: "folder"
                     hint: root.model.downloadFolder
 
                     Row {
@@ -556,9 +844,11 @@ Item {
 
             Group {
                 heading: qsTr("Discord")
+                icon: "chat"
 
                 Row2 {
                     label: qsTr("Show what I'm watching")
+                    iconName: "chat"
                     hint: qsTr("Rich Presence in your Discord status. Only the title and poster are shared. Off by default.")
 
                     Toggle {
@@ -570,9 +860,11 @@ Item {
 
             Group {
                 heading: qsTr("About")
+                icon: "info"
 
                 Row2 {
                     label: qsTr("Halo Preview")
+                    iconName: "info"
                     hint: qsTr("Version %1").arg(root.model.version)
                 }
             }
