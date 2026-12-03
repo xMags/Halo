@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSet>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -27,11 +28,14 @@ QString labelOf(const QString& language, const QString& title, int id) {
 
 }  // namespace
 
-PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, QObject* parent)
-    : QObject(parent), data_(data), player_(player) {
+PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::SubtitleMemory& memory,
+                           QObject* parent)
+    : QObject(parent), data_(data), player_(player), memory_(memory) {
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
+        fileReady_ = true;
         applyPreferences(read());
         refresh();
+        restoreRemembered();
         applyExternalPreference();
         applyStyle();
     });
@@ -94,7 +98,8 @@ void PlayerTracks::applyPreferences(const QList<Track>& tracks) {
             }
         }
     }
-    selectSubtitle(subtitle);
+    // An app default, not a choice: it must not be remembered.
+    chooseSubtitle(subtitle);
 }
 
 void PlayerTracks::refresh() {
@@ -177,6 +182,105 @@ void PlayerTracks::addExternal(int index) {
 }
 
 void PlayerTracks::selectSubtitle(int id) {
+    // Only a choice made by hand is remembered.
+    remember(id);
+    chooseSubtitle(id);
+}
+
+void PlayerTracks::remember(int id) {
+    core::SubtitleChoice choice;
+    if (id == 0) {
+        choice.kind = core::SubtitleChoice::Kind::Off;
+    } else if (id >= kExternalBase) {
+        const int index = id - kExternalBase;
+        if (index < 0 || index >= externals_.size()) {
+            return;
+        }
+        choice.kind = core::SubtitleChoice::Kind::External;
+        choice.language = externals_.at(index).language;
+        choice.subtitleId = externals_.at(index).key;
+    } else {
+        choice.kind = core::SubtitleChoice::Kind::Embedded;
+        for (const Track& track : read()) {
+            if (track.type == u"sub"_s && track.id == id) {
+                choice.language = track.language;
+                choice.trackName = track.title;
+            }
+        }
+    }
+    memory_.remember(videoId_, itemId_, choice);
+}
+
+void PlayerTracks::restoreRemembered() {
+    // The file's own tracks and the add-ons' subtitles arrive in either order;
+    // the choice is put back once what it names can be found. Not in the same
+    // breath as the file opening: mpv picks its own default track just after,
+    // and would take the choice back.
+    if (restored_ || !fileReady_ || restorePending_) {
+        return;
+    }
+    restorePending_ = true;
+    const quint64 generation = generation_;
+    QTimer::singleShot(kRestoreDelayMs, this, [this, generation] {
+        restorePending_ = false;
+        if (generation != generation_ || restored_) {
+            return;
+        }
+        restored_ = applyRemembered(externalsReady_);
+    });
+}
+
+bool PlayerTracks::applyRemembered(bool externalsToo) {
+    const auto choice = memory_.choice(videoId_, itemId_);
+    if (!choice.has_value()) {
+        return false;
+    }
+    using Kind = core::SubtitleChoice::Kind;
+    if (choice->kind == Kind::Off) {
+        chooseSubtitle(0);
+        return true;
+    }
+    if (choice->kind == Kind::Embedded) {
+        // The same track by name first, then any in that language.
+        int byLanguage = 0;
+        for (const Track& track : read()) {
+            if (track.type != u"sub"_s || track.external) {
+                continue;
+            }
+            if (!choice->trackName.isEmpty() && track.title == choice->trackName) {
+                chooseSubtitle(track.id);
+                return true;
+            }
+            if (byLanguage == 0 && !choice->language.isEmpty() &&
+                core::languageMatches(track.language, choice->language)) {
+                byLanguage = track.id;
+            }
+        }
+        if (byLanguage != 0) {
+            chooseSubtitle(byLanguage);
+            return true;
+        }
+        return false;
+    }
+    if (!externalsToo) {
+        return false;
+    }
+    for (qsizetype index = 0; index < externals_.size(); ++index) {
+        if (!choice->subtitleId.isEmpty() && externals_.at(index).key == choice->subtitleId) {
+            chooseSubtitle(kExternalBase + static_cast<int>(index));
+            return true;
+        }
+    }
+    for (qsizetype index = 0; index < externals_.size(); ++index) {
+        if (core::languageMatches(externals_.at(index).language, choice->language)) {
+            chooseSubtitle(kExternalBase + static_cast<int>(index));
+            return true;
+        }
+    }
+    return false;
+}
+
+void PlayerTracks::chooseSubtitle(int id) {
     if (id >= kExternalBase) {
         const int index = id - kExternalBase;
         if (index < 0 || index >= externals_.size()) {
@@ -197,8 +301,15 @@ void PlayerTracks::selectSubtitle(int id) {
 }
 
 void PlayerTracks::loadExternal(const QString& type, const QString& videoId, const QString& url,
-                                const QString& filename, const QStringList& headerLines) {
+                                const QString& filename, const QStringList& headerLines,
+                                const QString& itemId) {
     ++generation_;
+    videoId_ = videoId;
+    itemId_ = itemId;
+    // What the file and the add-ons have said so far belongs to the last video.
+    fileReady_ = false;
+    externalsReady_ = false;
+    restored_ = false;
     if (call_) {
         call_->cancel();
         call_.reset();
@@ -236,7 +347,9 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
                                                    row.value(u"lang"_s).toString(), 0});
                     }
                 }
+                externalsReady_ = true;
                 refresh();
+                restoreRemembered();
                 applyExternalPreference();
             });
     };
@@ -265,7 +378,7 @@ void PlayerTracks::applyExternalPreference() {
     // Only when the file has no subtitle of its own in the language wanted,
     // and nothing is showing yet.
     const QString wanted = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
-    if (wanted.isEmpty() || externals_.isEmpty()) {
+    if (restored_ || wanted.isEmpty() || externals_.isEmpty()) {
         return;
     }
     for (const QVariant& entry : subtitles_) {
@@ -276,7 +389,7 @@ void PlayerTracks::applyExternalPreference() {
     }
     for (qsizetype index = 0; index < externals_.size(); ++index) {
         if (core::languageMatches(externals_.at(index).language, wanted)) {
-            selectSubtitle(kExternalBase + static_cast<int>(index));
+            chooseSubtitle(kExternalBase + static_cast<int>(index));
             return;
         }
     }

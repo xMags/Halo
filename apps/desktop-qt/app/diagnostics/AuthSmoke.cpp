@@ -195,17 +195,29 @@ void AuthSmoke::poll() {
             pages_.playback->start(pages_.sources->subject(),
                                    pages_.sources->entries().first().toMap());
         } else if (browseStep_ == 6 && pages_.player->position() > 0.5) {
-            if (pages_.player->position() >= savedAt_ - 1.0) {
-                pages_.playback->stop();
-                finish(true,
-                       u"played to %1 s with an add-on subtitle on, the server holds %2 s, "
-                       "and reopening it resumed at %3 s"_s.arg(playedTo_)
-                           .arg(savedAt_)
-                           .arg(pages_.player->position()));
-            } else {
+            if (pages_.player->position() < savedAt_ - 1.0) {
                 finish(false, u"reopening started at %1 s, not where it was left (%2 s)"_s
                                   .arg(pages_.player->position())
                                   .arg(savedAt_));
+                return;
+            }
+            browseStep_ = 7;
+        } else if (browseStep_ == 7) {
+            // The subtitle chosen by hand is back without being asked for again.
+            bool addonShown = false;
+            for (const QVariant& entry : pages_.tracks->subtitles()) {
+                addonShown = addonShown || (entry.toMap().value(u"selected"_s).toBool() &&
+                                            entry.toMap().value(u"id"_s).toInt() >=
+                                                app::PlayerTracks::kExternalBase);
+            }
+            if (addonShown) {
+                const double at = pages_.player->position();
+                pages_.playback->stop();
+                finish(true,
+                       u"played to %1 s with an add-on subtitle on, the server holds %2 s, "
+                       "and reopening it resumed at %3 s with the subtitle back"_s.arg(playedTo_)
+                           .arg(savedAt_)
+                           .arg(at));
             }
         }
         return;
@@ -401,10 +413,13 @@ void AuthSmoke::poll() {
             playedTo_ = before ? before->volume : 1.0;
             browseStep_ = 3;
             pages_.volume->setVolume(40);
+            // Setting a level lifts the player's mute; check runs stay silent.
+            pages_.player->setMuted(true);
         } else if (browseStep_ == 3) {
             const auto now = platform::readAudioSession();
             if (now.has_value() && std::abs(now->volume - 0.4F) < 0.02F) {
                 pages_.volume->setVolume(static_cast<int>(std::lround(playedTo_ * 100.0)));
+                pages_.player->setMuted(true);
                 pages_.playback->stop();
                 finish(
                     true,

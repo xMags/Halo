@@ -52,7 +52,7 @@ signals:
     void changed();
     /// A video with an identity started playing from `url`: its subtitles can be asked for.
     void started(const QString& type, const QString& videoId, const QString& url,
-                 const QString& filename, const QStringList& headerLines);
+                 const QString& filename, const QStringList& headerLines, const QString& itemId);
 
 private:
     [[nodiscard]] core::WatchState snapshot(bool final) const;

@@ -15,7 +15,7 @@ using Qt::Literals::StringLiterals::operator""_s;
 
 /// How long the probe for a status clip may take before the link is just played.
 constexpr int kStatusProbeMilliseconds = 8000;
-}
+}  // namespace
 
 PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject* parent)
     : QObject(parent), data_(data), player_(player) {
@@ -138,7 +138,8 @@ void PlaybackSession::open(const QString& url, const QStringList& headerLines,
                            const QString& filename) {
     player_.loadFile(url, headerLines);
     if (!itemId_.isEmpty() && !videoId_.isEmpty()) {
-        emit started(subject_.value(u"type"_s).toString(), videoId_, url, filename, headerLines);
+        emit started(subject_.value(u"type"_s).toString(), videoId_, url, filename, headerLines,
+                     itemId_);
     }
 }
 
