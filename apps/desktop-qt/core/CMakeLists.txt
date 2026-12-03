@@ -64,6 +64,8 @@ halo_add_library(halo_core
         browse/SimilarTitles.h
         browse/DetailFacts.cpp
         browse/DetailFacts.h
+        browse/HeroLogoPolicy.cpp
+        browse/HeroLogoPolicy.h
         browse/HomeRows.cpp
         browse/SourcePresentation.cpp
         browse/SourcePresentation.h
