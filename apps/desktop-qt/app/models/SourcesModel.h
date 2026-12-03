@@ -27,6 +27,9 @@ class SourcesModel : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY changed FINAL)
     /// How many sources each filter would show: all, 4K, Full HD, HD.
     Q_PROPERTY(QVariantList filterCounts READ filterCounts NOTIFY changed FINAL)
+    /// How many add-ons answered, and how many did not.
+    Q_PROPERTY(int answeredAddons READ answeredAddons NOTIFY changed FINAL)
+    Q_PROPERTY(int failedAddons READ failedAddons NOTIFY changed FINAL)
     Q_PROPERTY(QString summary READ summary NOTIFY changed FINAL)
     Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY changed FINAL)
     Q_PROPERTY(int sort READ sort WRITE setSort NOTIFY changed FINAL)
@@ -39,6 +42,8 @@ public:
     [[nodiscard]] QVariantMap subject() const { return subject_; }
     [[nodiscard]] QVariantList entries() const { return shown_; }
     [[nodiscard]] QVariantList filterCounts() const { return counts_; }
+    [[nodiscard]] int answeredAddons() const noexcept { return answered_; }
+    [[nodiscard]] int failedAddons() const noexcept { return failed_; }
     [[nodiscard]] QString summary() const { return summary_; }
     [[nodiscard]] int filter() const noexcept { return filter_; }
     [[nodiscard]] int sort() const noexcept { return sort_; }
