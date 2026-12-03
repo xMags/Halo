@@ -61,6 +61,7 @@ qt_add_qml_module(halo_ui
         pages/home/HomePage.qml
         pages/player/PlayerControls.qml
         pages/player/PrototypePlayer.qml
+        pages/person/PersonPage.qml
         pages/search/SearchPage.qml
         pages/settings/SettingsPage.qml
         pages/sources/SourcesSheet.qml

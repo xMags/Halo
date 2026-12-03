@@ -25,6 +25,7 @@ Window {
     required property LibraryModel library
     required property HistoryModel history
     required property SearchModel search
+    required property PersonModel person
     required property SettingsModel settingsModel
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
@@ -182,7 +183,7 @@ Window {
 
             HomePage {
                 anchors.fill: parent
-                visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
+                visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
                 model: root.home
                 search: root.search
                 navigator: root.navigator
@@ -283,6 +284,14 @@ Window {
                 dialogs: dialogs
             }
 
+            PersonPage {
+                anchors.fill: parent
+                visible: root.navigator.screen.name === "person"
+                model: root.person
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+            }
+
             LibraryPage {
                 anchors.fill: parent
                 visible: root.navigator.section === "library" && root.navigator.screen.name === "library"
@@ -304,7 +313,7 @@ Window {
 
             SignedInNote {
                 anchors.fill: parent
-                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "settings" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
+                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "settings" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
                 session: root.session
             }
         }

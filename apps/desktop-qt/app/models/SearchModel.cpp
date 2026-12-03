@@ -1,8 +1,10 @@
 #include "models/SearchModel.h"
 
+#include "people/PeopleRows.h"
 #include "rules/SearchResults.h"
 #include "search/SearchInput.h"
 
+#include <QDate>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -63,6 +65,8 @@ SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
     revealCheck_.setInterval(kRevealCheckMs);
     connect(&revealCheck_, &QTimer::timeout, this, &SearchModel::evaluate);
     connect(&data_.addons, &core::AddonRepository::changed, this, &SearchModel::evaluate);
+    connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this,
+            &SearchModel::evaluate);
     connect(&data_.library, &core::LibraryRepository::changed, this, &SearchModel::rebuildView);
 }
 
@@ -299,9 +303,63 @@ void SearchModel::begin(const QString& query) {
     if (!data_.addons.loaded()) {
         data_.addons.refresh();
     }
+    askPeople();
     evaluate();
     revealCheck_.start();
     rebuildView();
+}
+
+void SearchModel::askPeople() {
+    core::HaloClient* const client = data_.client();
+    Session& session = *session_;
+    if (session.peopleAsked || session.peopleDone) {
+        return;
+    }
+    // What the server offers is read once signed in; until then the question waits.
+    if (client == nullptr || !data_.capabilities.loaded()) {
+        return;
+    }
+    if (!data_.capabilities.capabilities().people) {
+        session.peopleDone = true;
+        return;
+    }
+    session.peopleAsked = true;
+    const quint64 generation = generation_;
+    session.peopleCall =
+        client->searchPeople(session.query, [this, generation](core::Result<QJsonObject> answer) {
+            if (generation != generation_ || !session_) {
+                return;
+            }
+            Session& current = *session_;
+            current.peopleDone = true;
+            if (answer.has_value()) {
+                current.people.clear();
+                for (const QJsonValue& value : answer->value(u"people"_s).toArray()) {
+                    const QJsonObject row = value.toObject();
+                    core::PersonSummary person;
+                    person.tmdbId = static_cast<qint64>(row.value(u"tmdbId"_s).toDouble());
+                    person.name = row.value(u"name"_s).toString();
+                    if (person.tmdbId <= 0 || person.name.isEmpty()) {
+                        continue;
+                    }
+                    person.knownFor = row.value(u"knownFor"_s).toString();
+                    // Photos only from TMDB's own image host.
+                    const QString photo = row.value(u"photo"_s).toString();
+                    if (photo.startsWith(u"https://image.tmdb.org/t/p/"_s)) {
+                        person.photo = photo;
+                    }
+                    person.popularity = row.value(u"popularity"_s).toDouble();
+                    for (const QJsonValue& title : row.value(u"knownForTitles"_s).toArray()) {
+                        person.knownForTitles.append(title.toString());
+                    }
+                    current.people.append(person);
+                }
+            }
+            evaluate();
+            if (current.revealed) {
+                rebuildView();
+            }
+        });
 }
 
 void SearchModel::ask(int slotIndex) {
@@ -399,6 +457,7 @@ void SearchModel::evaluate() {
         return;
     }
     Session& session = *session_;
+    askPeople();
     if (!session.addonsListed) {
         if (!data_.addons.loaded()) {
             // The add-on list is waited for; a list that cannot be had at
@@ -435,9 +494,22 @@ void SearchModel::evaluate() {
         const core::RevealDecision decision =
             core::decideReveal(pending, static_cast<int>(session.catalogs.size()),
                                answeredWithItems, session.askedAt.elapsed());
-        if (decision == core::RevealDecision::Reveal) {
+        // Whether the words are a person's name decides which people show, so
+        // the answer is waited for like a catalog, up to the deadline.
+        const bool waitingForPeople = session.peopleAsked && !session.peopleDone &&
+                                      session.askedAt.elapsed() < core::kSearchRevealDeadlineMs;
+        if (decision == core::RevealDecision::Reveal && !waitingForPeople) {
             session.board.reveal(collect(false), parts);
             session.revealed = true;
+            QStringList shownNames;
+            if (session.board.topMatch().has_value()) {
+                shownNames.append(session.board.topMatch()->value(u"name"_s).toString());
+            }
+            for (const core::SearchTitle& title : session.board.titles()) {
+                shownNames.append(title.value(u"name"_s).toString());
+            }
+            session.bestTier =
+                core::bestTitleTier(shownNames, session.query, QDate::currentDate().year());
             const QList<core::SearchTitle> saved = libraryMatches(session.query);
             session.libraryIdentities = identitiesOf(saved);
             // The top match is shown once: its card says "In library", so the row leaves it out.
@@ -495,6 +567,7 @@ void SearchModel::rebuildView() {
     cachedResults_.clear();
     cachedLibrary_.clear();
     cachedTop_.clear();
+    cachedPeople_.clear();
     suggestions_.clear();
     if (!session_) {
         emit viewChanged();
@@ -513,6 +586,16 @@ void SearchModel::rebuildView() {
             });
             if (!saved) {
                 results.append(title);
+            }
+        }
+        // People are not films or series, so a kind chip leaves them out.
+        if (filter_ == All && shown->peopleDone) {
+            for (const core::PersonSummary& person :
+                 core::choosePeopleRow(shown->people, shown->query, shown->bestTier)) {
+                cachedPeople_.append(QVariantMap{{u"tmdbId"_s, person.tmdbId},
+                                                 {u"name"_s, person.name},
+                                                 {u"photo"_s, person.photo.value_or(QString())},
+                                                 {u"line"_s, core::personRowLine(person)}});
             }
         }
         cachedLibrary_ = toList(libraryShown);
@@ -540,8 +623,8 @@ void SearchModel::rebuildView() {
         const bool settledEmpty = pending == 0 && libraryShown.isEmpty() && results.isEmpty();
         const bool noTop = !session.board.topMatch().has_value();
         filteredEmpty_ = settledEmpty && noTop && filter_ != All && answeredWithItems > 0;
-        nothingFound_ =
-            settledEmpty && noTop && filter_ == All && total > 0 && failedNames.size() < total;
+        nothingFound_ = settledEmpty && noTop && filter_ == All && total > 0 &&
+                        failedNames.size() < total && cachedPeople_.isEmpty();
         const bool everyOneFailed = pending == 0 && total > 0 && failedNames.size() >= total;
         addonsUnreachable_ = everyOneFailed && settledEmpty && noTop;
         if (addonsUnreachable_) {

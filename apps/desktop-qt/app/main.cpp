@@ -19,6 +19,7 @@
 #include "models/HomeModel.h"
 #include "models/LibraryModel.h"
 #include "models/NextEpisode.h"
+#include "models/PersonModel.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
 #include "models/SearchModel.h"
@@ -356,6 +357,7 @@ int main(int argc, char* argv[]) {
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);
+    halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, prefs, downloadEngine, settings);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
@@ -385,6 +387,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("library"), QVariant::fromValue(&libraryModel)},
         {QStringLiteral("history"), QVariant::fromValue(&historyModel)},
         {QStringLiteral("search"), QVariant::fromValue(&searchModel)},
+        {QStringLiteral("person"), QVariant::fromValue(&personModel)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
@@ -470,7 +473,10 @@ int main(int argc, char* argv[]) {
     }
     if (parser.isSet(openTitle)) {
         const QStringList parts = parser.value(openTitle).split(u':');
-        if (parts.size() == 2) {
+        if (parts.size() == 2 && parts[0] == QStringLiteral("person")) {
+            navigator.push({{QStringLiteral("name"), QStringLiteral("person")},
+                            {QStringLiteral("tmdbId"), parts[1].toLongLong()}});
+        } else if (parts.size() == 2) {
             navigator.push({{QStringLiteral("name"), QStringLiteral("detail")},
                             {QStringLiteral("type"), parts[0]},
                             {QStringLiteral("id"), parts[1]}});

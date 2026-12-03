@@ -327,6 +327,83 @@ Item {
                 color: HaloTheme.palette.textSecondary
             }
 
+            // People the words name.
+            Row {
+                visible: root.model.people.length > 0
+                spacing: 18
+
+                Repeater {
+                    model: root.model.people
+
+                    delegate: Item {
+                        id: personCard
+
+                        required property var modelData
+
+                        width: 240
+                        height: 76
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 10
+                            color: personHover.hovered ? HaloTheme.palette.subtleHover : HaloTheme.palette.cardFill
+                            border.width: 1
+                            border.color: HaloTheme.palette.cardStroke
+                        }
+
+                        HoverHandler {
+                            id: personHover
+                        }
+
+                        TapHandler {
+                            onTapped: root.navigator.push({ name: "person", tmdbId: personCard.modelData.tmdbId })
+                        }
+
+                        Rectangle {
+                            x: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 52
+                            height: 52
+                            radius: 26
+                            clip: true
+                            color: HaloTheme.palette.controlFill
+
+                            ArtImage {
+                                anchors.fill: parent
+                                radius: 26
+                                source: personCard.modelData.photo
+                                label: ""
+                            }
+                        }
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 72
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 3
+
+                            Label {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: personCard.modelData.name
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+
+                            Label {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: personCard.modelData.line
+                                font.pixelSize: 12
+                                color: HaloTheme.palette.textSecondary
+                            }
+                        }
+                    }
+                }
+            }
+
             // The best match, once, with its own card.
             Rectangle {
                 visible: root.hasTop && (root.model.filter === 0 || root.model.topMatch.type === (root.model.filter === 1 ? "movie" : "series"))
