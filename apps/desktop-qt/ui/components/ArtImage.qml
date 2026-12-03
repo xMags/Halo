@@ -20,6 +20,8 @@ Item {
     /// "" for the striped placeholder, else "movie", "series" or "person".
     property string placeholder: ""
     property real radius: 8
+    /// The picture's scale inside its frame, for a hover zoom (1.04).
+    property real zoom: 1
     /// Whether the picture has arrived.
     readonly property bool loaded: picture.status === Image.Ready
 
@@ -101,6 +103,12 @@ Item {
             source: root.current
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            scale: root.zoom
+            Behavior on scale {
+                NumberAnimation {
+                    duration: 250
+                }
+            }
             // Decoded no larger than twice the frame, which covers any
             // screen scale without holding a full-size original.
             sourceSize.width: Math.max(1, Math.ceil(root.width * 2))
