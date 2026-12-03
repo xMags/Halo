@@ -1,0 +1,126 @@
+#pragma once
+
+#include "downloads/DataProtector.h"
+#include "downloads/DownloadTypes.h"
+#include "downloads/RateWindow.h"
+
+#include <QHash>
+#include <QNetworkAccessManager>
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+
+#include <memory>
+#include <variant>
+
+class QNetworkReply;
+class QFile;
+
+namespace halo::core::downloads {
+
+/// What asking for a download did. Swapping the saved source of a video is
+/// never implicit: the caller asks again with `replaceExisting`.
+struct Started {
+    Record download;
+};
+struct AlreadyExists {
+    Record download;
+};
+struct ReplacementRequired {};
+struct StartError {
+    QString message;
+};
+using StartOutcome = std::variant<Started, AlreadyExists, ReplacementRequired, StartError>;
+
+/// Saves videos to this device: a queue that runs one transfer at a time,
+/// oldest first, over a single connection that resumes by `Range` +
+/// `If-Range` (only when the source gave a validator), keeps the file as
+/// `<name>.part` until it is whole, and writes an index that survives a
+/// restart. A transfer that was under way when the app closed is queued
+/// again at launch.
+///
+/// The URL and headers of a request can carry a debrid key, so they live only
+/// in a sealed vault beside the index (`download-requests/<job>.bin`), never
+/// in the index. Redirects are followed here, hop by hop, so the source's
+/// headers never follow a hop to another origin. GUI thread only: the
+/// network is asynchronous and the writes are small.
+class DownloadEngine : public QObject {
+    Q_OBJECT
+
+public:
+    struct Options {
+        /// Holds the index and the request vault.
+        QString dataDir;
+        /// Where new downloads go: a folder per title inside it.
+        QString downloadRoot;
+        /// Outlives the engine.
+        const DataProtector* protector = nullptr;
+        /// The longest wait for the first answer, and for the next bytes.
+        int firstResponseMs = 60'000;
+        int stallMs = 45'000;
+        /// Free space that must remain after a download is done.
+        quint64 spaceReserve = 64ULL * 1024 * 1024;
+        /// How often the index is rewritten while a transfer runs.
+        int durableMs = 2'000;
+        /// Pause before a transfer is tried again, per attempt.
+        int retryDelayMs = 1'000;
+    };
+
+    static constexpr int kTransferAttempts = 3;
+
+    explicit DownloadEngine(Options options, QObject* parent = nullptr);
+    ~DownloadEngine() override;
+
+    /// The account's downloads, oldest first; a replaced one is not listed.
+    [[nodiscard]] QList<Record> list(const QString& accountKey) const;
+    [[nodiscard]] std::optional<Record> find(const QString& jobId) const;
+
+    StartOutcome start(StartRequest request, const QString& accountKey);
+    /// Stops a transfer at once and keeps what has arrived.
+    void pause(const QString& jobId);
+    /// Queues a paused or failed download again.
+    void resume(const QString& jobId);
+    /// Stops it and deletes its files and sealed request.
+    void remove(const QString& jobId);
+
+    /// A finished download's file, when it is still there.
+    [[nodiscard]] std::optional<QString> playableFile(const QString& jobId) const;
+
+signals:
+    void changed(const QString& jobId);
+    void removed(const QString& jobId);
+
+private:
+    struct Transfer;
+
+    void load();
+    void save();
+    void touch(Record& record);
+    void announce(const Record& record);
+    [[nodiscard]] QString indexPath() const;
+    [[nodiscard]] QString vaultPath(const QString& jobId) const;
+    [[nodiscard]] std::optional<SourceRequest> readRequest(const QString& jobId) const;
+    bool writeRequest(const QString& jobId, const SourceRequest& request) const;
+
+    void pump();
+    void begin(const QString& jobId);
+    void send(Transfer& transfer);
+    void onHeaders(Transfer& transfer);
+    void onData(Transfer& transfer);
+    void onFinished(Transfer& transfer);
+    void fail(Transfer& transfer, Failure failure);
+    void retryOrFail(Transfer& transfer, Failure failure);
+    void complete(Transfer& transfer);
+    void stopTransfer(bool keepPart);
+    void deleteFiles(const Record& record);
+
+    Options options_;
+    QHash<QString, Record> records_;
+    QNetworkAccessManager network_;
+    std::unique_ptr<Transfer> active_;
+    QTimer durable_;
+    bool dirty_ = false;
+    quint64 sequence_ = 0;
+};
+
+}  // namespace halo::core::downloads

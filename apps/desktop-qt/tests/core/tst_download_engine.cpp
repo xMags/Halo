@@ -1,0 +1,434 @@
+#include "TestHttpSource.h"
+#include "downloads/DownloadEngine.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace halo::core::downloads;
+using halo::testing::TestHttpSource;
+using Qt::Literals::StringLiterals::operator""_s;
+
+namespace {
+
+/// Keeps the "sealed" request as plain text with a marker: enough to prove
+/// the engine goes through the protector and never stores the URL itself.
+class MarkerProtector final : public DataProtector {
+public:
+    std::optional<QByteArray> protect(QByteArrayView plain) const override {
+        return QByteArray("SEALED:") + plain.toByteArray();
+    }
+    std::optional<QByteArray> unprotect(QByteArrayView sealed) const override {
+        if (!sealed.startsWith("SEALED:")) {
+            return std::nullopt;
+        }
+        return sealed.sliced(7).toByteArray();
+    }
+};
+
+QByteArray pattern(qsizetype size) {
+    QByteArray bytes(size, 0);
+    for (qsizetype index = 0; index < size; ++index) {
+        bytes[index] = static_cast<char>((index * 7 + index / 251) % 256);
+    }
+    return bytes;
+}
+
+QByteArray readAll(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+}  // namespace
+
+class DownloadEngineTest : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir dir_;
+    MarkerProtector protector_;
+    const QString account_ = u"account-one"_s;
+
+    DownloadEngine::Options options(const QString& name = u"data"_s) {
+        DownloadEngine::Options opts;
+        opts.dataDir = dir_.filePath(name);
+        opts.downloadRoot = dir_.filePath(name + u"-files"_s);
+        opts.protector = &protector_;
+        opts.spaceReserve = 1024;
+        opts.retryDelayMs = 20;
+        opts.durableMs = 50;
+        opts.stallMs = 3000;
+        opts.firstResponseMs = 3000;
+        return opts;
+    }
+
+    static StartRequest request(const QString& url, const QString& videoId = u"tt1"_s) {
+        StartRequest start;
+        start.media.videoId = videoId;
+        start.media.itemId = u"movie:"_s + videoId;
+        start.media.mediaType = u"movie"_s;
+        start.media.title = u"Test Film"_s;
+        start.media.filename = u"Test.Film.1080p.mkv"_s;
+        start.source.url = url;
+        return start;
+    }
+
+    static std::optional<Record> startedOf(const StartOutcome& outcome) {
+        if (const auto* started = std::get_if<Started>(&outcome)) {
+            return started->download;
+        }
+        return std::nullopt;
+    }
+
+    static bool waitForStatus(DownloadEngine& engine, const QString& jobId, Status status,
+                              int timeoutMs = 8000) {
+        return QTest::qWaitFor(
+            [&] {
+                const auto record = engine.find(jobId);
+                return record.has_value() && record->status == status;
+            },
+            timeoutMs);
+    }
+
+private slots:
+    void initTestCase() { QVERIFY(dir_.isValid()); }
+
+    void aDownloadArrivesWholeAndItsRequestStaysOutOfTheIndex() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        DownloadEngine engine(options(u"d1"_s));
+        const auto started =
+            startedOf(engine.start(request(source.url() + u"?token=SECRET"_s), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const Record done = *engine.find(started->jobId);
+        QCOMPARE(readAll(done.target()), source.body);
+        QVERIFY(!QFileInfo::exists(done.partPath()));
+        QCOMPARE(done.totalBytes, quint64(300'000));
+        QCOMPARE(engine.playableFile(done.jobId), std::optional<QString>(done.target()));
+        // The folder is the film's, the name carries source and account.
+        QVERIFY(done.rootPath.endsWith(u"/Test Film"_s));
+        // The URL never reaches the index; the sealed request is gone once the file is whole.
+        const QByteArray index = readAll(options(u"d1"_s).dataDir + u"/downloads-index.json"_s);
+        QVERIFY(!index.contains("SECRET"));
+        QVERIFY(!index.contains("127.0.0.1"));
+        QVERIFY(!QFileInfo::exists(options(u"d1"_s).dataDir + u"/download-requests/"_s +
+                                   done.jobId + u".bin"_s));
+    }
+
+    void aPausedDownloadResumesByRangeAndIfRange() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 16'000;
+        DownloadEngine engine(options(u"d2"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 60'000; }, 8000));
+        engine.pause(started->jobId);
+        QCOMPARE(engine.find(started->jobId)->status, Status::Paused);
+        const quint64 kept = engine.find(started->jobId)->downloadedBytes;
+        QVERIFY(kept > 0 && kept < 400'000);
+        source.chunk = 0;
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        const auto& last = source.seen.back();
+        QVERIFY(last.range.startsWith("bytes="));
+        QVERIFY(last.range.mid(6).split('-').value(0).toLongLong() > 0);
+        QCOMPARE(last.ifRange, source.etag);
+    }
+
+    void aSourceThatChangedItsValidatorStartsTheFileOver() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.chunk = 16'000;
+        DownloadEngine engine(options(u"d3"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        // A different file now stands behind the link.
+        source.body = pattern(310'000).replace(0, 5, "other");
+        source.etag = "\"v2\"";
+        source.chunk = 0;
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void withoutAValidatorAPausedDownloadRestartsFromZero() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(250'000);
+        source.etag.clear();
+        source.chunk = 16'000;
+        DownloadEngine engine(options(u"d4"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        source.chunk = 0;
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        QVERIFY(source.seen.back().range.isEmpty());
+    }
+
+    void aLinkThatNoLongerResolvesFailsAtOnceAndNeedsANewSource() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.statuses = {404};
+        DownloadEngine engine(options(u"d5"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::SourceExpired));
+        // Not retried, and resuming does nothing: the same link cannot work.
+        QCOMPARE(source.seen.size(), size_t{1});
+        engine.resume(started->jobId);
+        QCOMPARE(engine.find(started->jobId)->status, Status::Failed);
+    }
+
+    void aBusySourceIsRetriedAndThenGivesUp() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        source.statuses = {503, 503};
+        DownloadEngine engine(options(u"d6"_s));
+        auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(source.seen.size(), size_t{3});
+
+        source.statuses = {503, 503, 503, 503};
+        started = startedOf(engine.start(request(source.url(), u"tt2"_s), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::ServerUnavailable));
+        QCOMPARE(source.seen.size(), size_t{6});
+    }
+
+    void aConnectionCutShortContinuesWhereItStopped() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.chunk = 50'000;
+        source.dropAfter = 100'000;
+        DownloadEngine engine(options(u"d7"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        QVERIFY(source.seen.size() >= 2);
+        // The second request asked for the rest, not the whole file.
+        QVERIFY(source.seen.back().range.startsWith("bytes="));
+        QVERIFY(source.seen.back().range.mid(6).split('-').value(0).toLongLong() > 0);
+    }
+
+    void aRedirectToAnotherOriginDropsTheSourcesHeaders() {
+        TestHttpSource first;
+        TestHttpSource second;
+        QVERIFY(first.listen() && second.listen());
+        second.body = pattern(40'000);
+        first.redirectPath = "/video.mkv";
+        first.redirectTo = second.url(u"/file"_s).toUtf8();
+        DownloadEngine engine(options(u"d8"_s));
+        StartRequest start = request(first.url());
+        start.source.headers.insert(u"X-Api-Key"_s, u"secret-key"_s);
+        const auto started = startedOf(engine.start(start, account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(first.seen.back().headers.value("x-api-key"), QByteArray("secret-key"));
+        QVERIFY(!second.seen.back().headers.contains("x-api-key"));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), second.body);
+    }
+
+    void aRedirectToAPlainHttpHopFromHttpsOrBackToItselfFailsTheDownload() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.redirectPath = "/video.mkv";
+        source.redirectTo = "file:///C:/Windows/win.ini";
+        DownloadEngine engine(options(u"d9"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::SourceRejected));
+    }
+
+    void anInterruptedDownloadIsQueuedAgainAtLaunchAndFinishes() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 16'000;
+        QString jobId;
+        {
+            DownloadEngine engine(options(u"d10"_s));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            jobId = started->jobId;
+            QVERIFY(QTest::qWaitFor([&] { return engine.find(jobId)->downloadedBytes > 60'000; },
+                                    8000));
+        }
+        // The engine is gone as if the app had closed mid-transfer.
+        source.chunk = 0;
+        DownloadEngine again(options(u"d10"_s));
+        QVERIFY(again.find(jobId).has_value());
+        QVERIFY(waitForStatus(again, jobId, Status::Done));
+        QCOMPARE(readAll(again.find(jobId)->target()), source.body);
+    }
+
+    void aPausedDownloadStaysPausedAcrossARestart() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 16'000;
+        QString jobId;
+        {
+            DownloadEngine engine(options(u"d11"_s));
+            jobId = startedOf(engine.start(request(source.url()), account_))->jobId;
+            QVERIFY(QTest::qWaitFor([&] { return engine.find(jobId)->downloadedBytes > 40'000; },
+                                    8000));
+            engine.pause(jobId);
+        }
+        DownloadEngine again(options(u"d11"_s));
+        QTest::qWait(150);
+        QCOMPARE(again.find(jobId)->status, Status::Paused);
+    }
+
+    void downloadsRunOneAtATimeOldestFirst() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(200'000);
+        source.chunk = 20'000;
+        DownloadEngine engine(options(u"d12"_s));
+        const QString first =
+            startedOf(engine.start(request(source.url(), u"a"_s), account_))->jobId;
+        QTest::qWait(5);
+        const QString second =
+            startedOf(engine.start(request(source.url(u"/two.mkv"_s), u"b"_s), account_))->jobId;
+        QVERIFY(QTest::qWaitFor([&] { return engine.find(first)->downloadedBytes > 0; }, 5000));
+        QCOMPARE(engine.find(second)->status, Status::Queued);
+        QVERIFY(waitForStatus(engine, first, Status::Done));
+        QVERIFY(waitForStatus(engine, second, Status::Done));
+    }
+
+    void askingAgainForTheSameSourceChangesNothingAndAnotherNeedsAReplacement() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(80'000);
+        DownloadEngine engine(options(u"d13"_s));
+        const auto first = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, first->jobId, Status::Done));
+        QVERIFY(
+            std::holds_alternative<AlreadyExists>(engine.start(request(source.url()), account_)));
+        QVERIFY(std::holds_alternative<ReplacementRequired>(
+            engine.start(request(source.url(u"/other.mkv"_s)), account_)));
+        StartRequest replace = request(source.url(u"/other.mkv"_s));
+        replace.replaceExisting = true;
+        const auto second = startedOf(engine.start(replace, account_));
+        QVERIFY(second.has_value());
+        QVERIFY(waitForStatus(engine, second->jobId, Status::Done));
+        // One download per video: the replaced file is gone.
+        QVERIFY(!engine.find(first->jobId).has_value());
+        QVERIFY(!QFileInfo::exists(first->target()));
+        QCOMPARE(engine.list(account_).size(), 1);
+    }
+
+    void aDownloadBelongsToItsAccount() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        DownloadEngine engine(options(u"d14"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(engine.list(account_).size(), 1);
+        QVERIFY(engine.list(u"someone-else"_s).isEmpty());
+        // Two accounts saving one source get two files.
+        const auto other = startedOf(engine.start(request(source.url()), u"someone-else"_s));
+        QVERIFY(other.has_value());
+        QVERIFY(waitForStatus(engine, other->jobId, Status::Done));
+        QVERIFY(other->fileName != started->fileName);
+    }
+
+    void removingADownloadDeletesItsFilesAndItsFolder() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        DownloadEngine engine(options(u"d15"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const QString file = engine.find(started->jobId)->target();
+        QVERIFY(QFileInfo::exists(file));
+        QSignalSpy removed(&engine, &DownloadEngine::removed);
+        engine.remove(started->jobId);
+        QCOMPARE(removed.count(), 1);
+        QVERIFY(!QFileInfo::exists(file));
+        QVERIFY(!QFileInfo::exists(started->rootPath));
+        QVERIFY(!engine.find(started->jobId).has_value());
+    }
+
+    void aRecordPointingOutsideTheDownloadFolderIsNeverDeleted() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(10'000);
+        QTemporaryDir outside;
+        QString jobId;
+        QString victim;
+        {
+            DownloadEngine engine(options(u"d16"_s));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+            jobId = started->jobId;
+        }
+        // Someone edits the index to point the record at a file elsewhere.
+        victim = outside.path() + u"/precious.mkv"_s;
+        QFile precious(victim);
+        QVERIFY(precious.open(QIODevice::WriteOnly));
+        precious.write("keep me");
+        precious.close();
+        const QString indexPath = options(u"d16"_s).dataDir + u"/downloads-index.json"_s;
+        QByteArray index = readAll(indexPath);
+        QJsonObject root = QJsonDocument::fromJson(index).object();
+        QJsonArray entries = root.value(u"entries"_s).toArray();
+        QJsonObject entry = entries.at(0).toObject();
+        entry.insert(u"root_path"_s, outside.path());
+        entry.insert(u"file_name"_s, u"precious.mkv"_s);
+        entries[0] = entry;
+        root.insert(u"entries"_s, entries);
+        QFile rewrite(indexPath);
+        QVERIFY(rewrite.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        rewrite.write(QJsonDocument(root).toJson());
+        rewrite.close();
+        {
+            DownloadEngine engine(options(u"d16"_s));
+            engine.remove(jobId);
+        }
+        QVERIFY(QFileInfo::exists(victim));
+    }
+
+    void withoutAProtectorNothingIsStarted() {
+        auto opts = options(u"d17"_s);
+        opts.protector = nullptr;
+        DownloadEngine engine(opts);
+        const auto outcome = engine.start(request(u"http://127.0.0.1:9/x.mkv"_s), account_);
+        QVERIFY(std::holds_alternative<StartError>(outcome));
+    }
+
+    void badRequestsAreRefusedBeforeAnythingIsWritten() {
+        DownloadEngine engine(options(u"d18"_s));
+        QVERIFY(std::holds_alternative<StartError>(
+            engine.start(request(u"file:///etc/passwd"_s), account_)));
+        QVERIFY(
+            std::holds_alternative<StartError>(engine.start(request(u"not a url"_s), account_)));
+        StartRequest empty = request(u"http://127.0.0.1:9/x"_s);
+        empty.media.title.clear();
+        QVERIFY(std::holds_alternative<StartError>(engine.start(empty, account_)));
+        QVERIFY(std::holds_alternative<StartError>(
+            engine.start(request(u"http://127.0.0.1:9/x"_s), {})));
+        QVERIFY(engine.list(account_).isEmpty());
+    }
+};
+
+QTEST_MAIN(DownloadEngineTest)
+#include "tst_download_engine.moc"

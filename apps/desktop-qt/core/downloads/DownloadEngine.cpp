@@ -1,0 +1,807 @@
+#include "downloads/DownloadEngine.h"
+
+#include "downloads/Containment.h"
+#include "downloads/Naming.h"
+#include "downloads/Redirect.h"
+
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLoggingCategory>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStorageInfo>
+
+#include <algorithm>
+
+namespace halo::core::downloads {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+Q_LOGGING_CATEGORY(lcDownloads, "halo.downloads")
+
+constexpr int kIndexVersion = 1;
+constexpr qint64 kProgressMs = 250;
+constexpr qint64 kRateWindowMs = 3000;
+
+quint64 nowMs() {
+    return static_cast<quint64>(QDateTime::currentMSecsSinceEpoch());
+}
+
+QString fingerprintOf(const QString& text) {
+    return QString::fromLatin1(
+        QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
+
+bool isHttpUrl(const QString& text) {
+    const QUrl url(text, QUrl::StrictMode);
+    return !text.isEmpty() && text.size() <= 32'768 && !text.contains(QChar(u'\0')) &&
+           url.isValid() && (url.scheme() == u"http" || url.scheme() == u"https") &&
+           !url.host().isEmpty();
+}
+
+/// What the source's answer says about the whole file.
+struct ContentRange {
+    quint64 start = 0;
+    quint64 end = 0;
+    quint64 total = 0;
+};
+
+std::optional<ContentRange> parseContentRange(const QString& value) {
+    static const QRegularExpression pattern(u"^bytes (\\d+)-(\\d+)/(\\d+)$"_s);
+    const auto match = pattern.match(value.trimmed());
+    if (!match.hasMatch()) {
+        return std::nullopt;
+    }
+    const ContentRange range{match.captured(1).toULongLong(), match.captured(2).toULongLong(),
+                             match.captured(3).toULongLong()};
+    if (range.end < range.start || range.total == 0 || range.end >= range.total) {
+        return std::nullopt;
+    }
+    return range;
+}
+
+enum class Verdict { Ok, Permanent, Retryable };
+
+struct Classified {
+    Verdict verdict;
+    Failure failure;
+};
+
+Classified classify(int status) {
+    if (status == 200 || status == 206) {
+        return {Verdict::Ok, Failure::Unknown};
+    }
+    // A debrid link that stopped resolving answers 404 as often as 403, and
+    // a retry of it can never succeed.
+    if (status == 401 || status == 403 || status == 404) {
+        return {Verdict::Permanent, Failure::SourceExpired};
+    }
+    if (status == 416) {
+        return {Verdict::Permanent, Failure::InvalidRange};
+    }
+    if (status == 408 || status == 425 || status == 429 || (status >= 500 && status <= 599)) {
+        return {Verdict::Retryable, Failure::ServerUnavailable};
+    }
+    return {Verdict::Permanent, Failure::SourceRejected};
+}
+
+}  // namespace
+
+struct DownloadEngine::Transfer {
+    QString jobId;
+    SourceRequest source;
+    QUrl url;
+    bool crossOrigin = false;
+    int hops = 0;
+    int attempt = 1;
+    quint64 offset = 0;
+    QPointer<QNetworkReply> reply;
+    QFile part;
+    QTimer first;
+    QTimer stall;
+    std::unique_ptr<RateWindow> rate;
+    QElapsedTimer clock;
+    qint64 lastProgress = 0;
+    bool headersOk = false;
+    bool headersSeen = false;
+    /// The reply was stopped on purpose (pause, redirect, retry): its
+    /// `finished` is not news.
+    bool superseded = false;
+};
+
+DownloadEngine::DownloadEngine(Options options, QObject* parent)
+    : QObject(parent), options_(std::move(options)) {
+    QDir().mkpath(options_.dataDir);
+    QDir().mkpath(options_.dataDir + u"/download-requests"_s);
+    QDir().mkpath(options_.downloadRoot);
+    durable_.setInterval(options_.durableMs);
+    connect(&durable_, &QTimer::timeout, this, [this] {
+        if (dirty_) {
+            save();
+        }
+    });
+    durable_.start();
+    load();
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+DownloadEngine::~DownloadEngine() {
+    stopTransfer(true);
+    save();
+}
+
+QString DownloadEngine::indexPath() const {
+    return options_.dataDir + u"/downloads-index.json"_s;
+}
+
+QString DownloadEngine::vaultPath(const QString& jobId) const {
+    return options_.dataDir + u"/download-requests/"_s + jobId + u".bin"_s;
+}
+
+std::optional<SourceRequest> DownloadEngine::readRequest(const QString& jobId) const {
+    QFile file(vaultPath(jobId));
+    if (options_.protector == nullptr || !file.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    const auto plain = options_.protector->unprotect(file.readAll());
+    return plain ? SourceRequest::fromJson(*plain) : std::nullopt;
+}
+
+bool DownloadEngine::writeRequest(const QString& jobId, const SourceRequest& request) const {
+    if (options_.protector == nullptr) {
+        return false;
+    }
+    const auto sealed = options_.protector->protect(request.toJson());
+    if (!sealed) {
+        return false;
+    }
+    QSaveFile file(vaultPath(jobId));
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    file.write(*sealed);
+    return file.commit();
+}
+
+void DownloadEngine::load() {
+    QFile file(indexPath());
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QJsonObject index = QJsonDocument::fromJson(file.readAll()).object();
+    if (index.value(u"version"_s).toInt() != kIndexVersion) {
+        qCWarning(lcDownloads) << "the download index is unreadable or of another version";
+        return;
+    }
+    QStringList finishing;
+    for (const QJsonValue& value : index.value(u"entries"_s).toArray()) {
+        std::optional<Record> record = Record::fromJson(value.toObject());
+        if (!record || !isSafeFileName(record->fileName) ||
+            !QDir::isAbsolutePath(record->rootPath)) {
+            continue;
+        }
+        // A transfer that was under way is queued again, unless it was paused on purpose.
+        if (record->status == Status::Downloading) {
+            record->status = record->explicitPause ? Status::Paused : Status::Queued;
+        }
+        if (record->pendingDeletion) {
+            finishing.append(record->jobId);
+        }
+        records_.insert(record->jobId, *record);
+    }
+    for (const QString& jobId : finishing) {
+        // A removal a previous run began but did not finish.
+        remove(jobId);
+    }
+}
+
+void DownloadEngine::save() {
+    dirty_ = false;
+    QJsonArray entries;
+    QList<Record> sorted = records_.values();
+    std::ranges::sort(sorted, [](const Record& a, const Record& b) {
+        return a.createdAt != b.createdAt ? a.createdAt < b.createdAt : a.jobId < b.jobId;
+    });
+    for (const Record& record : sorted) {
+        entries.append(record.toJson());
+    }
+    QSaveFile file(indexPath());
+    if (!file.open(QIODevice::WriteOnly)) {
+        qCWarning(lcDownloads) << "the download index cannot be written:" << file.errorString();
+        return;
+    }
+    file.write(QJsonDocument(QJsonObject{{u"version"_s, kIndexVersion}, {u"entries"_s, entries}})
+                   .toJson(QJsonDocument::Indented));
+    if (!file.commit()) {
+        qCWarning(lcDownloads) << "the download index cannot be saved:" << file.errorString();
+    }
+}
+
+void DownloadEngine::touch(Record& record) {
+    record.updatedAt = nowMs();
+    dirty_ = true;
+}
+
+void DownloadEngine::announce(const Record& record) {
+    emit changed(record.jobId);
+}
+
+QList<Record> DownloadEngine::list(const QString& accountKey) const {
+    QList<Record> list;
+    for (const Record& record : records_) {
+        if (record.accountKey == accountKey && !record.pendingDeletion) {
+            list.append(record);
+        }
+    }
+    std::ranges::sort(list, [](const Record& a, const Record& b) {
+        return a.createdAt != b.createdAt ? a.createdAt < b.createdAt : a.jobId < b.jobId;
+    });
+    return list;
+}
+
+std::optional<Record> DownloadEngine::find(const QString& jobId) const {
+    const auto found = records_.constFind(jobId);
+    return found == records_.constEnd() ? std::nullopt : std::optional(*found);
+}
+
+std::optional<QString> DownloadEngine::playableFile(const QString& jobId) const {
+    const auto found = records_.constFind(jobId);
+    if (found == records_.constEnd() || found->status != Status::Done) {
+        return std::nullopt;
+    }
+    const QString target = found->target();
+    const QStringList roots = resolveRoots({options_.downloadRoot});
+    if (!QFileInfo::exists(target) || !isContained(target, roots)) {
+        return std::nullopt;
+    }
+    return target;
+}
+
+StartOutcome DownloadEngine::start(StartRequest request, const QString& accountKey) {
+    if (accountKey.isEmpty()) {
+        return StartError{tr("Sign in before downloading.")};
+    }
+    const Media& media = request.media;
+    if (media.videoId.isEmpty() || media.videoId.size() > 1024 || media.itemId.isEmpty() ||
+        media.itemId.size() > 1024 || media.title.isEmpty()) {
+        return StartError{tr("Complete media metadata is required for a download.")};
+    }
+    if (!isHttpUrl(request.source.url)) {
+        return StartError{tr("Choose a valid HTTP(S) source.")};
+    }
+    request.media.landscapeArtwork.reset();
+    const QString fingerprint = fingerprintOf(request.source.url);
+
+    std::optional<Record> existing;
+    for (const Record& record : records_) {
+        if (record.accountKey == accountKey && record.media.videoId == media.videoId &&
+            !record.pendingDeletion) {
+            existing = record;
+        }
+    }
+    if (existing.has_value()) {
+        if (existing->sourceFingerprint == fingerprint && existing->status != Status::Failed) {
+            return AlreadyExists{*existing};
+        }
+        const bool needsNewSource =
+            existing->failure.has_value() && requiresNewSource(*existing->failure);
+        if (!request.replaceExisting &&
+            (existing->sourceFingerprint != fingerprint || needsNewSource)) {
+            return ReplacementRequired{};
+        }
+        if (!request.replaceExisting) {
+            // The same source failed for a reason a retry can fix.
+            resume(existing->jobId);
+            return Started{records_.value(existing->jobId)};
+        }
+        // The old file is deleted now, not kept until the new one finishes.
+        remove(existing->jobId);
+    }
+
+    if (!QDir().mkpath(options_.downloadRoot)) {
+        return StartError{tr("The download folder is not available.")};
+    }
+    if (media.videoSize.has_value()) {
+        const QStorageInfo storage(options_.downloadRoot);
+        if (storage.isValid() && static_cast<quint64>(storage.bytesAvailable()) <
+                                     *media.videoSize + options_.spaceReserve) {
+            return StartError{tr("There is not enough free space for this video.")};
+        }
+    }
+
+    // Each title gets its own folder, which holds its video (one per show for episodes).
+    const QString title = media.showName.has_value() && !media.showName->trimmed().isEmpty()
+                              ? *media.showName
+                              : media.title;
+    const QString folder = options_.downloadRoot + u'/' + downloadFolderName(title);
+    if (!QDir().mkpath(folder) || !isWithinApprovedRoot(folder, {options_.downloadRoot})) {
+        return StartError{tr("A folder for this title could not be made in the download folder.")};
+    }
+    QString fileName;
+    for (int attempt = 1; attempt <= 99; ++attempt) {
+        const QString name = downloadFileName(media.filename.value_or(QString()), media.videoId,
+                                              fingerprint, accountKey, attempt);
+        if (!isSafeFileName(name)) {
+            break;
+        }
+        const QString target = folder + u'/' + name;
+        bool taken = QFileInfo::exists(target) || QFileInfo::exists(target + u".part"_s);
+        for (const Record& record : records_) {
+            taken = taken || samePath(record.target(), target);
+        }
+        if (!taken) {
+            fileName = name;
+            break;
+        }
+    }
+    if (fileName.isEmpty()) {
+        return StartError{tr("A safe download filename could not be created.")};
+    }
+
+    Record record;
+    record.jobId =
+        QString::fromLatin1(QCryptographicHash::hash((QString::number(nowMs()) + u':' +
+                                                      QString::number(sequence_++) + fingerprint)
+                                                         .toUtf8(),
+                                                     QCryptographicHash::Sha256)
+                                .toHex())
+            .left(32);
+    if (!writeRequest(record.jobId, request.source)) {
+        return StartError{tr("The download request could not be kept safely on this device.")};
+    }
+    record.accountKey = accountKey;
+    record.media = request.media;
+    record.fileName = fileName;
+    record.rootPath = folder;
+    record.sourceFingerprint = fingerprint;
+    record.createdAt = nowMs();
+    record.updatedAt = record.createdAt;
+    records_.insert(record.jobId, record);
+    save();
+    announce(record);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+    return Started{record};
+}
+
+void DownloadEngine::pause(const QString& jobId) {
+    const auto found = records_.find(jobId);
+    if (found == records_.end() ||
+        (found->status != Status::Queued && found->status != Status::Downloading)) {
+        return;
+    }
+    if (active_ && active_->jobId == jobId) {
+        stopTransfer(true);
+    }
+    found->status = Status::Paused;
+    found->explicitPause = true;
+    found->bytesPerSecond = 0;
+    touch(*found);
+    save();
+    announce(*found);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::resume(const QString& jobId) {
+    const auto found = records_.find(jobId);
+    if (found == records_.end() ||
+        (found->status != Status::Paused && found->status != Status::Failed)) {
+        return;
+    }
+    if (found->failure.has_value() && requiresNewSource(*found->failure)) {
+        return;
+    }
+    found->status = Status::Queued;
+    found->explicitPause = false;
+    found->failure.reset();
+    touch(*found);
+    save();
+    announce(*found);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::deleteFiles(const Record& record) {
+    // Only inside the download folder, and never through a link.
+    const QStringList roots = resolveRoots({options_.downloadRoot});
+    for (const QString& path : {record.target(), record.partPath()}) {
+        if (QFileInfo::exists(path) && isContained(path, roots)) {
+            QFile::remove(path);
+        }
+    }
+    // The title's folder goes with its last file.
+    QDir folder(record.rootPath);
+    if (isContained(record.rootPath, roots) && folder.isEmpty() &&
+        !samePath(record.rootPath, options_.downloadRoot)) {
+        QDir().rmdir(record.rootPath);
+    }
+}
+
+void DownloadEngine::remove(const QString& jobId) {
+    const auto found = records_.find(jobId);
+    if (found == records_.end()) {
+        return;
+    }
+    if (active_ && active_->jobId == jobId) {
+        stopTransfer(false);
+    }
+    // Tombstoned first, so a crash in the middle finishes the removal at the next launch.
+    found->pendingDeletion = true;
+    save();
+    const Record record = *found;
+    deleteFiles(record);
+    QFile::remove(vaultPath(jobId));
+    records_.remove(jobId);
+    save();
+    emit removed(jobId);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::pump() {
+    if (active_) {
+        return;
+    }
+    const Record* next = nullptr;
+    for (const Record& record : records_) {
+        if (record.status == Status::Queued && !record.explicitPause && !record.pendingDeletion &&
+            (next == nullptr || record.createdAt < next->createdAt ||
+             (record.createdAt == next->createdAt && record.jobId < next->jobId))) {
+            next = &record;
+        }
+    }
+    if (next != nullptr) {
+        begin(next->jobId);
+    }
+}
+
+void DownloadEngine::begin(const QString& jobId) {
+    Record& record = records_[jobId];
+    const auto request = readRequest(jobId);
+    if (!request) {
+        record.status = Status::Failed;
+        record.failure = Failure::ProtectedRequestCorrupt;
+        touch(record);
+        save();
+        announce(record);
+        QTimer::singleShot(0, this, &DownloadEngine::pump);
+        return;
+    }
+    active_ = std::make_unique<Transfer>();
+    Transfer& transfer = *active_;
+    transfer.jobId = jobId;
+    transfer.source = *request;
+    transfer.url = QUrl(request->url);
+    transfer.part.setFileName(record.partPath());
+    transfer.first.setSingleShot(true);
+    transfer.stall.setSingleShot(true);
+    connect(&transfer.first, &QTimer::timeout, this, [this] {
+        if (active_) {
+            retryOrFail(*active_, Failure::Network);
+        }
+    });
+    connect(&transfer.stall, &QTimer::timeout, this, [this] {
+        if (active_) {
+            retryOrFail(*active_, Failure::Network);
+        }
+    });
+    // Resume what is on disk only when the source gave a validator for it.
+    const qint64 onDisk = QFileInfo(record.partPath()).size();
+    transfer.offset = record.validator.has_value() && onDisk > 0 ? static_cast<quint64>(onDisk) : 0;
+    if (!transfer.part.open(transfer.offset > 0 ? QIODevice::ReadWrite
+                                                : QIODevice::WriteOnly | QIODevice::Truncate)) {
+        fail(transfer, Failure::Unknown);
+        return;
+    }
+    transfer.part.seek(static_cast<qint64>(transfer.offset));
+    record.status = Status::Downloading;
+    record.explicitPause = false;
+    record.failure.reset();
+    record.downloadedBytes = transfer.offset;
+    record.bytesPerSecond = 0;
+    touch(record);
+    save();
+    announce(record);
+    transfer.clock.start();
+    transfer.rate = std::make_unique<RateWindow>(kRateWindowMs, 0, transfer.offset);
+    send(transfer);
+}
+
+void DownloadEngine::send(Transfer& transfer) {
+    const Record& record = records_[transfer.jobId];
+    QNetworkRequest request(transfer.url);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::AutoDeleteReplyOnFinishAttribute, false);
+    // Bytes exactly as stored: no transfer compression to mix into a ranged answer.
+    request.setRawHeader("Accept-Encoding", "identity");
+    if (!transfer.crossOrigin) {
+        for (auto it = transfer.source.headers.cbegin(); it != transfer.source.headers.cend();
+             ++it) {
+            request.setRawHeader(it.key().toLatin1(), it.value().toLatin1());
+        }
+    }
+    if (transfer.offset > 0) {
+        request.setRawHeader("Range", "bytes=" + QByteArray::number(transfer.offset) + "-");
+        if (record.validator.has_value()) {
+            request.setRawHeader("If-Range", record.validator->toLatin1());
+        }
+    }
+    transfer.headersSeen = false;
+    transfer.headersOk = false;
+    transfer.superseded = false;
+    QNetworkReply* const reply = network_.get(request);
+    transfer.reply = reply;
+    transfer.first.start(options_.firstResponseMs);
+    connect(reply, &QNetworkReply::metaDataChanged, this, [this, reply] {
+        if (active_ && active_->reply == reply && !active_->headersSeen) {
+            onHeaders(*active_);
+        }
+    });
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply] {
+        if (active_ && active_->reply == reply) {
+            onData(*active_);
+        }
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        const bool current = active_ && active_->reply == reply;
+        if (current && !active_->superseded) {
+            onFinished(*active_);
+        }
+        reply->deleteLater();
+    });
+}
+
+void DownloadEngine::onHeaders(Transfer& transfer) {
+    QNetworkReply* const reply = transfer.reply;
+    const QVariant statusValue = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    if (!statusValue.isValid()) {
+        return;
+    }
+    transfer.headersSeen = true;
+    transfer.first.stop();
+    Record& record = records_[transfer.jobId];
+    const int status = statusValue.toInt();
+
+    if (isRedirectStatus(status)) {
+        const auto target = nextRedirectTarget(
+            transfer.url, QString::fromUtf8(reply->rawHeader("Location")), transfer.hops);
+        transfer.superseded = true;
+        reply->abort();
+        if (!target) {
+            fail(transfer, Failure::SourceRejected);
+            return;
+        }
+        // The source's headers stop at the first hop that leaves its origin.
+        transfer.crossOrigin = transfer.crossOrigin || !target->sameOrigin;
+        transfer.url = target->url;
+        ++transfer.hops;
+        send(transfer);
+        return;
+    }
+    const Classified verdict = classify(status);
+    if (verdict.verdict != Verdict::Ok) {
+        transfer.superseded = true;
+        reply->abort();
+        if (verdict.verdict == Verdict::Retryable) {
+            retryOrFail(transfer, verdict.failure);
+        } else {
+            fail(transfer, verdict.failure);
+        }
+        return;
+    }
+
+    quint64 total = 0;
+    if (status == 206) {
+        const auto range =
+            parseContentRange(QString::fromLatin1(reply->rawHeader("Content-Range")));
+        if (!range || range->start != transfer.offset) {
+            transfer.superseded = true;
+            reply->abort();
+            fail(transfer, Failure::InvalidRange);
+            return;
+        }
+        total = range->total;
+    } else {
+        // The whole file, whatever was asked for: start over.
+        if (transfer.offset > 0) {
+            transfer.part.resize(0);
+            transfer.part.seek(0);
+            transfer.offset = 0;
+            record.downloadedBytes = 0;
+            transfer.rate->reset(transfer.clock.elapsed(), 0);
+        }
+        const QByteArray length = reply->rawHeader("Content-Length");
+        total = length.isEmpty() ? 0 : length.toULongLong();
+    }
+    // Only a strong ETag or a Last-Modified can stand behind a later resume.
+    QString validator;
+    const QByteArray etag = reply->rawHeader("ETag");
+    if (!etag.isEmpty() && !etag.startsWith("W/")) {
+        validator = QString::fromLatin1(etag);
+    } else if (const QByteArray modified = reply->rawHeader("Last-Modified"); !modified.isEmpty()) {
+        validator = QString::fromLatin1(modified);
+    }
+    record.totalBytes = total != 0 ? total : record.totalBytes;
+    record.validator = validator.isEmpty() ? std::nullopt : std::optional(validator);
+    if (total > 0) {
+        const QStorageInfo storage(record.rootPath);
+        const quint64 needed = total - std::min(total, transfer.offset);
+        if (storage.isValid() &&
+            static_cast<quint64>(storage.bytesAvailable()) < needed + options_.spaceReserve) {
+            transfer.superseded = true;
+            reply->abort();
+            fail(transfer, Failure::StorageFull);
+            return;
+        }
+    }
+    transfer.headersOk = true;
+    transfer.stall.start(options_.stallMs);
+    touch(record);
+    save();
+    announce(record);
+    // Whatever arrived with the headers.
+    onData(transfer);
+}
+
+void DownloadEngine::onData(Transfer& transfer) {
+    QNetworkReply* const reply = transfer.reply;
+    if (!transfer.headersOk) {
+        return;
+    }
+    Record& record = records_[transfer.jobId];
+    const QByteArray chunk = reply->readAll();
+    if (chunk.isEmpty()) {
+        return;
+    }
+    if (transfer.part.write(chunk) != chunk.size()) {
+        const QStorageInfo storage(record.rootPath);
+        transfer.superseded = true;
+        reply->abort();
+        fail(transfer,
+             storage.isValid() && storage.bytesAvailable() < static_cast<qint64>(chunk.size())
+                 ? Failure::StorageFull
+                 : Failure::Unknown);
+        return;
+    }
+    record.downloadedBytes += static_cast<quint64>(chunk.size());
+    transfer.stall.start(options_.stallMs);
+    const qint64 now = transfer.clock.elapsed();
+    if (now - transfer.lastProgress >= kProgressMs) {
+        transfer.lastProgress = now;
+        record.bytesPerSecond = transfer.rate->record(now, record.downloadedBytes);
+        touch(record);
+        announce(record);
+    }
+}
+
+void DownloadEngine::onFinished(Transfer& transfer) {
+    QNetworkReply* const reply = transfer.reply;
+    transfer.first.stop();
+    if (reply->error() != QNetworkReply::NoError && !transfer.headersOk) {
+        // Never got an answer worth keeping (a status failure was handled
+        // with the headers): the connection itself failed.
+        retryOrFail(transfer, Failure::Network);
+        return;
+    }
+    onData(transfer);
+    Record& record = records_[transfer.jobId];
+    if (reply->error() != QNetworkReply::NoError) {
+        retryOrFail(transfer, Failure::Network);
+        return;
+    }
+    if (record.totalBytes > 0 && record.downloadedBytes < record.totalBytes) {
+        // Cut short: ask for the rest.
+        retryOrFail(transfer, Failure::Network);
+        return;
+    }
+    if (record.totalBytes > 0 && record.downloadedBytes > record.totalBytes) {
+        fail(transfer, Failure::Unknown);
+        return;
+    }
+    complete(transfer);
+}
+
+void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
+    if (transfer.reply) {
+        transfer.superseded = true;
+        transfer.reply->abort();
+    }
+    transfer.first.stop();
+    transfer.stall.stop();
+    if (transfer.attempt >= kTransferAttempts) {
+        fail(transfer, failure);
+        return;
+    }
+    const int delay = options_.retryDelayMs * transfer.attempt;
+    ++transfer.attempt;
+    const QString jobId = transfer.jobId;
+    QTimer::singleShot(delay, this, [this, jobId] {
+        if (!active_ || active_->jobId != jobId) {
+            return;
+        }
+        Transfer& again = *active_;
+        Record& record = records_[jobId];
+        // What is on disk resumes only with a validator; without one the file starts over.
+        again.part.flush();
+        const qint64 onDisk = again.part.size();
+        again.offset =
+            record.validator.has_value() && onDisk > 0 ? static_cast<quint64>(onDisk) : 0;
+        if (again.offset == 0) {
+            again.part.resize(0);
+        }
+        again.part.seek(static_cast<qint64>(again.offset));
+        record.downloadedBytes = again.offset;
+        again.crossOrigin = false;
+        again.hops = 0;
+        again.url = QUrl(again.source.url);
+        again.rate->reset(again.clock.elapsed(), again.offset);
+        send(again);
+    });
+}
+
+void DownloadEngine::complete(Transfer& transfer) {
+    Record& record = records_[transfer.jobId];
+    transfer.part.flush();
+    transfer.part.close();
+    const QString part = record.partPath();
+    const QString target = record.target();
+    if (!QFile::rename(part, target)) {
+        fail(transfer, Failure::Unknown);
+        return;
+    }
+    record.status = Status::Done;
+    record.failure.reset();
+    record.bytesPerSecond = 0;
+    record.totalBytes = std::max(record.totalBytes, record.downloadedBytes);
+    touch(record);
+    QFile::remove(vaultPath(transfer.jobId));
+    const Record done = record;
+    stopTransfer(true);
+    save();
+    announce(done);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::fail(Transfer& transfer, Failure failure) {
+    Record& record = records_[transfer.jobId];
+    record.status = Status::Failed;
+    record.failure = failure;
+    record.bytesPerSecond = 0;
+    touch(record);
+    const Record failed = record;
+    stopTransfer(true);
+    save();
+    announce(failed);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::stopTransfer(bool keepPart) {
+    if (!active_) {
+        return;
+    }
+    Transfer& transfer = *active_;
+    transfer.superseded = true;
+    transfer.first.stop();
+    transfer.stall.stop();
+    if (transfer.reply) {
+        transfer.reply->abort();
+    }
+    transfer.part.flush();
+    transfer.part.close();
+    if (!keepPart) {
+        QFile::remove(transfer.part.fileName());
+    }
+    // The reply's own `finished` runs from the event loop and finds no
+    // current transfer.
+    active_.reset();
+}
+
+}  // namespace halo::core::downloads
