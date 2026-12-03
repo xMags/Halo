@@ -1,13 +1,18 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// The sources sheet: a panel beside the page listing every source the
-// add-ons offer for one video, ranked for this device. The first card in the
-// recommended order is the pick. Choosing a source hands its stream on
-// (`sourceChosen`); the player takes it from there.
+// The sources sheet (`SourcesSheet.tsx`, `SourceCards.tsx`, sources.css): a
+// 640 px panel sliding in from the right over a scrim, listing every source
+// the add-ons offer for one video, ranked for this device. The header names
+// the video; below it the saved copy, a banner when add-ons did not answer,
+// the quality pills and the sort, then the best pick in its own block with
+// Play and Save, and the rest grouped by provider. Under Recommended the
+// sources that must download first wait behind one row.
 Item {
     id: root
 
@@ -21,534 +26,1273 @@ Item {
     signal playSavedRequested(string jobId)
 
     readonly property bool shown: navigator.sheetOpen
+    readonly property var subject: model.subject
+    readonly property var listing: model.listing
+    readonly property bool poolEmpty: (model.filterCounts[0] || 0) === 0
+    readonly property bool nothingAnswered: model.answeredAddons === 0 && model.failedAddons > 0
+    // A copy already on this device: it plays without the network. Read again
+    // whenever the list of downloads or what is running changes.
+    readonly property var savedCopy: {
+        const rows = downloads.count + downloads.active
+        return rows >= 0 ? downloads.copyOf(subject.videoId || "") : ({})
+    }
+    readonly property bool hasCopy: Object.keys(savedCopy).length > 0
+    property string expandedKey: ""
+    property bool pickExpanded: false
 
-    visible: opacity > 0
-    opacity: shown ? 1 : 0
+    visible: shown || panel.x < width
     enabled: shown
 
-    Behavior on opacity {
-        NumberAnimation {
-            duration: 150
-        }
-    }
-
     onShownChanged: {
-        if (shown)
+        if (shown) {
+            expandedKey = ""
+            pickExpanded = false
             model.load(navigator.sheet)
-        else
+        } else {
             model.clear()
+        }
     }
 
     Keys.onEscapePressed: navigator.closeSheet()
 
+    function play(source) {
+        root.sourceChosen(source, root.subject)
+    }
+
     // The scrim: a click outside closes the sheet.
     Rectangle {
         anchors.fill: parent
-        color: "#66000000"
+        color: Qt.rgba(0, 0, 0, 0.4)
+        opacity: root.shown ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 240
+            }
+        }
 
         TapHandler {
             onTapped: root.navigator.closeSheet()
         }
     }
 
-    Rectangle {
-        id: panel
+    // ── Shared pieces ──
 
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        width: Math.min(480, parent.width)
-        color: HaloTheme.palette.sheetSurface
-        border.width: 1
-        border.color: HaloTheme.palette.cardStroke
+    // Status: instant green, caching amber, a wait grey.
+    component StatusLine: Row {
+        property string kind: "cold"
+        property string label: ""
 
-        // Swallows clicks so the scrim does not see them.
-        TapHandler {}
+        spacing: 8
 
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6
+            height: 6
+            radius: 3
+            color: parent.kind === "instant" ? HaloTheme.palette.success
+                   : (parent.kind === "caching" ? HaloTheme.palette.caution : HaloTheme.palette.textQuaternary)
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: parent.label
+            color: parent.kind === "instant" ? HaloTheme.palette.success
+                   : (parent.kind === "caching" ? HaloTheme.palette.caution : HaloTheme.palette.textTertiary)
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 14
+            textFormat: Text.PlainText
+        }
+    }
+
+    component MetaLine: Text {
+        color: HaloTheme.palette.textTertiary
+        font.family: HaloTheme.monoFamily
+        font.pixelSize: 12
+        font.letterSpacing: 0.24
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+    }
+
+    component Chevron: T.AbstractButton {
+        id: chevron
+
+        property bool expanded: false
+
+        width: 36
+        height: 36
+        focusPolicy: Qt.TabFocus
+        Accessible.name: expanded ? qsTr("Hide source details") : qsTr("Show source details")
+
+        background: Rectangle {
+            radius: 4
+            color: chevron.hovered ? HaloTheme.palette.subtleHover : "transparent"
+
+            FocusRing {
+                visible: chevron.visualFocus
+            }
+        }
+
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                name: chevron.expanded ? "chevronUp" : "chevronDown"
+                size: 14
+                color: chevron.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textTertiary
+            }
+        }
+    }
+
+    // The sheet's buttons: 4 px corners, 44 for the pick, 34 in details.
+    component SheetButton: T.AbstractButton {
+        id: sheetButton
+
+        property bool accent: false
+        property bool solid: false
+        property string iconName: ""
+        property real controlHeight: 44
+
+        implicitHeight: controlHeight
+        implicitWidth: buttonRow.implicitWidth + 32
+        focusPolicy: Qt.TabFocus
+        Accessible.name: text
+
+        background: Rectangle {
+            radius: sheetButton.controlHeight >= 44 ? 6 : 4
+            color: sheetButton.accent ? HaloTheme.palette.accentFill
+                   : (sheetButton.solid ? HaloTheme.palette.textPrimary
+                      : (sheetButton.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill))
+            border.width: sheetButton.accent || sheetButton.solid ? 0 : 1
+            border.color: HaloTheme.palette.controlStroke
+
+            FocusRing {
+                controlRadius: parent.radius
+                visible: sheetButton.visualFocus
+            }
+        }
+
+        contentItem: Item {
+            Row {
+                id: buttonRow
+
+                anchors.centerIn: parent
+                spacing: 8
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: sheetButton.iconName.length > 0
+                    name: sheetButton.iconName.length > 0 ? sheetButton.iconName : "play"
+                    size: 15
+                    color: sheetButton.accent ? HaloTheme.palette.onAccent
+                           : (sheetButton.solid ? HaloTheme.palette.window : HaloTheme.palette.textPrimary)
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: sheetButton.text
+                    color: sheetButton.accent ? HaloTheme.palette.onAccent
+                           : (sheetButton.solid ? HaloTheme.palette.window : HaloTheme.palette.textPrimary)
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: sheetButton.controlHeight >= 44 ? 15 : 14
+                    font.weight: sheetButton.controlHeight >= 44 ? Font.DemiBold : Font.Normal
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+
+    // What the release says about itself and what it asks of the line:
+    // the file, a warning, the facts two to a row, then the actions.
+    component DetailsPanel: Column {
+        id: details
+
+        required property var source
+
+        readonly property var facts: source.details || ({})
+
+        spacing: 12
+
+        Text {
+            width: parent.width
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            text: details.source.file || ""
+            color: HaloTheme.palette.textTertiary
+            font.family: HaloTheme.monoFamily
+            font.pixelSize: 12
+            lineHeightMode: Text.FixedHeight
+            lineHeight: 18
+            textFormat: Text.PlainText
+        }
+
+        Row {
+            visible: (details.source.warning || "").length > 0
+            spacing: 7
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "warning"
+                size: 14
+                color: HaloTheme.palette.caution
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: details.source.warning || ""
+                color: HaloTheme.palette.caution
+                font.family: HaloTheme.sansFamily
+                font.pixelSize: 13
+                textFormat: Text.PlainText
+            }
+        }
+
+        // The facts, split by hairlines on the divider colour.
+        Rectangle {
+            width: parent.width
+            height: factGrid.height + 2
+            radius: 8
+            color: HaloTheme.palette.divider
+
+            Grid {
+                id: factGrid
+
+                readonly property var cells: {
+                    const cells = (details.facts.rows || []).map(row => ({ label: row.label, value: row.value, wide: false }))
+                    cells.push({ label: qsTr("From"), value: details.source.provider
+                                 + ((details.facts.cacheLabel || "").length > 0 ? "  ·  " + details.facts.cacheLabel : ""), wide: false })
+                    return cells
+                }
+
+                x: 1
+                y: 1
+                width: parent.width - 2
+                columns: 2
+                columnSpacing: 1
+                rowSpacing: 1
+
+                Repeater {
+                    model: factGrid.cells
+
+                    Rectangle {
+                        required property var modelData
+
+                        width: (factGrid.width - 1) / 2
+                        height: 58
+                        color: HaloTheme.palette.window
+
+                        Column {
+                            x: 12
+                            y: 10
+                            width: parent.width - 24
+                            spacing: 4
+
+                            Text {
+                                text: parent.parent.modelData.label.toUpperCase()
+                                color: HaloTheme.palette.textQuaternary
+                                font.family: HaloTheme.monoFamily
+                                font.pixelSize: 11
+                                font.letterSpacing: 1.1
+                                textFormat: Text.PlainText
+                            }
+
+                            Text {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: parent.parent.modelData.value
+                                color: HaloTheme.palette.textPrimary
+                                font.family: HaloTheme.sansFamily
+                                font.pixelSize: 14
+                                font.weight: Font.Medium
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bandwidth against the measured line.
         Column {
-            id: head
-
-            x: 24
-            y: 20
-            width: parent.width - 48
+            visible: (details.facts.bandwidth || "").length > 0
+            width: parent.width
             spacing: 6
 
             Item {
                 width: parent.width
-                height: 28
+                height: 18
 
-                Kicker {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("SOURCES")
+                Text {
+                    text: details.facts.bandwidth || ""
+                    color: HaloTheme.palette.textPrimary
+                    font.family: HaloTheme.monoFamily
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    textFormat: Text.PlainText
                 }
 
-                IconButton {
+                Text {
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    controlSize: 28
-                    iconName: "close"
-                    Accessible.name: qsTr("Close")
-                    onClicked: root.navigator.closeSheet()
+                    text: details.facts.bandwidthNote || ""
+                    color: HaloTheme.palette.textTertiary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 12
+                    textFormat: Text.PlainText
                 }
             }
 
-            Label {
+            Rectangle {
                 width: parent.width
-                elide: Text.ElideRight
-                text: root.model.subject.title || ""
-                font.family: HaloTheme.displayFamily
-                font.pixelSize: 24
-                font.weight: Font.Bold
-            }
-
-            MonoLabel {
-                visible: text.length > 0
-                text: [root.model.subject.episodeLabel || "", root.model.subject.showName !== root.model.subject.title ? (root.model.subject.showName || "") : ""]
-                      .filter(t => t.length > 0).join("  ·  ")
-            }
-
-            MonoLabel {
-                text: root.model.summary
-            }
-
-            Item {
-                width: 1
                 height: 4
-            }
-
-            Segmented {
-                labels: [qsTr("All"), qsTr("4K"), qsTr("Full HD"), qsTr("HD")]
-                counts: root.model.filterCounts.map(n => String(n))
-                currentIndex: root.model.filter
-                onActivated: index => root.model.filter = index
-            }
-
-            ComboBox {
-                labels: root.model.sortNames
-                currentIndex: root.model.sort
-                onActivated: index => root.model.sort = index
-            }
-        }
-
-        Spinner {
-            anchors.centerIn: parent
-            visible: root.model.loading
-            size: 28
-        }
-
-        // Nothing to list: nobody answered, nobody had a file, or the filter hides them all.
-        Column {
-            readonly property bool poolEmpty: root.model.filterCounts.length > 0 && root.model.filterCounts[0] === 0
-
-            anchors.centerIn: parent
-            width: parent.width - 80
-            spacing: 8
-            // When nobody could be reached the banner above says so, with its own button.
-            visible: !root.model.loading && root.model.entries.length === 0
-                     && root.model.subject.title !== undefined
-                     && !(banner.visible && banner.nothingAnswered)
-
-            Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
-                text: banner.nothingAnswered && root.model.failedAddons > 0 ? qsTr("Nothing could be reached")
-                    : (parent.poolEmpty ? qsTr("Nothing playable came back") : qsTr("No source matches that filter"))
-            }
-
-            Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                color: HaloTheme.palette.textSecondary
-                text: banner.nothingAnswered && root.model.failedAddons > 0
-                    ? qsTr("Check your connection, or ask the add-ons again.")
-                    : (parent.poolEmpty ? qsTr("Every add-on answered, and none had a file for this. This usually clears up within a day of release.")
-                                        : qsTr("Try All, or widen the quality you are willing to accept."))
-            }
-
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: root.model.failedAddons > 0 || parent.poolEmpty
-                text: qsTr("Try again")
-                onClicked: root.model.retry()
-            }
-        }
-
-            // A copy already on this device: it plays without the network.
-    Item {
-                id: savedCopy
-
-                // Read again whenever the list of downloads or what is running changes.
-                readonly property var copy: {
-                    const rows = root.downloads.count + root.downloads.active
-                    return rows >= 0 ? root.downloads.copyOf(root.model.subject.videoId || "") : ({})
-                }
-
-                anchors.top: head.bottom
-                anchors.topMargin: 14
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 24
-                anchors.rightMargin: 24
-                height: Object.keys(copy).length > 0 ? 70 : 0
-                visible: height > 0
+                radius: 2
+                color: HaloTheme.palette.controlStrongStroke
 
                 Rectangle {
-                    width: parent.width
-                    height: 60
-                    radius: 10
-                    color: HaloTheme.palette.successTint
-                    border.width: 1
-                    border.color: HaloTheme.palette.successStroke
-
-                    QualityMedal {
-                        x: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        plate: savedCopy.copy.plate || ""
-                        tag: savedCopy.copy.tag || ""
-                        finish: savedCopy.copy.finish || "plain"
-                        size: QualityMedal.Size.Small
-                    }
-
-                    Column {
-                        x: 130
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 3
-
-                        Label {
-                            text: qsTr("Saved on this device")
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                        }
-
-                        MonoLabel {
-                            text: savedCopy.copy.meta || ""
-                        }
-                    }
-
-                    Button {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        kind: Button.Kind.Accent
-                        iconName: "play"
-                        text: qsTr("Play")
-                        onClicked: root.playSavedRequested(savedCopy.copy.jobId)
-                    }
-                }
-            }
-
-        // Some or all add-ons did not answer.
-        Item {
-            id: banner
-
-            readonly property bool nothingAnswered: root.model.answeredAddons === 0
-
-            anchors.top: savedCopy.bottom
-            anchors.topMargin: 8
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
-            visible: !root.model.loading && root.model.failedAddons > 0
-            height: visible ? bar.height : 0
-
-            InfoBar {
-                id: bar
-
-                width: parent.width
-                title: banner.nothingAnswered
-                    ? qsTr("Nothing could be reached")
-                    : (root.model.failedAddons === 1 ? qsTr("1 add-on did not answer")
-                                                     : qsTr("%1 add-ons did not answer").arg(root.model.failedAddons))
-                message: banner.nothingAnswered
-                    ? qsTr("Halo could not reach any add-on. A copy saved on this device still plays without a connection.")
-                    : qsTr("Showing what the other %1 returned. Some sources may be missing.").arg(
-                          root.model.answeredAddons === 1 ? qsTr("add-on") : qsTr("%1 add-ons").arg(root.model.answeredAddons))
-
-                Button {
-                    text: qsTr("Ask them again")
-                    onClicked: root.model.retry()
+                    width: parent.width * Math.min(1, details.facts.bandwidthFraction || 0)
+                    height: parent.height
+                    radius: 2
+                    color: (details.source.warning || "").length > 0 ? HaloTheme.palette.caution : HaloTheme.palette.accent
                 }
             }
         }
 
-        ListView {
-            id: list
+        Row {
+            spacing: 8
 
-            anchors.top: banner.bottom
-            anchors.topMargin: 4
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
-            clip: true
-            spacing: 10
-            model: root.model.entries
+            SheetButton {
+                controlHeight: 34
+                iconName: "downloads"
+                text: root.hasCopy ? qsTr("Save instead") : qsTr("Save for offline")
+                onClicked: root.saveRequested(details.source, root.subject)
+            }
 
-            // How the list was built: who answered, what came back, how it was chosen.
-            footer: Column {
-                id: built
+            // Copying is the quiet action: no fill until hovered.
+            T.AbstractButton {
+                id: copyButton
 
-                property bool open: false
-                // Sources per add-on, in the order the add-ons first appear.
-                readonly property var providers: {
-                    const names = []
-                    const counts = {}
-                    for (const entry of root.model.entries) {
-                        if (counts[entry.provider] === undefined) {
-                            counts[entry.provider] = 0
-                            names.push(entry.provider)
-                        }
-                        counts[entry.provider] += 1
-                    }
-                    return names.map(name => ({ name: name, count: counts[name] }))
+                height: 34
+                width: copyText.implicitWidth + 24
+                focusPolicy: Qt.TabFocus
+                Accessible.name: qsTr("Copy file name")
+                onClicked: root.copyRequested(details.source.file)
+
+                background: Rectangle {
+                    radius: 4
+                    color: copyButton.hovered ? HaloTheme.palette.controlFill : "transparent"
                 }
 
-                width: list.width
-                spacing: 8
-                visible: root.model.entries.length > 0
-                topPadding: 8
-                bottomPadding: 12
+                contentItem: Text {
+                    id: copyText
 
-                LinkButton {
-                    text: built.open ? qsTr("Hide how this list was built") : qsTr("How this list was built")
-                    onClicked: built.open = !built.open
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Copy file name")
+                    color: copyButton.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 14
+                    textFormat: Text.PlainText
                 }
+            }
+        }
+    }
 
-                Column {
-                    visible: built.open
+    // ── The panel ──
+
+    Rectangle {
+        id: panel
+
+        y: 0
+        x: root.shown ? root.width - width : root.width
+        width: Math.min(640, root.width)
+        height: root.height
+        color: HaloTheme.palette.window
+
+        Behavior on x {
+            NumberAnimation {
+                duration: 240
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.215, 0.61, 0.355, 1, 1, 1]
+            }
+        }
+
+        Rectangle {
+            width: 1
+            height: parent.height
+            color: HaloTheme.palette.divider
+        }
+
+        // Swallows clicks so the scrim does not see them.
+        TapHandler {}
+
+        // The header: the title, one count line, and the close button.
+        Item {
+            id: head
+
+            width: parent.width
+            height: headText.height + 24 + 16
+
+            Column {
+                id: headText
+
+                x: 32
+                y: 24
+                width: parent.width - 32 - 32 - 32 - 16
+
+                Text {
                     width: parent.width
-                    spacing: 6
+                    bottomPadding: 4
+                    visible: text.length > 0
+                    elide: Text.ElideRight
+                    text: [root.subject.episodeLabel || "", root.subject.showName !== root.subject.title ? (root.subject.showName || "") : ""]
+                          .filter(part => part.length > 0).join("  ·  ")
+                    color: HaloTheme.palette.textTertiary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 13
+                    font.letterSpacing: 0.78
+                    textFormat: Text.PlainText
+                }
 
-                    MonoLabel {
-                        text: qsTr("PROVIDERS")
-                        color: HaloTheme.palette.textTertiary
-                    }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    text: root.subject.title || qsTr("Choose a source")
+                    color: HaloTheme.palette.textPrimary
+                    font.family: HaloTheme.displayFamily
+                    font.pixelSize: 24
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: -0.24
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: 29
+                    textFormat: Text.PlainText
+                }
 
-                    Repeater {
-                        model: built.providers
+                Text {
+                    width: parent.width
+                    topPadding: 5
+                    elide: Text.ElideRight
+                    text: root.model.summary
+                    color: HaloTheme.palette.textTertiary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 14
+                    textFormat: Text.PlainText
+                }
+            }
 
-                        Label {
-                            required property var modelData
+            T.AbstractButton {
+                id: closeButton
 
-                            text: modelData.name + "  ·  " + (modelData.count === 1 ? qsTr("1 source") : qsTr("%1 sources").arg(modelData.count))
-                            font.pixelSize: 13
-                        }
-                    }
+                x: parent.width - 32 - width
+                y: 24
+                width: 32
+                height: 32
+                Accessible.name: qsTr("Close sources")
+                onClicked: root.navigator.closeSheet()
 
-                    MonoLabel {
-                        text: qsTr("QUALITY MIX")
-                        color: HaloTheme.palette.textTertiary
-                    }
+                background: Rectangle {
+                    radius: 4
+                    color: closeButton.hovered ? HaloTheme.palette.controlHover : "transparent"
+                }
 
-                    Label {
-                        text: qsTr("4K %1  ·  Full HD %2  ·  HD %3").arg(root.model.filterCounts[1]).arg(root.model.filterCounts[2]).arg(root.model.filterCounts[3])
-                        font.pixelSize: 13
-                    }
-
-                    MonoLabel {
-                        text: qsTr("HOW HALO CHOSE")
-                        color: HaloTheme.palette.textTertiary
-                    }
-
-                    Label {
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        text: qsTr("Best quality first, then how soon it starts (already cached before it has to download), then how well the file fits your connection and screen.")
-                        font.pixelSize: 13
+                contentItem: Item {
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "close"
+                        size: 12
                         color: HaloTheme.palette.textSecondary
                     }
                 }
             }
+        }
 
-            delegate: Rectangle {
-                id: card
+        // Everything below the header scrolls as one column.
+        Flickable {
+            id: scroller
 
-                required property var modelData
-                property bool expanded: false
-                readonly property var details: modelData.details
+            anchors.top: head.bottom
+            anchors.bottom: parent.bottom
+            width: parent.width
+            contentWidth: width
+            contentHeight: list.height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
 
-                width: list.width
-                height: cardColumn.height + 24
-                radius: 10
-                color: hover.hovered ? HaloTheme.palette.subtleHover : HaloTheme.palette.cardFill
-                border.width: 1
-                border.color: modelData.best ? HaloTheme.palette.accent : HaloTheme.palette.cardStroke
+            Column {
+                id: list
 
-                HoverHandler {
-                    id: hover
+                x: 32
+                y: 2
+                width: scroller.width - 32 - 24
+                bottomPadding: 26
+
+                // The copy saved on this device.
+                Rectangle {
+                    visible: root.hasCopy
+                    width: parent.width
+                    height: visible ? offlineColumn.height + 36 : 0
+                    radius: 10
+                    color: HaloTheme.palette.cardFill
+                    border.width: 1
+                    border.color: HaloTheme.palette.infoStroke
+
+                    Column {
+                        id: offlineColumn
+
+                        x: 18
+                        y: 18
+                        width: parent.width - 36
+
+                        Row {
+                            spacing: 8
+
+                            StatusLine {
+                                anchors.verticalCenter: parent.verticalCenter
+                                kind: "instant"
+                                label: qsTr("Saved on this device")
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "·  " + qsTr("Plays offline")
+                                color: HaloTheme.palette.textTertiary
+                                font.family: HaloTheme.sansFamily
+                                font.pixelSize: 14
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        Row {
+                            topPadding: 14
+                            spacing: 14
+
+                            QualityMedal {
+                                anchors.verticalCenter: parent.verticalCenter
+                                plate: root.savedCopy.plate || ""
+                                tag: root.savedCopy.tag || ""
+                                finish: root.savedCopy.finish || "plain"
+                                size: QualityMedal.Size.Large
+                            }
+
+                            MetaLine {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.savedCopy.meta || ""
+                            }
+                        }
+
+                        Item {
+                            width: 1
+                            height: 16
+                        }
+
+                        SheetButton {
+                            width: parent.width
+                            solid: true
+                            iconName: "playSolid"
+                            text: qsTr("Play offline")
+                            onClicked: root.playSavedRequested(root.savedCopy.jobId)
+                        }
+                    }
                 }
 
-                TapHandler {
-                    onTapped: root.sourceChosen(card.modelData, root.model.subject)
+                Item {
+                    visible: root.hasCopy
+                    width: 1
+                    height: 14
                 }
 
+                // Some or all add-ons did not answer.
+                InfoBar {
+                    visible: !root.model.loading && root.model.failedAddons > 0
+                    width: parent.width
+                    title: root.nothingAnswered
+                        ? qsTr("Nothing could be reached")
+                        : (root.model.failedAddons === 1 ? qsTr("1 add-on did not answer")
+                                                         : qsTr("%1 add-ons did not answer").arg(root.model.failedAddons))
+                    message: root.nothingAnswered
+                        ? qsTr("Halo could not reach any add-on. A copy saved on this device still plays without a connection.")
+                        : qsTr("Showing what the other %1 returned. Some sources may be missing.").arg(
+                              root.model.answeredAddons === 1 ? qsTr("add-on") : qsTr("%1 add-ons").arg(root.model.answeredAddons))
+
+                    Button {
+                        text: qsTr("Ask them again")
+                        onClicked: root.model.retry()
+                    }
+                }
+
+                Item {
+                    visible: !root.model.loading && root.model.failedAddons > 0
+                    width: 1
+                    height: 14
+                }
+
+                // The quality pills, and the sort behind its glyph.
+                Item {
+                    visible: !root.model.loading && !root.poolEmpty
+                    width: parent.width
+                    height: visible ? 36 + 14 : 0
+
+                    Row {
+                        spacing: 4
+
+                        Repeater {
+                            model: [qsTr("All"), qsTr("4K"), qsTr("1080p"), qsTr("720p")]
+
+                            T.AbstractButton {
+                                id: pill
+
+                                required property string modelData
+                                required property int index
+                                readonly property bool on: root.model.filter === index
+
+                                height: 32
+                                width: pillRow.implicitWidth + 24
+                                focusPolicy: Qt.TabFocus
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: modelData
+                                Accessible.checked: on
+                                onClicked: root.model.filter = index
+
+                                background: Rectangle {
+                                    radius: 4
+                                    color: pill.on ? HaloTheme.palette.accentTint
+                                                   : (pill.hovered ? HaloTheme.palette.subtleHover : "transparent")
+                                    border.width: pill.on ? 1 : 0
+                                    border.color: HaloTheme.palette.infoStroke
+
+                                    FocusRing {
+                                        visible: pill.visualFocus
+                                    }
+                                }
+
+                                contentItem: Item {
+                                    Row {
+                                        id: pillRow
+
+                                        anchors.centerIn: parent
+                                        spacing: 7
+
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: pill.modelData
+                                            color: pill.on ? HaloTheme.palette.accent : HaloTheme.palette.textTertiary
+                                            font.family: HaloTheme.sansFamily
+                                            font.pixelSize: 14
+                                            textFormat: Text.PlainText
+                                        }
+
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: String(root.model.filterCounts[pill.index] || 0)
+                                            color: HaloTheme.palette.textQuaternary
+                                            font.family: HaloTheme.sansFamily
+                                            font.pixelSize: 12
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    T.AbstractButton {
+                        id: sortButton
+
+                        anchors.right: parent.right
+                        width: 36
+                        height: 36
+                        Accessible.name: qsTr("Sort: %1").arg(root.model.sortNames[root.model.sort] || "")
+                        onClicked: sortMenu.open()
+
+                        background: Rectangle {
+                            radius: 4
+                            color: sortButton.hovered ? HaloTheme.palette.subtleHover : "transparent"
+                        }
+
+                        contentItem: Item {
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "sort"
+                                size: 16
+                                color: HaloTheme.palette.textSecondary
+                            }
+                        }
+
+                        Menu {
+                            id: sortMenu
+
+                            y: sortButton.height + 4
+
+                            Repeater {
+                                model: root.model.sortNames
+
+                                MenuItem {
+                                    required property string modelData
+                                    required property int index
+
+                                    text: modelData
+                                    checkable: true
+                                    radio: true
+                                    checked: root.model.sort === index
+                                    onClicked: {
+                                        root.model.sort = index
+                                        sortMenu.close()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // While the add-ons are asked: cards shaped like the real ones.
                 Column {
-                    id: cardColumn
-
-                    x: 14
-                    y: 12
-                    width: parent.width - 28
+                    visible: root.model.loading
+                    width: parent.width
+                    topPadding: 4
                     spacing: 6
 
-                    Row {
-                        spacing: 10
+                    Text {
+                        bottomPadding: 12
+                        text: qsTr("Asking your add-ons…")
+                        color: HaloTheme.palette.textTertiary
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 14
+                        textFormat: Text.PlainText
+                    }
 
-                        QualityMedal {
-                            anchors.verticalCenter: parent.verticalCenter
-                            plate: card.modelData.plate
-                            tag: card.modelData.tag
-                            finish: card.modelData.finish
-                            size: QualityMedal.Size.Small
+                    Repeater {
+                        model: 3
+
+                        Rectangle {
+                            width: list.width
+                            height: 72
+                            radius: 10
+                            color: HaloTheme.palette.cardFill
+                            border.width: 1
+                            border.color: HaloTheme.palette.cardStroke
+
+                            Rectangle {
+                                x: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 96
+                                height: 24
+                                radius: 4
+                                color: HaloTheme.palette.subtleHover
+                            }
+
+                            Column {
+                                x: 14 + 96 + 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 8
+
+                                Rectangle {
+                                    width: 140
+                                    height: 10
+                                    radius: 4
+                                    color: HaloTheme.palette.subtleHover
+                                }
+
+                                Rectangle {
+                                    width: 220
+                                    height: 8
+                                    radius: 4
+                                    color: HaloTheme.palette.subtleHover
+                                }
+                            }
+
+                            SequentialAnimation on opacity {
+                                running: root.model.loading
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 1; to: 0.55; duration: 1300 }
+                                NumberAnimation { from: 0.55; to: 1; duration: 1300 }
+                            }
                         }
+                    }
+                }
 
-                        MonoLabel {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: card.modelData.meta
-                        }
+                // Nothing to list: nobody answered, nobody had a file, or the
+                // filter hides them all.
+                Column {
+                    visible: !root.model.loading && root.model.entries.length === 0
+                             && root.subject.title !== undefined && !root.nothingAnswered
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(380, parent.width)
+                    topPadding: 24
+                    bottomPadding: 40
 
-                        IconButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            controlSize: 24
-                            iconSize: 14
-                            quiet: true
-                            iconName: "downloads"
-                            Accessible.name: qsTr("Download")
-                            onClicked: root.saveRequested(card.modelData, root.model.subject)
-                        }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 44
+                        height: 44
+                        radius: 22
+                        color: HaloTheme.palette.cardFill
+                        border.width: 1
+                        border.color: HaloTheme.palette.cardStroke
 
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: card.modelData.best
-                            text: qsTr("BEST FOR THIS DEVICE")
-                            font.pixelSize: 10
-                            font.weight: Font.Bold
-                            color: HaloTheme.palette.accent
+                        Icon {
+                            anchors.centerIn: parent
+                            name: root.poolEmpty ? "search" : "filter"
+                            size: 18
+                            color: HaloTheme.palette.textTertiary
                         }
                     }
 
-                    Label {
+                    Text {
                         width: parent.width
-                        elide: Text.ElideMiddle
-                        text: card.modelData.file
-                        font.family: HaloTheme.monoFamily
-                        font.pixelSize: 12
+                        topPadding: 16
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.poolEmpty ? qsTr("Nothing playable came back") : qsTr("No source matches that filter")
+                        color: HaloTheme.palette.textPrimary
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                        textFormat: Text.PlainText
                     }
 
-                    Row {
-                        spacing: 8
-
-                        Label {
-                            text: card.modelData.status
-                            font.pixelSize: 12
-                            color: card.modelData.instant ? HaloTheme.palette.success : HaloTheme.palette.textSecondary
-                        }
-
-                        Label {
-                            text: "· " + card.modelData.provider
-                            font.pixelSize: 12
-                            color: HaloTheme.palette.textSecondary
-                        }
+                    Text {
+                        width: parent.width
+                        topPadding: 7
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: root.poolEmpty
+                            ? qsTr("Every add-on answered, and none of them had a file for this. This usually clears up within a day of release.")
+                            : qsTr("Try All, or widen the quality you are willing to accept.")
+                        color: HaloTheme.palette.textSecondary
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 15
+                        textFormat: Text.PlainText
                     }
 
-                    Label {
-                        visible: card.modelData.warning.length > 0
-                        text: card.modelData.warning
-                        font.pixelSize: 12
-                        color: HaloTheme.palette.caution
+                    Item {
+                        width: 1
+                        height: 20
                     }
 
-                    // What the release says about itself, and what it asks of the line.
-                    LinkButton {
-                        text: card.expanded ? qsTr("Hide details") : qsTr("Details")
-                        onClicked: card.expanded = !card.expanded
+                    Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: root.poolEmpty
+                        text: qsTr("Try again")
+                        onClicked: root.model.retry()
+                    }
+                }
+
+                // The best pick, in its own block with Play and Save.
+                Rectangle {
+                    id: pickCard
+
+                    readonly property var pick: root.listing.pick || ({})
+                    readonly property bool present: Object.keys(pick).length > 0
+
+                    visible: present && !root.model.loading
+                    width: parent.width
+                    height: visible ? pickColumn.height + 36 : 0
+                    radius: 10
+                    clip: true
+                    border.width: 1
+                    border.color: HaloTheme.palette.infoStroke
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Qt.tint(pickCard.HaloTheme.palette.cardFill, pickCard.HaloTheme.palette.accentTint) }
+                        GradientStop { position: 0.62; color: pickCard.HaloTheme.palette.cardFill }
                     }
 
                     Column {
-                        visible: card.expanded
+                        id: pickColumn
+
+                        x: 18
+                        y: 18
+                        width: parent.width - 36
+
+                        Item {
+                            width: parent.width
+                            height: 20
+
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 8
+
+                                StatusLine {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    kind: pickCard.pick.statusKind || "cold"
+                                    label: pickCard.pick.status || ""
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "·  " + qsTr("Best pick")
+                                    color: HaloTheme.palette.textTertiary
+                                    font.family: HaloTheme.sansFamily
+                                    font.pixelSize: 14
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            Chevron {
+                                anchors.right: parent.right
+                                anchors.rightMargin: -8
+                                anchors.verticalCenter: parent.verticalCenter
+                                expanded: root.pickExpanded
+                                onClicked: root.pickExpanded = !root.pickExpanded
+                            }
+                        }
+
+                        Row {
+                            topPadding: 14
+                            spacing: 14
+
+                            QualityMedal {
+                                anchors.verticalCenter: parent.verticalCenter
+                                plate: pickCard.pick.plate || ""
+                                tag: pickCard.pick.tag || ""
+                                finish: pickCard.pick.finish || "plain"
+                                size: QualityMedal.Size.Large
+                            }
+
+                            MetaLine {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: pickCard.pick.meta || ""
+                            }
+                        }
+
+                        MetaLine {
+                            width: parent.width
+                            topPadding: 10
+                            color: HaloTheme.palette.textQuaternary
+                            text: pickCard.pick.file || ""
+                        }
+
+                        Row {
+                            topPadding: 16
+                            width: parent.width
+                            spacing: 8
+
+                            // Play leads, Save takes the rest: about five to four.
+                            SheetButton {
+                                width: (parent.width - 8) * 5 / 9
+                                accent: true
+                                iconName: "playSolid"
+                                text: qsTr("Play")
+                                onClicked: root.play(pickCard.pick)
+                            }
+
+                            SheetButton {
+                                width: (parent.width - 8) * 4 / 9
+                                iconName: "downloads"
+                                text: root.hasCopy ? qsTr("Save instead") : qsTr("Save for offline")
+                                onClicked: root.saveRequested(pickCard.pick, root.subject)
+                            }
+                        }
+
+                        Item {
+                            visible: root.pickExpanded
+                            width: parent.width
+                            height: visible ? pickDetails.height + 18 + 18 : 0
+
+                            Rectangle {
+                                x: -18
+                                y: 18
+                                width: parent.width + 36
+                                height: pickDetails.height + 36
+                                color: HaloTheme.palette.subtleHover
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 1
+                                    color: HaloTheme.palette.divider
+                                }
+                            }
+
+                            DetailsPanel {
+                                id: pickDetails
+
+                                y: 36
+                                width: parent.width
+                                source: pickCard.pick
+                            }
+                        }
+                    }
+                }
+
+                // The rest, grouped by provider.
+                Repeater {
+                    model: root.model.loading ? [] : (root.listing.items || [])
+
+                    Loader {
+                        id: item
+
+                        required property var modelData
+
+                        width: list.width
+                        sourceComponent: modelData.kind === "header" ? groupHeader
+                                         : (modelData.kind === "more" ? revealRow : sourceCard)
+
+                        Component {
+                            id: groupHeader
+
+                            Item {
+                                height: 26 + 20 + 10
+
+                                Text {
+                                    y: 26
+                                    width: parent.width - 40
+                                    elide: Text.ElideRight
+                                    text: item.modelData.name
+                                    color: HaloTheme.palette.textPrimary
+                                    font.family: HaloTheme.sansFamily
+                                    font.pixelSize: 16
+                                    font.weight: Font.DemiBold
+                                    textFormat: Text.PlainText
+                                }
+
+                                Text {
+                                    anchors.right: parent.right
+                                    y: 28
+                                    text: String(item.modelData.count)
+                                    color: HaloTheme.palette.textQuaternary
+                                    font.family: HaloTheme.sansFamily
+                                    font.pixelSize: 13
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        Component {
+                            id: revealRow
+
+                            T.AbstractButton {
+                                id: reveal
+
+                                height: 42
+                                Accessible.name: item.modelData.label
+                                onClicked: root.model.revealCold()
+
+                                background: Item {
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.topMargin: 2
+                                        radius: 10
+                                        color: reveal.hovered ? HaloTheme.palette.controlHover : "transparent"
+                                    }
+
+                                    // A dashed outline.
+                                    Shape {
+                                        anchors.fill: parent
+                                        anchors.topMargin: 2
+                                        preferredRendererType: Shape.CurveRenderer
+
+                                        ShapePath {
+                                            strokeColor: HaloTheme.palette.cardStroke
+                                            strokeWidth: 1
+                                            strokeStyle: ShapePath.DashLine
+                                            dashPattern: [6, 5]
+                                            fillColor: "transparent"
+                                            PathRectangle {
+                                                x: 0.5
+                                                y: 0.5
+                                                width: reveal.width - 1
+                                                height: reveal.height - 3
+                                                radius: 10
+                                            }
+                                        }
+                                    }
+                                }
+
+                                contentItem: Text {
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    topPadding: 2
+                                    text: item.modelData.label
+                                    color: HaloTheme.palette.textTertiary
+                                    font.family: HaloTheme.sansFamily
+                                    font.pixelSize: 14
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        Component {
+                            id: sourceCard
+
+                            Item {
+                                id: rowItem
+
+                                readonly property bool expanded: root.expandedKey === (item.modelData.url || "")
+
+                                height: card.height + 6
+
+                                Rectangle {
+                                    id: card
+
+                                    width: parent.width
+                                    height: cardColumn.height + 2
+                                    radius: 10
+                                    clip: true
+                                    color: HaloTheme.palette.cardFill
+                                    border.width: 1
+                                    border.color: HaloTheme.palette.cardStroke
+
+                                    Column {
+                                        id: cardColumn
+
+                                        x: 1
+                                        y: 1
+                                        width: parent.width - 2
+
+                                        Item {
+                                            width: parent.width
+                                            height: Math.max(60, cardText.height + 24)
+
+                                            T.AbstractButton {
+                                                id: cardMain
+
+                                                width: parent.width - 36 - 6
+                                                height: parent.height
+                                                focusPolicy: Qt.TabFocus
+                                                Accessible.name: qsTr("Play")
+                                                onClicked: root.play(item.modelData)
+
+                                                background: Rectangle {
+                                                    color: cardMain.hovered ? HaloTheme.palette.subtlePressed : "transparent"
+                                                }
+
+                                                contentItem: Item {
+                                                    QualityMedal {
+                                                        id: medal
+
+                                                        x: 14
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        plate: item.modelData.plate || ""
+                                                        tag: item.modelData.tag || ""
+                                                        finish: item.modelData.finish || "plain"
+                                                    }
+
+                                                    Column {
+                                                        id: cardText
+
+                                                        x: medal.x + medal.width + 14
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        width: parent.width - x - 8
+                                                        spacing: 5
+
+                                                        StatusLine {
+                                                            kind: item.modelData.statusKind || "cold"
+                                                            label: item.modelData.status || ""
+                                                        }
+
+                                                        MetaLine {
+                                                            width: parent.width
+                                                            visible: text.length > 0
+                                                            text: item.modelData.meta || ""
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Chevron {
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 6
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                expanded: rowItem.expanded
+                                                onClicked: root.expandedKey = rowItem.expanded ? "" : (item.modelData.url || "")
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: rowItem.expanded
+                                            width: parent.width
+                                            height: visible ? cardDetails.height + 14 + 16 : 0
+                                            color: HaloTheme.palette.subtleHover
+
+                                            Rectangle {
+                                                width: parent.width
+                                                height: 1
+                                                color: HaloTheme.palette.divider
+                                            }
+
+                                            DetailsPanel {
+                                                id: cardDetails
+
+                                                x: 16
+                                                y: 14
+                                                width: parent.width - 32
+                                                source: item.modelData
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // How the list was built: who answered, what came back, how it was chosen.
+                Column {
+                    id: built
+
+                    property bool open: false
+                    // Sources per add-on, in the order the add-ons first appear.
+                    readonly property var providers: {
+                        const names = []
+                        const counts = {}
+                        for (const entry of root.model.entries) {
+                            if (counts[entry.provider] === undefined) {
+                                counts[entry.provider] = 0
+                                names.push(entry.provider)
+                            }
+                            counts[entry.provider] += 1
+                        }
+                        return names.map(name => ({ name: name, count: counts[name] }))
+                    }
+
+                    width: parent.width
+                    visible: !root.model.loading && root.model.entries.length > 0
+                    topPadding: 18
+                    spacing: 8
+
+                    LinkButton {
+                        text: built.open ? qsTr("Hide how this list was built") : qsTr("How this list was built")
+                        onClicked: built.open = !built.open
+                    }
+
+                    Column {
+                        visible: built.open
                         width: parent.width
                         spacing: 6
 
+                        MonoLabel {
+                            text: qsTr("PROVIDERS")
+                        }
+
                         Repeater {
-                            model: card.details.rows
+                            model: built.providers
 
-                            Row {
-                                id: fact
-
+                            Label {
                                 required property var modelData
 
-                                spacing: 12
-
-                                MonoLabel {
-                                    width: 84
-                                    text: fact.modelData.label.toUpperCase()
-                                    color: HaloTheme.palette.textTertiary
-                                }
-
-                                Label {
-                                    width: cardColumn.width - 96
-                                    wrapMode: Text.WordWrap
-                                    text: fact.modelData.value
-                                    font.pixelSize: 13
-                                }
-                            }
-                        }
-
-                        Row {
-                            spacing: 12
-
-                            MonoLabel {
-                                width: 84
-                                text: qsTr("FROM")
-                                color: HaloTheme.palette.textTertiary
-                            }
-
-                            Label {
-                                text: card.modelData.provider + (card.details.cacheLabel.length > 0 ? "  ·  " + card.details.cacheLabel : "")
-                                font.pixelSize: 13
-                                color: card.details.cacheGood ? HaloTheme.palette.success : HaloTheme.palette.textPrimary
-                            }
-                        }
-
-                        Row {
-                            visible: card.details.bandwidth.length > 0
-                            spacing: 12
-
-                            MonoLabel {
-                                width: 84
-                                text: qsTr("BANDWIDTH")
-                                color: HaloTheme.palette.textTertiary
-                            }
-
-                            Label {
-                                text: card.details.bandwidth + (card.details.bandwidthNote.length > 0 ? "  ·  " + card.details.bandwidthNote : "")
+                                text: modelData.name + "  ·  " + (modelData.count === 1 ? qsTr("1 source") : qsTr("%1 sources").arg(modelData.count))
                                 font.pixelSize: 13
                             }
                         }
 
-                        Rectangle {
-                            visible: card.details.bandwidthFraction > 0
+                        MonoLabel {
+                            text: qsTr("QUALITY MIX")
+                        }
+
+                        Label {
+                            text: qsTr("4K %1  ·  Full HD %2  ·  HD %3").arg(root.model.filterCounts[1]).arg(root.model.filterCounts[2]).arg(root.model.filterCounts[3])
+                            font.pixelSize: 13
+                        }
+
+                        MonoLabel {
+                            text: qsTr("HOW HALO CHOSE")
+                        }
+
+                        Label {
                             width: parent.width
-                            height: 4
-                            radius: 2
-                            color: HaloTheme.palette.controlStrongStroke
-
-                            Rectangle {
-                                width: parent.width * card.details.bandwidthFraction
-                                height: parent.height
-                                radius: 2
-                                color: card.modelData.warning.length > 0 ? HaloTheme.palette.caution : HaloTheme.palette.accent
-                            }
-                        }
-
-                        Button {
-                            text: qsTr("Copy file name")
-                            iconName: "copy"
-                            onClicked: root.copyRequested(card.modelData.file)
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Best quality first, then how soon it starts (already cached before it has to download), then how well the file fits your connection and screen.")
+                            font.pixelSize: 13
+                            color: HaloTheme.palette.textSecondary
                         }
                     }
                 }
