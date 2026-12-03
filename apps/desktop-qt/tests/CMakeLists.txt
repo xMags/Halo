@@ -31,6 +31,10 @@ halo_add_test(tst_core_local_auth
     SOURCES core/tst_local_auth.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_oidc_auth
+    SOURCES core/tst_oidc_auth.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)
