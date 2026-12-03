@@ -116,6 +116,13 @@ service name `HaloPreview`. Without a credential service the session lives in
 memory only and the person signs in at the next start; nothing is ever written
 to a plain file.
 
+A download's source address and headers (which can carry a debrid key) are
+sealed in a per-job vault file: by DPAPI on Windows; on Linux the request
+itself is kept in the Secret Service and the file only names it
+(`platform/protect/KeyringProtector`). Without a keyring the requests live in
+memory, so an interrupted download cannot resume after a restart (logged once
+under `halo.downloads.keyring`).
+
 Check runs (`--smoke`, `--selftest`, `--snapshot`, `--open`, `--open-sheet`,
 `--search`, `--gallery`, `--player`) keep all of that under `HaloPreview-check`
 instead, so a test sign-in never becomes what a normal launch restores.
