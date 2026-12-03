@@ -115,7 +115,7 @@ private slots:
     void itemsInheritTheContextAndAPinnedScheme() {
         ThemeContext context(
             *QGuiApplication::styleHints(),
-            {QStringLiteral("Sans"), QStringLiteral("Display"), QStringLiteral("Mono")});
+            {QStringLiteral("Sans"), QStringLiteral("Display"), QStringLiteral("Mono"), QString()});
         context.setChoice(ThemeContext::Choice::Dark);
 
         QQmlEngine engine;
