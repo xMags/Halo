@@ -6,9 +6,9 @@
 
 namespace halo::platform {
 
-/// The protector of this platform, or none where the platform offers no way
-/// to seal a secret for the current user (the download engine then cannot
-/// keep a request across a restart and refuses to start downloads).
+/// The protector of this platform: DPAPI on Windows; elsewhere the Secret
+/// Service through `KeyringProtector`, which keeps requests in memory when
+/// there is no keyring (downloads then do not resume after a restart).
 [[nodiscard]] std::unique_ptr<core::downloads::DataProtector> createDataProtector();
 
 }  // namespace halo::platform

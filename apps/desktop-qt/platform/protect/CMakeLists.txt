@@ -5,6 +5,8 @@ halo_add_library(halo_platform_protect
     SOURCES
         DataProtectorFactory.cpp
         DataProtectorFactory.h
+        KeyringProtector.cpp
+        KeyringProtector.h
     DEPENDS halo_core
     INCLUDE_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..
 )
