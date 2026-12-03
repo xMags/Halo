@@ -183,6 +183,39 @@ void AuthSmoke::poll() {
         }
         return;
     }
+    if (phase_ == u"next"_s) {
+        if (!session_.showApp() || pages_.sources == nullptr || pages_.playback == nullptr) {
+            return;
+        }
+        const QString first = u"tt0903747:1:1"_s;
+        const QString second = u"tt0903747:1:2"_s;
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.sources->load({{u"type"_s, u"series"_s},
+                                  {u"videoId"_s, first},
+                                  {u"itemId"_s, u"series:tt0903747"_s},
+                                  {u"metaId"_s, u"tt0903747"_s},
+                                  {u"title"_s, u"Pilot"_s},
+                                  {u"showName"_s, u"Breaking Bad"_s}});
+        } else if (browseStep_ == 1 && !pages_.sources->loading()) {
+            const QVariantList entries = pages_.sources->entries();
+            if (entries.isEmpty()) {
+                finish(false, u"no sources for the first episode"_s);
+                return;
+            }
+            browseStep_ = 2;
+            pages_.playback->start(pages_.sources->subject(), entries.first().toMap());
+        } else if (browseStep_ == 2 && pages_.player->duration() > 5.0 &&
+                   pages_.player->position() > 0.5) {
+            // Skip to the last seconds rather than wait out the whole file.
+            browseStep_ = 3;
+            pages_.player->seekAbsolute(pages_.player->duration() - 1.5);
+        } else if (browseStep_ == 3 && pages_.playback->subject().value(u"videoId"_s) == second) {
+            finish(true, u"the first episode ended and the second started: %1 %2"_s.arg(
+                             pages_.playback->subtitle(), pages_.playback->title()));
+        }
+        return;
+    }
     if (phase_ == u"settings"_s) {
         if (!session_.showApp() || pages_.settings == nullptr || !pages_.settings->ready()) {
             return;

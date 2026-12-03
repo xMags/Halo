@@ -36,6 +36,8 @@ public:
     [[nodiscard]] bool active() const noexcept { return active_; }
     [[nodiscard]] QString title() const { return title_; }
     [[nodiscard]] QString subtitle() const { return subtitle_; }
+    /// What the playing video was started with (empty when nothing plays).
+    [[nodiscard]] const QVariantMap& subject() const noexcept { return subject_; }
 
     /// `subject` is what the sources sheet was opened with; `source` is the
     /// chosen card (its `url`).
@@ -56,6 +58,7 @@ private:
     mpv::MpvPlayer& player_;
     QTimer stageTimer_;
     QTimer reportTimer_;
+    QVariantMap subject_;
     bool active_ = false;
     bool seeked_ = false;
     QString title_;
