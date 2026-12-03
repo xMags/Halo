@@ -22,6 +22,8 @@ Window {
     required property PlaybackSession playback
     required property PlayerTracks tracks
     required property DownloadsModel downloads
+    required property LibraryModel library
+    required property HistoryModel history
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -233,9 +235,28 @@ Window {
                 breakpoints: appShell.breakpoints
             }
 
+            LibraryPage {
+                anchors.fill: parent
+                visible: root.navigator.section === "library" && root.navigator.screen.name === "library"
+                model: root.library
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+                onVisibleChanged: if (visible) root.library.refresh()
+            }
+
+            HistoryPage {
+                anchors.fill: parent
+                visible: root.navigator.section === "history" && root.navigator.screen.name === "history"
+                model: root.history
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+                dialogs: dialogs
+                onVisibleChanged: if (visible) root.history.refresh()
+            }
+
             SignedInNote {
                 anchors.fill: parent
-                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
+                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
                 session: root.session
             }
         }

@@ -12,7 +12,9 @@
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
 #include "models/DownloadsModel.h"
+#include "models/HistoryModel.h"
 #include "models/HomeModel.h"
+#include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
 #include "models/SourcesModel.h"
@@ -160,7 +162,8 @@ int main(int argc, char* argv[]) {
         QStringLiteral("phase"));
     const QCommandLineOption openTitle(
         QStringLiteral("open"),
-        QStringLiteral("Open the title page of <type:id> once signed in (for checks)."),
+        QStringLiteral("Open the title page of <type:id>, or a section by name, once signed in "
+                       "(for checks)."),
         QStringLiteral("title"));
     const QCommandLineOption openSheet(
         QStringLiteral("open-sheet"),
@@ -277,6 +280,8 @@ int main(int argc, char* argv[]) {
     downloadOptions.protector = protector.get();
     halo::core::downloads::DownloadEngine downloadEngine(downloadOptions);
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
+    halo::app::LibraryModel libraryModel(appData);
+    halo::app::HistoryModel historyModel(appData);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
     halo::app::SourcesModel sourcesModel(appData, prefs);
@@ -299,6 +304,8 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("catalogPager"), QVariant::fromValue(&catalogPager)},
         {QStringLiteral("playback"), QVariant::fromValue(&playback)},
         {QStringLiteral("downloads"), QVariant::fromValue(&downloadsModel)},
+        {QStringLiteral("library"), QVariant::fromValue(&libraryModel)},
+        {QStringLiteral("history"), QVariant::fromValue(&historyModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
@@ -378,6 +385,9 @@ int main(int argc, char* argv[]) {
             navigator.push({{QStringLiteral("name"), QStringLiteral("detail")},
                             {QStringLiteral("type"), parts[0]},
                             {QStringLiteral("id"), parts[1]}});
+        } else if (parts.size() == 1) {
+            // A bare word names a section: library, history, downloads.
+            navigator.setRoot(parts[0]);
         }
     }
     if (needsServer) {
@@ -405,7 +415,7 @@ int main(int argc, char* argv[]) {
         authSmoke.emplace(parser.value(smoke), appSession, signIn,
                           halo::diagnostics::AuthSmoke::Pages{
                               &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
-                              &appData, &downloadsModel, &player});
+                              &appData, &downloadsModel, &libraryModel, &historyModel, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

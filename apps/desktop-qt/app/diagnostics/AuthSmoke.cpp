@@ -6,8 +6,9 @@
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
 #include "models/DownloadsModel.h"
-#include "models/DownloadsModel.h"
+#include "models/HistoryModel.h"
 #include "models/HomeModel.h"
+#include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
 #include "models/SourcesModel.h"
 
@@ -18,6 +19,8 @@ namespace halo::diagnostics {
 
 using app::AppSession;
 using app::DownloadsModel;
+using app::HistoryModel;
+using app::LibraryModel;
 using app::SignInController;
 
 namespace {
@@ -47,7 +50,7 @@ void AuthSmoke::finish(bool passed, const QString& detail) {
 void AuthSmoke::poll() {
     elapsed_ += kTickMilliseconds;
     if (elapsed_ > kTimeoutMilliseconds) {
-        finish(false, u"timed out"_s);
+        finish(false, u"timed out at step %1"_s.arg(browseStep_));
         return;
     }
 
@@ -148,6 +151,65 @@ void AuthSmoke::poll() {
             } else {
                 finish(false, u"the server did not get the position"_s);
             }
+        }
+        return;
+    }
+    if (phase_ == u"library"_s) {
+        if (!session_.showApp() || pages_.library == nullptr || pages_.history == nullptr) {
+            return;
+        }
+        // The fixture account already holds a library and a history, so every
+        // step is relative to what was there at the start.
+        LibraryModel& library = *pages_.library;
+        HistoryModel& history = *pages_.history;
+        const auto libraryCount = [&library] {
+            return library.counts().value(u"all"_s).toInt();
+        };
+        const auto inHistory = [&history](const QString& videoId) {
+            for (const QVariant& group : history.groups()) {
+                for (const QVariant& entry : group.toMap().value(u"entries"_s).toList()) {
+                    if (entry.toMap().value(u"videoId"_s).toString() == videoId) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        const QString videoId = u"tt-smoke-library"_s;
+        if (browseStep_ == 0 && pages_.data->library.loaded() &&
+            pages_.data->watchStates.loaded() && !library.loading()) {
+            baseline_ = libraryCount();
+            browseStep_ = 1;
+            const QJsonObject meta{
+                {u"id"_s, videoId}, {u"type"_s, u"movie"_s}, {u"name"_s, u"Smoke Film"_s}};
+            pages_.data->library.upsert(
+                {core::LibraryRepository::itemFromMeta(meta, QDateTime::currentMSecsSinceEpoch())});
+        } else if (browseStep_ == 1 && libraryCount() == baseline_ + 1) {
+            browseStep_ = 2;
+            pages_.data->library.remove(u"movie:"_s + videoId, QDateTime::currentMSecsSinceEpoch());
+        } else if (browseStep_ == 2 && libraryCount() == baseline_) {
+            browseStep_ = 3;
+            core::WatchState state;
+            state.videoId = videoId;
+            state.itemId = u"movie:"_s + videoId;
+            state.name = u"Smoke Film"_s;
+            state.positionSec = 600.0;
+            state.durationSec = 8160.0;
+            state.updatedAt = QDateTime::currentMSecsSinceEpoch();
+            pages_.data->reportWatchStates({state});
+        } else if (browseStep_ == 3 && inHistory(videoId)) {
+            const QVariantMap first = history.groups().first().toMap();
+            if (first.value(u"label"_s).toString() != u"Today"_s) {
+                finish(false,
+                       u"the newest section is %1"_s.arg(first.value(u"label"_s).toString()));
+                return;
+            }
+            browseStep_ = 4;
+            history.remove(videoId);
+        } else if (browseStep_ == 4 && !history.busy() && !inHistory(videoId)) {
+            finish(
+                true,
+                u"saved a title, found it, removed it; played it, found it in history, forgot it"_s);
         }
         return;
     }

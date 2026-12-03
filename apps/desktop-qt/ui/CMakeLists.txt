@@ -54,6 +54,8 @@ qt_add_qml_module(halo_ui
         pages/catalog/CatalogPage.qml
         pages/detail/DetailPage.qml
         pages/downloads/DownloadsPage.qml
+        pages/history/HistoryPage.qml
+        pages/library/LibraryPage.qml
         pages/home/ContinueCard.qml
         pages/home/FeaturedHero.qml
         pages/home/HomePage.qml
