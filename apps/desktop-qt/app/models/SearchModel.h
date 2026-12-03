@@ -1,6 +1,7 @@
 #pragma once
 
 #include "api/HaloClient.h"
+#include "magnets/MagnetPolicy.h"
 #include "models/AppData.h"
 #include "people/PeopleRows.h"
 #include "search/SearchBoard.h"
@@ -161,6 +162,11 @@ private:
     void restartSearch();
     void begin(const QString& query);
     void askPeople();
+    /// A pasted magnet, through the server's debrid account.
+    void askMagnet(const QString& infoHash, const QString& name);
+    void answerMagnet(core::Result<QJsonObject> answer, quint64 generation);
+    void renderMagnet();
+    void pollMagnet();
     void askCredits(qint64 tmdbId);
     void ask(int slotIndex);
     void answered(quint64 generation, int slotIndex, core::Result<QJsonObject> answer);
@@ -186,6 +192,14 @@ private:
     /// The last revealed session's results, shown dimmed while the next query is awaited.
     std::unique_ptr<Session> shown_;
     QVariantMap pasted_;
+    QString magnetHash_;
+    QString magnetName_;
+    std::optional<core::MagnetRequest> magnetRequest_;
+    core::MagnetPhase magnetPhase_ = core::MagnetPhase::Unavailable;
+    core::Call magnetCall_;
+    QTimer magnetPoll_;
+    quint64 magnetGeneration_ = 0;
+    std::optional<core::MagnetCard> magnetCard_;
     QString statusText_;
     bool statusSpinner_ = false;
     bool statusFailed_ = false;
