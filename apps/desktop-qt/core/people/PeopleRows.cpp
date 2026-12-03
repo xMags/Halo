@@ -43,6 +43,8 @@ QString roleOf(FilmographyFilter filter) {
     return {};
 }
 
+}  // namespace
+
 QString knownForLabel(const QString& department) {
     if (department == u"Acting"_s) {
         return u"Actor"_s;
@@ -55,8 +57,6 @@ QString knownForLabel(const QString& department) {
     }
     return {};
 }
-
-}  // namespace
 
 QList<PersonSummary> choosePeopleRow(const QList<PersonSummary>& people, const QString& query,
                                      std::optional<int> bestTitleTier) {

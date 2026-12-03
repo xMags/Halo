@@ -63,6 +63,9 @@ class SearchModel : public QObject {
     Q_PROPERTY(QVariantList recent READ recent NOTIFY recentChanged FINAL)
     /// Suggestions for what is typed: past searches holding it, then names found.
     Q_PROPERTY(QStringList suggestions READ suggestions NOTIFY viewChanged FINAL)
+    /// What the server can do for Search: `people`, `lookup` (TVDB and IMDb
+    /// person links) and `magnets`, for the hints and the placeholder.
+    Q_PROPERTY(QVariantMap capabilities READ capabilities NOTIFY capabilitiesChanged FINAL)
 
 public:
     enum Filter { All, Movies, Series };
@@ -86,6 +89,7 @@ public:
     [[nodiscard]] QVariantMap topMatch() const;
     [[nodiscard]] QVariantList library() const;
     [[nodiscard]] QVariantList people() const { return cachedPeople_; }
+    [[nodiscard]] QVariantMap capabilities() const;
     [[nodiscard]] QVariantList results() const;
     [[nodiscard]] QString statusText() const { return statusText_; }
     [[nodiscard]] bool statusSpinner() const noexcept { return statusSpinner_; }
@@ -111,6 +115,7 @@ public:
     Q_INVOKABLE void clearRecent();
 
 signals:
+    void capabilitiesChanged();
     void textChanged();
     void filterChanged();
     void viewChanged();
