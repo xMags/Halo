@@ -67,6 +67,16 @@ halo_add_test(tst_ui_metrics GUI
     SOURCES ui/tst_metrics.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+# Tests of the local sign-in add-ons, when they are present.
+foreach(_pair IN LISTS HALO_LOCAL_ADDON_TESTS)
+    string(REPLACE "=" ";" _parts "${_pair}")
+    list(GET _parts 0 _name)
+    list(GET _parts 1 _file)
+    halo_add_test(${_name} SOURCES ${_file} DEPENDS halo_core)
+    # They share the fakes of the public core tests.
+    target_include_directories(${_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+endforeach()
+
 # qmllint over every QML module, failing on any warning (see .qmllint.ini).
 add_test(NAME qmllint
     COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target all_qmllint)

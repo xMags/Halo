@@ -231,7 +231,7 @@ private slots:
         rig.transport->queue.push_back(FakeTransport::json(200, discovery()));
         rig.browser.accepts = false;
         const auto holder = rig.signIn();
-        QCOMPARE(holder.result->error().kind, SignInFailureKind::Cancelled);
+        QCOMPARE(holder.result->error().kind, SignInFailureKind::Unreachable);
         // Nothing is left listening: the redirect port can be taken again.
         const QString redirect = QUrlQuery(rig.browser.opened.at(0))
                                      .queryItemValue(u"redirect_uri"_s, QUrl::FullyDecoded);

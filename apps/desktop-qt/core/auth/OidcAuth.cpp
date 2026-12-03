@@ -1,7 +1,7 @@
 #include "auth/OidcAuth.h"
 
 #include "api/Json.h"
-#include "auth/LoopbackListener.h"
+#include "auth/BrowserSignIn.h"
 #include "auth/Pkce.h"
 
 #include <QDateTime>
@@ -162,7 +162,7 @@ std::optional<OidcAuth::Session> read(const QByteArray& bytes) {
     return session;
 }
 
-/// One browser sign-in across its asynchronous steps. Kept alive by the
+/// One OIDC sign-in across its asynchronous steps. Kept alive by the
 /// callbacks that continue it, and by nothing else.
 class SignInOperation final : public std::enable_shared_from_this<SignInOperation>,
                               public HttpCall {
@@ -174,7 +174,7 @@ public:
         : transport_(transport),
           opener_(opener),
           config_(std::move(config)),
-          listener_(std::make_unique<LoopbackListener>(callbackPort)),
+          callbackPort_(callbackPort),
           onOpened_(std::move(onOpened)),
           now_(std::move(now)),
           install_(std::move(install)),
@@ -188,10 +188,10 @@ public:
         HttpRequest request;
         request.method = "GET";
         request.url = QUrl(base + u".well-known/openid-configuration"_s);
-        discovery_ = transport_.send(std::move(request),
-                                     [self = shared_from_this()](Result<HttpResponse> answer) {
-                                         self->discovered(std::move(answer));
-                                     });
+        discovery_ =
+            transport_.send(request, [self = shared_from_this()](Result<HttpResponse> answer) {
+                self->discovered(std::move(answer));
+            });
     }
 
     void cancel() override {
@@ -199,8 +199,8 @@ public:
         if (discovery_ != nullptr) {
             discovery_->cancel();
         }
-        if (waiting_) {
-            listener_->cancel();
+        if (browser_ != nullptr) {
+            browser_->cancel();
         }
         if (exchange_ != nullptr) {
             exchange_->cancel();
@@ -209,11 +209,9 @@ public:
 
 private:
     void fail(SignInFailure failure) {
-        if (done_) {
+        if (!std::exchange(open_, false)) {
             return;
         }
-        done_ = true;
-        listener_.release()->deleteLater();
         reply_(std::unexpected(std::move(failure)));
     }
 
@@ -232,55 +230,42 @@ private:
             return;
         }
         const QJsonObject document = QJsonDocument::fromJson(answer->body).object();
-        authorizationEndpoint_ =
-            json::optionalString(document, u"authorization_endpoint"_s).value_or(QString());
-        tokenEndpoint_ = json::optionalString(document, u"token_endpoint"_s).value_or(QString());
+        const auto endpoint = [&document](const QString& key) {
+            return json::optionalString(document, key).value_or(QString());
+        };
+        authorizationEndpoint_ = endpoint(u"authorization_endpoint"_s);
+        tokenEndpoint_ = endpoint(u"token_endpoint"_s);
         if (authorizationEndpoint_.isEmpty() || tokenEndpoint_.isEmpty()) {
             fail({SignInFailureKind::Unreachable,
                   u"IdP discovery document is missing OAuth endpoints"_s});
             return;
         }
-        revocationEndpoint_ =
-            json::optionalString(document, u"revocation_endpoint"_s).value_or(QString());
-        endSessionEndpoint_ =
-            json::optionalString(document, u"end_session_endpoint"_s).value_or(QString());
+        revocationEndpoint_ = endpoint(u"revocation_endpoint"_s);
+        endSessionEndpoint_ = endpoint(u"end_session_endpoint"_s);
 
-        // Bound before the browser opens, so the redirect cannot race the bind.
-        if (auto bound = listener_->listen(); !bound) {
-            fail(std::move(bound.error()));
-            return;
-        }
         state_ = randomToken();
         verifier_ = randomToken();
-        const QString scope = config_.scopes.join(u' ');
-        const std::vector<std::pair<QString, QString>> query{
-            {u"response_type"_s, u"code"_s},
-            {u"client_id"_s, config_.clientId},
-            {u"redirect_uri"_s, listener_->redirectUri()},
-            {u"scope"_s, scope},
-            {u"state"_s, state_},
-            {u"code_challenge"_s, pkceChallenge(verifier_)},
-            {u"code_challenge_method"_s, u"S256"_s},
-        };
-        const QString authUrl =
-            authorizationEndpoint_ + u'?' + QString::fromLatin1(formBody(query));
-
-        waiting_ = true;
-        listener_->wait([self = shared_from_this()](SignInResult<LoopbackListener::Params> params) {
-            self->waiting_ = false;
-            self->redirected(std::move(params));
-        });
-        if (!opener_.open(QUrl(authUrl))) {
-            // Free the port at once instead of leaving it bound until the timeout.
-            listener_->cancel();
-            return;
-        }
-        if (onOpened_) {
-            onOpened_(authUrl);
-        }
+        browser_ = BrowserSignIn::start(
+            opener_, callbackPort_,
+            [this](const QString& redirectUri) {
+                const std::vector<std::pair<QString, QString>> query{
+                    {u"response_type"_s, u"code"_s},
+                    {u"client_id"_s, config_.clientId},
+                    {u"redirect_uri"_s, redirectUri},
+                    {u"scope"_s, config_.scopes.join(u' ')},
+                    {u"state"_s, state_},
+                    {u"code_challenge"_s, pkceChallenge(verifier_)},
+                    {u"code_challenge_method"_s, u"S256"_s},
+                };
+                return authorizationEndpoint_ + u'?' + QString::fromLatin1(formBody(query));
+            },
+            onOpened_,
+            [self = shared_from_this()](SignInResult<BrowserSignIn::Params> params) {
+                self->redirected(std::move(params));
+            });
     }
 
-    void redirected(SignInResult<LoopbackListener::Params> params) {
+    void redirected(SignInResult<BrowserSignIn::Params> params) {
         if (!params) {
             fail(std::move(params.error()));
             return;
@@ -309,7 +294,7 @@ private:
                              {{u"grant_type"_s, u"authorization_code"_s},
                               {u"client_id"_s, config_.clientId},
                               {u"code"_s, field(u"code"_s)},
-                              {u"redirect_uri"_s, listener_->redirectUri()},
+                              {u"redirect_uri"_s, browser_->redirectUri()},
                               {u"code_verifier"_s, verifier_}},
                              [self = shared_from_this()](TokenResult tokens) {
                                  self->exchanged(std::move(tokens));
@@ -329,24 +314,23 @@ private:
         session.tokenEndpoint = tokenEndpoint_;
         session.revocationEndpoint = revocationEndpoint_;
         session.endSessionEndpoint = endSessionEndpoint_;
-        install_(applyTokens(std::move(session), *tokens, now_()));
-        if (done_) {
+        if (!std::exchange(open_, false)) {
             return;
         }
-        done_ = true;
-        listener_.release()->deleteLater();
+        install_(applyTokens(std::move(session), *tokens, now_()));
         reply_(std::monostate{});
     }
 
     HttpTransport& transport_;
     UrlOpener& opener_;
     AuthConfig config_;
-    std::unique_ptr<LoopbackListener> listener_;
+    quint16 callbackPort_;
     std::function<void(QString)> onOpened_;
     std::function<qint64()> now_;
     std::function<void(OidcAuth::Session)> install_;
     SignInReply<std::monostate> reply_;
     std::shared_ptr<HttpCall> discovery_;
+    std::shared_ptr<BrowserSignIn> browser_;
     std::shared_ptr<HttpCall> exchange_;
     QString authorizationEndpoint_;
     QString tokenEndpoint_;
@@ -354,9 +338,8 @@ private:
     QString endSessionEndpoint_;
     QString state_;
     QString verifier_;
-    bool waiting_ = false;
     bool cancelled_ = false;
-    bool done_ = false;
+    bool open_ = true;
 };
 
 }  // namespace
