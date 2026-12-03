@@ -305,6 +305,7 @@ Window {
                 model: root.downloads
                 playback: root.playback
                 navigator: root.navigator
+                dialogs: dialogs
                 breakpoints: appShell.breakpoints
             }
 

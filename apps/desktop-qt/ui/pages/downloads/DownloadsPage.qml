@@ -14,6 +14,7 @@ Item {
     required property Breakpoints breakpoints
     required property PlaybackSession playback
     required property Navigator navigator
+    required property var dialogs
 
     readonly property real gutter: breakpoints.gutter
 
@@ -36,12 +37,51 @@ Item {
         navigator.push({ name: "player" })
     }
 
+    function confirmDeleteAll() {
+        dialogs.show({
+            title: qsTr("Delete all downloads?"),
+            body: qsTr("Every video saved on this device is removed, and the ones still downloading are stopped."),
+            primary: qsTr("Delete all"),
+            close: qsTr("Cancel"),
+            destructive: true
+        }, confirmed => {
+            if (confirmed)
+                root.model.removeAll()
+        })
+    }
+
     SectionHeader {
         id: head
 
         width: parent.width
         title: qsTr("Downloads")
         gutter: root.gutter
+
+        Row {
+            spacing: 8
+            visible: root.model.count > 0
+
+            Segmented {
+                labels: [qsTr("All"), qsTr("Active"), qsTr("Ready"), qsTr("Failed")]
+                counts: root.model.filterCounts.map(n => String(n))
+                currentIndex: root.model.filter
+                onActivated: index => root.model.filter = index
+            }
+
+            Button {
+                visible: root.model.hasTransfers
+                text: root.model.allPaused ? qsTr("Resume all") : qsTr("Pause all")
+                onClicked: root.model.togglePauseAll()
+            }
+
+            // Delete is always red.
+            Button {
+                kind: Button.Kind.Danger
+                iconName: "delete"
+                text: qsTr("Delete all")
+                onClicked: root.confirmDeleteAll()
+            }
+        }
     }
 
     Label {
@@ -51,7 +91,16 @@ Item {
         color: HaloTheme.palette.textSecondary
     }
 
+    Label {
+        anchors.centerIn: parent
+        visible: root.model.count > 0 && shownList.count === 0
+        text: root.model.noMatchesText
+        color: HaloTheme.palette.textSecondary
+    }
+
     ListView {
+        id: shownList
+
         anchors.top: head.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -60,7 +109,7 @@ Item {
         anchors.rightMargin: root.gutter
         clip: true
         spacing: 10
-        model: root.model
+        model: root.model.shown
 
         delegate: Rectangle {
             id: row
@@ -74,6 +123,7 @@ Item {
             required property double size
             required property double speed
             required property string failure
+            required property string eta
             required property bool canPlay
             required property bool canRetry
 
@@ -126,7 +176,7 @@ Item {
                         case "queued":
                             return qsTr("QUEUED")
                         case "downloading":
-                            return [Math.round(row.progress * 100) + "%", root.sizeText(row.size), root.speedText(row.speed)]
+                            return [Math.round(row.progress * 100) + "%", root.sizeText(row.size), root.speedText(row.speed), row.eta]
                                 .filter(t => t.length > 0).join("  ·  ")
                         case "paused":
                             return qsTr("PAUSED  ·  %1%").arg(Math.round(row.progress * 100))

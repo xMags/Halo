@@ -153,6 +153,10 @@ halo_add_test(tst_core_subtitle_memory
     SOURCES core/tst_subtitle_memory.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_downloads_presentation
+    SOURCES core/tst_downloads_presentation.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_download_service
     SOURCES core/tst_download_service.cpp
     DEPENDS halo_core)
