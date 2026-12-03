@@ -64,6 +64,10 @@ public:
 
     /// Asks again for what failed or aged out; called when Home is shown.
     Q_INVOKABLE void refresh();
+    /// What the sources sheet opens for a featured film played straight from
+    /// its card; empty for a series, or a film whose card does not name a
+    /// playable video (that one opens its title page instead).
+    Q_INVOKABLE QVariantMap playSubject(const QVariantMap& meta) const;
 
 signals:
     void filterChanged();
@@ -88,6 +92,8 @@ private:
     [[nodiscard]] core::HomeFilter homeFilter() const;
     [[nodiscard]] core::NextEpisodeLookup lookupFor(const core::ContinueNextRequest& request);
     void askForNext(const core::ContinueNextRequest& request);
+    /// Reads a continue card's meta once, for its still.
+    void askForStill(const QString& type, const QString& metaId, const QString& videoId);
 
     AppData& data_;
     int filter_ = All;
@@ -101,6 +107,10 @@ private:
     /// asked again on the next visit.
     QHash<QString, core::NextEpisodeLookup> nextEpisodes_;
     QSet<QString> asking_;
+    /// A continue card's still (the episode's thumbnail, else the title's
+    /// backdrop), by `type:metaId:videoId`, once its meta has been read.
+    QHash<QString, QString> stills_;
+    QSet<QString> stillsAsked_;
 };
 
 }  // namespace halo::app
