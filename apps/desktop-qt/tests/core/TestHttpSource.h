@@ -47,6 +47,10 @@ public:
     /// Stop sending after this many body bytes of a response but keep the
     /// connection open (once); 0 for never.
     qint64 stallAfter = 0;
+    /// Ranged answers that start past the first byte come from a different
+    /// object under the same validator (every byte inverted), as a CDN
+    /// serving two versions of a file would.
+    bool inconsistentRanges = false;
     /// Most connections open at the same time, and how many are open now.
     int peakLive = 0;
     int live = 0;
@@ -119,7 +123,12 @@ private:
             }
             partial = true;
         }
-        const QByteArray slice = body.mid(from, to - from + 1);
+        QByteArray slice = body.mid(from, to - from + 1);
+        if (inconsistentRanges && partial && from > 0) {
+            for (char& byte : slice) {
+                byte = static_cast<char>(~static_cast<unsigned char>(byte));
+            }
+        }
         QByteArray head = partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n";
         if (partial) {
             head += "Content-Range: bytes " + QByteArray::number(from) + "-" +
