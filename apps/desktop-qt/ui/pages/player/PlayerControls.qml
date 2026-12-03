@@ -315,6 +315,35 @@ Item {
                         onActivated: index => root.tracks.selectAudio(root.tracks.audio[index].id)
                     }
 
+                    // Subtitles earlier or later, a tenth of a second at a time.
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.tracks.subtitles.length > 1
+                        spacing: 4
+
+                        IconButton {
+                            controlSize: 32
+                            iconName: "back10"
+                            Accessible.name: qsTr("Subtitles earlier")
+                            onClicked: root.tracks.nudgeSubtitleDelay(-0.1)
+                        }
+
+                        MonoLabel {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 52
+                            horizontalAlignment: Text.AlignHCenter
+                            text: (root.tracks.subtitleDelay > 0 ? "+" : "") + root.tracks.subtitleDelay.toFixed(1) + " s"
+                            color: "#ffffff"
+                        }
+
+                        IconButton {
+                            controlSize: 32
+                            iconName: "forward10"
+                            Accessible.name: qsTr("Subtitles later")
+                            onClicked: root.tracks.nudgeSubtitleDelay(0.1)
+                        }
+                    }
+
                     ComboBox {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.tracks.subtitles.length > 1

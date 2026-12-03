@@ -238,7 +238,7 @@ Item {
                 default property alias control: slot.data
 
                 width: parent.width
-                height: Math.max(56, text.height + 24)
+                height: Math.max(56, text.height + 24, slot.height + 24)
 
                 Column {
                     id: text
@@ -434,6 +434,18 @@ Item {
                     Toggle {
                         checked: root.model.subtitleShadow
                         onToggled: root.model.setSubtitleShadow(checked)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Preview")
+
+                    SubtitlePreview {
+                        width: 320
+                        scalePercent: root.model.subtitleScale
+                        outlineStep: root.model.subtitleOutline
+                        shadow: root.model.subtitleShadow
+                        family: root.model.subtitleFont
                     }
                 }
             }

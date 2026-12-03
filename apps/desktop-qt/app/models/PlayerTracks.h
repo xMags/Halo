@@ -25,6 +25,8 @@ class PlayerTracks : public QObject {
     /// Each `{id, label, selected}`; subtitles start with an "Off" entry (id 0).
     Q_PROPERTY(QVariantList audio READ audio NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList subtitles READ subtitles NOTIFY changed FINAL)
+    /// How far the subtitles are shifted, in seconds (positive shows them later).
+    Q_PROPERTY(double subtitleDelay READ subtitleDelay NOTIFY delayChanged FINAL)
 
 public:
     PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::SubtitleMemory& memory,
@@ -34,6 +36,9 @@ public:
     [[nodiscard]] QVariantList subtitles() const { return subtitles_; }
 
     /// Chooses an audio track by mpv's id.
+    [[nodiscard]] double subtitleDelay() const noexcept { return delay_; }
+    /// Shifts the subtitles by `seconds` more (negative: earlier); 0 puts them back.
+    Q_INVOKABLE void nudgeSubtitleDelay(double seconds);
     Q_INVOKABLE void selectAudio(int id);
     /// Chooses a subtitle track by mpv's id; 0 turns subtitles off. Ids from
     /// `kExternalBase` up are the add-ons' subtitles, added to the file the
@@ -55,6 +60,7 @@ public:
 
 signals:
     void changed();
+    void delayChanged();
 
 private:
     /// One subtitle an add-on offers; `trackId` is mpv's id once it was added.
@@ -87,6 +93,7 @@ private:
     void remember(int id);
     /// The choice of `id`, as the track list says it (not a hand choice yet).
     void chooseSubtitle(int id);
+    void setDelay(double seconds);
     /// Size, font, outline and shadow of the subtitle text, from the synced settings.
     void applyStyle();
     void addExternal(int index);
@@ -99,6 +106,7 @@ private:
     /// A remembered choice was put back for the file now playing.
     bool restored_ = false;
     bool fileReady_ = false;
+    double delay_ = 0.0;
     bool restorePending_ = false;
     bool externalsReady_ = false;
     QList<External> externals_;
