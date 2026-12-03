@@ -23,6 +23,7 @@ class HistoryModel;
 class SearchModel;
 class SettingsModel;
 class PlayerTracks;
+class AppVolume;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -42,6 +43,8 @@ namespace halo::diagnostics {
 ///             file and deletes it again
 ///   next      plays an episode to its end and expects the next one to start
 ///   marks     marks an episode watched and unwatched on its title page
+///   volume    plays, sets the volume to 40 and reads it back from the Windows
+///             mixer session (Windows only), then restores it
 ///   addons    removes an add-on installed for everyone and installs it again
 ///   settings  turns a synced setting off, reads it back from the server,
 ///             and puts it back
@@ -71,6 +74,7 @@ public:
         app::SearchModel* search = nullptr;
         app::SettingsModel* settings = nullptr;
         app::PlayerTracks* tracks = nullptr;
+        app::AppVolume* volume = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 
