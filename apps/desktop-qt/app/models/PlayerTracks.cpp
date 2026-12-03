@@ -1,6 +1,13 @@
 #include "models/PlayerTracks.h"
 
 #include "subtitles/Languages.h"
+#include "subtitles/VideoHash.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSet>
+
+#include <algorithm>
 
 namespace halo::app {
 
@@ -24,6 +31,19 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, QObject* paren
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
         applyPreferences(read());
         refresh();
+        applyExternalPreference();
+    });
+    connect(&player_, &mpv::MpvPlayer::commandFinished, this, [this](quint64 id, int status) {
+        const auto found = adding_.constFind(id);
+        if (found == adding_.constEnd()) {
+            return;
+        }
+        const int index = found.value();
+        adding_.remove(id);
+        if (status < 0 && index >= 0 && index < externals_.size()) {
+            externals_[index].trackId = 0;
+        }
+        refresh();
     });
 }
 
@@ -37,6 +57,7 @@ QList<PlayerTracks::Track> PlayerTracks::read() const {
         track.id = player_.propertyString(base + "id").toInt();
         track.language = player_.propertyString(base + "lang");
         track.title = player_.propertyString(base + "title");
+        track.external = player_.propertyString(base + "external") == u"yes"_s;
         track.selected = player_.propertyString(base + "selected") == u"yes"_s;
         if (track.type == u"audio"_s || track.type == u"sub"_s) {
             tracks.append(track);
@@ -76,7 +97,38 @@ void PlayerTracks::refresh() {
     audio_.clear();
     subtitles_.clear();
     subtitles_.append(QVariantMap{{u"id"_s, 0}, {u"label"_s, tr("Off")}, {u"selected"_s, true}});
-    for (const Track& track : read()) {
+    QSet<int> selectedExternals;
+    for (External& external : externals_) {
+        external.trackId = 0;
+    }
+    const QList<Track> tracks = read();
+    for (const Track& track : tracks) {
+        if (track.type != u"sub"_s || !track.external) {
+            continue;
+        }
+        // An add-on's subtitle once added: its track carries the add-on's id as its title.
+        for (qsizetype index = 0; index < externals_.size(); ++index) {
+            if (externals_.at(index).key == track.title) {
+                externals_[index].trackId = track.id;
+                if (track.selected) {
+                    selectedExternals.insert(static_cast<int>(index));
+                }
+            }
+        }
+    }
+    const auto turnOff = [this] {
+        QVariantMap off = subtitles_.first().toMap();
+        off.insert(u"selected"_s, false);
+        subtitles_[0] = off;
+    };
+    for (const Track& track : tracks) {
+        const bool addonTrack =
+            track.external && std::ranges::any_of(externals_, [&track](const External& e) {
+                return e.key == track.title;
+            });
+        if (addonTrack) {
+            continue;
+        }
         const QVariantMap entry{{u"id"_s, track.id},
                                 {u"label"_s, labelOf(track.language, track.title, track.id)},
                                 {u"selected"_s, track.selected}};
@@ -84,12 +136,21 @@ void PlayerTracks::refresh() {
             audio_.append(entry);
         } else {
             if (track.selected) {
-                QVariantMap off = subtitles_.first().toMap();
-                off.insert(u"selected"_s, false);
-                subtitles_[0] = off;
+                turnOff();
             }
             subtitles_.append(entry);
         }
+    }
+    for (qsizetype index = 0; index < externals_.size(); ++index) {
+        const External& external = externals_.at(index);
+        const bool selected = selectedExternals.contains(static_cast<int>(index));
+        if (selected) {
+            turnOff();
+        }
+        subtitles_.append(QVariantMap{
+            {u"id"_s, kExternalBase + static_cast<int>(index)},
+            {u"label"_s, core::languageLabel(external.language) + u" \u00B7 "_s + tr("add-on")},
+            {u"selected"_s, selected}});
     }
     emit changed();
 }
@@ -99,10 +160,120 @@ void PlayerTracks::selectAudio(int id) {
     refresh();
 }
 
+void PlayerTracks::addExternal(int index) {
+    const External& external = externals_.at(index);
+    // `sub-add` makes a new track every call, so it runs once per subtitle;
+    // later choices switch to the track it made. The add-on's id rides in the
+    // track title: its URLs change on every fetch, so they are no identity.
+    const quint64 id = player_.commandAsync(
+        {u"sub-add"_s, external.url, u"select"_s, external.key, external.language});
+    if (id != 0) {
+        adding_.insert(id, index);
+    }
+}
+
 void PlayerTracks::selectSubtitle(int id) {
+    if (id >= kExternalBase) {
+        const int index = id - kExternalBase;
+        if (index < 0 || index >= externals_.size()) {
+            return;
+        }
+        if (externals_.at(index).trackId != 0) {
+            static_cast<void>(
+                player_.setPropertyString("sid", QByteArray::number(externals_.at(index).trackId)));
+            refresh();
+        } else if (!adding_.values().contains(index)) {
+            addExternal(index);
+        }
+        return;
+    }
     const QByteArray value = id == 0 ? QByteArrayLiteral("no") : QByteArray::number(id);
     static_cast<void>(player_.setPropertyString("sid", value));
     refresh();
+}
+
+void PlayerTracks::loadExternal(const QString& type, const QString& videoId, const QString& url,
+                                const QString& filename) {
+    ++generation_;
+    if (call_) {
+        call_->cancel();
+        call_.reset();
+    }
+    externals_.clear();
+    adding_.clear();
+    core::HaloClient* const client = data_.client();
+    const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
+    if (client == nullptr || type.isEmpty() || videoId.isEmpty()) {
+        refresh();
+        return;
+    }
+    const quint64 generation = generation_;
+    const auto ask = [this, generation, type, videoId](core::SubtitleQuery query) {
+        core::HaloClient* const current = data_.client();
+        if (generation != generation_ || current == nullptr) {
+            return;
+        }
+        call_ = current->getSubtitles(
+            type, videoId, query, [this, generation](core::Result<QJsonObject> answer) {
+                if (generation != generation_ || !answer.has_value()) {
+                    return;
+                }
+                externals_.clear();
+                // One group of subtitles per add-on that answered.
+                for (const QJsonValue& group : answer->value(u"results"_s).toArray()) {
+                    for (const QJsonValue& value :
+                         group.toObject().value(u"subtitles"_s).toArray()) {
+                        const QJsonObject row = value.toObject();
+                        const QString url = row.value(u"url"_s).toString();
+                        if (url.isEmpty()) {
+                            continue;
+                        }
+                        externals_.append(External{row.value(u"id"_s).toVariant().toString(), url,
+                                                   row.value(u"lang"_s).toString(), 0});
+                    }
+                }
+                refresh();
+                applyExternalPreference();
+            });
+    };
+    core::SubtitleQuery base;
+    base.filename = filename;
+    // The file's hash makes the match exact; a host that refuses ranges, or a
+    // local file, is asked about by name only.
+    const bool remote = url.startsWith(u"http://"_s) || url.startsWith(u"https://"_s);
+    if (!remote || !transport) {
+        ask(base);
+        return;
+    }
+    call_ = core::computeVideoHash(*transport, url,
+                                   [ask, base](core::Result<core::VideoHash> hashed) mutable {
+                                       if (hashed.has_value()) {
+                                           base.videoHash = hashed->hash;
+                                           base.videoSize = hashed->size;
+                                       }
+                                       ask(base);
+                                   });
+}
+
+void PlayerTracks::applyExternalPreference() {
+    // Only when the file has no subtitle of its own in the language wanted,
+    // and nothing is showing yet.
+    const QString wanted = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
+    if (wanted.isEmpty() || externals_.isEmpty()) {
+        return;
+    }
+    for (const QVariant& entry : subtitles_) {
+        if (entry.toMap().value(u"selected"_s).toBool() &&
+            entry.toMap().value(u"id"_s).toInt() != 0) {
+            return;
+        }
+    }
+    for (qsizetype index = 0; index < externals_.size(); ++index) {
+        if (core::languageMatches(externals_.at(index).language, wanted)) {
+            selectSubtitle(kExternalBase + static_cast<int>(index));
+            return;
+        }
+    }
 }
 
 }  // namespace halo::app

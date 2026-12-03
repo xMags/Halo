@@ -22,6 +22,7 @@ class LibraryModel;
 class HistoryModel;
 class SearchModel;
 class SettingsModel;
+class PlayerTracks;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -66,6 +67,7 @@ public:
         app::HistoryModel* history = nullptr;
         app::SearchModel* search = nullptr;
         app::SettingsModel* settings = nullptr;
+        app::PlayerTracks* tracks = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 
