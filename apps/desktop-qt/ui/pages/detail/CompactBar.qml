@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Halo.App
 import Halo.Ui
 
@@ -14,6 +15,9 @@ Item {
     /// The page under the bar, which it frosts.
     property Item backdrop: null
     property bool shown: false
+    /// How the logo is drawn, as on the hero (HeroLogoJudge).
+    property string logoTreatment: "original"
+    readonly property bool logoDrawn: logo.shown && logoTreatment !== "pending" && logoTreatment !== "name"
 
     signal openSources()
 
@@ -70,17 +74,50 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: implicitWidth * fit
             height: implicitHeight * fit
-            visible: shown
+            visible: root.logoDrawn && root.logoTreatment !== "inked"
             source: root.model.title.logo || ""
             asynchronous: true
             mipmap: true
+        }
+
+        // A light logo on the light page: its shape in the page's ink.
+        Rectangle {
+            id: ink
+
+            width: logo.width
+            height: logo.height
+            visible: false
+            layer.enabled: true
+            color: root.colors.ink
+        }
+
+        ShaderEffectSource {
+            id: logoMask
+
+            width: logo.width
+            height: logo.height
+            visible: false
+            sourceItem: logo
+        }
+
+        MultiEffect {
+            x: logo.x
+            y: logo.y
+            width: logo.width
+            height: logo.height
+            visible: root.logoDrawn && root.logoTreatment === "inked"
+            source: ink
+            maskEnabled: true
+            maskSource: logoMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
         }
 
         Text {
             x: root.gutter + 38 + 16
             anchors.verticalCenter: parent.verticalCenter
             width: timeLeft.x - x - 16
-            visible: !logo.shown
+            visible: !root.logoDrawn && root.logoTreatment !== "pending"
             elide: Text.ElideRight
             text: root.model.title.name || ""
             color: root.colors.ink

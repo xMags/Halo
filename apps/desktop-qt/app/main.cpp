@@ -1,4 +1,5 @@
 #include "art/CachedNetworkFactory.h"
+#include "art/HeroLogoJudge.h"
 #include "auth/AppSession.h"
 #include "auth/DesktopUrlOpener.h"
 #include "auth/ServerAddress.h"
@@ -439,6 +440,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&player, &halo::mpv::MpvPlayer::fillChanged, &player,
                      [&player, &prefs] { prefs.setFillPicture(player.fill()); });
     halo::app::ScrubPreview scrubPreview(halo::mpv::MpvApi::shared());
+    halo::app::HeroLogoJudge heroLogo;
     QObject::connect(
         &playback, &halo::app::PlaybackSession::started, &scrubPreview,
         [&scrubPreview](const QString&, const QString&, const QString& url, const QString&,
@@ -485,6 +487,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("person"), QVariant::fromValue(&personModel)},
         {QStringLiteral("appVolume"), QVariant::fromValue(&appVolume)},
         {QStringLiteral("scrubPreview"), QVariant::fromValue(&scrubPreview)},
+        {QStringLiteral("heroLogo"), QVariant::fromValue(&heroLogo)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
