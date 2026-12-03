@@ -425,12 +425,17 @@ void AuthSmoke::poll() {
             pages_.playback->stop();
             const double size =
                 downloads.data(downloads.index(0), DownloadsModel::SizeRole).toDouble();
-            downloads.remove(jobId_);
+            // HALO_SMOKE_KEEP leaves the download for a picture of the page.
+            const bool keep = qEnvironmentVariableIsSet("HALO_SMOKE_KEEP");
+            if (!keep) {
+                downloads.remove(jobId_);
+            }
             // The language preference was only for this check.
             pages_.data->settings.update({{u"preferredSubtitleLang"_s, QJsonValue::Null}},
                                          [](core::Result<std::monostate>) {});
-            finish(downloads.rowCount() == 0,
-                   u"saved %1 bytes with a subtitle, played it offline, deleted it"_s.arg(size));
+            finish(keep || downloads.rowCount() == 0,
+                   u"saved %1 bytes with a subtitle, played it offline, %2"_s.arg(size).arg(
+                       keep ? u"kept it"_s : u"deleted it"_s));
         }
         return;
     }
