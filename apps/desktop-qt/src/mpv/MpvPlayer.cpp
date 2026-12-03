@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace halo::mpv {
@@ -15,10 +16,14 @@ namespace {
 // Options fixed before the instance starts. libmpv is a video surface here:
 // the app draws every control itself, so mpv's own OSD, key bindings and
 // console are off.
-constexpr std::array<MpvHandle::Option, 9> kStartupOptions{{
+constexpr std::array<MpvHandle::Option, 11> kStartupOptions{{
     // Without this mpv picks its own output (gpu-next) and opens a separate
     // window instead of drawing into the render context.
     {"vo", "libmpv"},
+    // The app resolves streams itself; mpv's bundled Lua scripts (youtube-dl
+    // hook, auto profiles) are not wanted and add start-up work.
+    {"load-scripts", "no"},
+    {"ytdl", "no"},
     {"terminal", "no"},
     {"osd-level", "0"},
     {"input-default-bindings", "no"},
@@ -166,8 +171,21 @@ void MpvPlayer::runCommand(std::initializer_list<const char*> arguments) {
 }
 
 void MpvPlayer::loadFile(const QString& target) {
+    if (!renderReady_) {
+        pendingTarget_ = target;
+        return;
+    }
     const QByteArray utf8 = target.toUtf8();
     runCommand({"loadfile", utf8.constData(), "replace"});
+}
+
+void MpvPlayer::onRenderContextReady() {
+    renderReady_ = true;
+    if (pendingTarget_.isEmpty()) {
+        return;
+    }
+    const QString target = std::exchange(pendingTarget_, QString());
+    loadFile(target);
 }
 
 void MpvPlayer::togglePause() {

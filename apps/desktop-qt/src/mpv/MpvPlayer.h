@@ -48,7 +48,13 @@ public:
 
     void setVolume(double percent);
 
+    /// Starts playback of a file or URL. If the video renderer has not
+    /// attached yet, the load waits for it: libmpv must have its render
+    /// context before a file's video starts, or the video output fails.
     Q_INVOKABLE void loadFile(const QString& target);
+
+    /// Called (queued) by the renderer once libmpv's render context exists.
+    void onRenderContextReady();
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void seekRelative(double seconds);
     Q_INVOKABLE void seekAbsolute(double seconds);
@@ -72,6 +78,8 @@ private:
     std::shared_ptr<MpvHandle> handle_;
     QString errorText_;
     std::atomic_bool wakeupQueued_{false};
+    bool renderReady_ = false;
+    QString pendingTarget_;
 
     double position_ = 0.0;
     double duration_ = 0.0;

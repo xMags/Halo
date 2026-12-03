@@ -41,3 +41,23 @@ verbose log.
 `third_party/mpv/include/mpv/*.h` are mpv's public client API headers from tag
 `v0.42.0` (ISC licence), fetched from github.com/mpv-player/mpv. libmpv itself
 is not vendored here.
+
+## Build (Linux, Ubuntu 26.04)
+
+```sh
+sudo apt install build-essential cmake ninja-build qt6-base-dev \
+  qt6-declarative-dev qt6-declarative-dev-tools libqt6opengl6-dev \
+  qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml \
+  qml6-module-qtqml-workerscript qml6-module-qtquick-templates libmpv2
+cmake -S . -B build -G Ninja && cmake --build build
+QT_QPA_PLATFORM=xcb ./build/halo-qt
+```
+
+## Known issue
+
+Under WSL2 (WSLg), the video is black in roughly half to two thirds of runs
+while the QML overlay and playback clock work. mpv reports normal frames, and
+the framebuffer it renders into is black. It is not tied to the Qt platform
+(xcb or wayland), render loop, software or GPU Mesa driver, hwdec, mpv options
+or GL state; the cause is not found. Windows produced a visible frame in every
+run tried. Check on a real Linux desktop before drawing conclusions.
