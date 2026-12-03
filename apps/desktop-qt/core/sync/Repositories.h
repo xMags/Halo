@@ -98,6 +98,10 @@ public:
     [[nodiscard]] const AddonsResponse& addons() const noexcept { return addons_; }
     [[nodiscard]] bool loaded() const noexcept { return loaded_; }
 
+    /// The effective resolution order: the admin's global add-ons first, then
+    /// the account's own, minus the ones the admin installs for everyone too.
+    [[nodiscard]] QList<AddonEntry> effective() const;
+
     void refresh(Reply<std::monostate> reply = nullptr);
     /// Declares the account's own list; the server's answer replaces ours.
     void setOwn(const QStringList& transportUrls, Reply<std::monostate> reply = nullptr);
@@ -112,6 +116,20 @@ private:
     bool loaded_ = false;
     quint64 generation_ = 0;
 };
+
+/// One catalog a shelf can show, with the add-on that publishes it.
+struct BrowsableCatalog {
+    QString addonId;
+    QString addonName;
+    /// The manifest's catalog entry (`type`, `id`, `name`, `extra`, ...).
+    QJsonObject catalog;
+};
+
+/// The catalogs Home can show as shelves: those that need no input the row
+/// does not collect (no required extra, so no search-only catalogs), and only
+/// films and series. Hidden catalogs never appear here; the server strips
+/// them from the wire manifest.
+[[nodiscard]] QList<BrowsableCatalog> browsableCatalogs(const QList<AddonEntry>& addons);
 
 /// What the server offers beyond the shared contract. Until the answer is
 /// in, and when the question fails, everything reads as off.
