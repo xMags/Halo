@@ -81,6 +81,8 @@ halo_add_library(halo_core
         downloads/Naming.h
         downloads/SegmentPlan.cpp
         downloads/SegmentPlan.h
+        downloads/SegmentTable.cpp
+        downloads/SegmentTable.h
         downloads/RateWindow.cpp
         downloads/RateWindow.h
         downloads/Redirect.cpp
