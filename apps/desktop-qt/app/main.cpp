@@ -4,6 +4,7 @@
 #include "auth/SessionManager.h"
 #include "auth/SignInController.h"
 #include "data/AppData.h"
+#include "data/DetailModel.h"
 #include "data/HomeModel.h"
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/SelfTest.h"
@@ -149,8 +150,12 @@ int main(int argc, char* argv[]) {
         QStringLiteral("Check signing in against the server, one phase per launch: signin, "
                        "restore, signout or none."),
         QStringLiteral("phase"));
-    parser.addOptions({smoke, selfTest, pacing, subtitle, gallery, themeChoice, playerMode,
-                       snapshot, snapshotAfter});
+    const QCommandLineOption openTitle(
+        QStringLiteral("open"),
+        QStringLiteral("Open the title page of <type:id> once signed in (for checks)."),
+        QStringLiteral("title"));
+    parser.addOptions({openTitle, smoke, selfTest, pacing, subtitle, gallery, themeChoice,
+                       playerMode, snapshot, snapshotAfter});
     parser.process(app);
 
     // Order matters for teardown: the engine (interface window) goes first,
@@ -207,19 +212,25 @@ int main(int argc, char* argv[]) {
             theme.setChoice(ThemeChoice::Dark);
             break;
         }
-        QObject::connect(&theme, &halo::app::ThemeContext::choiceChanged, &prefs, [&theme, &prefs] {
-            switch (theme.choice()) {
-            case ThemeChoice::System:
-                prefs.setTheme(halo::core::ThemeChoice::System);
-                break;
-            case ThemeChoice::Light:
-                prefs.setTheme(halo::core::ThemeChoice::Light);
-                break;
-            case ThemeChoice::Dark:
-                prefs.setTheme(halo::core::ThemeChoice::Dark);
-                break;
-            }
-        });
+        // Only a person's own choice is kept: the checks switch themes too.
+        const bool scripted =
+            parser.isSet(gallery) || parser.isSet(selfTest) || parser.isSet(smoke);
+        if (!scripted) {
+            QObject::connect(&theme, &halo::app::ThemeContext::choiceChanged, &prefs,
+                             [&theme, &prefs] {
+                                 switch (theme.choice()) {
+                                 case ThemeChoice::System:
+                                     prefs.setTheme(halo::core::ThemeChoice::System);
+                                     break;
+                                 case ThemeChoice::Light:
+                                     prefs.setTheme(halo::core::ThemeChoice::Light);
+                                     break;
+                                 case ThemeChoice::Dark:
+                                     prefs.setTheme(halo::core::ThemeChoice::Dark);
+                                     break;
+                                 }
+                             });
+        }
     }
 
     const auto transport = std::make_shared<halo::core::NetworkTransport>();
@@ -235,6 +246,7 @@ int main(int argc, char* argv[]) {
     halo::app::AppSession appSession(sessions);
     halo::app::AppData appData(sessions, settings);
     halo::app::HomeModel homeModel(appData);
+    halo::app::DetailModel detailModel(appData);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;
@@ -250,6 +262,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("session"), QVariant::fromValue(&appSession)},
         {QStringLiteral("signIn"), QVariant::fromValue(&signIn)},
         {QStringLiteral("home"), QVariant::fromValue(&homeModel)},
+        {QStringLiteral("detail"), QVariant::fromValue(&detailModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
@@ -302,6 +315,14 @@ int main(int argc, char* argv[]) {
     }
 
     const QStringList positional = parser.positionalArguments();
+    if (parser.isSet(openTitle)) {
+        const QStringList parts = parser.value(openTitle).split(u':');
+        if (parts.size() == 2) {
+            navigator.push({{QStringLiteral("name"), QStringLiteral("detail")},
+                            {QStringLiteral("type"), parts[0]},
+                            {QStringLiteral("id"), parts[1]}});
+        }
+    }
     if (needsServer) {
         appSession.restore();
         signIn.discover();
