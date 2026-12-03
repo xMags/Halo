@@ -58,6 +58,8 @@ public:
     void setSpeed(double factor);
 
     Q_INVOKABLE void loadFile(const QString& target);
+    /// Unloads the file, leaving the player idle.
+    Q_INVOKABLE void stop();
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void seekRelative(double seconds);
     Q_INVOKABLE void seekAbsolute(double seconds);
