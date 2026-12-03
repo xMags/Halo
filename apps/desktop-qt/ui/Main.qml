@@ -15,6 +15,7 @@ Window {
     required property Navigator navigator
     required property AppSession session
     required property SignInController signIn
+    required property HomeModel home
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -82,14 +83,25 @@ Window {
         anchors.fill: parent
         active: !root.playerMode && !root.gallery && root.session.showApp
         sourceComponent: Shell {
+            id: appShell
+
             navigator: root.navigator
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
             nav.accountName: root.session.accountName
             nav.accountRole: root.session.accountLabel
 
+            HomePage {
+                anchors.fill: parent
+                visible: root.navigator.section === "home"
+                model: root.home
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+            }
+
             SignedInNote {
                 anchors.fill: parent
+                visible: root.navigator.section !== "home"
                 session: root.session
             }
         }
