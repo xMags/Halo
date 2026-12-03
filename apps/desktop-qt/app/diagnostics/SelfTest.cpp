@@ -498,7 +498,7 @@ void SelfTest::addGallerySteps() {
         }
     }
     for (const bool dark : {true, false}) {
-        for (const char* const overlay : {"menu", "context", "combo", "dialog"}) {
+        for (const char* const overlay : {"menu", "context", "combo", "dialog", "compact"}) {
             addGalleryOverlayShot(dark, QString::fromLatin1(overlay));
         }
     }
@@ -508,6 +508,10 @@ void SelfTest::addGalleryOverlayShot(bool dark, const QString& overlay) {
     const QString name = QStringLiteral("gallery-%1-%2")
                              .arg(dark ? QStringLiteral("dark") : QStringLiteral("light"), overlay);
     const auto showOverlay = [this](const QString& which) {
+        // The closed navigation pane is the shell's state, not the page's.
+        if (QObject* const shell = interfaceWindow_.findChild<QObject*>(QStringLiteral("shell"))) {
+            shell->setProperty("navOpen", which != QLatin1StringView("compact"));
+        }
         QObject* const gallery = interfaceWindow_.findChild<QObject*>(QStringLiteral("gallery"));
         return gallery != nullptr &&
                QMetaObject::invokeMethod(gallery, "showOverlay", Q_ARG(QVariant, which));
@@ -574,14 +578,21 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
                 if (stepClock_.elapsed() < 500) {
                     return Outcome::Waiting;
                 }
-                // The frame is wider than the area inside it by the window
-                // borders; widen it by whatever the first try fell short.
-                const int wanted = static_cast<int>(
-                    std::lround(contentWidth * interfaceWindow_.effectiveDevicePixelRatio()));
-                const int actual = pair_.videoAreaPixelSize().width();
-                if (actual != wanted && galleryCorrections_ < 3) {
+                // The width asked for is the content column's, which is
+                // narrower than the frame by the window borders and the
+                // navigation pane: widen the frame by what a try fell short.
+                const QQuickItem* const host =
+                    interfaceWindow_.findChild<QQuickItem*>(QStringLiteral("contentHost"));
+                if (host == nullptr) {
+                    detail_ = QStringLiteral("the shell is not showing");
+                    return Outcome::Failed;
+                }
+                const double ratio = interfaceWindow_.effectiveDevicePixelRatio();
+                const int wanted = contentWidth;
+                const int actual = static_cast<int>(std::lround(host->width()));
+                if (actual != wanted && galleryCorrections_ < 4) {
                     ++galleryCorrections_;
-                    galleryFrameWidth_ += wanted - actual;
+                    galleryFrameWidth_ += static_cast<int>(std::lround((wanted - actual) * ratio));
                     placeFrame();
                     stepClock_.restart();
                     return Outcome::Waiting;
@@ -609,8 +620,10 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
                     ++page;
                 }
                 flick->setProperty("contentY", 0.0);
-                detail_ =
-                    QStringLiteral("width=%1 pages=%2").arg(interfaceWindow_.width()).arg(page);
+                detail_ = QStringLiteral("content=%1 window=%2 pages=%3")
+                              .arg(actual)
+                              .arg(interfaceWindow_.width())
+                              .arg(page);
                 return actual == wanted ? Outcome::Passed : Outcome::Failed;
             },
     });

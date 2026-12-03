@@ -7,12 +7,14 @@ import Halo.Ui
 // Every control and shared component with placeholder data, for checking
 // them against the design in both themes. Not part of the shipped app's
 // navigation: opened with `--gallery`.
-Rectangle {
+Item {
     id: root
 
-    objectName: "gallery"
+    required property Navigator navigator
+    required property DialogHost dialogs
+    required property ContextMenu contextMenu
 
-    color: HaloTheme.palette.window
+    objectName: "gallery"
 
     readonly property Breakpoints breakpoints: Breakpoints {
         width: root.width
@@ -34,7 +36,7 @@ Rectangle {
 
     function openContextMenu(item) {
         const point = item.mapToItem(null, 0, item.height)
-        contextMenu.openAt(point.x, point.y, [
+        root.contextMenu.openAt(point.x, point.y, [
             { label: "Play", icon: "play", action: null },
             { label: "Add to library", icon: "star", action: null },
             { separator: true },
@@ -46,9 +48,9 @@ Rectangle {
     /// "context", "combo" or "dialog"; anything else closes them all.
     function showOverlay(name) {
         sortMenu.close()
-        contextMenu.close()
+        root.contextMenu.close()
         combo.closeList()
-        dialogs.dismiss()
+        root.dialogs.dismiss()
         flick.contentY = 0
         if (name === "menu")
             sortMenu.open()
@@ -58,20 +60,6 @@ Rectangle {
             combo.openList()
         else if (name === "dialog")
             dialogButton.clicked()
-    }
-
-    ContextMenu {
-        id: contextMenu
-
-        objectName: "contextMenu"
-    }
-
-    DialogHost {
-        id: dialogs
-
-        objectName: "dialogs"
-        anchors.fill: parent
-        z: 50
     }
 
     Flickable {
@@ -101,7 +89,7 @@ Rectangle {
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Control gallery"
+                    text: "Control gallery: " + root.navigator.section
                     font.family: HaloTheme.displayFamily
                     font.pixelSize: 28
                     font.weight: Font.DemiBold
@@ -221,7 +209,7 @@ Rectangle {
 
                     objectName: "dialogButton"
                     text: "Confirm"
-                    onClicked: dialogs.show({
+                    onClicked: root.dialogs.show({
                         title: "Sign out?",
                         body: "Downloads stay on this PC. You can sign in again at any time.",
                         primary: "Sign out",
@@ -232,7 +220,7 @@ Rectangle {
                 }
                 Button {
                     text: "Message"
-                    onClicked: dialogs.show({
+                    onClicked: root.dialogs.show({
                         title: "Nothing to play",
                         body: "No add-on returned a stream for this title.",
                         close: "Close",

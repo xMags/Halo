@@ -2,6 +2,7 @@
 #include "icons/IconImageProvider.h"
 #include "layout/VideoMargin.h"
 #include "mpv/MpvPlayer.h"
+#include "navigation/Navigator.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
 #include "window/WindowPair.h"
@@ -12,7 +13,9 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
+#include <QTimer>
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -95,6 +98,8 @@ int main(int argc, char* argv[]) {
         theme.setChoice(halo::app::ThemeContext::Choice::Dark);
     }
 
+    halo::app::Navigator navigator;
+
     QQmlApplicationEngine engine;
     // The engine owns its image providers.
     engine.addImageProvider(
@@ -104,6 +109,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("player"), QVariant::fromValue(&player)},
         {QStringLiteral("windowFrame"), QVariant::fromValue(pair.get())},
         {QStringLiteral("theme"), QVariant::fromValue(&theme)},
+        {QStringLiteral("navigator"), QVariant::fromValue(&navigator)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
     engine.loadFromModule("Halo.Ui", "Main");
@@ -126,8 +132,33 @@ int main(int argc, char* argv[]) {
     QObject::connect(pair.get(), &halo::platform::WindowPair::closeRequested, &app,
                      &QCoreApplication::quit, Qt::QueuedConnection);
 
-    pair->show();
-    updateMargin();
+    // Both windows stay hidden until the first page is in place: the title
+    // bar and its buttons are part of the page, so an earlier window would be
+    // an empty rectangle with nothing to move or close it by. A page that
+    // never reports in still gets a window after the fallback, so the app
+    // can never start invisible.
+    bool revealed = false;
+    const auto reveal = [&revealed, &pair, updateMargin] {
+        if (std::exchange(revealed, true)) {
+            return;
+        }
+        pair->show();
+        updateMargin();
+    };
+    QTimer revealFallback;
+    revealFallback.setSingleShot(true);
+    QObject::connect(&revealFallback, &QTimer::timeout, interfaceWindow, reveal);
+    if (interfaceWindow->property("pageReady").toBool()) {
+        reveal();
+    } else {
+        // NOLINTNEXTLINE(readability-magic-numbers)
+        revealFallback.start(std::chrono::seconds(4));
+        // The page's own property: there is no C++ signal to name.
+        QObject::connect(interfaceWindow, SIGNAL(pageReadyChanged()), &revealFallback,
+                         SLOT(stop()));
+        QObject::connect(interfaceWindow, SIGNAL(pageReadyChanged()), &revealFallback,
+                         SIGNAL(timeout()));
+    }
 
     const QStringList positional = parser.positionalArguments();
     if (!parser.isSet(gallery)) {

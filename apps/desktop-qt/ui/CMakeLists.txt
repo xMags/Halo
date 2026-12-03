@@ -48,9 +48,15 @@ qt_add_qml_module(halo_ui
         controls/Surface.qml
         controls/TextField.qml
         controls/Toggle.qml
+        controls/ToolTip.qml
         pages/gallery/Gallery.qml
         pages/gallery/GallerySection.qml
         pages/player/PrototypePlayer.qml
+        shell/Glow.qml
+        shell/NavRail.qml
+        shell/Shell.qml
+        shell/TitleBar.qml
+        shell/WindowButtons.qml
     RESOURCES
         ${_halo_icon_files}
         assets/stripe-dark.png

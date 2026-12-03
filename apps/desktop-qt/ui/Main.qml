@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Halo.App
 import Halo.Ui
@@ -10,8 +12,13 @@ Window {
     required property MpvPlayer player
     required property WindowPair windowFrame
     required property ThemeContext theme
-    /// Shows the control gallery instead of the app.
+    required property Navigator navigator
+    /// Shows the control gallery, inside the shell, instead of the app.
     property bool gallery: false
+
+    /// Set once the first page is in place. The application keeps both
+    /// windows hidden until then, so the window never appears empty.
+    property bool pageReady: false
 
     readonly property bool titleBarShown: windowFrame.drawsTitleBar && !windowFrame.fullscreen
     readonly property int titleBarHeight: HaloTheme.titleBarHeight
@@ -25,110 +32,69 @@ Window {
     color: "transparent"
     title: "Halo Preview"
 
-    Item {
-        id: surface
+    Component.onCompleted: pageReady = true
 
+    // The Stage 0 player: what the app shows until the real pages exist.
+    Item {
         anchors.fill: parent
+        visible: !root.gallery
+        enabled: visible
+        // Dark in both themes, as the player is.
+        HaloTheme.scheme: HaloTheme.Dark
 
         PrototypePlayer {
             anchors.fill: parent
-            visible: !root.gallery
-            enabled: visible
             player: root.player
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
         }
 
-        Loader {
-            objectName: "galleryLoader"
-            anchors.fill: parent
-            anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
-            active: root.gallery
-            sourceComponent: Gallery {}
+        // Opaque: mpv keeps the picture clear of the bar with its top margin.
+        Rectangle {
+            width: parent.width
+            height: root.titleBarHeight
+            visible: root.titleBarShown
+            color: HaloTheme.palette.window
+
+            TitleBar {
+                anchors.fill: parent
+                windowFrame: root.windowFrame
+            }
         }
     }
 
-    // App-drawn title bar, where the platform leaves that to the app. Opaque:
-    // the picture is kept clear of it by mpv's top margin.
-    Rectangle {
-        id: titleBar
-        visible: root.titleBarShown
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: root.titleBarHeight
-        color: "#0a0c11"
+    Loader {
+        objectName: "shellLoader"
+        anchors.fill: parent
+        active: root.gallery
+        sourceComponent: Shell {
+            objectName: "shell"
+            navigator: root.navigator
+            windowFrame: root.windowFrame
+            titleBarShown: root.titleBarShown
 
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onPressed: root.windowFrame.startMove()
-            onDoubleClicked: root.windowFrame.toggleMaximized()
-        }
-
-        // The host's own top resize border lies under this window.
-        MouseArea {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: 4
-            visible: !root.windowFrame.maximized
-            cursorShape: Qt.SizeVerCursor
-            onPressed: root.windowFrame.startResize(Qt.TopEdge)
-        }
-
-        Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            color: "#c7cdd9"
-            font.pixelSize: 12
-            text: root.title
-        }
-
-        Row {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-
-            component CaptionButton: Rectangle {
-                id: captionButton
-                property string glyph
-                property color hoverColor: "#26ffffff"
-                signal clicked()
-
-                width: 46
-                height: parent.height
-                color: captionArea.containsMouse ? hoverColor : "transparent"
-
-                Text {
-                    anchors.centerIn: parent
-                    color: "#f4f6fb"
-                    font.pixelSize: 13
-                    text: captionButton.glyph
-                }
-
-                MouseArea {
-                    id: captionArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: captionButton.clicked()
-                }
-            }
-
-            CaptionButton {
-                glyph: "–"
-                onClicked: root.windowFrame.minimize()
-            }
-            CaptionButton {
-                glyph: root.windowFrame.maximized ? "❐" : "□"
-                onClicked: root.windowFrame.toggleMaximized()
-            }
-            CaptionButton {
-                glyph: "✕"
-                hoverColor: "#c42b1c"
-                onClicked: root.windowFrame.requestClose()
+            Gallery {
+                anchors.fill: parent
+                navigator: root.navigator
+                dialogs: dialogs
+                contextMenu: contextMenu
             }
         }
+    }
+
+    ContextMenu {
+        id: contextMenu
+
+        objectName: "contextMenu"
+    }
+
+    // Under the title bar, so the window buttons work while a dialog is open.
+    DialogHost {
+        id: dialogs
+
+        objectName: "dialogs"
+        anchors.fill: parent
+        anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
+        z: 50
     }
 }
