@@ -5,6 +5,8 @@
 #include <QCryptographicHash>
 #include <QJsonObject>
 
+#include <algorithm>
+
 namespace halo::app {
 
 namespace {
@@ -103,10 +105,24 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
 
 void DownloadsModel::reload() {
     const QString key = accountKey();
-    beginResetModel();
-    rows_ = key.isEmpty() ? QList<Record>() : engine_.list(key);
-    endResetModel();
-    emit countChanged();
+    QList<Record> next = key.isEmpty() ? QList<Record>() : engine_.list(key);
+    const bool sameRows = next.size() == rows_.size() &&
+                          std::ranges::equal(next, rows_, [](const Record& a, const Record& b) {
+                              return a.jobId == b.jobId;
+                          });
+    if (sameRows) {
+        // Progress ticks arrive often: the rows change in place, so the list
+        // keeps its scroll position and the pointer's hover.
+        rows_ = std::move(next);
+        if (!rows_.isEmpty()) {
+            emit dataChanged(index(0), index(static_cast<int>(rows_.size()) - 1));
+        }
+    } else {
+        beginResetModel();
+        rows_ = std::move(next);
+        endResetModel();
+        emit countChanged();
+    }
     int active = 0;
     for (const Record& record : rows_) {
         active += record.status == Status::Queued || record.status == Status::Downloading ? 1 : 0;
