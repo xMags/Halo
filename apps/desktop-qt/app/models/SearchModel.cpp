@@ -69,6 +69,7 @@ SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
     connect(&revealCheck_, &QTimer::timeout, this, &SearchModel::evaluate);
     connect(&data_.addons, &core::AddonRepository::changed, this, &SearchModel::evaluate);
     connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this, [this] {
+        emit capabilitiesChanged();
         evaluate();
         // What a server offers can arrive after the paste: a magnet read as
         // unavailable is asked again once it says it opens them.
@@ -314,6 +315,13 @@ void SearchModel::openPasted() {
                 }
             });
     }
+}
+
+QVariantMap SearchModel::capabilities() const {
+    const core::Capabilities& offered = data_.capabilities.capabilities();
+    return {{u"people"_s, offered.people},
+            {u"lookup"_s, offered.lookup},
+            {u"magnets"_s, offered.magnets}};
 }
 
 void SearchModel::retry() {
@@ -718,7 +726,8 @@ void SearchModel::rebuildView() {
                 cachedPeople_.append(QVariantMap{{u"tmdbId"_s, person.tmdbId},
                                                  {u"name"_s, person.name},
                                                  {u"photo"_s, person.photo.value_or(QString())},
-                                                 {u"line"_s, core::personRowLine(person)}});
+                                                 {u"line"_s, core::personRowLine(person)},
+                                                 {u"knownFor"_s, core::knownForLabel(person.knownFor)}});
             }
         }
         cachedLibrary_ = toList(libraryShown);

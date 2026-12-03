@@ -64,6 +64,10 @@ inline constexpr int kPeopleRowLimit = 3;
 /// without an IMDb id, a name or a searched kind is left out.
 [[nodiscard]] QList<SearchTitle> creditTitles(const QList<PersonCredit>& credits);
 
+/// What a person is known for, as a card's line: `Actor`, `Director`,
+/// `Writer`, or nothing for another department.
+[[nodiscard]] QString knownForLabel(const QString& department);
+
 /// "Director · Dune, Arrival, Sicario", or whichever half is known.
 [[nodiscard]] QString personRowLine(const PersonSummary& person);
 
