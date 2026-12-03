@@ -72,7 +72,11 @@ target_include_directories(halo_app PRIVATE
 target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_window halo_platform_protect halo_platform_instance halo_platform_process)
 halo_apply_warnings(halo_app)
 
-qt_add_executable(halo-preview main.cpp)
+if(WIN32)
+    qt_add_executable(halo-preview main.cpp halo-preview.rc)
+else()
+    qt_add_executable(halo-preview main.cpp)
+endif()
 target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin)
 target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
                                                  HALO_APP_VERSION="${PROJECT_VERSION}")
@@ -85,4 +89,32 @@ if(HALO_MPV_LIBRARY)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${HALO_MPV_LIBRARY}" "$<TARGET_FILE_DIR:halo-preview>"
         VERBATIM)
+endif()
+
+# `cmake --install`: the executable, libmpv, and (on Windows) Qt's libraries,
+# platform plugin and QML modules as windeployqt finds them, so the folder
+# runs on a machine without Qt. The fonts are compiled into the executable.
+include(GNUInstallDirs)
+if(WIN32)
+    # The C++ runtime the executable was built against, so a clean machine runs it.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
+    include(InstallRequiredSystemLibraries)
+    install(TARGETS halo-preview RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    if(HALO_MPV_LIBRARY)
+        install(FILES "${HALO_MPV_LIBRARY}" DESTINATION ${CMAKE_INSTALL_BINDIR})
+    endif()
+    # windeployqt is run on the installed executable, scanning the interface
+    # module's folder for the QML imports it needs (QtQuick.Shapes, ...).
+    # The deploy helpers that Qt generates split a path with a space in it.
+    install(CODE "
+        execute_process(
+            COMMAND \"${QT6_INSTALL_PREFIX}/bin/windeployqt.exe\"
+                    \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/halo-preview.exe\"
+                    --qmldir \"${CMAKE_CURRENT_SOURCE_DIR}/../ui\"
+                    --no-translations --no-system-d3d-compiler --no-opengl-sw
+                    --no-compiler-runtime --force
+            COMMAND_ERROR_IS_FATAL ANY)
+    ")
+else()
+    install(TARGETS halo-preview RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
