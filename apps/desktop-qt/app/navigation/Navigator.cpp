@@ -10,7 +10,8 @@ namespace halo::app {
 
 namespace {
 
-using namespace Qt::Literals::StringLiterals;
+using Qt::Literals::StringLiterals::operator""_L1;
+using Qt::Literals::StringLiterals::operator""_s;
 
 constexpr std::array kSections = {"home"_L1,    "search"_L1,    "library"_L1,
                                   "history"_L1, "downloads"_L1, "settings"_L1};

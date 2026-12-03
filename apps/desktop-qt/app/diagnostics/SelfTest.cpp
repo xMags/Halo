@@ -16,6 +16,7 @@
 #include <QScreen>
 #include <QTextStream>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -607,8 +608,10 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
                 // One picture per screenful, top to bottom.
                 const double pageHeight = flick->height();
                 const double contentHeight = flick->property("contentHeight").toDouble();
-                int page = 0;
-                for (double top = 0.0; top < contentHeight && page < 12; top += pageHeight) {
+                const int pages = std::clamp(
+                    static_cast<int>(std::ceil(contentHeight / std::max(1.0, pageHeight))), 1, 12);
+                for (int page = 0; page < pages; ++page) {
+                    const double top = page * pageHeight;
                     flick->setProperty("contentY",
                                        std::max(0.0, std::min(top, contentHeight - pageHeight)));
                     const QImage shot = interfaceWindow_.grabWindow();
@@ -617,13 +620,12 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
                         detail_ = QStringLiteral("could not save page %1").arg(page);
                         return Outcome::Failed;
                     }
-                    ++page;
                 }
                 flick->setProperty("contentY", 0.0);
                 detail_ = QStringLiteral("content=%1 window=%2 pages=%3")
                               .arg(actual)
                               .arg(interfaceWindow_.width())
-                              .arg(page);
+                              .arg(pages);
                 return actual == wanted ? Outcome::Passed : Outcome::Failed;
             },
     });

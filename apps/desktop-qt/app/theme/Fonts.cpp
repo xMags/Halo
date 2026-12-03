@@ -21,6 +21,8 @@ QString addBundledFont(const QString& resourcePath) {
     return families.constFirst();
 }
 
+#if defined(Q_OS_WIN)
+/// The first of `candidates` that is installed, or an empty string.
 QString firstInstalled(std::initializer_list<QLatin1StringView> candidates) {
     const QStringList installed = QFontDatabase::families();
     for (const QLatin1StringView candidate : candidates) {
@@ -30,6 +32,7 @@ QString firstInstalled(std::initializer_list<QLatin1StringView> candidates) {
     }
     return {};
 }
+#endif
 
 }  // namespace
 
@@ -41,7 +44,7 @@ FontFamilies loadFontFamilies() {
         mono.isEmpty() ? QFontDatabase::systemFont(QFontDatabase::FixedFont).family() : mono;
 
 #if defined(Q_OS_WIN)
-    using namespace Qt::Literals::StringLiterals;
+    using Qt::Literals::StringLiterals::operator""_L1;
     families.sans =
         firstInstalled({"Segoe UI Variable Text"_L1, "Segoe UI Variable"_L1, "Segoe UI"_L1});
     families.display =

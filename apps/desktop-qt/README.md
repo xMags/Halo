@@ -1,8 +1,10 @@
 # Halo Preview (Qt)
 
 Qt 6 / QML / C++ desktop client, being built to replace the Tauri client in
-`apps/desktop`. Today it is the video foundation only: it plays a file or URL
-with placeholder controls.
+`apps/desktop`. Today it has the video foundation, the theme, the shared
+controls and components, the shell and a gallery page; the app screens
+themselves are not built yet, so a normal run still shows the placeholder
+player.
 
 ## How video is shown
 
@@ -27,11 +29,11 @@ include what it does not link.
 
 | Path | Target | May use | What |
 | --- | --- | --- | --- |
-| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call. Today: the `Error` and `Result` types |
+| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call. Today: the `Error` and `Result` types, `art/` (artwork URL rules) |
 | `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer`. `layout/`: video placement rules |
 | `platform/window/` | `halo_window` | QtCore, QtGui | `WindowPair` and its Windows and generic implementations |
-| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML), the self-test, `main.cpp` |
-| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui` |
+| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `art/`, the self-test, `main.cpp` |
+| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery and, later, the app's pages) |
 | `tests/` | `tst_*` | Qt Test | One folder per library |
 | `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` (pinned fetch) |
 | `third_party/mpv/include` | | | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
@@ -103,3 +105,22 @@ form only plays for the given time and fails when more than 0.1% of frames
 were dropped or shown late.
 
 The windows move on the real desktop while it runs.
+
+## Gallery
+
+```powershell
+halo-preview.exe --gallery [--theme light|dark|system]
+halo-preview.exe --gallery --selftest <output-folder>
+```
+
+The first form opens the shell with a page showing every control and
+component with placeholder data; the choice at the top switches theme. The
+second saves pictures of it at content widths 900, 1200 and 1600 in both
+themes, the open menus, list and dialog, and the closed navigation pane, and
+prints one `SELFTEST` line. The width is the content column's, as the design
+measures it. `build/gallery/` is where to put them when comparing with the
+Tauri app. The windows move on the real desktop while it runs.
+
+Colours come from `app/theme/Palette.*`, which `tst_app_theme` holds equal
+to `apps/desktop/src/styles/tokens.css`; sizes of the controls are held to
+the Tauri CSS by `tst_ui_metrics`.
