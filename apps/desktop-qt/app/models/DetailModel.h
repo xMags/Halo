@@ -28,12 +28,18 @@ class DetailModel : public QObject {
     Q_PROPERTY(QVariantList episodes READ episodes NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList credits READ credits NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList about READ about NOTIFY changed FINAL)
+    /// "More like this": titles of the same genre, and the genre they share.
+    Q_PROPERTY(QVariantList similar READ similar NOTIFY similarChanged FINAL)
+    Q_PROPERTY(QString similarGenre READ similarGenre NOTIFY similarChanged FINAL)
     Q_PROPERTY(bool inLibrary READ inLibrary NOTIFY changed FINAL)
     /// What the main button plays: `Play` or `Resume`, with its episode tag.
     Q_PROPERTY(QString playLabel READ playLabel NOTIFY changed FINAL)
     Q_PROPERTY(double playProgress READ playProgress NOTIFY changed FINAL)
 
 public:
+    /// One shelf's worth: enough to page through, not a whole catalog.
+    static constexpr int kSimilarLimit = 20;
+
     explicit DetailModel(AppData& data, QObject* parent = nullptr);
 
     [[nodiscard]] bool loading() const noexcept { return loading_; }
@@ -44,6 +50,8 @@ public:
     [[nodiscard]] QVariantList episodes() const { return episodes_; }
     [[nodiscard]] QVariantList credits() const { return credits_; }
     [[nodiscard]] QVariantList about() const { return about_; }
+    [[nodiscard]] QVariantList similar() const { return similar_; }
+    [[nodiscard]] QString similarGenre() const { return similarGenre_; }
     [[nodiscard]] bool inLibrary() const noexcept { return inLibrary_; }
     [[nodiscard]] QString playLabel() const { return playLabel_; }
     [[nodiscard]] double playProgress() const noexcept { return playProgress_; }
@@ -58,8 +66,13 @@ public:
 
 signals:
     void changed();
+    void similarChanged();
 
 private:
+    void loadSimilar();
+    QVariantList similar_;
+    QString similarGenre_;
+    core::Call similarCall_;
     void rebuild();
 
     AppData& data_;
