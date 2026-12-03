@@ -63,6 +63,31 @@ Item {
         onActivated: root.windowFrame.fullscreen = false
     }
 
+    // The source could not be played: say so, and the way back is the arrow.
+    Column {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 80, 480)
+        spacing: 8
+        visible: root.player.playbackError.length > 0
+
+        Label {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: 20
+            font.weight: Font.DemiBold
+            color: "#ffffff"
+            text: qsTr("This source could not be played")
+        }
+
+        Label {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: "#C8CCD6"
+            text: qsTr("%1. Go back and try another source.").arg(root.player.playbackError)
+        }
+    }
+
     Spinner {
         anchors.centerIn: parent
         visible: root.player.buffering

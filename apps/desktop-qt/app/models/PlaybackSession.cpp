@@ -1,8 +1,10 @@
 #include "models/PlaybackSession.h"
 
 #include "browse/HomeRows.h"
+#include "rules/RequestHeaders.h"
 
 #include <QDateTime>
+#include <QJsonObject>
 
 namespace halo::app {
 
@@ -68,7 +70,15 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     }
     seeked_ = false;
     active_ = true;
-    player_.loadFile(url);
+    // What the add-on says this stream needs; a saved file has no stream.
+    const QJsonObject stream = QJsonObject::fromVariantMap(source.value(u"stream"_s).toMap());
+    const QJsonObject headers = stream.value(u"behaviorHints"_s)
+                                    .toObject()
+                                    .value(u"proxyHeaders"_s)
+                                    .toObject()
+                                    .value(u"request"_s)
+                                    .toObject();
+    player_.loadFile(url, core::headerLines(headers));
     stageTimer_.start();
     reportTimer_.start();
     emit changed();

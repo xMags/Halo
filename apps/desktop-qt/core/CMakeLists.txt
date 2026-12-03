@@ -103,6 +103,8 @@ halo_add_library(halo_core
         net/NetworkTransport.h
         secrets/SecretStore.cpp
         secrets/SecretStore.h
+        rules/RequestHeaders.cpp
+        rules/RequestHeaders.h
         rules/NextVideo.cpp
         rules/NextVideo.h
         rules/Ranking.cpp
