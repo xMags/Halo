@@ -1,0 +1,144 @@
+import QtQuick
+import QtQuick.Effects
+import Halo.App
+
+// Frosted glass: what lies behind, blurred and saturated, under a translucent
+// fill with a faint edge, an inset shine along the top and a soft shadow.
+// The values default to the Tauri title page's `.glass` (detail.css):
+// blur(28px) saturate(1.4), radius 18, 0 20px 50px shadow.
+//
+// QML cannot read the pixels under an item, so the glass is told which item
+// is behind it (`backdrop`, never an ancestor of the glass) and copies the
+// matching part of it. The blur stays inside the glass's own rounded shape.
+// Whatever moves the glass over the backdrop (a scroll position) goes in
+// `tracking`, so the copied part follows.
+Item {
+    id: root
+
+    /// The item whose pixels the glass frosts.
+    property Item backdrop: null
+    /// Any value that changes when the glass moves over the backdrop.
+    property var tracking: null
+    property real radius: 18
+    property color fill: Qt.rgba(22 / 255, 22 / 255, 26 / 255, 0.48)
+    property color edge: Qt.rgba(1, 1, 1, 0.1)
+    property color shine: Qt.rgba(1, 1, 1, 0.06)
+    property color shadowColor: Qt.rgba(0, 0, 0, 0.25)
+    /// The CSS blur radius, in pixels.
+    property real blurRadius: 28
+    /// The CSS saturate() factor.
+    property real saturate: 1.4
+    property bool shadow: true
+    /// Whether there is something to frost: a backdrop, and a size to copy.
+    readonly property bool frosted: backdrop !== null && width > 0 && height > 0
+                                    && area.width > 0 && area.height > 0
+
+    // The copy reaches past the glass by the blur's reach, so its edges blur
+    // into real pixels rather than into nothing.
+    readonly property real reach: Math.ceil(root.blurRadius * 1.5)
+    // How much smaller the frosted copy is made before blurring.
+    readonly property real downscale: Math.max(1, root.blurRadius / 7)
+    // Where the glass sits on the backdrop, and the part of the backdrop
+    // copied: reaching past the glass by `reach`, but never past the
+    // backdrop's own edges.
+    readonly property point origin: {
+        // Re-read whenever the glass may have moved over the backdrop.
+        void root.tracking
+        void root.x
+        void root.y
+        return root.backdrop ? root.mapToItem(root.backdrop, 0, 0) : Qt.point(0, 0)
+    }
+    readonly property rect area: {
+        if (!root.backdrop)
+            return Qt.rect(0, 0, 0, 0)
+        const left = Math.max(0, root.origin.x - root.reach)
+        const top = Math.max(0, root.origin.y - root.reach)
+        const right = Math.min(root.backdrop.width, root.origin.x + root.width + root.reach)
+        const bottom = Math.min(root.backdrop.height, root.origin.y + root.height + root.reach)
+        return Qt.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
+    }
+
+    RectangularShadow {
+        anchors.fill: parent
+        visible: root.shadow
+        offset.y: 20
+        blur: 50
+        radius: root.radius
+        color: root.shadowColor
+    }
+
+    ShaderEffectSource {
+        id: copy
+
+        width: root.area.width
+        height: root.area.height
+        visible: false
+        sourceItem: root.frosted ? root.backdrop : null
+        sourceRect: root.area
+        // Copied at a quarter of the size and blurred there: the effect's
+        // widest blur at full size falls short of a CSS backdrop blur.
+        textureSize: Qt.size(Math.max(1, Math.round(width / root.downscale)),
+                             Math.max(1, Math.round(height / root.downscale)))
+        smooth: true
+        live: true
+        recursive: false
+    }
+
+    Item {
+        id: shape
+
+        x: root.area.x - root.origin.x
+        y: root.area.y - root.origin.y
+        width: root.area.width
+        height: root.area.height
+        visible: false
+        layer.enabled: true
+
+        Rectangle {
+            x: -shape.x
+            y: -shape.y
+            width: root.width
+            height: root.height
+            radius: root.radius
+            color: "black"
+        }
+    }
+
+    MultiEffect {
+        x: shape.x
+        y: shape.y
+        width: shape.width
+        height: shape.height
+        visible: root.frosted
+        source: copy
+        // The copy already reaches past the glass; padding would draw the
+        // blur outside the shape the mask cuts.
+        autoPaddingEnabled: false
+        blurEnabled: true
+        blurMax: 64
+        blur: 1
+        saturation: root.saturate - 1
+        maskEnabled: true
+        maskSource: shape
+        // The shape's alpha, antialiased corners included, is the opacity.
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: root.radius
+        color: root.fill
+        border.width: 1
+        border.color: root.edge
+    }
+
+    // The inset shine: one light pixel along the inside of the top edge.
+    Rectangle {
+        x: root.radius
+        y: 1
+        width: Math.max(0, root.width - 2 * root.radius)
+        height: 1
+        color: root.shine
+    }
+}

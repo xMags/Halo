@@ -13,12 +13,14 @@ qt_add_qml_module(halo_ui
         components/Breakpoints.qml
         components/EdgeFade.qml
         components/FillGrid.qml
+        components/Glass.qml
         components/HaloMark.qml
         components/Icon.qml
         components/PosterCard.qml
         components/PosterCardSkeleton.qml
         components/SubtitlePreview.qml
         components/QualityMedal.qml
+        components/Rise.qml
         components/RoundedClip.qml
         components/ScrollRow.qml
         components/SectionHeader.qml
@@ -53,7 +55,20 @@ qt_add_qml_module(halo_ui
         pages/gallery/Gallery.qml
         pages/gallery/GallerySection.qml
         pages/catalog/CatalogPage.qml
+        pages/detail/AboutPanel.qml
+        pages/detail/CastPanel.qml
+        pages/detail/CompactBar.qml
+        pages/detail/DetailBackdrop.qml
+        pages/detail/DetailHero.qml
         pages/detail/DetailPage.qml
+        pages/detail/DetailPalette.qml
+        pages/detail/EpisodeRow.qml
+        pages/detail/EpisodesPanel.qml
+        pages/detail/FadeArt.qml
+        pages/detail/GlassRound.qml
+        pages/detail/PlaySlab.qml
+        pages/detail/SimilarPanel.qml
+        pages/detail/WaysToWatch.qml
         pages/downloads/DownloadsPage.qml
         pages/history/HistoryPage.qml
         pages/library/LibraryPage.qml
