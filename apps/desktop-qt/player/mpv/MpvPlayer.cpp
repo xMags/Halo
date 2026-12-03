@@ -53,6 +53,7 @@ enum ObservedProperty : std::uint64_t {
     Speed,
     HwdecCurrent,
     EofReached,
+    CacheTime,
 };
 
 /// The bundled subtitle fonts: beside the executable in a packaged build, the
@@ -122,6 +123,7 @@ MpvPlayer::MpvPlayer(quintptr hostWindowId, QObject* parent) : QObject(parent) {
     // the file, so the end is this flag turning on, not an end-file event
     // (which also comes for a file that is merely replaced or stopped).
     lib.observeProperty(raw, EofReached, "eof-reached", MPV_FORMAT_FLAG);
+    lib.observeProperty(raw, CacheTime, "demuxer-cache-time", MPV_FORMAT_DOUBLE);
     lib.setWakeupCallback(raw, &MpvPlayer::onWakeup, this);
 }
 
@@ -195,6 +197,8 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
     } else if (std::strcmp(property.name, "duration") == 0) {
         assign(duration_, number(0.0), &MpvPlayer::durationChanged);
+    } else if (std::strcmp(property.name, "demuxer-cache-time") == 0) {
+        assign(bufferedTo_, number(0.0), &MpvPlayer::bufferedToChanged);
     } else if (std::strcmp(property.name, "pause") == 0) {
         assign(paused_, flag(), &MpvPlayer::pausedChanged);
     } else if (std::strcmp(property.name, "paused-for-cache") == 0) {

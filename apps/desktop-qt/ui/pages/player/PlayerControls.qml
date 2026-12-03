@@ -128,6 +128,31 @@ Item {
                     live: false
                     onMoved: root.player.seekAbsolute(value)
 
+                    // Under the played part, a fainter bar for what is already read ahead.
+                    background: Rectangle {
+                        x: bar.leftPadding
+                        y: bar.topPadding + bar.availableHeight / 2 - height / 2
+                        width: bar.availableWidth
+                        height: 4
+                        radius: 2
+                        color: "#33FFFFFF"
+
+                        Rectangle {
+                            width: parent.width * Math.min(1, Math.max(0,
+                                root.player.bufferedTo / Math.max(1, root.player.duration)))
+                            height: parent.height
+                            radius: 2
+                            color: "#55FFFFFF"
+                        }
+
+                        Rectangle {
+                            width: bar.visualPosition * parent.width
+                            height: parent.height
+                            radius: 2
+                            color: HaloTheme.palette.accent
+                        }
+                    }
+
                     // The moment under the pointer, as a picture and a time.
                     readonly property real hoverFraction: hover.hovered
                         ? Math.max(0, Math.min(1, hover.point.position.x / Math.max(1, bar.width)))
