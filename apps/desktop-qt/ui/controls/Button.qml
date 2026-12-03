@@ -21,6 +21,8 @@ T.Button {
     property int kind: Button.Kind.Standard
     /// A glyph from the Fluent set, drawn before the label; empty for none.
     property string iconName: ""
+    /// The icon's colour, when it differs from the label's (a gold star).
+    property color iconColor: ink
     /// 28, 30, 32, 34 or 36.
     property int controlHeight: 32
     property real fontSize: controlHeight === 28 ? 13 : 14
@@ -120,7 +122,7 @@ T.Button {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: control.iconName.length > 0
                 name: control.iconName.length > 0 ? control.iconName : "add"
-                color: control.ink
+                color: control.iconColor
             }
 
             Label {
