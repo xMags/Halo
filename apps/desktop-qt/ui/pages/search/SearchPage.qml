@@ -146,6 +146,8 @@ Item {
 
     // A centred state with nothing to show: a glyph, a title, a line, an action.
     component EmptyState: Column {
+        id: emptyState
+
         property string glyph: "search"
         property string title: ""
         property string text: ""
@@ -158,7 +160,7 @@ Item {
 
         Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            name: parent.glyph
+            name: emptyState.glyph
             size: 36
             color: HaloTheme.palette.textQuaternary
         }
@@ -171,7 +173,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: text.length > 0
-            text: parent.title
+            text: emptyState.title
             color: HaloTheme.palette.textPrimary
             font.family: HaloTheme.displayFamily
             font.pixelSize: 20
@@ -181,7 +183,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: parent.text
+            text: emptyState.text
             color: HaloTheme.palette.textTertiary
             font.family: HaloTheme.sansFamily
             font.pixelSize: 14

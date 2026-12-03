@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Halo.App
-import Halo.Ui
 
 // A caption drawn the way the subtitle appearance settings draw it: size
 // scaled like the player's, an outline ringing the glyphs, and a drop shadow
