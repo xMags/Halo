@@ -125,6 +125,10 @@ halo_add_test(tst_core_segment_table
     SOURCES core/tst_segment_table.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_download_segmented
+    SOURCES core/tst_download_segmented.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_download_service
     SOURCES core/tst_download_service.cpp
     DEPENDS halo_core)

@@ -8,6 +8,7 @@
 #include <QTcpSocket>
 #include <QTimer>
 
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -39,12 +40,19 @@ public:
     /// Cut the connection after this many body bytes (once), 0 for never.
     qint64 dropAfter = 0;
     std::vector<Seen> seen;
+    /// How many requests are answered normally before `statuses` applies.
+    int passFirst = 0;
+    /// Most connections open at the same time, and how many are open now.
+    int peakLive = 0;
+    int live = 0;
 
     explicit TestHttpSource(QObject* parent = nullptr) : QObject(parent) {
         connect(&server_, &QTcpServer::newConnection, this, [this] {
             while (QTcpSocket* const socket = server_.nextPendingConnection()) {
                 socket->setParent(this);
+                peakLive = std::max(peakLive, ++live);
                 connect(socket, &QTcpSocket::readyRead, this, [this, socket] { read(socket); });
+                connect(socket, &QTcpSocket::disconnected, this, [this] { --live; });
                 connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
             }
         });
@@ -76,7 +84,7 @@ private:
         entry.ifRange = entry.headers.value("if-range");
         seen.push_back(entry);
 
-        if (!statuses.empty()) {
+        if (!statuses.empty() && static_cast<int>(seen.size()) > passFirst) {
             const int status = statuses.front();
             statuses.erase(statuses.begin());
             socket->write("HTTP/1.1 " + QByteArray::number(status) +
@@ -91,18 +99,22 @@ private:
             return;
         }
         qint64 from = 0;
+        qint64 to = body.size() - 1;
         bool partial = false;
         const bool rangeAllowed = entry.ifRange.isEmpty() || entry.ifRange == etag;
         if (supportRanges && rangeAllowed && entry.range.startsWith("bytes=")) {
-            from = entry.range.mid(6).split('-').value(0).toLongLong();
+            const QList<QByteArray> bounds = entry.range.mid(6).split('-');
+            from = bounds.value(0).toLongLong();
+            if (!bounds.value(1).isEmpty()) {
+                to = std::min<qint64>(bounds.value(1).toLongLong(), body.size() - 1);
+            }
             partial = true;
         }
-        const QByteArray slice = body.mid(from);
+        const QByteArray slice = body.mid(from, to - from + 1);
         QByteArray head = partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n";
         if (partial) {
             head += "Content-Range: bytes " + QByteArray::number(from) + "-" +
-                    QByteArray::number(body.size() - 1) + "/" + QByteArray::number(body.size()) +
-                    "\r\n";
+                    QByteArray::number(to) + "/" + QByteArray::number(body.size()) + "\r\n";
         }
         head +=
             "Content-Length: " + QByteArray::number(slice.size()) + "\r\nAccept-Ranges: bytes\r\n";

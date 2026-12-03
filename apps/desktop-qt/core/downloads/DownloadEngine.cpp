@@ -1,8 +1,11 @@
 #include "downloads/DownloadEngine.h"
 
 #include "downloads/Containment.h"
+#include "downloads/HttpAnswer.h"
 #include "downloads/Naming.h"
 #include "downloads/Redirect.h"
+#include "downloads/SegmentTable.h"
+#include "downloads/SegmentedRun.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -49,50 +52,43 @@ bool isHttpUrl(const QString& text) {
            !url.host().isEmpty();
 }
 
-/// What the source's answer says about the whole file.
-struct ContentRange {
-    quint64 start = 0;
-    quint64 end = 0;
-    quint64 total = 0;
+/// What a part file's table says about resuming it.
+struct Restored {
+    std::optional<SegmentTable> table;
+    /// A table that no longer fits was found (and removed): the part's length
+    /// says nothing about what arrived, so it starts over.
+    bool partUntrusted = false;
 };
 
-std::optional<ContentRange> parseContentRange(const QString& value) {
-    static const QRegularExpression pattern(u"^bytes (\\d+)-(\\d+)/(\\d+)$"_s);
-    const auto match = pattern.match(value.trimmed());
-    if (!match.hasMatch()) {
-        return std::nullopt;
+constexpr qint64 kMaxTableBytes = 4LL * 1024 * 1024;
+
+Restored restoreTable(const Record& record, qint64 onDisk) {
+    const QString path = tablePath(record.partPath());
+    QFile file(path);
+    if (!file.exists()) {
+        return {};
     }
-    const ContentRange range{match.captured(1).toULongLong(), match.captured(2).toULongLong(),
-                             match.captured(3).toULongLong()};
-    if (range.end < range.start || range.total == 0 || range.end >= range.total) {
-        return std::nullopt;
+    std::optional<SegmentTable> table;
+    if (file.size() <= kMaxTableBytes && file.open(QIODevice::ReadOnly) && onDisk >= 0 &&
+        record.validator.has_value() && record.totalBytes > 0) {
+        if (const auto saved = decodeTable(file.readAll())) {
+            table = SegmentTable::restore(*saved, record.totalBytes, *record.validator,
+                                          static_cast<quint64>(onDisk));
+        }
     }
-    return range;
+    file.close();
+    if (!table.has_value()) {
+        QFile::remove(path);
+        QFile::remove(tableTempPath(path));
+        return {std::nullopt, true};
+    }
+    return {std::move(table), false};
 }
 
-enum class Verdict { Ok, Permanent, Retryable };
-
-struct Classified {
-    Verdict verdict;
-    Failure failure;
-};
-
-Classified classify(int status) {
-    if (status == 200 || status == 206) {
-        return {Verdict::Ok, Failure::Unknown};
-    }
-    // A debrid link that stopped resolving answers 404 as often as 403, and
-    // a retry of it can never succeed.
-    if (status == 401 || status == 403 || status == 404) {
-        return {Verdict::Permanent, Failure::SourceExpired};
-    }
-    if (status == 416) {
-        return {Verdict::Permanent, Failure::InvalidRange};
-    }
-    if (status == 408 || status == 425 || status == 429 || (status >= 500 && status <= 599)) {
-        return {Verdict::Retryable, Failure::ServerUnavailable};
-    }
-    return {Verdict::Permanent, Failure::SourceRejected};
+void removeTable(const QString& partPath) {
+    const QString path = tablePath(partPath);
+    QFile::remove(path);
+    QFile::remove(tableTempPath(path));
 }
 
 }  // namespace
@@ -117,6 +113,10 @@ struct DownloadEngine::Transfer {
     /// The reply was stopped on purpose (pause, redirect, retry): its
     /// `finished` is not news.
     bool superseded = false;
+    /// Several connections are fetching it; `reply` is idle.
+    std::unique_ptr<SegmentedRun> run;
+    /// The source ignored a range request: one connection for this transfer.
+    bool noSegments = false;
 };
 
 QStringList DownloadEngine::approvedRoots() const {
@@ -446,7 +446,8 @@ void DownloadEngine::resume(const QString& jobId) {
 void DownloadEngine::deleteFiles(const Record& record) {
     // Only inside the download folder, and never through a link.
     const QStringList roots = resolveRoots(approvedRoots());
-    QStringList files{record.target(), record.partPath()};
+    QStringList files{record.target(), record.partPath(), tablePath(record.partPath()),
+                      tableTempPath(tablePath(record.partPath()))};
     if (record.subtitleFileName.has_value()) {
         files.append(QDir(record.rootPath).filePath(*record.subtitleFileName));
     }
@@ -532,11 +533,21 @@ void DownloadEngine::begin(const QString& jobId) {
             retryOrFail(*active_, Failure::Network);
         }
     });
-    // Resume what is on disk only when the source gave a validator for it.
+    // Resume what is on disk only when the source gave a validator for it. A
+    // table beside the part says which pieces arrived; without one the part's
+    // length is what arrived.
     const qint64 onDisk = QFileInfo(record.partPath()).size();
-    transfer.offset = record.validator.has_value() && onDisk > 0 ? static_cast<quint64>(onDisk) : 0;
-    if (!transfer.part.open(transfer.offset > 0 ? QIODevice::ReadWrite
-                                                : QIODevice::WriteOnly | QIODevice::Truncate)) {
+    Restored restored = restoreTable(record, onDisk);
+    if (restored.table.has_value()) {
+        transfer.offset = restored.table->received();
+    } else {
+        transfer.offset = !restored.partUntrusted && record.validator.has_value() && onDisk > 0
+                              ? static_cast<quint64>(onDisk)
+                              : 0;
+    }
+    const bool keepsPart = restored.table.has_value() || transfer.offset > 0;
+    if (!transfer.part.open(keepsPart ? QIODevice::ReadWrite
+                                      : QIODevice::WriteOnly | QIODevice::Truncate)) {
         fail(transfer, Failure::Unknown);
         return;
     }
@@ -551,7 +562,110 @@ void DownloadEngine::begin(const QString& jobId) {
     announce(record);
     transfer.clock.start();
     transfer.rate = std::make_unique<RateWindow>(kRateWindowMs, 0, transfer.offset);
+    if (restored.table.has_value()) {
+        startSegmented(transfer, std::move(*restored.table));
+        return;
+    }
     send(transfer);
+}
+
+void DownloadEngine::startSegmented(Transfer& transfer, SegmentTable table) {
+    const Record& record = records_[transfer.jobId];
+    SegmentedConfig config;
+    config.url = transfer.url;
+    config.validator = record.validator.value_or(QString());
+    config.total = record.totalBytes;
+    config.partPath = record.partPath();
+    config.stallMs = options_.stallMs;
+    config.maxConnections = options_.maxConnections;
+    config.minSplitBytes = options_.minSplitBytes;
+    config.rampInterval = options_.rampInterval;
+    config.retryUnit = options_.retryUnit;
+    // The source's headers stop at the first hop that left its origin.
+    if (!transfer.crossOrigin) {
+        for (auto it = transfer.source.headers.cbegin(); it != transfer.source.headers.cend();
+             ++it) {
+            config.headers.append({it.key().toLatin1(), it.value().toLatin1()});
+        }
+    }
+    transfer.first.stop();
+    transfer.stall.stop();
+    transfer.run = std::make_unique<SegmentedRun>(network_, transfer.part, std::move(table),
+                                                  std::move(config));
+    SegmentedRun* const run = transfer.run.get();
+    // Queued, so a handler may end the run that called it.
+    connect(
+        run, &SegmentedRun::progress, this,
+        [this, run] {
+            if (active_ && active_->run.get() == run) {
+                onSegmentedProgress(*active_);
+            }
+        },
+        Qt::QueuedConnection);
+    connect(
+        run, &SegmentedRun::completed, this,
+        [this, run] {
+            if (!active_ || active_->run.get() != run) {
+                return;
+            }
+            Record& record = records_[active_->jobId];
+            record.downloadedBytes = record.totalBytes;
+            complete(*active_);
+        },
+        Qt::QueuedConnection);
+    connect(
+        run, &SegmentedRun::failed, this,
+        [this, run](Failure failure) {
+            if (!active_ || active_->run.get() != run) {
+                return;
+            }
+            if (requiresNewSource(failure)) {
+                fail(*active_, failure);
+            } else {
+                retryOrFail(*active_, failure);
+            }
+        },
+        Qt::QueuedConnection);
+    connect(
+        run, &SegmentedRun::rangesUnsupported, this,
+        [this, run] {
+            if (!active_ || active_->run.get() != run) {
+                return;
+            }
+            Transfer& transfer = *active_;
+            Record& record = records_[transfer.jobId];
+            // What arrived can be kept only when it is the start of the file.
+            const quint64 keep = run->contiguousBytes().value_or(0);
+            transfer.run.reset();
+            transfer.noSegments = true;
+            removeTable(record.partPath());
+            transfer.part.resize(static_cast<qint64>(keep));
+            transfer.part.seek(static_cast<qint64>(keep));
+            transfer.offset = keep;
+            record.downloadedBytes = keep;
+            transfer.rate->reset(transfer.clock.elapsed(), keep);
+            send(transfer);
+        },
+        Qt::QueuedConnection);
+    run->start();
+    // Without its table a later run could not tell what arrived.
+    if (!QFile::exists(tablePath(record.partPath()))) {
+        transfer.run->stop();
+        transfer.run.reset();
+        fail(transfer, Failure::Unknown);
+    }
+}
+
+void DownloadEngine::onSegmentedProgress(Transfer& transfer) {
+    Record& record = records_[transfer.jobId];
+    record.downloadedBytes = transfer.run->received();
+    const qint64 now = transfer.clock.elapsed();
+    if (now - transfer.lastProgress >= kProgressMs) {
+        transfer.lastProgress = now;
+        record.bytesPerSecond = transfer.rate->record(now, record.downloadedBytes);
+        touch(record);
+        announce(record);
+    }
 }
 
 void DownloadEngine::send(Transfer& transfer) {
@@ -687,6 +801,22 @@ void DownloadEngine::onHeaders(Transfer& transfer) {
     touch(record);
     save();
     announce(record);
+    // A source that states the size, vouches for it and serves ranges is
+    // fetched over several connections from here.
+    const bool rangesOffered =
+        status == 206 ||
+        reply->rawHeader("Accept-Ranges").trimmed().compare("bytes", Qt::CaseInsensitive) == 0;
+    if (options_.maxConnections > 1 && !transfer.noSegments && rangesOffered &&
+        record.validator.has_value() && total >= 2 * options_.minSplitBytes) {
+        // What the first connection already delivered stays; it stops here.
+        transfer.part.flush();
+        if (transfer.part.resize(static_cast<qint64>(total))) {
+            transfer.superseded = true;
+            reply->abort();
+            startSegmented(transfer, SegmentTable::contiguous(transfer.offset, total));
+            return;
+        }
+    }
     // Whatever arrived with the headers.
     onData(transfer);
 }
@@ -750,6 +880,10 @@ void DownloadEngine::onFinished(Transfer& transfer) {
 }
 
 void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
+    if (transfer.run) {
+        transfer.run->stop();
+        transfer.run.reset();
+    }
     if (transfer.reply) {
         transfer.superseded = true;
         transfer.reply->abort();
@@ -772,8 +906,14 @@ void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
         // What is on disk resumes only with a validator; without one the file starts over.
         again.part.flush();
         const qint64 onDisk = again.part.size();
-        again.offset =
-            record.validator.has_value() && onDisk > 0 ? static_cast<quint64>(onDisk) : 0;
+        Restored restored = restoreTable(record, onDisk);
+        if (restored.table.has_value()) {
+            again.offset = restored.table->received();
+        } else {
+            again.offset = !restored.partUntrusted && record.validator.has_value() && onDisk > 0
+                               ? static_cast<quint64>(onDisk)
+                               : 0;
+        }
         if (again.offset == 0) {
             again.part.resize(0);
         }
@@ -783,6 +923,10 @@ void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
         again.hops = 0;
         again.url = QUrl(again.source.url);
         again.rate->reset(again.clock.elapsed(), again.offset);
+        if (restored.table.has_value()) {
+            startSegmented(again, std::move(*restored.table));
+            return;
+        }
         send(again);
     });
 }
@@ -793,6 +937,7 @@ void DownloadEngine::complete(Transfer& transfer) {
     transfer.part.close();
     const QString part = record.partPath();
     const QString target = record.target();
+    removeTable(part);
     if (!QFile::rename(part, target)) {
         fail(transfer, Failure::Unknown);
         return;
@@ -917,10 +1062,16 @@ void DownloadEngine::stopTransfer(bool keepPart) {
     if (transfer.reply) {
         transfer.reply->abort();
     }
+    if (transfer.run) {
+        // Saves the table, so a paused download resumes by piece.
+        transfer.run->stop();
+        transfer.run.reset();
+    }
     transfer.part.flush();
     transfer.part.close();
     if (!keepPart) {
         QFile::remove(transfer.part.fileName());
+        removeTable(transfer.part.fileName());
     }
     // The reply's own `finished` runs from the event loop and finds no
     // current transfer.
