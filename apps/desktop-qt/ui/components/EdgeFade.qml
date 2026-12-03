@@ -15,13 +15,21 @@ Item {
     default property alias content: holder.data
 
     readonly property bool fading: fadeLeft > 0 || fadeRight > 0
+    // The layer follows `fading` one event later. The fades flip while a
+    // width change is still running through the items under them (whether a
+    // strip overflows depends on its width), and swapping the layer's effect
+    // in the middle of that cascade destroyed an item Qt was still laying
+    // out (a crash in QQuickItem::geometryChange).
+    property bool layered: false
+    onFadingChanged: Qt.callLater(() => { root.layered = root.fading })
+    Component.onCompleted: layered = fading
 
     Item {
         id: holder
 
         anchors.fill: parent
         clip: true
-        layer.enabled: root.fading
+        layer.enabled: root.layered
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: mask
@@ -37,7 +45,7 @@ Item {
 
         anchors.fill: parent
         visible: false
-        layer.enabled: root.fading
+        layer.enabled: root.layered
         gradient: Gradient {
             orientation: Gradient.Horizontal
 
