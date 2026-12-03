@@ -744,19 +744,27 @@ Item {
                                             paused: runCard.paused
                                         }
 
-                                        Caption {
+                                        // The facts 14 px apart; a slow transfer's last one (its
+                                        // time left) in the caution tone.
+                                        Row {
                                             width: parent.width
-                                            textFormat: Text.StyledText
-                                            color: runCard.modelData.tone === "critical" ? HaloTheme.palette.critical : colors.meta
-                                            text: {
-                                                const parts = runCard.meta
-                                                if (parts.length < 2)
-                                                    return parts.join("")
-                                                const last = parts[parts.length - 1]
-                                                const head = parts.slice(0, -1).join("    ")
-                                                return runCard.modelData.tone === "caution"
-                                                    ? head + "    <font color=\"" + colors.caution + "\">" + last + "</font>"
-                                                    : head + "    " + last
+                                            spacing: 14
+                                            clip: true
+
+                                            Repeater {
+                                                model: runCard.meta
+
+                                                Caption {
+                                                    required property string modelData
+                                                    required property int index
+
+                                                    textFormat: Text.PlainText
+                                                    text: modelData
+                                                    color: runCard.modelData.tone === "critical"
+                                                        ? HaloTheme.palette.critical
+                                                        : runCard.modelData.tone === "caution" && index === runCard.meta.length - 1
+                                                            ? colors.caution : colors.meta
+                                                }
                                             }
                                         }
                                     }
