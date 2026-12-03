@@ -6,6 +6,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "browse/SourcePresentation.h"
+
 #include <optional>
 #include <utility>
 
@@ -33,6 +35,38 @@ namespace halo::core {
 
 /// `18 July 2025` from an ISO date; nothing when it does not parse.
 [[nodiscard]] std::optional<QString> formatReleaseDate(const QString& released);
+
+/// `APR 01 2012` from an ISO date, read as UTC like the Tauri app's
+/// `formatAirDate`; empty when it does not parse.
+[[nodiscard]] QString formatAirDate(const QString& released);
+
+/// The four-digit year of an ISO date, for a season's mono summary line;
+/// empty when it does not parse.
+[[nodiscard]] QString airYear(const QString& released);
+
+/// One quality on the title page's "Ways to watch" panel.
+struct QualityGroup {
+    /// The picker's tier name (`4K`, `FULL HD`, ...), `OTHER` when unknown.
+    QString label;
+    /// Only 4K is drawn in gold.
+    bool gold = false;
+    /// The medal of the group's best source.
+    Medal medal;
+    int count = 0;
+    int rank = 0;
+};
+
+struct Availability {
+    /// Best quality first.
+    QList<QualityGroup> groups;
+    int total = 0;
+    /// Distinct subtitle languages the sources carry.
+    int subtitleLanguages = 0;
+};
+
+/// What the add-ons offer for a video, per quality, from the streams the
+/// source picker shows (`summarizeAvailability` in detailFacts.ts).
+[[nodiscard]] Availability summarizeAvailability(const QJsonArray& streams);
 
 /// A person on the cast row: the part they play, or their crew role.
 struct Credit {

@@ -11,6 +11,60 @@ class DetailFactsTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void availabilityGroupsByTierBestFirstGoldOnlyFor4K() {
+        const auto stream = [](const QString& title, const QStringList& langs = {}) {
+            QJsonArray subtitles;
+            for (const QString& lang : langs) {
+                subtitles.append(QJsonObject{{u"id"_s, title + lang},
+                                             {u"url"_s, u"https://example.test/s"_s},
+                                             {u"lang"_s, lang}});
+            }
+            return QJsonObject{{u"url"_s, u"https://example.test/v"_s},
+                               {u"title"_s, title},
+                               {u"subtitles"_s, subtitles}};
+        };
+        const Availability summary = summarizeAvailability(QJsonArray{
+            stream(u"Movie.2025.1080p.WEB-DL.mkv"_s, {u"eng"_s}),
+            stream(u"Movie.2025.2160p.WEB-DL.mkv"_s, {u"eng"_s, u"hin"_s}),
+            stream(u"Movie.2025.1080p.BluRay.mkv"_s),
+            stream(u"Movie.2025.480p.mkv"_s),
+            stream(u"Movie.2025.mkv"_s),
+        });
+        QCOMPARE(summary.groups.size(), 4);
+        const QStringList labels{u"4K"_s, u"FULL HD"_s, u"SD"_s, u"OTHER"_s};
+        const QList<int> counts{1, 2, 1, 1};
+        const QList<Medal> medals{
+            {u"4K"_s, u"UHD"_s, MedalFinish::Gold},
+            {u"1080p"_s, u"FHD"_s, MedalFinish::Silver},
+            {u"480p"_s, std::nullopt, MedalFinish::Plain},
+            {u"—"_s, std::nullopt, MedalFinish::Plain},
+        };
+        for (qsizetype i = 0; i < summary.groups.size(); ++i) {
+            QCOMPARE(summary.groups[i].label, labels[i]);
+            QCOMPARE(summary.groups[i].count, counts[i]);
+            QCOMPARE(summary.groups[i].gold, i == 0);
+            QCOMPARE(summary.groups[i].medal, medals[i]);
+        }
+        QCOMPARE(summary.total, 5);
+        QCOMPARE(summary.subtitleLanguages, 2);
+    }
+
+    void availabilityOfNothingIsEmpty() {
+        const Availability summary = summarizeAvailability({});
+        QVERIFY(summary.groups.isEmpty());
+        QCOMPARE(summary.total, 0);
+        QCOMPARE(summary.subtitleLanguages, 0);
+    }
+
+    void airDatesReadAsMonthDayYear() {
+        QCOMPARE(formatAirDate(u"2012-04-01T00:00:00.000Z"_s), u"APR 01 2012"_s);
+        QCOMPARE(formatAirDate(u"2011-12-25"_s), u"DEC 25 2011"_s);
+        QCOMPARE(formatAirDate(u"soon"_s), QString());
+        QCOMPARE(formatAirDate({}), QString());
+        QCOMPARE(airYear(u"2012-04-01T00:00:00.000Z"_s), u"2012"_s);
+        QCOMPARE(airYear(u"nope"_s), QString());
+    }
+
     void runtimeReadsAsHoursAndMinutes() {
         QCOMPARE(formatRuntime(u"150 min"_s), std::optional<QString>(u"2 h 30 min"_s));
         QCOMPARE(formatRuntime(u"120 min"_s), std::optional<QString>(u"2 h"_s));
