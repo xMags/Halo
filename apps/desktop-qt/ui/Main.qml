@@ -243,7 +243,14 @@ Window {
                 model: root.sources
                 navigator: root.navigator
                 onSaveRequested: (source, subject) => root.saveSource(source, subject, false)
+                downloads: root.downloads
                 onCopyRequested: text => root.copyToClipboard(text)
+                onPlaySavedRequested: jobId => {
+                    root.playback.start(root.downloads.subjectOf(jobId),
+                                        { url: root.downloads.fileOf(jobId), subtitle: root.downloads.subtitleOf(jobId) })
+                    root.navigator.closeSheet()
+                    root.navigator.push({ name: "player" })
+                }
                 onSourceChosen: (source, subject) => {
                     root.playback.start(subject, source)
                     root.navigator.closeSheet()

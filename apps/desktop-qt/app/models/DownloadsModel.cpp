@@ -1,6 +1,8 @@
 #include "models/DownloadsModel.h"
 
 #include "browse/DetailFacts.h"
+#include "browse/SourcePresentation.h"
+#include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
 
 #include <QCryptographicHash>
@@ -231,6 +233,38 @@ void DownloadsModel::remove(const QString& jobId) {
 
 QString DownloadsModel::fileOf(const QString& jobId) const {
     return engine_.playableFile(jobId).value_or(QString());
+}
+
+QVariantMap DownloadsModel::copyOf(const QString& videoId) const {
+    for (const Record& record : rows_) {
+        if (record.media.videoId != videoId || record.status != Status::Done) {
+            continue;
+        }
+        // The release's own name says its quality, codec and range.
+        QJsonObject stream{
+            {u"behaviorHints"_s,
+             QJsonObject{{u"filename"_s, record.media.filename.value_or(record.fileName)}}}};
+        if (record.media.streamName.has_value()) {
+            stream.insert(u"name"_s, *record.media.streamName);
+        }
+        const core::StreamInfo info = core::parseStreamInfo(stream);
+        const core::Medal medal = core::medalFor(info.quality, info.dynamicRange);
+        QStringList parts;
+        if (info.codec.has_value() && *info.codec != core::kNotParsed) {
+            parts.append(info.codec->toUpper());
+        }
+        if (record.totalBytes > 0) {
+            parts.append(core::formatStreamSize(static_cast<qint64>(record.totalBytes)).toUpper());
+        }
+        parts.append(record.subtitleLang.has_value() ? record.subtitleLang->toUpper()
+                                                     : u"NO SUBS"_s);
+        return {{u"jobId"_s, record.jobId},
+                {u"plate"_s, medal.plate},
+                {u"tag"_s, medal.tag.value_or(QString())},
+                {u"finish"_s, core::finishName(medal.finish)},
+                {u"meta"_s, parts.join(u" · "_s)}};
+    }
+    return {};
 }
 
 QString DownloadsModel::subtitleOf(const QString& jobId) const {

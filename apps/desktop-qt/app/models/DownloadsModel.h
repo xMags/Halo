@@ -62,6 +62,9 @@ public:
     Q_INVOKABLE QString fileOf(const QString& jobId) const;
     /// The sources-sheet subject a download plays under.
     Q_INVOKABLE QVariantMap subjectOf(const QString& jobId) const;
+    /// The finished copy of a video, as the sources sheet's card shows it:
+    /// `{jobId, plate, tag, finish, meta}`; empty when none is saved.
+    Q_INVOKABLE QVariantMap copyOf(const QString& videoId) const;
     /// The saved subtitle of a finished download, or empty.
     Q_INVOKABLE QString subtitleOf(const QString& jobId) const;
     /// Whether the account already saved this video.
