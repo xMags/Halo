@@ -4,6 +4,8 @@ halo_add_library(halo_core
     QT Core Network
     SOURCES
         async/Reply.h
+        auth/BrowserSignIn.cpp
+        auth/BrowserSignIn.h
         auth/LocalAuth.cpp
         auth/LocalAuth.h
         auth/LoopbackListener.cpp
@@ -14,6 +16,7 @@ halo_add_library(halo_core
         auth/Pkce.h
         auth/ServerAddress.cpp
         auth/ServerAddress.h
+        auth/SignInAddon.h
         auth/SignInFailure.cpp
         auth/SignInFailure.h
         auth/UrlOpener.h
@@ -46,3 +49,19 @@ qt_add_resources(halo_core "halo_core_resources"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources"
     FILES resources/callback_page.html
 )
+
+# Sign-in add-ons from the git-ignored `local/desktop-qt` folder, when it is
+# there. Its `addons.cmake` sets HALO_LOCAL_ADDON_SOURCES (the sources, which
+# define `installedSignInAddons`) and HALO_LOCAL_ADDON_TESTS (`name=file`
+# pairs, built by tests/CMakeLists.txt). Without it the public stub is built.
+set(HALO_LOCAL_ADDONS_DIR "${CMAKE_SOURCE_DIR}/../../local/desktop-qt"
+    CACHE PATH "Folder of local sign-in add-ons")
+if(EXISTS "${HALO_LOCAL_ADDONS_DIR}/addons.cmake")
+    include("${HALO_LOCAL_ADDONS_DIR}/addons.cmake")
+    target_sources(halo_core PRIVATE ${HALO_LOCAL_ADDON_SOURCES})
+    set(HALO_LOCAL_ADDON_TESTS ${HALO_LOCAL_ADDON_TESTS} PARENT_SCOPE)
+    message(STATUS "Sign-in add-ons: ${HALO_LOCAL_ADDONS_DIR}")
+else()
+    target_sources(halo_core PRIVATE auth/InstalledSignInAddons.cpp)
+    message(STATUS "Sign-in add-ons: none (no ${HALO_LOCAL_ADDONS_DIR}/addons.cmake)")
+endif()
