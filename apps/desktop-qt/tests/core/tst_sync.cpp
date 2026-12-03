@@ -304,7 +304,7 @@ private slots:
         account.transport->queue.push_back(FakeTransport::text(500, "no"));
         // The read that follows the failure brings the server's truth back.
         account.transport->queue.push_back(FakeTransport::json(
-            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 99999999999999}}));
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 99999999999999.0}}));
         const auto saved =
             run<std::monostate>([&](auto reply) { synced.update({{u"b"_s, 2}}, reply); });
         QVERIFY(!saved.has_value());
