@@ -305,6 +305,8 @@ Window {
                 playback: root.playback
                 navigator: root.navigator
                 dialogs: dialogs
+                contextMenu: contextMenu
+                settings: root.settingsModel
                 breakpoints: appShell.breakpoints
             }
 

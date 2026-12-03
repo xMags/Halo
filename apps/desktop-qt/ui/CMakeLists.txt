@@ -70,6 +70,7 @@ qt_add_qml_module(halo_ui
         pages/detail/SimilarPanel.qml
         pages/detail/WaysToWatch.qml
         pages/downloads/DownloadsPage.qml
+        pages/downloads/DownloadsPalette.qml
         pages/history/HistoryPage.qml
         pages/library/LibraryPage.qml
         pages/home/ContinueCard.qml
