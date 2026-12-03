@@ -18,7 +18,9 @@ Item {
     required property WindowPair windowFrame
 
     readonly property var speedValues: [0.5, 0.75, 1, 1.25, 1.5, 2]
-    readonly property bool controlsShown: player.paused || hideTimer.running || bar.pressed
+    /// Keeps the controls shown (a check run's picture of them).
+    property bool pinned: false
+    readonly property bool controlsShown: pinned || player.paused || hideTimer.running || bar.pressed
                                           || menuOpen
     property bool menuOpen: false
 

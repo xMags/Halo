@@ -241,6 +241,11 @@ int main(int argc, char* argv[]) {
         QStringLiteral(
             "Open the sources sheet for <type,videoId,title> once signed in (for checks)."),
         QStringLiteral("subject"));
+    const QCommandLineOption checkAction(
+        QStringLiteral("check"),
+        QStringLiteral("Show a state no other check run reaches, for a --snapshot: delete-all, "
+                       "title-menu, controls or sheet-filter-hd."),
+        QStringLiteral("action"));
     const QCommandLineOption windowSize(
         QStringLiteral("size"),
         QStringLiteral("Open the window with a client area of <WxH> (for checks)."),
@@ -248,7 +253,7 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption autoplay(
         QStringLiteral("autoplay"),
         QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
-    parser.addOptions({windowSize, autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
+    parser.addOptions({checkAction, windowSize, autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
                        pacing, subtitle, gallery, themeChoice, playerMode, snapshot,
                        snapshotAfter});
     parser.process(app);
@@ -260,7 +265,7 @@ int main(int argc, char* argv[]) {
     const bool scripted = parser.isSet(smoke) || parser.isSet(selfTest) || parser.isSet(snapshot) ||
                           parser.isSet(gallery) || parser.isSet(playerMode) ||
                           parser.isSet(searchFor) || parser.isSet(openSheet) ||
-                          parser.isSet(openTitle);
+                          parser.isSet(openTitle) || parser.isSet(checkAction);
     const QString profileName = profileNameFor(qEnvironmentVariable("HALO_PROFILE"), scripted);
     QGuiApplication::setApplicationName(profileName);
 
@@ -494,6 +499,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
+        {QStringLiteral("checkAction"), parser.value(checkAction)},
     });
     engine.loadFromModule("Halo.Ui", "Main");
     auto* const interfaceWindow =

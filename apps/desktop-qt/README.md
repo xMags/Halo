@@ -210,7 +210,16 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `settings` | Turns a synced setting off, reads it back from the server, restores it |
 
 `--open <section>` (or `<type:id>`) and `--search <text>` open a page for
-`--snapshot`. Two real launches check the single-instance rule: the second
+`--snapshot`. `--check <action>` shows a state no other check run reaches:
+`delete-all` (the Downloads confirmation), `title-menu` (the shared poster
+menu), `controls` (the player controls pinned, with `--player`) and
+`sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
+`--open-sheet`). `--size WxH` sets the window's client size (the interface
+window adds the 38 px caption area; `1600x900` with
+`QT_ENABLE_HIGHDPI_SCALING=0` gives the 1600x938 the Tauri app is compared at).
+Check runs open past the right edge of the desktop and never take focus, so
+they do not cover what you are doing; only `--selftest` moves windows on
+screen. Two real launches check the single-instance rule: the second
 ends at once and the first comes forward.
 
 ## Install and package
