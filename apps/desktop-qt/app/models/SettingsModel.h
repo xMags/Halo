@@ -27,6 +27,10 @@ class SettingsModel : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY changed FINAL)
     Q_PROPERTY(QString audioLanguage READ audioLanguage NOTIFY changed FINAL)
     Q_PROPERTY(QString subtitleLanguage READ subtitleLanguage NOTIFY changed FINAL)
+    /// The language Home's language rows (such as TMDB's) are asked in, and
+    /// what the first such row offers; empty when no add-on has one.
+    Q_PROPERTY(QString catalogLanguage READ catalogLanguage NOTIFY changed FINAL)
+    Q_PROPERTY(QStringList catalogLanguages READ catalogLanguages NOTIFY addonsChanged FINAL)
     Q_PROPERTY(bool autoplayNextEpisode READ autoplayNextEpisode NOTIFY changed FINAL)
     /// Subtitle look, synced: font family ("" is the default), size in
     /// percent, outline step 0 to 3 (none, thin, normal, thick) and shadow.
@@ -54,6 +58,8 @@ public:
     [[nodiscard]] bool ready() const;
     [[nodiscard]] QString audioLanguage() const;
     [[nodiscard]] QString subtitleLanguage() const;
+    [[nodiscard]] QString catalogLanguage() const;
+    [[nodiscard]] QStringList catalogLanguages() const;
     [[nodiscard]] bool autoplayNextEpisode() const;
     [[nodiscard]] QString subtitleFont() const;
     [[nodiscard]] int subtitleScale() const;
@@ -72,6 +78,8 @@ public:
     Q_INVOKABLE void setAudioLanguage(const QString& code);
     Q_INVOKABLE void setSubtitleLanguage(const QString& code);
     Q_INVOKABLE void setAutoplayNextEpisode(bool on);
+    /// An empty name clears it: the add-on's own default.
+    Q_INVOKABLE void setCatalogLanguage(const QString& language);
     Q_INVOKABLE void setSubtitleFont(const QString& family);
     Q_INVOKABLE void setSubtitleScale(int percent);
     Q_INVOKABLE void setSubtitleOutline(int step);

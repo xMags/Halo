@@ -1,5 +1,6 @@
 #include "models/SettingsModel.h"
 
+#include "browse/CatalogPaging.h"
 #include "subtitles/Languages.h"
 
 #include <QCoreApplication>
@@ -110,6 +111,27 @@ void SettingsModel::setAudioLanguage(const QString& code) {
 
 void SettingsModel::setSubtitleLanguage(const QString& code) {
     saveSynced({{kSubtitleKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
+}
+
+QString SettingsModel::catalogLanguage() const {
+    return data_.settings.value().value(u"catalogLanguage"_s).toString();
+}
+
+QStringList SettingsModel::catalogLanguages() const {
+    // What the first language row among the add-ons' catalogs offers.
+    for (const core::BrowsableCatalog& catalog :
+         core::browsableCatalogs(data_.addons.effective())) {
+        const QStringList choices = core::languageChoices(catalog.catalog);
+        if (!choices.isEmpty()) {
+            return choices;
+        }
+    }
+    return {};
+}
+
+void SettingsModel::setCatalogLanguage(const QString& language) {
+    saveSynced({{u"catalogLanguage"_s,
+                 language.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(language)}});
 }
 
 QString SettingsModel::subtitleFont() const {
