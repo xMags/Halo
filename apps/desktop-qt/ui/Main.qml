@@ -54,6 +54,12 @@ Window {
     readonly property bool playing: !playerMode && !gallery && session.showApp
                                     && navigator.screen.name === "player"
 
+    // Leaving the player leaves fullscreen: the pages are not made for it.
+    onPlayingChanged: {
+        if (!playing && windowFrame.fullscreen)
+            windowFrame.fullscreen = false
+    }
+
     // Saves a source's video on this device. Another saved source of the
     // same video is replaced only when the person says so.
     function saveSource(source, subject, replace) {
