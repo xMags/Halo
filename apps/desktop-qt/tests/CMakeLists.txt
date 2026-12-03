@@ -14,6 +14,11 @@ halo_add_test(tst_core_halo_client
     SOURCES core/tst_halo_client.cpp
     DEPENDS halo_core)
 
+# Needs the fixture server; skips itself when it is not running.
+halo_add_test(tst_core_fixture_contract
+    SOURCES core/tst_fixture_contract.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)
