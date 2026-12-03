@@ -1,0 +1,82 @@
+#pragma once
+
+#include "downloads/DownloadEngine.h"
+#include "models/AppData.h"
+
+#include <QAbstractListModel>
+#include <QStandardPaths>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+namespace halo::app {
+
+/// The signed-in account's downloads, for the Downloads page, and the way the
+/// rest of the app saves a video. Downloads belong to an account: the list is
+/// that account's, and another account saving the same source gets its own
+/// file. GUI thread only.
+class DownloadsModel : public QAbstractListModel {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the application")
+
+    Q_PROPERTY(int active READ active NOTIFY activeChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+
+public:
+    enum Role {
+        JobIdRole = Qt::UserRole + 1,
+        TitleRole,
+        SubtitleRole,
+        PosterRole,
+        StatusRole,
+        ProgressRole,
+        SizeRole,
+        SpeedRole,
+        FailureRole,
+        VideoIdRole,
+        ItemIdRole,
+        CanPlayRole,
+        CanRetryRole,
+    };
+
+    /// `engine` and `data` outlive this.
+    DownloadsModel(core::downloads::DownloadEngine& engine, AppData& data,
+                   QObject* parent = nullptr);
+
+    [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
+    [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
+    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
+    /// How many downloads are queued or transferring: the navigation pane's badge.
+    [[nodiscard]] int active() const noexcept { return active_; }
+    [[nodiscard]] int count() const noexcept { return static_cast<int>(rows_.size()); }
+
+    /// Saves the video a sources-sheet card names. The answer is empty when
+    /// it started, else `exists` (already saved), `replace` (another source
+    /// is saved: ask, then call again with `replace`), or an error message.
+    Q_INVOKABLE QString save(const QVariantMap& subject, const QVariantMap& source,
+                             bool replace = false);
+    Q_INVOKABLE void pause(const QString& jobId);
+    Q_INVOKABLE void resume(const QString& jobId);
+    Q_INVOKABLE void remove(const QString& jobId);
+    /// The file of a finished download, for playing it offline; empty when it is gone.
+    Q_INVOKABLE QString fileOf(const QString& jobId) const;
+    /// The sources-sheet subject a download plays under.
+    Q_INVOKABLE QVariantMap subjectOf(const QString& jobId) const;
+    /// Whether the account already saved this video.
+    Q_INVOKABLE bool saved(const QString& videoId) const;
+
+signals:
+    void activeChanged();
+    void countChanged();
+
+private:
+    [[nodiscard]] QString accountKey() const;
+    void reload();
+
+    core::downloads::DownloadEngine& engine_;
+    AppData& data_;
+    QList<core::downloads::Record> rows_;
+    int active_ = 0;
+};
+
+}  // namespace halo::app

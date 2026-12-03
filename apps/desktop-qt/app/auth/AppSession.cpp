@@ -58,6 +58,7 @@ void AppSession::loadAccount() {
             return;
         }
         me_ = *me;
+        manager_.setAccountId(me->id);
         accountName_ = core::accountDisplayName(me->username);
         accountLabel_ = core::accountLabel(&*me);
         emit accountChanged();

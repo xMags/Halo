@@ -5,11 +5,13 @@
 #include "auth/SignInController.h"
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/SelfTest.h"
+#include "downloads/DownloadEngine.h"
 #include "icons/IconImageProvider.h"
 #include "layout/VideoMargin.h"
 #include "models/AppData.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
+#include "models/DownloadsModel.h"
 #include "models/HomeModel.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
@@ -17,6 +19,7 @@
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
 #include "net/NetworkTransport.h"
+#include "protect/DataProtectorFactory.h"
 #include "secrets/SecretStore.h"
 #include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
@@ -30,6 +33,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStyleHints>
 #include <QTimer>
 
@@ -260,6 +264,19 @@ int main(int argc, char* argv[]) {
     halo::app::HomeModel homeModel(appData);
     halo::app::DetailModel detailModel(appData);
     halo::app::CatalogPager catalogPager(appData);
+    // Downloads: the engine keeps its index and sealed requests in the app's
+    // data folder and the videos in the person's Videos folder.
+    const auto protector = halo::platform::createDataProtector();
+    halo::core::downloads::DownloadEngine::Options downloadOptions;
+    downloadOptions.dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    downloadOptions.downloadRoot =
+        qEnvironmentVariableIsSet("HALO_DOWNLOADS")
+            ? qEnvironmentVariable("HALO_DOWNLOADS")
+            : QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) +
+                  QStringLiteral("/Halo Preview");
+    downloadOptions.protector = protector.get();
+    halo::core::downloads::DownloadEngine downloadEngine(downloadOptions);
+    halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
     halo::app::SourcesModel sourcesModel(appData, prefs);
@@ -281,6 +298,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("detail"), QVariant::fromValue(&detailModel)},
         {QStringLiteral("catalogPager"), QVariant::fromValue(&catalogPager)},
         {QStringLiteral("playback"), QVariant::fromValue(&playback)},
+        {QStringLiteral("downloads"), QVariant::fromValue(&downloadsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
@@ -384,10 +402,10 @@ int main(int argc, char* argv[]) {
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;
     if (parser.isSet(smoke)) {
-        authSmoke.emplace(
-            parser.value(smoke), appSession, signIn,
-            halo::diagnostics::AuthSmoke::Pages{&homeModel, &detailModel, &sourcesModel,
-                                                &catalogPager, &playback, &appData, &player});
+        authSmoke.emplace(parser.value(smoke), appSession, signIn,
+                          halo::diagnostics::AuthSmoke::Pages{
+                              &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
+                              &appData, &downloadsModel, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

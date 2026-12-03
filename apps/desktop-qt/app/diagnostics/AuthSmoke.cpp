@@ -5,6 +5,8 @@
 #include "models/AppData.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
+#include "models/DownloadsModel.h"
+#include "models/DownloadsModel.h"
 #include "models/HomeModel.h"
 #include "models/PlaybackSession.h"
 #include "models/SourcesModel.h"
@@ -15,6 +17,7 @@
 namespace halo::diagnostics {
 
 using app::AppSession;
+using app::DownloadsModel;
 using app::SignInController;
 
 namespace {
@@ -145,6 +148,57 @@ void AuthSmoke::poll() {
             } else {
                 finish(false, u"the server did not get the position"_s);
             }
+        }
+        return;
+    }
+    if (phase_ == u"download"_s) {
+        if (!session_.showApp() || pages_.downloads == nullptr || session_.me() == std::nullopt) {
+            return;
+        }
+        DownloadsModel& downloads = *pages_.downloads;
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.sources->load({{u"type"_s, u"movie"_s},
+                                  {u"videoId"_s, u"tt0133093"_s},
+                                  {u"itemId"_s, u"movie:tt0133093"_s},
+                                  {u"title"_s, u"The Matrix"_s},
+                                  {u"runtimeMinutes"_s, 136}});
+        } else if (browseStep_ == 1 && !pages_.sources->loading()) {
+            const QVariantList entries = pages_.sources->entries();
+            if (entries.isEmpty()) {
+                finish(false, u"no sources to save"_s);
+                return;
+            }
+            const QString answer =
+                downloads.save(pages_.sources->subject(), entries.first().toMap());
+            if (!answer.isEmpty() && answer != u"exists"_s) {
+                finish(false, u"save said: %1"_s.arg(answer));
+                return;
+            }
+            browseStep_ = 2;
+        } else if (browseStep_ == 2 && downloads.rowCount() > 0) {
+            const QModelIndex row = downloads.index(0);
+            const QString status = downloads.data(row, DownloadsModel::StatusRole).toString();
+            if (status == u"failed"_s) {
+                finish(false, u"the download failed: %1"_s.arg(
+                                  downloads.data(row, DownloadsModel::FailureRole).toString()));
+            } else if (status == u"done"_s) {
+                jobId_ = downloads.data(row, DownloadsModel::JobIdRole).toString();
+                const QString file = downloads.fileOf(jobId_);
+                if (file.isEmpty()) {
+                    finish(false, u"the finished download has no file"_s);
+                    return;
+                }
+                browseStep_ = 3;
+                pages_.playback->start(downloads.subjectOf(jobId_), {{u"url"_s, file}});
+            }
+        } else if (browseStep_ == 3 && pages_.player->position() > 1.0) {
+            pages_.playback->stop();
+            const double size =
+                downloads.data(downloads.index(0), DownloadsModel::SizeRole).toDouble();
+            downloads.remove(jobId_);
+            finish(downloads.rowCount() == 0,
+                   u"saved %1 bytes, played it offline, deleted it"_s.arg(size));
         }
         return;
     }

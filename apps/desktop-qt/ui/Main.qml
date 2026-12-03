@@ -21,6 +21,7 @@ Window {
     required property CatalogPager catalogPager
     required property PlaybackSession playback
     required property PlayerTracks tracks
+    required property DownloadsModel downloads
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -47,6 +48,34 @@ Window {
     // Playing: the video shows through this page, with its controls over it.
     readonly property bool playing: !playerMode && !gallery && session.showApp
                                     && navigator.screen.name === "player"
+
+    // Saves a source's video on this device. Another saved source of the
+    // same video is replaced only when the person says so.
+    function saveSource(source, subject, replace) {
+        const answer = downloads.save(subject, source, replace)
+        if (answer === "") {
+            navigator.closeSheet()
+            navigator.setRoot("downloads")
+            return
+        }
+        if (answer === "exists") {
+            navigator.closeSheet()
+            navigator.setRoot("downloads")
+        } else if (answer === "replace") {
+            dialogs.show({
+                title: qsTr("Replace the saved copy?"),
+                body: qsTr("This video is already saved from another source. Downloading this one deletes the saved copy."),
+                primary: qsTr("Replace"),
+                close: qsTr("Cancel"),
+                destructive: true
+            }, confirmed => {
+                if (confirmed)
+                    root.saveSource(source, subject, true)
+            })
+        } else {
+            dialogs.show({ title: qsTr("Could not download"), body: answer, primary: qsTr("OK") }, () => {})
+        }
+    }
 
     function closePlayer() {
         playback.stop()
@@ -143,6 +172,7 @@ Window {
             navigator: root.navigator
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
+            nav.activeTransfers: root.downloads.active
             nav.accountName: root.session.accountName
             nav.accountRole: root.session.accountLabel
 
@@ -186,6 +216,7 @@ Window {
                 z: 5
                 model: root.sources
                 navigator: root.navigator
+                onSaveRequested: (source, subject) => root.saveSource(source, subject, false)
                 onSourceChosen: (source, subject) => {
                     root.playback.start(subject, source)
                     root.navigator.closeSheet()
@@ -193,9 +224,18 @@ Window {
                 }
             }
 
+            DownloadsPage {
+                anchors.fill: parent
+                visible: root.navigator.section === "downloads" && root.navigator.screen.name === "downloads"
+                model: root.downloads
+                playback: root.playback
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+            }
+
             SignedInNote {
                 anchors.fill: parent
-                visible: root.navigator.section !== "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
+                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
                 session: root.session
             }
         }

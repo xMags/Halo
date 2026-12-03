@@ -17,6 +17,7 @@ class SourcesModel;
 class AppData;
 class CatalogPager;
 class PlaybackSession;
+class DownloadsModel;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -32,6 +33,8 @@ namespace halo::diagnostics {
 ///             sources list is not empty
 ///   play      signed in already: plays the best source of a film, checks that
 ///             it advances, and that the stopped position reached the server
+///   download  saves the best source of a film, waits for it, plays the saved
+///             file and deletes it again
 ///   none      expects no saved session after the start-up look for one
 ///
 /// Prints one `SMOKE` line and exits 0 when the phase held, 1 when it did
@@ -49,6 +52,7 @@ public:
         app::CatalogPager* pager = nullptr;
         app::PlaybackSession* playback = nullptr;
         app::AppData* data = nullptr;
+        app::DownloadsModel* downloads = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 
@@ -65,6 +69,7 @@ private:
     Pages pages_;
     int browseStep_ = 0;
     double playedTo_ = 0.0;
+    QString jobId_;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;

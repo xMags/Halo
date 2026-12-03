@@ -6,6 +6,8 @@ qt_add_qml_module(halo_app
     SOURCES
         art/Artwork.h
         models/AppData.cpp
+        models/DownloadsModel.cpp
+        models/DownloadsModel.h
         models/AppData.h
         models/CatalogPager.cpp
         models/CatalogPager.h
@@ -59,7 +61,7 @@ target_include_directories(halo_app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/navigation
     ${CMAKE_CURRENT_SOURCE_DIR}/qml
     ${CMAKE_CURRENT_SOURCE_DIR}/theme)
-target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_window)
+target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_window halo_platform_protect)
 halo_apply_warnings(halo_app)
 
 qt_add_executable(halo-preview main.cpp)
