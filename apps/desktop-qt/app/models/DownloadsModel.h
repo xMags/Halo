@@ -4,9 +4,13 @@
 #include "models/AppData.h"
 
 #include <QAbstractListModel>
+#include <QSet>
+#include <QSortFilterProxyModel>
 #include <QStandardPaths>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+
+#include <memory>
 
 namespace halo::app {
 
@@ -21,6 +25,18 @@ class DownloadsModel : public QAbstractListModel {
 
     Q_PROPERTY(int active READ active NOTIFY activeChanged FINAL)
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    /// What the list shows: all, active (not yet on disk), ready or failed.
+    Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY viewChanged FINAL)
+    /// How many downloads each filter would show, in the same order.
+    Q_PROPERTY(QVariantList filterCounts READ filterCounts NOTIFY viewChanged FINAL)
+    /// The rows that pass the filter: the list the page draws.
+    Q_PROPERTY(QObject* shown READ shown CONSTANT FINAL)
+    /// What the page says when the filter shows nothing.
+    Q_PROPERTY(QString noMatchesText READ noMatchesText NOTIFY viewChanged FINAL)
+    /// Whether there are transfers (not finished downloads) to pause or resume.
+    Q_PROPERTY(bool hasTransfers READ hasTransfers NOTIFY viewChanged FINAL)
+    /// Every transfer that moved was stopped by "Pause all" and still is.
+    Q_PROPERTY(bool allPaused READ allPaused NOTIFY viewChanged FINAL)
 
 public:
     enum Role {
@@ -37,6 +53,7 @@ public:
         ItemIdRole,
         CanPlayRole,
         CanRetryRole,
+        EtaRole,
     };
 
     /// `engine` and `data` outlive this.
@@ -49,6 +66,17 @@ public:
     /// How many downloads are queued or transferring: the navigation pane's badge.
     [[nodiscard]] int active() const noexcept { return active_; }
     [[nodiscard]] int count() const noexcept { return static_cast<int>(rows_.size()); }
+    [[nodiscard]] int filter() const noexcept { return filter_; }
+    void setFilter(int filter);
+    [[nodiscard]] QVariantList filterCounts() const;
+    [[nodiscard]] QObject* shown() const;
+    [[nodiscard]] QString noMatchesText() const;
+    [[nodiscard]] bool hasTransfers() const;
+    [[nodiscard]] bool allPaused() const;
+    /// Stops every transfer that moves, or restarts the ones "Pause all" stopped.
+    Q_INVOKABLE void togglePauseAll();
+    /// Deletes every download of the account, finished ones included.
+    Q_INVOKABLE void removeAll();
 
     /// Saves the video a sources-sheet card names. The answer is empty when
     /// it started, else `exists` (already saved), `replace` (another source
@@ -76,6 +104,7 @@ public:
 signals:
     void activeChanged();
     void countChanged();
+    void viewChanged();
 
 private:
     [[nodiscard]] QString accountKey() const;
@@ -91,6 +120,10 @@ private:
     QSet<QString> artworkTried_;
     AppData& data_;
     QList<core::downloads::Record> rows_;
+    int filter_ = 0;
+    /// The transfers "Pause all" stopped, so "Resume all" restarts only those.
+    QSet<QString> pausedByBulk_;
+    std::unique_ptr<QSortFilterProxyModel> shown_;
     int active_ = 0;
 };
 

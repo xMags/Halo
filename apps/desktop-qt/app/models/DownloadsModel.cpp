@@ -2,6 +2,7 @@
 
 #include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
+#include "downloads/DownloadsPresentation.h"
 #include "downloads/Naming.h"
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
@@ -33,10 +34,33 @@ std::optional<QString> optionalText(const QVariantMap& map, const QString& key) 
     return value.isEmpty() ? std::nullopt : std::optional(value);
 }
 
+/// The rows of the model that pass its filter.
+class FilterProxy final : public QSortFilterProxyModel {
+public:
+    void setFilter(DownloadFilter filter) {
+        beginFilterChange();
+        filter_ = filter;
+        endFilterChange();
+    }
+
+protected:
+    [[nodiscard]] bool filterAcceptsRow(int row, const QModelIndex& parent) const override {
+        const QModelIndex index = sourceModel()->index(row, 0, parent);
+        const auto status =
+            statusFromName(sourceModel()->data(index, DownloadsModel::StatusRole).toString());
+        return status.has_value() && matchesFilter(*status, filter_);
+    }
+
+private:
+    DownloadFilter filter_ = DownloadFilter::All;
+};
+
 }  // namespace
 
 DownloadsModel::DownloadsModel(DownloadService& engine, AppData& data, QObject* parent)
     : QAbstractListModel(parent), engine_(engine), data_(data) {
+    shown_ = std::make_unique<FilterProxy>();
+    shown_->setSourceModel(this);
     connect(&engine_, &DownloadService::changed, this, [this] { reload(); });
     connect(&engine_, &DownloadService::removed, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
@@ -65,11 +89,11 @@ int DownloadsModel::rowCount(const QModelIndex& parent) const {
 }
 
 QHash<int, QByteArray> DownloadsModel::roleNames() const {
-    return {{JobIdRole, "jobId"},      {TitleRole, "title"},   {SubtitleRole, "subtitle"},
-            {PosterRole, "poster"},    {StatusRole, "status"}, {ProgressRole, "progress"},
-            {SizeRole, "size"},        {SpeedRole, "speed"},   {FailureRole, "failure"},
-            {VideoIdRole, "videoId"},  {ItemIdRole, "itemId"}, {CanPlayRole, "canPlay"},
-            {CanRetryRole, "canRetry"}};
+    return {{JobIdRole, "jobId"},       {TitleRole, "title"},      {SubtitleRole, "subtitle"},
+            {EtaRole, "eta"},           {PosterRole, "poster"},    {StatusRole, "status"},
+            {ProgressRole, "progress"}, {SizeRole, "size"},        {SpeedRole, "speed"},
+            {FailureRole, "failure"},   {VideoIdRole, "videoId"},  {ItemIdRole, "itemId"},
+            {CanPlayRole, "canPlay"},   {CanRetryRole, "canRetry"}};
 }
 
 QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
@@ -104,6 +128,12 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
                                      : 0.0;
     case SizeRole:
         return static_cast<double>(record.totalBytes);
+    case EtaRole: {
+        const auto seconds =
+            etaSeconds(record.totalBytes, record.downloadedBytes, record.bytesPerSecond);
+        return record.status == Status::Downloading && seconds.has_value() ? formatEta(*seconds)
+                                                                           : QString();
+    }
     case SpeedRole:
         return static_cast<double>(record.bytesPerSecond);
     case FailureRole:
@@ -164,6 +194,87 @@ void DownloadsModel::saveArtwork(const core::downloads::Record& record) {
     });
 }
 
+void DownloadsModel::setFilter(int filter) {
+    const int clamped = std::clamp(filter, 0, 3);
+    if (clamped == filter_) {
+        return;
+    }
+    filter_ = clamped;
+    static_cast<FilterProxy*>(shown_.get())->setFilter(static_cast<DownloadFilter>(clamped));
+    emit viewChanged();
+}
+
+QVariantList DownloadsModel::filterCounts() const {
+    QList<Status> statuses;
+    statuses.reserve(rows_.size());
+    for (const Record& record : rows_) {
+        statuses.append(record.status);
+    }
+    QVariantList counts;
+    for (const int count : core::downloads::filterCounts(statuses)) {
+        counts.append(count);
+    }
+    return counts;
+}
+
+QObject* DownloadsModel::shown() const {
+    return shown_.get();
+}
+
+QString DownloadsModel::noMatchesText() const {
+    return noMatchesLine(static_cast<DownloadFilter>(filter_));
+}
+
+namespace {
+
+QList<PausableTransfer> transfersOf(const QList<Record>& rows) {
+    QList<PausableTransfer> transfers;
+    for (const Record& record : rows) {
+        if (record.status != Status::Done) {
+            transfers.append({record.jobId, record.status});
+        }
+    }
+    return transfers;
+}
+
+}  // namespace
+
+bool DownloadsModel::hasTransfers() const {
+    return std::ranges::any_of(rows_, [](const Record& record) {
+        return record.status == Status::Downloading || record.status == Status::Queued ||
+               record.status == Status::Paused;
+    });
+}
+
+bool DownloadsModel::allPaused() const {
+    return isPausedAll(transfersOf(rows_), pausedByBulk_);
+}
+
+void DownloadsModel::togglePauseAll() {
+    const QList<PausableTransfer> transfers = transfersOf(rows_);
+    if (isPausedAll(transfers, pausedByBulk_)) {
+        for (const QString& jobId : planResumeAll(transfers, pausedByBulk_)) {
+            engine_.resume(jobId);
+        }
+        pausedByBulk_.clear();
+    } else {
+        const PauseAllPlan plan = planPauseAll(transfers, pausedByBulk_);
+        for (const QString& jobId : plan.pause) {
+            engine_.pause(jobId);
+        }
+        pausedByBulk_ = plan.remembered;
+    }
+    emit viewChanged();
+}
+
+void DownloadsModel::removeAll() {
+    const QList<Record> rows = rows_;
+    for (const Record& record : rows) {
+        engine_.remove(record.jobId);
+    }
+    pausedByBulk_.clear();
+}
+
 void DownloadsModel::reload() {
     const QString key = accountKey();
     QList<Record> next = key.isEmpty() ? QList<Record>() : engine_.list(key);
@@ -195,6 +306,8 @@ void DownloadsModel::reload() {
         active_ = active;
         emit activeChanged();
     }
+    // What the filter counts, the bulk button and the empty text read from the rows.
+    emit viewChanged();
 }
 
 QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& source, bool replace) {

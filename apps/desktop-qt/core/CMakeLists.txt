@@ -75,6 +75,8 @@ halo_add_library(halo_core
         downloads/DefaultFolder.h
         downloads/DownloadEngine.cpp
         downloads/DownloadEngine.h
+        downloads/DownloadsPresentation.cpp
+        downloads/DownloadsPresentation.h
         downloads/DownloadService.cpp
         downloads/DownloadService.h
         downloads/DownloadTypes.cpp
