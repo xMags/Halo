@@ -253,6 +253,10 @@ void MpvPlayer::loadFile(const QString& target) {
         commandAsync({QStringLiteral("loadfile"), target, QStringLiteral("replace")}));
 }
 
+void MpvPlayer::stop() {
+    static_cast<void>(commandAsync({QStringLiteral("stop")}));
+}
+
 void MpvPlayer::togglePause() {
     setPaused(!paused_);
 }

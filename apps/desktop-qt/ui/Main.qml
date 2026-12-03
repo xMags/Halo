@@ -19,6 +19,7 @@ Window {
     required property DetailModel detail
     required property SourcesModel sources
     required property CatalogPager catalogPager
+    required property PlaybackSession playback
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -42,10 +43,20 @@ Window {
 
     Component.onCompleted: pageReady = true
 
-    // The Stage 0 player: the video prototype, opened with `--player`.
+    // Playing: the video shows through this page, with its controls over it.
+    readonly property bool playing: !playerMode && !gallery && session.showApp
+                                    && navigator.screen.name === "player"
+
+    function closePlayer() {
+        playback.stop()
+        navigator.pop()
+    }
+
+    // The video player: opened with `--player` for the bare prototype, or by
+    // choosing a source once signed in.
     Item {
         anchors.fill: parent
-        visible: root.playerMode && !root.gallery
+        visible: (root.playerMode || root.playing) && !root.gallery
         enabled: visible
         // Dark in both themes, as the player is.
         HaloTheme.scheme: HaloTheme.Dark
@@ -55,6 +66,36 @@ Window {
             player: root.player
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
+        }
+
+        // The way back, and what is playing.
+        Row {
+            visible: root.playing
+            x: 16
+            y: root.titleBarHeight + 14
+            spacing: 12
+            opacity: 0.92
+
+            IconButton {
+                controlSize: 36
+                iconName: "back"
+                Accessible.name: qsTr("Back")
+                onClicked: root.closePlayer()
+            }
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: [root.playback.title, root.playback.subtitle].filter(t => t.length > 0).join("  ·  ")
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+                color: "#ffffff"
+            }
+        }
+
+        Shortcut {
+            sequence: "Backspace"
+            enabled: root.playing
+            onActivated: root.closePlayer()
         }
 
         // Opaque: mpv keeps the picture clear of the bar with its top margin.
@@ -85,6 +126,7 @@ Window {
     Loader {
         anchors.fill: parent
         active: !root.playerMode && !root.gallery && root.session.showApp
+        visible: !root.playing
         sourceComponent: Shell {
             id: appShell
 
@@ -134,6 +176,11 @@ Window {
                 z: 5
                 model: root.sources
                 navigator: root.navigator
+                onSourceChosen: (source, subject) => {
+                    root.playback.start(subject, source)
+                    root.navigator.closeSheet()
+                    root.navigator.push({ name: "player" })
+                }
             }
 
             SignedInNote {

@@ -2,9 +2,11 @@
 
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
+#include "data/AppData.h"
 #include "data/CatalogPager.h"
 #include "data/DetailModel.h"
 #include "data/HomeModel.h"
+#include "data/PlaybackSession.h"
 #include "data/SourcesModel.h"
 
 #include <QCoreApplication>
@@ -104,6 +106,45 @@ void AuthSmoke::poll() {
                                  .arg(pages_.detail->title().value(u"name"_s).toString(),
                                       pages_.sources->summary()) +
                              u", a grid of %1"_s.arg(pages_.pager->items().size()));
+        }
+        return;
+    }
+    if (phase_ == u"play"_s) {
+        if (!session_.showApp() || pages_.sources == nullptr) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.sources->load({{u"type"_s, u"movie"_s},
+                                  {u"videoId"_s, u"tt0133093"_s},
+                                  {u"itemId"_s, u"movie:tt0133093"_s},
+                                  {u"title"_s, u"The Matrix"_s},
+                                  {u"runtimeMinutes"_s, 136}});
+        } else if (browseStep_ == 1 && !pages_.sources->loading()) {
+            const QVariantList entries = pages_.sources->entries();
+            if (entries.isEmpty()) {
+                finish(false, u"no sources to play"_s);
+                return;
+            }
+            browseStep_ = 2;
+            pages_.playback->start(pages_.sources->subject(), entries.first().toMap());
+        } else if (browseStep_ == 2 && pages_.player->position() > 1.5) {
+            browseStep_ = 3;
+            playedTo_ = pages_.player->position();
+            pages_.playback->stop();
+        } else if (browseStep_ == 3) {
+            // The stopped position was sent; read it back from the server.
+            browseStep_ = 4;
+            pages_.data->watchStates.refresh(
+                [this](core::Result<std::monostate>) { browseStep_ = 5; });
+        } else if (browseStep_ == 5) {
+            const auto saved = pages_.data->watchStates.forVideo(u"tt0133093"_s);
+            if (saved.has_value() && saved->positionSec >= 1.0) {
+                finish(true, u"played to %1 s, the server holds %2 s"_s.arg(playedTo_).arg(
+                                 saved->positionSec));
+            } else {
+                finish(false, u"the server did not get the position"_s);
+            }
         }
         return;
     }

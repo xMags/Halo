@@ -4,6 +4,10 @@
 #include <QString>
 #include <QTimer>
 
+namespace halo::mpv {
+class MpvPlayer;
+}
+
 namespace halo::app {
 class AppSession;
 class SignInController;
@@ -12,6 +16,7 @@ class DetailModel;
 class SourcesModel;
 class AppData;
 class CatalogPager;
+class PlaybackSession;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -25,6 +30,8 @@ namespace halo::diagnostics {
 ///   signout   signs out and expects to be signed out
 ///   browse    signed in already: Home has its rows, a title page loads, its
 ///             sources list is not empty
+///   play      signed in already: plays the best source of a film, checks that
+///             it advances, and that the stopped position reached the server
 ///   none      expects no saved session after the start-up look for one
 ///
 /// Prints one `SMOKE` line and exits 0 when the phase held, 1 when it did
@@ -40,6 +47,9 @@ public:
         app::DetailModel* detail = nullptr;
         app::SourcesModel* sources = nullptr;
         app::CatalogPager* pager = nullptr;
+        app::PlaybackSession* playback = nullptr;
+        app::AppData* data = nullptr;
+        mpv::MpvPlayer* player = nullptr;
     };
 
     AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn, Pages pages,
@@ -54,6 +64,7 @@ private:
     app::SignInController& signIn_;
     Pages pages_;
     int browseStep_ = 0;
+    double playedTo_ = 0.0;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;
