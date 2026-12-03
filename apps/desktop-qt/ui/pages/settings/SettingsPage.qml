@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Dialogs
 import Halo.App
 import Halo.Ui
 
@@ -52,7 +53,17 @@ Item {
         function onActionFinished(what, error) {
             if (what === "addons")
                 root.addonError = error
+            else if (what === "downloads" && error.length > 0)
+                root.dialogs.show({ title: qsTr("Could not change the folder"), body: error, primary: qsTr("OK") }, () => {})
         }
+    }
+
+    FolderDialog {
+        id: folderPicker
+
+        title: qsTr("Choose where videos are saved")
+        currentFolder: "file:///" + root.model.downloadFolder
+        onAccepted: root.model.setDownloadFolder(selectedFolder)
     }
 
     SectionHeader {
@@ -327,10 +338,20 @@ Item {
                     label: qsTr("Download folder")
                     hint: root.model.downloadFolder
 
-                    Button {
-                        iconName: "folder"
-                        text: qsTr("Open")
-                        onClicked: root.model.openDownloadFolder()
+                    Row {
+                        spacing: 8
+
+                        Button {
+                            iconName: "changeFolder"
+                            text: qsTr("Change")
+                            onClicked: folderPicker.open()
+                        }
+
+                        Button {
+                            iconName: "folder"
+                            text: qsTr("Open")
+                            onClicked: root.model.openDownloadFolder()
+                        }
                     }
                 }
             }

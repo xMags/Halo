@@ -72,6 +72,6 @@ if(UNIX AND NOT APPLE)
     set(CPACK_STRIP_FILES ON)
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "libmpv2, qml6-module-qtquick, qml6-module-qtquick-templates, qml6-module-qtquick-shapes, qml6-module-qtquick-window, qml6-module-qtquick-effects, qt6-svg-plugins, qt6-qpa-plugins, qt6-image-formats-plugins")
+        "libmpv2, qml6-module-qtquick, qml6-module-qtquick-templates, qml6-module-qtquick-shapes, qml6-module-qtquick-window, qml6-module-qtquick-effects, qml6-module-qtquick-dialogs, qt6-svg-plugins, qt6-qpa-plugins, qt6-image-formats-plugins")
     include(CPack)
 endif()

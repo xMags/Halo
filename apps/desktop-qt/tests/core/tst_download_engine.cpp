@@ -407,6 +407,31 @@ private slots:
         QVERIFY(QFileInfo::exists(victim));
     }
 
+    void aChangedFolderTakesNewDownloadsAndTheOldOnesStayOpenAndDeletable() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(20'000);
+        DownloadEngine engine(options(u"d19"_s));
+        const auto first = startedOf(engine.start(request(source.url(), u"one"_s), account_));
+        QVERIFY(waitForStatus(engine, first->jobId, Status::Done));
+        const QString elsewhere = dir_.filePath(u"d19-elsewhere"_s);
+        QVERIFY(engine.setDownloadRoot(elsewhere));
+        const auto second = startedOf(engine.start(request(source.url(), u"two"_s), account_));
+        QVERIFY(waitForStatus(engine, second->jobId, Status::Done));
+        QVERIFY(engine.find(second->jobId)->target().startsWith(elsewhere));
+        // The first still plays and is still the app's to delete.
+        QVERIFY(engine.playableFile(first->jobId).has_value());
+        const QString oldFile = engine.find(first->jobId)->target();
+        engine.remove(first->jobId);
+        QVERIFY(!QFileInfo::exists(oldFile));
+        // A folder that cannot be made is refused and nothing changes.
+        QFile blocker(dir_.filePath(u"d19-blocker"_s));
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        QVERIFY(!engine.setDownloadRoot(dir_.filePath(u"d19-blocker/inside"_s)));
+        QCOMPARE(engine.downloadRoot(), elsewhere);
+    }
+
     void withoutAProtectorNothingIsStarted() {
         auto opts = options(u"d17"_s);
         opts.protector = nullptr;

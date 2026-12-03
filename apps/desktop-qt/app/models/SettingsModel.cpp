@@ -38,9 +38,10 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
 
 }  // namespace
 
-SettingsModel::SettingsModel(AppData& data, core::LocalPrefs& prefs, QString downloadFolder,
+SettingsModel::SettingsModel(AppData& data, core::LocalPrefs& prefs,
+                             core::downloads::DownloadEngine& engine, QSettings& settings,
                              QObject* parent)
-    : QObject(parent), data_(data), prefs_(prefs), downloadFolder_(std::move(downloadFolder)) {
+    : QObject(parent), data_(data), prefs_(prefs), engine_(engine), settings_(settings) {
     connect(&data_.settings, &core::SyncedSettings::changed, this, &SettingsModel::changed);
     connect(&data_.settings, &core::SyncedSettings::loadedChanged, this, &SettingsModel::changed);
     connect(&data_.addons, &core::AddonRepository::changed, this, &SettingsModel::addonsChanged);
@@ -198,8 +199,27 @@ void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool 
 }
 
 void SettingsModel::openDownloadFolder() const {
-    QDir().mkpath(downloadFolder_);
-    QDesktopServices::openUrl(QUrl::fromLocalFile(downloadFolder_));
+    QDir().mkpath(engine_.downloadRoot());
+    QDesktopServices::openUrl(QUrl::fromLocalFile(engine_.downloadRoot()));
+}
+
+void SettingsModel::setDownloadFolder(const QUrl& folder) {
+    const QString path = QDir::cleanPath(folder.toLocalFile());
+    if (path.isEmpty() || !folder.isLocalFile()) {
+        emit actionFinished(u"downloads"_s, tr("Choose a folder on this PC."));
+        return;
+    }
+    if (!engine_.setDownloadRoot(path)) {
+        emit actionFinished(u"downloads"_s, tr("Halo cannot save videos in that folder."));
+        return;
+    }
+    // Kept for the next launch, with the folders downloads already live in.
+    settings_.setValue(u"downloads/folder"_s, engine_.downloadRoot());
+    QStringList former = engine_.approvedRoots();
+    former.removeAll(engine_.downloadRoot());
+    settings_.setValue(u"downloads/former"_s, former);
+    emit downloadFolderChanged();
+    emit actionFinished(u"downloads"_s, QString());
 }
 
 }  // namespace halo::app
