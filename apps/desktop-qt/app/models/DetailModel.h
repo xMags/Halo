@@ -36,6 +36,14 @@ class DetailModel : public QObject {
     /// What the main button plays: `Play` or `Resume`, with its episode tag.
     Q_PROPERTY(QString playLabel READ playLabel NOTIFY changed FINAL)
     Q_PROPERTY(double playProgress READ playProgress NOTIFY changed FINAL)
+    /// `12 min left` on what the main button resumes; empty when nothing is
+    /// under way.
+    Q_PROPERTY(QString playTimeLeft READ playTimeLeft NOTIFY changed FINAL)
+    /// The season's mono line: `10 episodes · 2012`.
+    Q_PROPERTY(QString episodesNote READ episodesNote NOTIFY changed FINAL)
+    /// A long season's pages (`Episodes 1-25`, ...); empty for one page.
+    Q_PROPERTY(QStringList episodePages READ episodePages NOTIFY changed FINAL)
+    Q_PROPERTY(int episodePage READ episodePage NOTIFY changed FINAL)
 
 public:
     /// One shelf's worth: enough to page through, not a whole catalog.
@@ -56,10 +64,16 @@ public:
     [[nodiscard]] bool inLibrary() const noexcept { return inLibrary_; }
     [[nodiscard]] QString playLabel() const { return playLabel_; }
     [[nodiscard]] double playProgress() const noexcept { return playProgress_; }
+    [[nodiscard]] QString playTimeLeft() const { return playTimeLeft_; }
+    [[nodiscard]] QString episodesNote() const { return episodesNote_; }
+    [[nodiscard]] QStringList episodePages() const { return episodePages_; }
+    [[nodiscard]] int episodePage() const noexcept { return episodePage_; }
 
     /// Opens a title; its page loads at once, from the cache when it can.
     Q_INVOKABLE void open(const QString& type, const QString& id);
     Q_INVOKABLE void showSeason(int season);
+    /// Shows one page of a long season.
+    Q_INVOKABLE void showEpisodePage(int page);
     Q_INVOKABLE void toggleLibrary();
     /// Marks one video watched, or as never started. For an episode,
     /// `markEarlierWatched` does the same for every episode before it.
@@ -100,6 +114,12 @@ private:
     bool inLibrary_ = false;
     QString playLabel_;
     double playProgress_ = 0.0;
+    QString playTimeLeft_;
+    QString episodesNote_;
+    QStringList episodePages_;
+    int episodePage_ = 0;
+    /// The page picked by hand; -1 opens on the page in progress.
+    int chosenPage_ = -1;
     QString targetVideoId_;
     quint64 generation_ = 0;
 };

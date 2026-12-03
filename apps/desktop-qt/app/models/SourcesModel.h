@@ -31,6 +31,13 @@ class SourcesModel : public QObject {
     Q_PROPERTY(int answeredAddons READ answeredAddons NOTIFY changed FINAL)
     Q_PROPERTY(int failedAddons READ failedAddons NOTIFY changed FINAL)
     Q_PROPERTY(QString summary READ summary NOTIFY changed FINAL)
+    /// What the add-ons offer per quality, for the title page's "Ways to
+    /// watch": `groups` (label, gold, plate, tag, finish, count), `total`
+    /// and `subtitleLanguages`.
+    Q_PROPERTY(QVariantMap availability READ availability NOTIFY changed FINAL)
+    /// The names of the add-ons that did not answer ("An add-on" when one
+    /// has no name).
+    Q_PROPERTY(QStringList failedNames READ failedNames NOTIFY changed FINAL)
     Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY changed FINAL)
     Q_PROPERTY(int sort READ sort WRITE setSort NOTIFY changed FINAL)
     Q_PROPERTY(QStringList sortNames READ sortNames CONSTANT FINAL)
@@ -45,6 +52,8 @@ public:
     [[nodiscard]] int answeredAddons() const noexcept { return answered_; }
     [[nodiscard]] int failedAddons() const noexcept { return failed_; }
     [[nodiscard]] QString summary() const { return summary_; }
+    [[nodiscard]] QVariantMap availability() const { return availability_; }
+    [[nodiscard]] QStringList failedNames() const { return failedNames_; }
     [[nodiscard]] int filter() const noexcept { return filter_; }
     [[nodiscard]] int sort() const noexcept { return sort_; }
     [[nodiscard]] QStringList sortNames() const;
@@ -81,6 +90,8 @@ private:
     QVariantList shown_;
     QVariantList counts_;
     QString summary_;
+    QVariantMap availability_;
+    QStringList failedNames_;
     int filter_ = 0;
     int sort_ = 0;
     int answered_ = 0;
