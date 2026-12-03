@@ -31,6 +31,26 @@ Item {
 
     onVisibleChanged: if (visible) focusBox()
 
+    /// The Home search box was at (x, y) in the window and `width` wide: the
+    /// field starts there and glides into its place.
+    function glideFrom(x, y, width) {
+        const target = box.mapToItem(null, 0, 0)
+        glideScale.xScale = Math.max(0.2, width / box.width)
+        glideScale.yScale = glideScale.xScale
+        glideMove.x = x - target.x
+        glideMove.y = y - target.y
+        glideAnimation.restart()
+    }
+
+    ParallelAnimation {
+        id: glideAnimation
+
+        NumberAnimation { target: glideMove; property: "x"; to: 0; duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { target: glideMove; property: "y"; to: 0; duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { target: glideScale; property: "xScale"; to: 1; duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { target: glideScale; property: "yScale"; to: 1; duration: 260; easing.type: Easing.OutCubic }
+    }
+
     SectionHeader {
         id: head
 
@@ -48,6 +68,10 @@ Item {
         anchors.leftMargin: root.gutter
         anchors.rightMargin: root.gutter
         large: true
+        transform: [
+            Scale { id: glideScale; origin.x: 0; origin.y: 0 },
+            Translate { id: glideMove }
+        ]
         text: root.model.text
         onTextChanged: if (text !== root.model.text) root.model.text = text
         onAccepted: {
