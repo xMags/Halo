@@ -7,11 +7,29 @@ qt_add_qml_module(halo_app
         diagnostics/SelfTest.cpp
         diagnostics/SelfTest.h
         qml/ForeignTypes.h
+        theme/Fonts.cpp
+        theme/Fonts.h
+        theme/HaloTheme.cpp
+        theme/HaloTheme.h
+        theme/Palette.cpp
+        theme/Palette.h
+        theme/ThemeContext.cpp
+        theme/ThemeContext.h
+)
+qt_add_resources(halo_app "halo_fonts"
+    PREFIX "/halo/fonts"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
+    FILES
+        ../assets/fonts/Inter-Bold.otf
+        ../assets/fonts/Inter-Regular.otf
+        ../assets/fonts/JetBrainsMono-Regular.ttf
 )
 target_include_directories(halo_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Qt's generated QML type registration includes annotated headers by bare name.
-target_include_directories(halo_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/qml)
-target_link_libraries(halo_app PUBLIC Qt6::Quick halo_core halo_player halo_window)
+target_include_directories(halo_app PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/theme)
+target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 halo_core halo_player halo_window)
 halo_apply_warnings(halo_app)
 
 qt_add_executable(halo-preview main.cpp)

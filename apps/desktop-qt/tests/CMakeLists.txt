@@ -10,6 +10,13 @@ halo_add_test(tst_window_pair GUI
     SOURCES window/tst_window_pair.cpp
     DEPENDS halo_window)
 
+halo_add_test(tst_app_theme GUI
+    SOURCES app/tst_theme.cpp
+    DEPENDS halo_app halo_appplugin)
+# The palette is checked against the Tauri client's own token file.
+target_compile_definitions(tst_app_theme PRIVATE
+    HALO_TOKENS_CSS="${CMAKE_SOURCE_DIR}/../desktop/src/styles/tokens.css")
+
 # qmllint over every QML module, failing on any warning (see .qmllint.ini).
 add_test(NAME qmllint
     COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target all_qmllint)
