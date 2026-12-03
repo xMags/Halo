@@ -278,7 +278,7 @@ void SegmentedRun::onData(Connection& connection) {
             return;
         }
         if (!table_.record(connection.key, QByteArrayView(chunk.constData(), inside))) {
-            fail(Failure::InvalidRange);
+            failCorrupt();
             return;
         }
     }
@@ -317,7 +317,7 @@ void SegmentedRun::finishSegment(Connection& connection) {
     const bool matches =
         connection.overlap.isEmpty() || table_.handOverOverlap(key, connection.overlap);
     if (!matches) {
-        fail(Failure::InvalidRange);
+        failCorrupt();
         return;
     }
     drop(connection);
@@ -438,6 +438,24 @@ void SegmentedRun::finalize() {
     QFile::remove(tableTempPath(table));
     emit progress(table_.received());
     emit completed();
+}
+
+void SegmentedRun::failCorrupt() {
+    if (ended_) {
+        return;
+    }
+    ended_ = true;
+    stopAll();
+    // Two connections disagreed about the same bytes: nothing on disk can be
+    // trusted. The part goes first, so a full-length part never outlives its
+    // table; the table only once the part is gone.
+    part_.close();
+    if (QFile::remove(config_.partPath)) {
+        const QString table = tablePath(config_.partPath);
+        QFile::remove(table);
+        QFile::remove(tableTempPath(table));
+    }
+    emit failed(Failure::InvalidRange);
 }
 
 void SegmentedRun::fail(Failure failure) {

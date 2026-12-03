@@ -125,6 +125,28 @@ private slots:
         QVERIFY(!QFileInfo::exists(done.partPath()));
     }
 
+    // segmented.rs: different_bytes_from_two_connections_fail_and_leave_nothing.
+    // Where one connection's overlap meets the next segment's head and they
+    // disagree, the run stops as invalid range and leaves no part and no
+    // table, so the next attempt starts over from the first byte instead of
+    // stitching two versions of the file together.
+    void differentBytesFromTwoConnectionsFailAndLeaveNothing() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.inconsistentRanges = true;
+        DownloadEngine engine(options(u"inconsistent"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        const Record failed = *engine.find(started->jobId);
+        QCOMPARE(failed.failure, std::optional<Failure>(Failure::InvalidRange));
+        QVERIFY2(source.peakLive >= 2, "the run never opened a second connection");
+        QVERIFY(!QFileInfo::exists(failed.partPath()));
+        QVERIFY(!QFileInfo::exists(tablePath(failed.partPath())));
+        QVERIFY(!QFileInfo::exists(failed.target()));
+    }
+
     void oneConnectionStaysOneConnection() {
         TestHttpSource source;
         QVERIFY(source.listen());

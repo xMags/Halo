@@ -116,6 +116,9 @@ private:
     void schedule();
     void saveTable();
     void finalize();
+    /// Ends the run as invalid range after a content mismatch, leaving no
+    /// part and no table behind (`abandon` of a corrupt run in segmented.rs).
+    void failCorrupt();
     void fail(Failure failure);
     void stopAll();
     void noteProgress(bool force);
