@@ -5,6 +5,7 @@
 #include "downloads/RateWindow.h"
 #include "downloads/Redirect.h"
 
+#include <QDir>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -276,21 +277,23 @@ private slots:
     }
 
     void theDefaultIsVideosUnlessItIsSynced() {
-        const QString home = u"C:/Users/a"_s;
-        const QStringList synced{u"C:/Users/a/OneDrive"_s};
-        QCOMPARE(chooseDefaultFolder(u"C:/Users/a/Videos"_s, home, synced, u"Halo"_s,
+        // Absolute on every platform: a folder under the system's temp folder.
+        const QString base = QDir::cleanPath(QDir::tempPath()) + u"/halo-users/a"_s;
+        const QString home = base;
+        const QStringList synced{base + u"/OneDrive"_s};
+        QCOMPARE(
+            chooseDefaultFolder(base + u"/Videos"_s, home, synced, u"Halo"_s, u"Halo Downloads"_s),
+            base + u"/Videos/Halo"_s);
+        QCOMPARE(chooseDefaultFolder(base + u"/OneDrive/Videos"_s, home, synced, u"Halo"_s,
                                      u"Halo Downloads"_s),
-                 u"C:/Users/a/Videos/Halo"_s);
-        QCOMPARE(chooseDefaultFolder(u"C:/Users/a/OneDrive/Videos"_s, home, synced, u"Halo"_s,
-                                     u"Halo Downloads"_s),
-                 u"C:/Users/a/Halo Downloads"_s);
+                 base + u"/Halo Downloads"_s);
         // A sibling that only shares the prefix is not synced.
-        QCOMPARE(chooseDefaultFolder(u"C:/Users/a/OneDrive2/Videos"_s, home, synced, u"Halo"_s,
+        QCOMPARE(chooseDefaultFolder(base + u"/OneDrive2/Videos"_s, home, synced, u"Halo"_s,
                                      u"Halo Downloads"_s),
-                 u"C:/Users/a/OneDrive2/Videos/Halo"_s);
+                 base + u"/OneDrive2/Videos/Halo"_s);
         // No Videos folder: the profile; nothing known: nothing.
         QCOMPARE(chooseDefaultFolder(QString(), home, {}, u"Halo"_s, u"Halo Downloads"_s),
-                 u"C:/Users/a/Halo Downloads"_s);
+                 base + u"/Halo Downloads"_s);
         QVERIFY(chooseDefaultFolder(QString(), QString(), {}, u"Halo"_s, u"Halo Downloads"_s)
                     .isEmpty());
         QVERIFY(
