@@ -48,16 +48,16 @@ Item {
         cursorShape: root.controlsShown ? Qt.ArrowCursor : Qt.BlankCursor
     }
 
-    Shortcut { sequence: "Space"; onActivated: root.player.togglePause() }
-    Shortcut { sequence: "Left"; onActivated: root.player.seekRelative(-10) }
-    Shortcut { sequence: "Right"; onActivated: root.player.seekRelative(10) }
-    Shortcut { sequence: "Up"; onActivated: root.appVolume.step(5) }
-    Shortcut { sequence: "Down"; onActivated: root.appVolume.step(-5) }
-    Shortcut { sequence: "M"; onActivated: root.player.muted = !root.player.muted }
-    Shortcut { sequence: "F"; onActivated: root.windowFrame.toggleFullscreen() }
+    Shortcut { sequence: "Space"; enabled: root.visible; onActivated: root.player.togglePause() }
+    Shortcut { sequence: "Left"; enabled: root.visible; onActivated: root.player.seekRelative(-10) }
+    Shortcut { sequence: "Right"; enabled: root.visible; onActivated: root.player.seekRelative(10) }
+    Shortcut { sequence: "Up"; enabled: root.visible; onActivated: root.appVolume.step(5) }
+    Shortcut { sequence: "Down"; enabled: root.visible; onActivated: root.appVolume.step(-5) }
+    Shortcut { sequence: "M"; enabled: root.visible; onActivated: root.player.muted = !root.player.muted }
+    Shortcut { sequence: "F"; enabled: root.visible; onActivated: root.windowFrame.toggleFullscreen() }
     Shortcut {
         sequence: "Escape"
-        enabled: root.windowFrame.fullscreen
+        enabled: root.visible && root.windowFrame.fullscreen
         onActivated: root.windowFrame.fullscreen = false
     }
 
