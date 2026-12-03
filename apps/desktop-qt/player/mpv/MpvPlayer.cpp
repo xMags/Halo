@@ -52,6 +52,7 @@ enum ObservedProperty : std::uint64_t {
     Mute,
     Speed,
     HwdecCurrent,
+    EofReached,
 };
 
 /// The bundled subtitle fonts: beside the executable in a packaged build, the
@@ -117,6 +118,10 @@ MpvPlayer::MpvPlayer(quintptr hostWindowId, QObject* parent) : QObject(parent) {
     lib.observeProperty(raw, Mute, "mute", MPV_FORMAT_FLAG);
     lib.observeProperty(raw, Speed, "speed", MPV_FORMAT_DOUBLE);
     lib.observeProperty(raw, HwdecCurrent, "hwdec-current", MPV_FORMAT_STRING);
+    // With `keep-open` mpv holds the last frame at the end instead of ending
+    // the file, so the end is this flag turning on, not an end-file event
+    // (which also comes for a file that is merely replaced or stopped).
+    lib.observeProperty(raw, EofReached, "eof-reached", MPV_FORMAT_FLAG);
     lib.setWakeupCallback(raw, &MpvPlayer::onWakeup, this);
 }
 
@@ -155,9 +160,6 @@ void MpvPlayer::drainEvents() {
             break;
         case MPV_EVENT_FILE_LOADED:
             emit fileLoaded();
-            break;
-        case MPV_EVENT_END_FILE:
-            emit endReached();
             break;
         case MPV_EVENT_COMMAND_REPLY:
             emit commandFinished(event->reply_userdata, event->error);
@@ -203,6 +205,10 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         assign(muted_, flag(), &MpvPlayer::mutedChanged);
     } else if (std::strcmp(property.name, "speed") == 0) {
         assign(speed_, number(1.0), &MpvPlayer::speedChanged);
+    } else if (std::strcmp(property.name, "eof-reached") == 0) {
+        if (flag()) {
+            emit endReached();
+        }
     } else if (std::strcmp(property.name, "hwdec-current") == 0) {
         const QString value =
             hasValue ? QString::fromUtf8(*static_cast<char* const*>(property.data)) : QString();

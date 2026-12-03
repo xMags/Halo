@@ -40,6 +40,7 @@ namespace halo::diagnostics {
 ///             it advances, and that the stopped position reached the server
 ///   download  saves the best source of a film, waits for it, plays the saved
 ///             file and deletes it again
+///   next      plays an episode to its end and expects the next one to start
 ///   settings  turns a synced setting off, reads it back from the server,
 ///             and puts it back
 ///   search    searches for a known title, finds it, then pastes a link

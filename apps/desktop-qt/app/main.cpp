@@ -18,6 +18,7 @@
 #include "models/HistoryModel.h"
 #include "models/HomeModel.h"
 #include "models/LibraryModel.h"
+#include "models/NextEpisode.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
 #include "models/SearchModel.h"
@@ -355,6 +356,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
                      &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);
+    halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;

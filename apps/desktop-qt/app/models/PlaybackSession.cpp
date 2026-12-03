@@ -43,6 +43,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     if (url.isEmpty()) {
         return;
     }
+    subject_ = subject;
     itemId_ = subject.value(u"itemId"_s).toString();
     videoId_ = subject.value(u"videoId"_s).toString();
     name_ = subject.value(u"showName"_s).toString();
@@ -101,6 +102,7 @@ void PlaybackSession::stop() {
     }
     stage(false);
     active_ = false;
+    subject_.clear();
     stageTimer_.stop();
     reportTimer_.stop();
     data_.reportWatchStates({});
