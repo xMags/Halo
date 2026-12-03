@@ -1,0 +1,230 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Halo.App
+import Halo.Ui
+
+// The player's controls over the video, which shows through everything
+// else: a seek bar, play and pause, ten-second steps, volume, speed, the
+// audio and subtitle tracks and fullscreen. They show while the pointer
+// moves, while paused and while scrubbing, and fade after a few seconds.
+Item {
+    id: root
+
+    required property MpvPlayer player
+    required property PlayerTracks tracks
+    required property WindowPair windowFrame
+
+    readonly property var speedValues: [0.5, 0.75, 1, 1.25, 1.5, 2]
+    readonly property bool controlsShown: player.paused || hideTimer.running || bar.pressed
+                                          || menuOpen
+    property bool menuOpen: false
+
+    function formatTime(seconds) {
+        const total = Math.max(0, Math.floor(seconds))
+        const h = Math.floor(total / 3600)
+        const m = Math.floor(total % 3600 / 60)
+        const s = total % 60
+        const pad = n => (n < 10 ? "0" : "") + n
+        return (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(s)
+    }
+
+    Timer {
+        id: hideTimer
+
+        interval: 2800
+    }
+
+    // Pointer: any movement reveals the controls, a click toggles playback,
+    // a double click goes fullscreen.
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        onPositionChanged: hideTimer.restart()
+        onClicked: root.player.togglePause()
+        onDoubleClicked: root.windowFrame.toggleFullscreen()
+        cursorShape: root.controlsShown ? Qt.ArrowCursor : Qt.BlankCursor
+    }
+
+    Shortcut { sequence: "Space"; onActivated: root.player.togglePause() }
+    Shortcut { sequence: "Left"; onActivated: root.player.seekRelative(-10) }
+    Shortcut { sequence: "Right"; onActivated: root.player.seekRelative(10) }
+    Shortcut { sequence: "Up"; onActivated: root.player.volume = Math.min(130, root.player.volume + 5) }
+    Shortcut { sequence: "Down"; onActivated: root.player.volume = Math.max(0, root.player.volume - 5) }
+    Shortcut { sequence: "M"; onActivated: root.player.muted = !root.player.muted }
+    Shortcut { sequence: "F"; onActivated: root.windowFrame.toggleFullscreen() }
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.windowFrame.fullscreen
+        onActivated: root.windowFrame.fullscreen = false
+    }
+
+    Spinner {
+        anchors.centerIn: parent
+        visible: root.player.buffering
+        size: 40
+    }
+
+    Item {
+        anchors.fill: parent
+        opacity: root.controlsShown ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 180
+            }
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 170
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: "#00000000"
+                }
+                GradientStop {
+                    position: 1
+                    color: "#cc000000"
+                }
+            }
+        }
+
+        Column {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 24
+            spacing: 8
+
+            // The seek bar, with the time at each end.
+            Row {
+                width: parent.width
+                spacing: 12
+
+                MonoLabel {
+                    id: elapsed
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 56
+                    horizontalAlignment: Text.AlignRight
+                    text: root.formatTime(bar.pressed ? bar.value : root.player.position)
+                    color: "#ffffff"
+                }
+
+                Slider {
+                    id: bar
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 56 * 2 - 24
+                    from: 0
+                    to: Math.max(1, root.player.duration)
+                    value: root.player.position
+                    live: false
+                    onMoved: root.player.seekAbsolute(value)
+                }
+
+                MonoLabel {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 56
+                    text: root.formatTime(root.player.duration)
+                    color: "#ffffff"
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: 44
+
+                Row {
+                    spacing: 8
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    IconButton {
+                        controlSize: 40
+                        iconSet: "player"
+                        iconName: root.player.paused ? "play" : "pause"
+                        Accessible.name: root.player.paused ? qsTr("Play") : qsTr("Pause")
+                        onClicked: root.player.togglePause()
+                    }
+
+                    IconButton {
+                        controlSize: 40
+                        iconSet: "player"
+                        iconName: "replay10"
+                        Accessible.name: qsTr("Back 10 seconds")
+                        onClicked: root.player.seekRelative(-10)
+                    }
+
+                    IconButton {
+                        controlSize: 40
+                        iconSet: "player"
+                        iconName: "forward10"
+                        Accessible.name: qsTr("Forward 10 seconds")
+                        onClicked: root.player.seekRelative(10)
+                    }
+
+                    IconButton {
+                        controlSize: 40
+                        iconSet: "player"
+                        iconName: root.player.muted || root.player.volume === 0 ? "volumeOff" : "volume"
+                        Accessible.name: qsTr("Mute")
+                        onClicked: root.player.muted = !root.player.muted
+                    }
+
+                    Slider {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 110
+                        from: 0
+                        to: 130
+                        value: root.player.muted ? 0 : root.player.volume
+                        onMoved: {
+                            root.player.muted = false
+                            root.player.volume = value
+                        }
+                    }
+                }
+
+                Row {
+                    spacing: 8
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    ComboBox {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.tracks.audio.length > 1
+                        labels: root.tracks.audio.map(t => t.label)
+                        currentIndex: Math.max(0, root.tracks.audio.findIndex(t => t.selected))
+                        onActivated: index => root.tracks.selectAudio(root.tracks.audio[index].id)
+                    }
+
+                    ComboBox {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.tracks.subtitles.length > 1
+                        labels: root.tracks.subtitles.map(t => t.label)
+                        currentIndex: Math.max(0, root.tracks.subtitles.findIndex(t => t.selected))
+                        onActivated: index => root.tracks.selectSubtitle(root.tracks.subtitles[index].id)
+                    }
+
+                    ComboBox {
+                        anchors.verticalCenter: parent.verticalCenter
+                        labels: root.speedValues.map(v => v + "×")
+                        currentIndex: Math.max(0, root.speedValues.indexOf(root.player.speed))
+                        onActivated: index => root.player.speed = root.speedValues[index]
+                    }
+
+                    IconButton {
+                        controlSize: 40
+                        iconSet: "player"
+                        iconName: root.windowFrame.fullscreen ? "exitFullscreen" : "enterFullscreen"
+                        Accessible.name: qsTr("Fullscreen")
+                        onClicked: root.windowFrame.toggleFullscreen()
+                    }
+                }
+            }
+        }
+    }
+}

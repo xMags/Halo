@@ -20,6 +20,7 @@ Window {
     required property SourcesModel sources
     required property CatalogPager catalogPager
     required property PlaybackSession playback
+    required property PlayerTracks tracks
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -61,8 +62,17 @@ Window {
         // Dark in both themes, as the player is.
         HaloTheme.scheme: HaloTheme.Dark
 
+        PlayerControls {
+            anchors.fill: parent
+            visible: root.playing
+            player: root.player
+            tracks: root.tracks
+            windowFrame: root.windowFrame
+        }
+
         PrototypePlayer {
             anchors.fill: parent
+            visible: root.playerMode
             player: root.player
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown

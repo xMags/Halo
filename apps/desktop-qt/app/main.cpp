@@ -3,16 +3,17 @@
 #include "auth/ServerAddress.h"
 #include "auth/SessionManager.h"
 #include "auth/SignInController.h"
+#include "diagnostics/AuthSmoke.h"
+#include "diagnostics/SelfTest.h"
+#include "icons/IconImageProvider.h"
+#include "layout/VideoMargin.h"
 #include "models/AppData.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
 #include "models/HomeModel.h"
 #include "models/PlaybackSession.h"
+#include "models/PlayerTracks.h"
 #include "models/SourcesModel.h"
-#include "diagnostics/AuthSmoke.h"
-#include "diagnostics/SelfTest.h"
-#include "icons/IconImageProvider.h"
-#include "layout/VideoMargin.h"
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
 #include "net/NetworkTransport.h"
@@ -162,7 +163,10 @@ int main(int argc, char* argv[]) {
         QStringLiteral(
             "Open the sources sheet for <type,videoId,title> once signed in (for checks)."),
         QStringLiteral("subject"));
-    parser.addOptions({openSheet, openTitle, smoke, selfTest, pacing, subtitle, gallery,
+    const QCommandLineOption autoplay(
+        QStringLiteral("autoplay"),
+        QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
+    parser.addOptions({autoplay, openSheet, openTitle, smoke, selfTest, pacing, subtitle, gallery,
                        themeChoice, playerMode, snapshot, snapshotAfter});
     parser.process(app);
 
@@ -257,6 +261,7 @@ int main(int argc, char* argv[]) {
     halo::app::DetailModel detailModel(appData);
     halo::app::CatalogPager catalogPager(appData);
     halo::app::PlaybackSession playback(appData, player);
+    halo::app::PlayerTracks tracks(appData, player);
     halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
@@ -276,6 +281,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("detail"), QVariant::fromValue(&detailModel)},
         {QStringLiteral("catalogPager"), QVariant::fromValue(&catalogPager)},
         {QStringLiteral("playback"), QVariant::fromValue(&playback)},
+        {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
@@ -337,6 +343,16 @@ int main(int argc, char* argv[]) {
                                  {QStringLiteral("title"), parts[2]},
                                  {QStringLiteral("runtimeMinutes"), 148}});
         }
+    }
+    if (parser.isSet(autoplay)) {
+        QObject::connect(&sourcesModel, &halo::app::SourcesModel::changed, &sourcesModel, [&] {
+            if (sourcesModel.loading() || sourcesModel.entries().isEmpty() || playback.active()) {
+                return;
+            }
+            playback.start(sourcesModel.subject(), sourcesModel.entries().first().toMap());
+            navigator.closeSheet();
+            navigator.push({{QStringLiteral("name"), QStringLiteral("player")}});
+        });
     }
     if (parser.isSet(openTitle)) {
         const QStringList parts = parser.value(openTitle).split(u':');
