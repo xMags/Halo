@@ -355,6 +355,54 @@ void SearchModel::askPeople() {
                     current.people.append(person);
                 }
             }
+            // A misspelling is read, from here on, by the name the server corrected it to.
+            const QString corrected =
+                answer.has_value() ? answer->value(u"corrected"_s).toString() : QString();
+            const auto named = core::exactNamePerson(
+                current.people, corrected.isEmpty() ? current.query : corrected);
+            if (named.has_value()) {
+                current.named = true;
+                askCredits(named->tmdbId);
+            }
+            evaluate();
+            if (current.revealed) {
+                rebuildView();
+            }
+        });
+}
+
+void SearchModel::askCredits(qint64 tmdbId) {
+    core::HaloClient* const client = data_.client();
+    Session& session = *session_;
+    if (client == nullptr) {
+        return;
+    }
+    session.creditsPending = true;
+    const quint64 generation = generation_;
+    session.creditsCall =
+        client->getPerson(tmdbId, [this, generation](core::Result<QJsonObject> answer) {
+            if (generation != generation_ || !session_) {
+                return;
+            }
+            Session& current = *session_;
+            current.creditsPending = false;
+            // No answer reads as no films: the add-ons' results stand as they are.
+            if (answer.has_value()) {
+                QList<core::PersonCredit> credits;
+                for (const QJsonValue& value : answer->value(u"credits"_s).toArray()) {
+                    const QJsonObject row = value.toObject();
+                    core::PersonCredit credit;
+                    credit.type = row.value(u"type"_s).toString();
+                    credit.imdbId = row.value(u"imdbId"_s).toString();
+                    credit.name = row.value(u"name"_s).toString();
+                    const QString year = row.value(u"year"_s).toString();
+                    credit.year = year.isEmpty() ? std::nullopt : std::optional(year);
+                    const QString poster = row.value(u"poster"_s).toString();
+                    credit.poster = poster.isEmpty() ? std::nullopt : std::optional(poster);
+                    credits.append(credit);
+                }
+                current.credits = core::creditTitles(credits);
+            }
             evaluate();
             if (current.revealed) {
                 rebuildView();
@@ -418,6 +466,19 @@ QList<core::SearchAnswer> SearchModel::collect(bool onlyNew) {
             continue;
         }
         answers.append(core::SearchAnswer{slot.target, slot.titles, slot.addonRank});
+    }
+    // The named person's films, one more answer after every catalog's.
+    Session& session = *session_;
+    if (!session.credits.isEmpty() && !session.creditsPending) {
+        const bool fresh = !session.creditsAbsorbed;
+        session.creditsAbsorbed = true;
+        if (!onlyNew || fresh) {
+            core::SearchAnswer credits;
+            credits.target.key = u"people/credits"_s;
+            credits.titles = session.credits;
+            credits.addonRank = static_cast<int>(session.catalogs.size());
+            answers.append(credits);
+        }
     }
     return answers;
 }
@@ -498,8 +559,13 @@ void SearchModel::evaluate() {
         // the answer is waited for like a catalog, up to the deadline.
         const bool waitingForPeople = session.peopleAsked && !session.peopleDone &&
                                       session.askedAt.elapsed() < core::kSearchRevealDeadlineMs;
-        if (decision == core::RevealDecision::Reveal && !waitingForPeople) {
-            session.board.reveal(collect(false), parts);
+        const bool waitingForCredits =
+            session.creditsPending && session.askedAt.elapsed() < core::kSearchCreditsDeadlineMs;
+        if (decision == core::RevealDecision::Reveal && !waitingForPeople && !waitingForCredits) {
+            session.board.reveal(
+                collect(false), parts,
+                session.named ? core::SearchQueryMeaning::Person : core::SearchQueryMeaning::Title);
+            session.personAdmitted = session.named;
             session.revealed = true;
             QStringList shownNames;
             if (session.board.topMatch().has_value()) {
@@ -530,6 +596,16 @@ void SearchModel::evaluate() {
         return;
     }
     bool changed = false;
+    // Known to be a person only after the reveal: their work the reveal left
+    // out is offered again, and lands after the last card.
+    if (session.named && !session.personAdmitted) {
+        session.personAdmitted = true;
+        if (session.board.admitPersonWork()) {
+            for (const core::SearchAnswer& answer : collect(false)) {
+                changed = !session.board.absorb(answer).isEmpty() || changed;
+            }
+        }
+    }
     for (const core::SearchAnswer& answer : collect(true)) {
         changed = !session.board.absorb(answer).isEmpty() || changed;
     }

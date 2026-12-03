@@ -148,12 +148,20 @@ private:
         QList<core::PersonSummary> people;
         std::optional<int> bestTier;
         core::Call peopleCall;
+        /// A person whose exact name was typed: their films are one more answer.
+        bool named = false;
+        bool creditsPending = false;
+        bool creditsAbsorbed = false;
+        bool personAdmitted = false;
+        QList<core::SearchTitle> credits;
+        core::Call creditsCall;
     };
 
     void stopSearch();
     void restartSearch();
     void begin(const QString& query);
     void askPeople();
+    void askCredits(qint64 tmdbId);
     void ask(int slotIndex);
     void answered(quint64 generation, int slotIndex, core::Result<QJsonObject> answer);
     void evaluate();
