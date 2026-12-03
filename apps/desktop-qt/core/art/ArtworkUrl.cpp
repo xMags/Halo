@@ -8,7 +8,7 @@ namespace halo::core {
 
 namespace {
 
-using namespace Qt::Literals::StringLiterals;
+using Qt::Literals::StringLiterals::operator""_L1;
 
 constexpr QLatin1StringView kTmdbBase = "https://image.tmdb.org/t/p/"_L1;
 constexpr QLatin1StringView kOriginal = "original/"_L1;
