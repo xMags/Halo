@@ -103,6 +103,10 @@ if(WIN32)
     if(HALO_MPV_LIBRARY)
         install(FILES "${HALO_MPV_LIBRARY}" DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
+    # Subtitle fonts for libass, found beside the executable (`bin/fonts`).
+    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
+            DESTINATION ${CMAKE_INSTALL_BINDIR}
+            FILES_MATCHING PATTERN "*.otf" PATTERN "*.ttf" PATTERN "OFL-*.txt")
     # windeployqt is run on the installed executable, scanning the interface
     # module's folder for the QML imports it needs (QtQuick.Shapes, ...).
     # The deploy helpers that Qt generates split a path with a space in it.
@@ -117,4 +121,7 @@ if(WIN32)
     ")
 else()
     install(TARGETS halo-preview RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
+            DESTINATION ${CMAKE_INSTALL_BINDIR}
+            FILES_MATCHING PATTERN "*.otf" PATTERN "*.ttf" PATTERN "OFL-*.txt")
 endif()
