@@ -50,11 +50,11 @@ is fetched at a pinned commit on the first configure).
 ```powershell
 scripts\check.ps1            # configure, build, test (release)
 scripts\check.ps1 -Debug
-$env:PATH = "C:\Qt.10.3\msvc2022_64in;$env:PATH"
-.uild\windows-msvc-release\halo-preview.exe [file-or-url]
+$env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;$env:PATH"
+.\build\windows-msvc-release\halo-preview.exe [file-or-url]
 ```
 
-`HALO_QT_DIR` names the Qt kit when it is not `C:\Qt.10.3\msvc2022_64`.
+`HALO_QT_DIR` names the Qt kit when it is not `C:\Qt\6.10.3\msvc2022_64`.
 
 **Linux** (Ubuntu 26.04):
 
