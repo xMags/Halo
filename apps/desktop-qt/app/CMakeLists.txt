@@ -73,6 +73,10 @@ qt_add_resources(halo_app "halo_fonts"
         ../assets/fonts/Inter-Bold.otf
         ../assets/fonts/Inter-Regular.otf
         ../assets/fonts/JetBrainsMono-Regular.ttf
+        ../assets/fonts/JetBrainsMono-Medium.ttf
+        ../assets/fonts/JetBrainsMono-SemiBold.ttf
+        ../assets/fonts/JetBrainsMono-Bold.ttf
+        ../assets/fonts/JetBrainsMono-ExtraBold.ttf
 )
 target_include_directories(halo_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Qt's generated QML type registration includes annotated headers by bare name.
