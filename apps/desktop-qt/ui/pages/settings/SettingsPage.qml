@@ -262,6 +262,23 @@ Item {
             }
 
             Group {
+                heading: qsTr("Home")
+                visible: root.model.catalogLanguages.length > 0
+
+                Row2 {
+                    label: qsTr("Language rows")
+                    hint: qsTr("Rows such as TMDB's Language row show titles in this language")
+                    enabled: root.model.ready
+
+                    ComboBox {
+                        labels: [qsTr("Add-on default")].concat(root.model.catalogLanguages)
+                        currentIndex: Math.max(0, root.model.catalogLanguages.indexOf(root.model.catalogLanguage) + 1)
+                        onActivated: index => root.model.setCatalogLanguage(index === 0 ? "" : root.model.catalogLanguages[index - 1])
+                    }
+                }
+            }
+
+            Group {
                 heading: qsTr("Discord")
 
                 Row2 {
