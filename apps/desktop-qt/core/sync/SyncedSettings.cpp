@@ -1,0 +1,144 @@
+#include "sync/SyncedSettings.h"
+
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QTimer>
+
+namespace halo::core {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+constexpr auto kMirrorKey = "mirror/settings";
+
+}  // namespace
+
+SyncedSettings::SyncedSettings(QSettings& settings, ClientSource client, Clock now, QObject* parent)
+    : QObject(parent),
+      settings_(settings),
+      client_(std::move(client)),
+      now_(now ? std::move(now) : Clock([] { return QDateTime::currentMSecsSinceEpoch(); })) {}
+
+std::optional<SettingsPayload> SyncedSettings::mirror() const {
+    const QJsonObject saved =
+        QJsonDocument::fromJson(settings_.value(QString::fromLatin1(kMirrorKey)).toByteArray())
+            .object();
+    if (!saved.value(u"value"_s).isObject() || !saved.value(u"updatedAt"_s).isDouble()) {
+        return std::nullopt;
+    }
+    return SettingsPayload{saved.value(u"value"_s).toObject(),
+                           static_cast<qint64>(saved.value(u"updatedAt"_s).toDouble())};
+}
+
+void SyncedSettings::remember(const SettingsPayload& payload) {
+    const QJsonObject saved{{u"value"_s, payload.value},
+                            {u"updatedAt"_s, static_cast<double>(payload.updatedAt)}};
+    settings_.setValue(QString::fromLatin1(kMirrorKey),
+                       QJsonDocument(saved).toJson(QJsonDocument::Compact));
+}
+
+void SyncedSettings::settle(bool loaded) {
+    if (loaded_ == loaded) {
+        return;
+    }
+    loaded_ = loaded;
+    emit loadedChanged();
+}
+
+void SyncedSettings::load() {
+    HaloClient* const client = client_();
+    const quint64 generation = generation_;
+    const auto fallBack = [this, generation] {
+        if (generation != generation_) {
+            return;
+        }
+        if (const auto saved = mirror(); saved.has_value() && !payload_.has_value()) {
+            payload_ = saved;
+            emit changed();
+        }
+        settle(true);
+    };
+    if (client == nullptr) {
+        QTimer::singleShot(0, this, fallBack);
+        return;
+    }
+    static_cast<void>(
+        client->getSettings([this, generation, fallBack](Result<SettingsPayload> answer) {
+            if (generation != generation_) {
+                return;
+            }
+            if (!answer) {
+                fallBack();
+                return;
+            }
+            remember(*answer);
+            // A newer local write is never rolled back by an older read.
+            if (!payload_.has_value() || payload_->updatedAt <= answer->updatedAt) {
+                payload_ = std::move(*answer);
+                emit changed();
+            }
+            settle(true);
+        }));
+}
+
+void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> reply) {
+    HaloClient* const client = client_();
+    if (!payload_.has_value() || client == nullptr) {
+        QTimer::singleShot(0, this, [reply = std::move(reply)] {
+            reply(
+                std::unexpected(Error{ErrorKind::Unsupported, u"Settings have not loaded yet."_s}));
+        });
+        return;
+    }
+    QJsonObject merged = payload_->value;
+    for (auto it = patch.begin(); it != patch.end(); ++it) {
+        if (it.value().isNull() || it.value().isUndefined()) {
+            merged.remove(it.key());
+        } else {
+            merged.insert(it.key(), it.value());
+        }
+    }
+    payload_ = SettingsPayload{merged, now_()};
+    emit changed();
+
+    const quint64 generation = generation_;
+    static_cast<void>(client->putSettings(
+        merged, now_(),
+        [this, generation, reply = std::move(reply)](Result<SettingsPayload> answer) {
+            // An answer for an account that is no longer the active one is not
+            // this session's settings.
+            if (generation != generation_) {
+                reply(std::monostate{});
+                return;
+            }
+            if (!answer) {
+                // Server truth rather than a rollback: restoring a snapshot
+                // could clobber another in-flight update.
+                load();
+                reply(std::unexpected(std::move(answer.error())));
+                return;
+            }
+            remember(*answer);
+            // A newer optimistic write may already be in place; never let an
+            // older server echo roll it back.
+            if (!payload_.has_value() || payload_->updatedAt <= answer->updatedAt) {
+                payload_ = std::move(*answer);
+                emit changed();
+            }
+            reply(std::monostate{});
+        }));
+}
+
+void SyncedSettings::reset() {
+    ++generation_;
+    settings_.remove(QString::fromLatin1(kMirrorKey));
+    payload_.reset();
+    const bool wasLoaded = std::exchange(loaded_, false);
+    emit changed();
+    if (wasLoaded) {
+        emit loadedChanged();
+    }
+}
+
+}  // namespace halo::core

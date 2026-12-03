@@ -53,6 +53,10 @@ halo_add_test(tst_core_network_transport
     SOURCES core/tst_network_transport.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_sync
+    SOURCES core/tst_sync.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)
