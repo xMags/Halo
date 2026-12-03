@@ -1,11 +1,15 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// A person: their photo, name, department and biography, then their films
-// and series newest first, narrowed by the role they held.
+// A person (`Person.tsx`, person.css): a Back link; a card with the 2:3
+// portrait (initials under it until it loads), what they are known for,
+// their name and the biography, clamped to four lines until "Read more";
+// then their films and series as a poster grid, with role chips once there
+// are two roles to choose between.
 Item {
     id: root
 
@@ -14,136 +18,393 @@ Item {
     required property Breakpoints breakpoints
 
     readonly property real gutter: breakpoints.gutter
+    property bool bioOpen: false
 
-    function begin() {
+    // The page can be reached before it exists, so it also looks at where
+    // the app already is.
+    Component.onCompleted: {
         if (navigator.screen.name === "person")
             model.open(navigator.screen.tmdbId)
     }
-
-    // The page may come into being after the screen was pushed (a launch that
-    // opens a person), so it also looks when it is created.
-    Component.onCompleted: begin()
 
     Connections {
         target: root.navigator
 
         function onScreenChanged() {
-            root.begin()
+            if (root.navigator.screen.name === "person") {
+                root.bioOpen = false
+                root.model.open(root.navigator.screen.tmdbId)
+            }
         }
     }
 
-    SectionHeader {
-        id: head
-
-        width: parent.width
-        title: root.model.name.length > 0 ? root.model.name : qsTr("Person")
-        gutter: root.gutter
-        showBack: true
-        onBackRequested: root.navigator.pop()
-    }
-
-    Label {
-        anchors.centerIn: parent
-        visible: root.model.error.length > 0
-        text: root.model.error
-        color: HaloTheme.palette.textSecondary
+    function initials(name) {
+        return name.split(/\s+/).filter(part => part.length > 0).slice(0, 2)
+                   .map(part => part[0].toUpperCase()).join("")
     }
 
     Flickable {
-        anchors.top: head.bottom
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        clip: true
+        id: scroll
+
+        anchors.fill: parent
         contentWidth: width
-        contentHeight: body.height + 32
-        visible: root.model.error.length === 0
+        contentHeight: page.height
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
 
         Column {
-            id: body
+            id: page
 
             x: root.gutter
-            width: parent.width - 2 * root.gutter
-            spacing: 22
+            width: scroll.width - 2 * root.gutter
+            topPadding: 28
+            bottomPadding: 40
 
-            Row {
+            T.AbstractButton {
+                id: back
+
+                height: 28
+                width: backRow.implicitWidth + 6
+                focusPolicy: Qt.TabFocus
+                Accessible.name: qsTr("Back")
+                onClicked: root.navigator.pop()
+
+                contentItem: Item {
+                    Row {
+                        id: backRow
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "back"
+                            size: 14
+                            color: back.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Back")
+                            color: back.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
+                            font.family: HaloTheme.sansFamily
+                            font.pixelSize: 14
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+
+                background: FocusRing {
+                    visible: back.visualFocus
+                }
+            }
+
+            Item {
+                width: 1
+                height: 12
+            }
+
+            // The portrait beside who they are; both hang from the top, so an
+            // opened biography grows downward.
+            Rectangle {
+                id: head
+
+                readonly property bool narrow: page.width < 700
+
                 width: parent.width
-                spacing: 20
+                height: narrow ? headColumn.height + 48 : Math.max(300, headText.height) + 72
+                radius: 16
+                color: HaloTheme.palette.cardFill
+                border.width: 1
+                border.color: HaloTheme.palette.cardStroke
+
+                Grid {
+                    id: headColumn
+
+                    x: head.narrow ? 24 : 40
+                    y: head.narrow ? 24 : 36
+                    columns: head.narrow ? 1 : 2
+                    columnSpacing: 48
+                    rowSpacing: 24
+
+                    Rectangle {
+                        width: 200
+                        height: 300
+                        radius: 6
+                        color: HaloTheme.palette.accentTint
+                        border.width: 1
+                        border.color: HaloTheme.palette.cardStroke
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.initials(root.model.name)
+                            color: HaloTheme.palette.accent
+                            font.family: HaloTheme.displayFamily
+                            font.pixelSize: 60
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                        }
+
+                        ArtImage {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: 6
+                            visible: loaded
+                            source: root.model.photo
+                        }
+                    }
+
+                    Column {
+                        id: headText
+
+                        width: head.width - (head.narrow ? 48 : 80 + 200 + 48)
+                        spacing: 12
+
+                        Text {
+                            visible: text.length > 0
+                            text: root.model.department
+                            color: HaloTheme.palette.textTertiary
+                            font.family: HaloTheme.sansFamily
+                            font.pixelSize: 13
+                            textFormat: Text.PlainText
+                        }
+
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WrapAnywhere
+                            text: root.model.name
+                            color: HaloTheme.palette.textPrimary
+                            font.family: HaloTheme.displayFamily
+                            font.pixelSize: head.narrow ? 34 : 44
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: -0.44
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: head.narrow ? 40 : 50
+                            textFormat: Text.PlainText
+                        }
+
+                        Text {
+                            id: bio
+
+                            width: Math.min(parent.width, 980)
+                            visible: text.length > 0
+                            topPadding: 6
+                            wrapMode: Text.Wrap
+                            maximumLineCount: root.bioOpen ? 1000 : 4
+                            elide: Text.ElideRight
+                            text: root.model.biography
+                            color: HaloTheme.palette.textSecondary
+                            font.family: HaloTheme.sansFamily
+                            font.pixelSize: 15
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: 25
+                            textFormat: Text.PlainText
+                        }
+
+                        Text {
+                            visible: bio.truncated || root.bioOpen
+                            text: root.bioOpen ? qsTr("Show less") : qsTr("Read more")
+                            color: HaloTheme.palette.textPrimary
+                            font.family: HaloTheme.sansFamily
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            font.underline: true
+                            textFormat: Text.PlainText
+                            Accessible.role: Accessible.Button
+                            Accessible.name: text
+
+                            HoverHandler {
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            TapHandler {
+                                onTapped: root.bioOpen = !root.bioOpen
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                topPadding: 32
+                spacing: 26
+
+                Spinner {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.model.loading
+                    size: 28
+                }
 
                 Rectangle {
-                    width: 120
-                    height: 120
-                    radius: 60
-                    color: HaloTheme.palette.cardFill
-                    clip: true
+                    visible: root.model.partial
+                    width: parent.width
+                    height: partialText.implicitHeight + 16
+                    radius: 6
+                    color: HaloTheme.palette.cautionTint
+                    border.width: 1
+                    border.color: HaloTheme.palette.cautionStroke
 
-                    ArtImage {
-                        anchors.fill: parent
-                        radius: 60
-                        source: root.model.photo
-                        label: ""
+                    Text {
+                        id: partialText
+
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 24
+                        wrapMode: Text.Wrap
+                        text: qsTr("Still gathering this filmography. Some titles may be missing; open the page again in a moment.")
+                        color: HaloTheme.palette.textSecondary
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 13
+                        textFormat: Text.PlainText
                     }
                 }
 
                 Column {
-                    width: parent.width - 140
-                    spacing: 8
+                    visible: root.model.credits.length > 0
+                    width: parent.width
+                    spacing: 12
 
-                    MonoLabel {
-                        visible: root.model.department.length > 0
-                        text: root.model.department.toUpperCase()
-                        color: HaloTheme.palette.accent
+                    Item {
+                        width: parent.width
+                        height: 30
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 8
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Films and series")
+                                color: HaloTheme.palette.textPrimary
+                                font.family: HaloTheme.displayFamily
+                                font.pixelSize: 20
+                                font.weight: Font.DemiBold
+                                textFormat: Text.PlainText
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: 2
+                                text: String(root.model.credits.length)
+                                color: HaloTheme.palette.textTertiary
+                                font.family: HaloTheme.sansFamily
+                                font.pixelSize: 14
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        // All and one role say the same thing: chips from two roles on.
+                        Row {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.model.filters.length > 2
+                            spacing: 6
+
+                            Repeater {
+                                model: root.model.filters
+
+                                T.AbstractButton {
+                                    id: chip
+
+                                    required property var modelData
+                                    readonly property bool on: root.model.filter === modelData.key
+
+                                    height: 30
+                                    width: chipText.implicitWidth + 28
+                                    focusPolicy: Qt.TabFocus
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: modelData.label
+                                    Accessible.checked: on
+                                    onClicked: root.model.setFilter(modelData.key)
+
+                                    background: Rectangle {
+                                        radius: 15
+                                        color: chip.on ? HaloTheme.palette.subtleHover
+                                                       : (chip.hovered ? HaloTheme.palette.tile : "transparent")
+
+                                        FocusRing {
+                                            controlRadius: 15
+                                            visible: chip.visualFocus
+                                        }
+                                    }
+
+                                    contentItem: Text {
+                                        id: chipText
+
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: chip.modelData.label
+                                        color: chip.on ? HaloTheme.palette.textPrimary
+                                                       : (chip.hovered ? HaloTheme.palette.textSecondary : HaloTheme.palette.textTertiary)
+                                        font.family: HaloTheme.sansFamily
+                                        font.pixelSize: 14
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    Label {
+                    // Posters across the whole row.
+                    Grid {
+                        id: grid
+
+                        readonly property int fitColumns: Math.max(1, Math.floor((width + 22) / (root.breakpoints.posterWidth + 22)))
+                        readonly property real cellWidth: Math.floor((width - (fitColumns - 1) * 22) / fitColumns)
+
                         width: parent.width
-                        visible: root.model.biography.length > 0
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 6
-                        elide: Text.ElideRight
-                        text: root.model.biography
-                        font.pixelSize: 14
-                        color: HaloTheme.palette.textSecondary
+                        columns: fitColumns
+                        columnSpacing: 22
+                        rowSpacing: 14
+
+                        Repeater {
+                            model: root.model.credits
+
+                            PosterCard {
+                                required property var modelData
+
+                                width: grid.cellWidth
+                                title: modelData.name
+                                metaLine: modelData.line
+                                poster: modelData.poster || ""
+                                posterFallback: (modelData.id || "").startsWith("tt") ? Artwork.metahubPoster(modelData.id) : ""
+                                placeholder: modelData.type === "series" ? "series" : "movie"
+                                onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                                onContextMenuRequested: (x, y, keyboard) => {
+                                    const at = mapToItem(null, x, y)
+                                    root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                                }
+                            }
+                        }
                     }
                 }
-            }
 
-            Segmented {
-                visible: root.model.filters.length > 1
-                labels: root.model.filters.map(f => f.label)
-                currentIndex: Math.max(0, root.model.filters.findIndex(f => f.key === root.model.filter))
-                onActivated: index => root.model.setFilter(root.model.filters[index].key)
-            }
+                Text {
+                    visible: !root.model.loading && root.model.error.length === 0 && root.model.credits.length === 0
+                             && root.model.name.length > 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    topPadding: 44
+                    text: qsTr("No films or series to show for this person.")
+                    color: HaloTheme.palette.textTertiary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 14
+                    textFormat: Text.PlainText
+                }
 
-            Label {
-                visible: root.model.partial
-                text: qsTr("Some of their work could not be matched yet.")
-                font.pixelSize: 12
-                color: HaloTheme.palette.textTertiary
-            }
+                Column {
+                    visible: root.model.error.length > 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    topPadding: 56
+                    spacing: 10
 
-            Grid {
-                id: grid
-
-                readonly property int fitColumns: Math.max(1, Math.floor((width + 14) / (root.breakpoints.posterWidth + 14)))
-                readonly property real cellWidth: (width - (fitColumns - 1) * 14) / fitColumns
-
-                width: parent.width
-                columns: fitColumns
-                columnSpacing: 14
-                rowSpacing: 20
-
-                Repeater {
-                    model: root.model.credits
-
-                    PosterCard {
-                        required property var modelData
-
-                        width: grid.cellWidth
-                        title: modelData.name
-                        metaLine: modelData.line
-                        poster: modelData.poster
-                        onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.model.error
+                        color: HaloTheme.palette.textTertiary
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 14
+                        textFormat: Text.PlainText
                     }
                 }
             }
