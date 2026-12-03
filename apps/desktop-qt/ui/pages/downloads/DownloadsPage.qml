@@ -184,6 +184,13 @@ Item {
                     onClicked: root.model.resume(row.jobId)
                 }
 
+                IconButton {
+                    controlSize: 36
+                    iconName: "folder"
+                    Accessible.name: qsTr("Show in folder")
+                    onClicked: root.model.showInFolder(row.jobId)
+                }
+
                 // Delete is always red, with a trash can.
                 IconButton {
                     controlSize: 36

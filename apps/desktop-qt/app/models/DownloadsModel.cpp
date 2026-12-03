@@ -6,9 +6,14 @@
 #include "subtitles/Languages.h"
 
 #include <QCryptographicHash>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
+#include <QProcess>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -229,6 +234,27 @@ void DownloadsModel::resume(const QString& jobId) {
 
 void DownloadsModel::remove(const QString& jobId) {
     engine_.remove(jobId);
+}
+
+void DownloadsModel::showInFolder(const QString& jobId) const {
+    const auto record = engine_.find(jobId);
+    if (!record.has_value()) {
+        return;
+    }
+    // A finished download is its file; one under way is its part beside it.
+    const QString file =
+        record->status == core::downloads::Status::Done ? record->target() : record->partPath();
+    const bool exists = QFileInfo::exists(file);
+#ifdef Q_OS_WIN
+    if (exists) {
+        // `/select,` takes one argument, quoted by Qt as it needs to be.
+        QProcess::startDetached(u"explorer.exe"_s,
+                                {u"/select,"_s + QDir::toNativeSeparators(file)});
+        return;
+    }
+#endif
+    QDesktopServices::openUrl(
+        QUrl::fromLocalFile(exists ? QFileInfo(file).absolutePath() : record->rootPath));
 }
 
 QString DownloadsModel::fileOf(const QString& jobId) const {

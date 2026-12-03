@@ -7,6 +7,7 @@
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/CrashLog.h"
 #include "diagnostics/SelfTest.h"
+#include "downloads/DefaultFolder.h"
 #include "downloads/DownloadService.h"
 #include "icons/IconImageProvider.h"
 #include "instance/Activation.h"
@@ -355,8 +356,11 @@ int main(int argc, char* argv[]) {
     const QString defaultFolder =
         qEnvironmentVariableIsSet("HALO_DOWNLOADS")
             ? qEnvironmentVariable("HALO_DOWNLOADS")
-            : QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) +
-                  QStringLiteral("/Halo Preview");
+            : halo::core::downloads::chooseDefaultFolder(
+                  QStandardPaths::writableLocation(QStandardPaths::MoviesLocation),
+                  QStandardPaths::writableLocation(QStandardPaths::HomeLocation),
+                  halo::core::downloads::cloudRootsFromEnvironment(),
+                  QStringLiteral("Halo Preview"), QStringLiteral("Halo Preview Downloads"));
     // The folder the person chose last, and the ones they used before it.
     downloadOptions.downloadRoot =
         qEnvironmentVariableIsSet("HALO_DOWNLOADS")
