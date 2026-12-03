@@ -203,6 +203,7 @@ Window {
                 visible: root.navigator.screen.name === "detail"
                 model: root.detail
                 navigator: root.navigator
+                contextMenu: contextMenu
                 breakpoints: appShell.breakpoints
 
                 Connections {

@@ -13,6 +13,7 @@ Item {
 
     required property DetailModel model
     required property Navigator navigator
+    required property ContextMenu contextMenu
     required property Breakpoints breakpoints
 
     readonly property real gutter: breakpoints.gutter
@@ -274,6 +275,29 @@ Item {
 
                             TapHandler {
                                 onTapped: root.openSheet(episode.modelData.id)
+                            }
+
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: eventPoint => {
+                                    const at = episode.mapToItem(null, eventPoint.position)
+                                    root.contextMenu.openAt(at.x, at.y, [
+                                        {
+                                            label: qsTr("Play"),
+                                            icon: "play",
+                                            action: () => root.openSheet(episode.modelData.id)
+                                        },
+                                        { separator: true },
+                                        episode.modelData.watched
+                                            ? { label: qsTr("Mark as unwatched"), icon: "undo", action: () => root.model.markUnwatched(episode.modelData.id) }
+                                            : { label: qsTr("Mark as watched"), icon: "check", action: () => root.model.markWatched(episode.modelData.id) },
+                                        {
+                                            label: qsTr("Mark earlier episodes as watched"),
+                                            icon: "checkList",
+                                            action: () => root.model.markEarlierWatched(episode.modelData.id)
+                                        }
+                                    ])
+                                }
                             }
 
                             ArtImage {

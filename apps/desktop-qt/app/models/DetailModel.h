@@ -1,5 +1,6 @@
 #pragma once
 
+#include "history/WatchMarks.h"
 #include "models/AppData.h"
 
 #include <QJsonObject>
@@ -60,6 +61,11 @@ public:
     Q_INVOKABLE void open(const QString& type, const QString& id);
     Q_INVOKABLE void showSeason(int season);
     Q_INVOKABLE void toggleLibrary();
+    /// Marks one video watched, or as never started. For an episode,
+    /// `markEarlierWatched` does the same for every episode before it.
+    Q_INVOKABLE void markWatched(const QString& videoId);
+    Q_INVOKABLE void markUnwatched(const QString& videoId);
+    Q_INVOKABLE void markEarlierWatched(const QString& videoId);
     /// The subject the sources sheet opens with: `videoId` empty is the main
     /// button's target (the episode resumed, the first of the season, or the film).
     Q_INVOKABLE QVariantMap sheetSubject(const QString& videoId = {}) const;
@@ -70,6 +76,8 @@ signals:
 
 private:
     void loadSimilar();
+    [[nodiscard]] core::WatchMarkTarget markTarget(const QString& videoId) const;
+    [[nodiscard]] std::optional<double> runtimeSeconds(const QString& videoId) const;
     QVariantList similar_;
     QString similarGenre_;
     core::Call similarCall_;
