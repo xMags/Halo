@@ -95,7 +95,11 @@ target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin
 target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
                                                  HALO_APP_VERSION="${PROJECT_VERSION}")
 halo_apply_warnings(halo-preview)
+# A windowed program on Windows: no console opens with it. Check runs still
+# print to a redirected stdout (the handles are inherited), and HALO_LOG
+# writes the messages to a file.
 set_target_properties(halo-preview PROPERTIES
+    WIN32_EXECUTABLE TRUE
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 if(HALO_MPV_LIBRARY)
