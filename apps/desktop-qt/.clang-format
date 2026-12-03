@@ -1,0 +1,29 @@
+# Formatting for apps/desktop-qt. Run: clang-format -i <files>
+BasedOnStyle: Google
+Language: Cpp
+Standard: Latest
+ColumnLimit: 100
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+IndentCaseLabels: false
+DerivePointerAlignment: false
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Inline
+SpacesBeforeTrailingComments: 2
+# Own header first, then the project's, then Qt, then the standard library.
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<(Q|q)[A-Za-z0-9_/]+(\.h)?>$'
+    Priority: 2
+  - Regex: '^<(windows|dwmapi|shellapi|shlobj|wincred|dpapi|objbase)\.h>$'
+    Priority: 3
+  - Regex: '^<mpv/'
+    Priority: 3
+  - Regex: '^<'
+    Priority: 4

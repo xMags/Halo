@@ -1,0 +1,49 @@
+# Shared settings for the app's own targets. Third-party code is built with
+# its own flags and never passes through here.
+
+function(halo_apply_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /WX)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+endfunction()
+
+# A static library whose headers are reached through its own folder only, so
+# an include of something the library does not link fails to compile.
+#   halo_add_library(<name> SOURCES <files...> [QT <Qt modules...>]
+#                    [DEPENDS <targets...>] [INCLUDE_ROOT <dir>])
+# INCLUDE_ROOT defaults to the folder of the calling CMakeLists.txt.
+function(halo_add_library name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "INCLUDE_ROOT" "SOURCES;QT;DEPENDS")
+    if(NOT arg_INCLUDE_ROOT)
+        set(arg_INCLUDE_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+    qt_add_library(${name} STATIC ${arg_SOURCES})
+    target_include_directories(${name} PUBLIC ${arg_INCLUDE_ROOT})
+    foreach(module IN LISTS arg_QT)
+        target_link_libraries(${name} PUBLIC Qt6::${module})
+    endforeach()
+    if(arg_DEPENDS)
+        target_link_libraries(${name} PUBLIC ${arg_DEPENDS})
+    endif()
+    halo_apply_warnings(${name})
+endfunction()
+
+# A Qt Test executable registered with ctest.
+#   halo_add_test(<name> SOURCES <files...> DEPENDS <targets...> [GUI])
+function(halo_add_test name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "GUI" "" "SOURCES;DEPENDS")
+    qt_add_executable(${name} ${arg_SOURCES})
+    target_link_libraries(${name} PRIVATE Qt6::Test ${arg_DEPENDS})
+    halo_apply_warnings(${name})
+    add_test(NAME ${name} COMMAND ${name})
+    if(arg_GUI)
+        # No test may put a window on the desktop of whoever runs the checks.
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+    if(WIN32)
+        set_property(TEST ${name} APPEND PROPERTY
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${QT6_INSTALL_PREFIX}/bin")
+    endif()
+endfunction()

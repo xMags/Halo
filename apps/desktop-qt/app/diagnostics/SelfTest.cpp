@@ -14,6 +14,7 @@
 #include <QScreen>
 #include <QTextStream>
 
+#include <array>
 #include <cmath>
 
 namespace halo::diagnostics {
@@ -26,7 +27,7 @@ constexpr int kGeometrySettleMilliseconds = 450;
 constexpr int kControlsFadeMilliseconds = 600;
 
 /// What ends up in the report for every run, pass or fail.
-constexpr const char* kReportedProperties[] = {
+constexpr std::array kReportedProperties = {
     "current-vo",
     "current-gpu-context",
     "hwdec-current",
@@ -83,7 +84,8 @@ double differingFraction(const QImage& first, const QImage& second) {
             const QRgb b = second.pixel(x, y);
             ++sampled;
             if (std::abs(qRed(a) - qRed(b)) + std::abs(qGreen(a) - qGreen(b)) +
-                    std::abs(qBlue(a) - qBlue(b)) > 90) {
+                    std::abs(qBlue(a) - qBlue(b)) >
+                90) {
                 ++differing;
             }
         }
@@ -286,10 +288,9 @@ void SelfTest::addSubtitleSteps() {
                                      player_.setPropertyString("sub-font", "Inter") &&
                                      player_.setPropertyString("sub-delay", "0.5") &&
                                      player_.setPropertyString("sub-border-size", "2");
-                const bool readBack =
-                    std::abs(numberProperty("sub-scale") - 1.5) < 0.001 &&
-                    std::abs(numberProperty("sub-delay") - 0.5) < 0.001 &&
-                    player_.propertyString("sub-font") == QLatin1String("Inter");
+                const bool readBack = std::abs(numberProperty("sub-scale") - 1.5) < 0.001 &&
+                                      std::abs(numberProperty("sub-delay") - 0.5) < 0.001 &&
+                                      player_.propertyString("sub-font") == QLatin1String("Inter");
                 static_cast<void>(player_.setPropertyString("sub-scale", "1"));
                 static_cast<void>(player_.setPropertyString("sub-delay", "0"));
                 return applied && readBack ? Outcome::Passed : Outcome::Failed;
@@ -404,10 +405,10 @@ void SelfTest::addWindowSteps() {
         .begin = [] {},
         .poll =
             [this] {
-                const double expected = player::topMarginRatio(
-                    pair_.drawsTitleBar() && !pair_.fullscreen(),
-                    pair_.videoAreaPixelSize().height(),
-                    interfaceWindow_.effectiveDevicePixelRatio());
+                const double expected =
+                    player::topMarginRatio(pair_.drawsTitleBar() && !pair_.fullscreen(),
+                                           pair_.videoAreaPixelSize().height(),
+                                           interfaceWindow_.effectiveDevicePixelRatio());
                 const double actual = numberProperty("video-margin-ratio-top");
                 detail_ = QStringLiteral("expected=%1 actual=%2").arg(expected).arg(actual);
                 return std::abs(expected - actual) < 0.0005 ? Outcome::Passed : Outcome::Waiting;
@@ -432,7 +433,8 @@ void SelfTest::addWindowSteps() {
             },
         .poll =
             [this] {
-                if (stepClock_.elapsed() - mark_ < kGeometrySettleMilliseconds) {
+                if (static_cast<double>(stepClock_.elapsed()) - mark_ <
+                    kGeometrySettleMilliseconds) {
                     return Outcome::Waiting;
                 }
                 mark_ = static_cast<double>(stepClock_.elapsed());
@@ -460,7 +462,7 @@ void SelfTest::addPacingStep() {
         .begin = [] {},
         .poll =
             [this] {
-                if (stepClock_.elapsed() < options_.pacingSeconds * 1000) {
+                if (stepClock_.elapsed() < qint64{options_.pacingSeconds} * 1000) {
                     return Outcome::Waiting;
                 }
                 const double frames = numberProperty("estimated-frame-number");
@@ -563,8 +565,8 @@ void SelfTest::record(const Step& step, Outcome outcome) {
         {QStringLiteral("detail"), detail_},
         {QStringLiteral("milliseconds"), stepClock_.elapsed()},
     });
-    QTextStream(stdout) << "  " << outcomeName(outcome) << "  " << step.name
-                        << "  " << detail_ << Qt::endl;
+    QTextStream(stdout) << "  " << outcomeName(outcome) << "  " << step.name << "  " << detail_
+                        << Qt::endl;
 }
 
 void SelfTest::finish() {
@@ -580,8 +582,8 @@ void SelfTest::finish() {
         {QStringLiteral("mpv"), properties},
     };
     QFile file(outputPath(QStringLiteral("selftest.json")));
-    const bool written = file.open(QIODevice::WriteOnly) &&
-                         file.write(QJsonDocument(report).toJson()) > 0;
+    const bool written =
+        file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(report).toJson()) > 0;
 
     QTextStream(stdout) << "SELFTEST steps=" << results_.size() << " failed=" << failed_
                         << " report=" << (written ? file.fileName() : QStringLiteral("not written"))

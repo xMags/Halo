@@ -1,0 +1,28 @@
+# The application layer: what QML talks to, and the executable.
+qt_add_library(halo_app STATIC)
+qt_add_qml_module(halo_app
+    URI Halo.App
+    VERSION 1.0
+    SOURCES
+        diagnostics/SelfTest.cpp
+        diagnostics/SelfTest.h
+        qml/ForeignTypes.h
+)
+target_include_directories(halo_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# Qt's generated QML type registration includes annotated headers by bare name.
+target_include_directories(halo_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/qml)
+target_link_libraries(halo_app PUBLIC Qt6::Quick halo_core halo_player halo_window)
+halo_apply_warnings(halo_app)
+
+qt_add_executable(halo-preview main.cpp)
+target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin)
+halo_apply_warnings(halo-preview)
+set_target_properties(halo-preview PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+
+if(HALO_MPV_LIBRARY)
+    add_custom_command(TARGET halo-preview POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${HALO_MPV_LIBRARY}" "$<TARGET_FILE_DIR:halo-preview>"
+        VERBATIM)
+endif()

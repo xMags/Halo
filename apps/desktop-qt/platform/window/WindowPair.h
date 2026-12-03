@@ -4,7 +4,6 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
-#include <QtQml/qqmlregistration.h>
 
 #include <memory>
 
@@ -25,8 +24,6 @@ namespace halo::platform {
 /// as a single window. GUI thread only.
 class WindowPair : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Created by the application")
 
     Q_PROPERTY(bool maximized READ maximized NOTIFY stateChanged)
     Q_PROPERTY(bool fullscreen READ fullscreen WRITE setFullscreen NOTIFY stateChanged)

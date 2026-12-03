@@ -6,7 +6,6 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include <QtQml/qqmlregistration.h>
 
 #include <atomic>
 #include <memory>
@@ -24,8 +23,6 @@ namespace halo::mpv {
 /// events are read on the GUI thread, so every property below changes there.
 class MpvPlayer : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Created by the application")
 
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(QString errorText READ errorText CONSTANT)

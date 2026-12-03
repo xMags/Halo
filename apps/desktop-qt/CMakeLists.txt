@@ -1,84 +1,41 @@
-cmake_minimum_required(VERSION 3.21)
-project(HaloPreview LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.25)
+project(HaloPreview VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick Test)
 qt_standard_project_setup(REQUIRES 6.8)
 
-# Optional: a libmpv shared library to copy beside the executable after the
-# build (Windows: libmpv-2.dll). Without it the app looks for libmpv on the
-# system search path, or at the path in the HALO_LIBMPV environment variable.
-set(HALO_MPV_LIBRARY "" CACHE FILEPATH "libmpv shared library to copy beside the executable")
-
-if(WIN32)
-    set(HALO_WINDOW_PAIR_SOURCES
-        platform/window/win/WindowPairWin.cpp
-        platform/window/win/WindowPairWin.h
-    )
+# A libmpv shared library to copy beside the executable after the build
+# (Windows: libmpv-2.dll). Defaults to the copy the Tauri app vendors, when it
+# is there. Without one the app looks for libmpv on the system search path,
+# or at the path in the HALO_LIBMPV environment variable.
+set(_halo_vendored_mpv "${CMAKE_CURRENT_SOURCE_DIR}/../desktop/vendor/mpv/libmpv-2.dll")
+if(WIN32 AND EXISTS "${_halo_vendored_mpv}")
+    set(_halo_default_mpv "${_halo_vendored_mpv}")
 else()
-    set(HALO_WINDOW_PAIR_SOURCES
-        platform/window/generic/WindowPairGeneric.cpp
-        platform/window/generic/WindowPairGeneric.h
-    )
+    set(_halo_default_mpv "")
 endif()
+set(HALO_MPV_LIBRARY "${_halo_default_mpv}" CACHE FILEPATH
+    "libmpv shared library to copy beside the executable")
 
-qt_add_executable(halo-preview
-    app/main.cpp
-    app/diagnostics/SelfTest.cpp
-    app/diagnostics/SelfTest.h
-    player/layout/VideoMargin.h
-    ${HALO_WINDOW_PAIR_SOURCES}
-)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(HaloTargets)
+include(QtKeychain)
 
-qt_add_qml_module(halo-preview
-    URI Halo.Ui
-    VERSION 1.0
-    QML_FILES
-        ui/Main.qml
-    SOURCES
-        player/mpv/MpvApi.cpp
-        player/mpv/MpvApi.h
-        player/mpv/MpvHandle.cpp
-        player/mpv/MpvHandle.h
-        player/mpv/MpvPlayer.cpp
-        player/mpv/MpvPlayer.h
-        platform/window/WindowPair.h
-)
+# One tree for every QML module, so they and qmllint find each other.
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 
-# player/mpv and platform/window are listed because Qt's generated QML type
-# registration includes the annotated headers by bare file name.
-target_include_directories(halo-preview PRIVATE
-    app
-    player
-    player/mpv
-    platform
-    platform/window
-    third_party/mpv/include
-)
+enable_testing()
 
-# Development builds read the subtitle fonts from the repository; a packaged
-# build carries a fonts folder beside the executable.
-target_compile_definitions(halo-preview PRIVATE
-    HALO_DEV_FONTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../desktop/fonts"
-)
-
-target_link_libraries(halo-preview PRIVATE Qt6::Quick)
-if(WIN32)
-    target_link_libraries(halo-preview PRIVATE dwmapi)
-endif()
-
-if(MSVC)
-    target_compile_options(halo-preview PRIVATE /W4 /permissive-)
-else()
-    target_compile_options(halo-preview PRIVATE -Wall -Wextra -Wpedantic)
-endif()
-
-if(HALO_MPV_LIBRARY)
-    add_custom_command(TARGET halo-preview POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${HALO_MPV_LIBRARY}" "$<TARGET_FILE_DIR:halo-preview>"
-        VERBATIM)
-endif()
+# Lowest layer first. Each folder is one library; see README for the rules on
+# what each may use.
+add_subdirectory(core)
+add_subdirectory(player)
+add_subdirectory(platform/window)
+add_subdirectory(app)
+add_subdirectory(ui)
+add_subdirectory(tests)

@@ -3,7 +3,6 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QTimer>
-
 #include <qt_windows.h>
 
 #include <dwmapi.h>
@@ -133,8 +132,8 @@ void WindowPairWin::setFullscreen(bool fullscreen) {
 }
 
 void WindowPairWin::setHostFrame(const QRect& frame) {
-    SetWindowPos(asWindowHandle(hostId_), nullptr, frame.x(), frame.y(), frame.width(), frame.height(),
-                 SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(asWindowHandle(hostId_), nullptr, frame.x(), frame.y(), frame.width(),
+                 frame.height(), SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 QSize WindowPairWin::videoAreaPixelSize() const {
@@ -270,8 +269,8 @@ void WindowPairWin::applyCornerStyle() {
     // attribute and keeps square corners on both, which still match.
     const bool fillsScreen = maximized() || fullscreen();
     const DWM_WINDOW_CORNER_PREFERENCE corners = fillsScreen ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
-    static_cast<void>(DwmSetWindowAttribute(asWindowHandle(interfaceId_), DWMWA_WINDOW_CORNER_PREFERENCE,
-                                            &corners, sizeof(corners)));
+    static_cast<void>(DwmSetWindowAttribute(
+        asWindowHandle(interfaceId_), DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners)));
 }
 
 std::unique_ptr<WindowPair> createWindowPair(const QString& title, const QSize& initialSize) {

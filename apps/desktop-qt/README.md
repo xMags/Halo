@@ -22,33 +22,65 @@ mpv keeps the picture clear of it with `video-margin-ratio-top`
 
 ## Layout
 
-| Path | What |
-| --- | --- |
-| `app/` | `main.cpp` wiring, and the self-test |
-| `player/mpv/` | `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer` (what QML sees) |
-| `player/layout/` | Video placement rules |
-| `platform/window/` | `WindowPair` and its Windows and generic implementations |
-| `ui/` | QML (`Halo.Ui` module) |
-| `third_party/mpv/include` | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
+Each folder is one library with its own include root, so a library cannot
+include what it does not link.
 
-## Build (Windows, MSVC)
+| Path | Target | May use | What |
+| --- | --- | --- | --- |
+| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call. Today: the `Error` and `Result` types |
+| `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer`. `layout/`: video placement rules |
+| `platform/window/` | `halo_window` | QtCore, QtGui | `WindowPair` and its Windows and generic implementations |
+| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML), the self-test, `main.cpp` |
+| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui` |
+| `tests/` | `tst_*` | Qt Test | One folder per library |
+| `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` (pinned fetch) |
+| `third_party/mpv/include` | | | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
 
-Needs Qt 6.8+ (built against 6.10.3 `msvc2022_64`), CMake, Ninja, and a libmpv
-shared library (the repo's `apps/desktop/vendor/mpv/libmpv-2.dll` works). Run
-from a Visual Studio developer prompt (`vcvars64.bat`).
+Types from the lower libraries reach QML through `app/qml/ForeignTypes.h`;
+those libraries do not know QML exists.
+
+## Build and check
+
+Needs Qt 6.8+ (built against 6.10.3), CMake 3.25+, Ninja and git (QtKeychain
+is fetched at a pinned commit on the first configure).
+
+**Windows** (Visual Studio with the C++ tools; libmpv is taken from
+`apps/desktop/vendor/mpv/libmpv-2.dll` when present, or `-DHALO_MPV_LIBRARY`):
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo `
-  -DCMAKE_PREFIX_PATH=C:/Qt/6.10.3/msvc2022_64 `
-  -DHALO_MPV_LIBRARY="C:/path/to/libmpv-2.dll"
-cmake --build build
-$env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;$env:PATH"
-.\build\halo-preview.exe [file-or-url]
+scripts\check.ps1            # configure, build, test (release)
+scripts\check.ps1 -Debug
+$env:PATH = "C:\Qt.10.3\msvc2022_64in;$env:PATH"
+.uild\windows-msvc-release\halo-preview.exe [file-or-url]
 ```
 
-With no argument it plays mpv's generated test pattern. `HALO_LIBMPV` overrides
-where libmpv is loaded from; `HALO_MPV_LOG=<file>` writes mpv's verbose log.
-Keys: Space, Left/Right (10 s), F, Esc.
+`HALO_QT_DIR` names the Qt kit when it is not `C:\Qt.10.3\msvc2022_64`.
+
+**Linux** (Ubuntu 26.04):
+
+```sh
+sudo apt install build-essential cmake ninja-build git pkg-config   qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools   qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml   qml6-module-qtqml-workerscript qml6-module-qtquick-templates   libsecret-1-dev libmpv2
+scripts/check.sh             # or: scripts/check.sh --debug
+./build/linux-gcc-release/halo-preview
+```
+
+`HALO_BUILD_DIR` moves the build folder (worth it under WSL, where the source
+is on a Windows drive). The app forces the `xcb` platform: embedding mpv in
+another window and placing a second window over it both need X11 (XWayland
+on a Wayland desktop).
+
+"Checks pass" means the check script exits 0: everything builds with warnings
+as errors, the Qt Test suites pass, and `qmllint` reports no warning
+(`.qmllint.ini`). The presets in `CMakePresets.json` (`windows-msvc-debug`,
+`windows-msvc-release`, `linux-gcc-debug`, `linux-gcc-release`) are what the
+scripts use.
+
+Format with `clang-format -i` (`.clang-format`); `.clang-tidy` holds the
+project's checkable C++ rules: `clang-tidy -p build/<preset> <file.cpp>`.
+
+With no argument the app plays mpv's generated test pattern. `HALO_LIBMPV`
+overrides where libmpv is loaded from; `HALO_MPV_LOG=<file>` writes mpv's
+verbose log. Keys: Space, Left/Right (10 s), F, Esc.
 
 ## Self-test
 
@@ -67,17 +99,3 @@ form only plays for the given time and fails when more than 0.1% of frames
 were dropped or shown late.
 
 The windows move on the real desktop while it runs.
-
-## Build (Linux, Ubuntu 26.04)
-
-```sh
-sudo apt install build-essential cmake ninja-build qt6-base-dev \
-  qt6-declarative-dev qt6-declarative-dev-tools \
-  qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml \
-  qml6-module-qtqml-workerscript qml6-module-qtquick-templates libmpv2
-cmake -S . -B build -G Ninja && cmake --build build
-./build/halo-preview
-```
-
-The app forces the `xcb` platform: embedding mpv in another window and
-placing a second window over it both need X11 (XWayland on a Wayland desktop).

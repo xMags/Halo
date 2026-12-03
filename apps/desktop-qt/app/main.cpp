@@ -24,8 +24,8 @@ constexpr QSize kInitialSize{1280, 720};
 void applyVideoMargin(halo::mpv::MpvPlayer& player, const halo::platform::WindowPair& pair,
                       double devicePixelRatio) {
     const bool reserve = pair.drawsTitleBar() && !pair.fullscreen();
-    const double ratio = halo::player::topMarginRatio(
-        reserve, pair.videoAreaPixelSize().height(), devicePixelRatio);
+    const double ratio =
+        halo::player::topMarginRatio(reserve, pair.videoAreaPixelSize().height(), devicePixelRatio);
     static_cast<void>(
         player.setPropertyString("video-margin-ratio-top", QByteArray::number(ratio, 'f', 6)));
 }
