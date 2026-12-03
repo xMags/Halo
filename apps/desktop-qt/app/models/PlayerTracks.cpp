@@ -32,7 +32,10 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, QObject* paren
         applyPreferences(read());
         refresh();
         applyExternalPreference();
+        applyStyle();
     });
+    // A change in Settings shows on the playing file at once.
+    connect(&data_.settings, &core::SyncedSettings::changed, this, [this] { applyStyle(); });
     connect(&player_, &mpv::MpvPlayer::commandFinished, this, [this](quint64 id, int status) {
         const auto found = adding_.constFind(id);
         if (found == adding_.constEnd()) {
@@ -274,6 +277,24 @@ void PlayerTracks::applyExternalPreference() {
             return;
         }
     }
+}
+
+void PlayerTracks::applyStyle() {
+    const QJsonObject settings = data_.settings.value();
+    const auto set = [this](const QByteArray& name, const QByteArray& value) {
+        static_cast<void>(player_.setPropertyString(name, value));
+    };
+    const int scale = std::clamp(settings.value(u"subtitleScalePercent"_s).toInt(100), 50, 200);
+    set("sub-scale", QByteArray::number(scale / 100.0, 'f', 2));
+    const QString family = settings.value(u"subtitleFontFamily"_s).toString();
+    set("sub-font", family.isEmpty() ? QByteArrayLiteral("sans-serif") : family.toUtf8());
+    // mpv's own border default is 3; the steps are none, thin, normal, thick.
+    static const double borders[] = {0.0, 1.5, 3.0, 4.5};
+    const QString outline = settings.value(u"subtitleOutline"_s).toString();
+    const QStringList steps{u"none"_s, u"thin"_s, u"normal"_s, u"thick"_s};
+    const int step = steps.indexOf(outline) < 0 ? 2 : static_cast<int>(steps.indexOf(outline));
+    set("sub-border-size", QByteArray::number(borders[step], 'f', 1));
+    set("sub-shadow-offset", settings.value(u"subtitleShadow"_s).toBool(true) ? "1.0" : "0.0");
 }
 
 }  // namespace halo::app

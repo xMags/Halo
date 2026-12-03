@@ -74,6 +74,8 @@ private:
     [[nodiscard]] QList<Track> read() const;
 
     void applyExternalPreference();
+    /// Size, font, outline and shadow of the subtitle text, from the synced settings.
+    void applyStyle();
     void addExternal(int index);
 
     AppData& data_;

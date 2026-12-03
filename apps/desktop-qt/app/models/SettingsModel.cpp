@@ -112,6 +112,43 @@ void SettingsModel::setSubtitleLanguage(const QString& code) {
     saveSynced({{kSubtitleKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
 }
 
+QString SettingsModel::subtitleFont() const {
+    return data_.settings.value().value(u"subtitleFontFamily"_s).toString();
+}
+
+int SettingsModel::subtitleScale() const {
+    return std::clamp(data_.settings.value().value(u"subtitleScalePercent"_s).toInt(100), 50, 200);
+}
+
+int SettingsModel::subtitleOutline() const {
+    const QString outline = data_.settings.value().value(u"subtitleOutline"_s).toString();
+    const QStringList steps{u"none"_s, u"thin"_s, u"normal"_s, u"thick"_s};
+    const int found = steps.indexOf(outline);
+    return found < 0 ? 2 : found;
+}
+
+bool SettingsModel::subtitleShadow() const {
+    return data_.settings.value().value(u"subtitleShadow"_s).toBool(true);
+}
+
+void SettingsModel::setSubtitleFont(const QString& family) {
+    saveSynced({{u"subtitleFontFamily"_s,
+                 family.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(family)}});
+}
+
+void SettingsModel::setSubtitleScale(int percent) {
+    saveSynced({{u"subtitleScalePercent"_s, std::clamp(percent, 50, 200)}});
+}
+
+void SettingsModel::setSubtitleOutline(int step) {
+    const QStringList steps{u"none"_s, u"thin"_s, u"normal"_s, u"thick"_s};
+    saveSynced({{u"subtitleOutline"_s, steps.value(std::clamp(step, 0, 3))}});
+}
+
+void SettingsModel::setSubtitleShadow(bool on) {
+    saveSynced({{u"subtitleShadow"_s, on}});
+}
+
 void SettingsModel::setAutoplayNextEpisode(bool on) {
     saveSynced({{kAutoplayKey, on}});
 }
