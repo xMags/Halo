@@ -68,8 +68,14 @@ SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
     connect(&magnetPoll_, &QTimer::timeout, this, &SearchModel::pollMagnet);
     connect(&revealCheck_, &QTimer::timeout, this, &SearchModel::evaluate);
     connect(&data_.addons, &core::AddonRepository::changed, this, &SearchModel::evaluate);
-    connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this,
-            &SearchModel::evaluate);
+    connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this, [this] {
+        evaluate();
+        // What a server offers can arrive after the paste: a magnet read as
+        // unavailable is asked again once it says it opens them.
+        if (!text_.isEmpty()) {
+            classifyPasted(text_.trimmed());
+        }
+    });
     connect(&data_.library, &core::LibraryRepository::changed, this, &SearchModel::rebuildView);
 }
 
