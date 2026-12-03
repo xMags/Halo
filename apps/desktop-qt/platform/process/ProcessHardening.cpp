@@ -1,7 +1,9 @@
 #include "process/ProcessHardening.h"
 
 #include <QString>
+#include <QStringList>
 
+#include <array>
 #include <cstdlib>
 #include <exception>
 #include <mutex>
@@ -50,12 +52,39 @@ void note(const QString& message) {
 
 #ifdef Q_OS_WIN
 
+/// `Qt6Quick.dll+0x1a2b3c` for an address, so a crash line can be resolved
+/// against that module's symbols; the bare address when no module holds it.
+QString placeOf(const void* address) {
+    HMODULE module = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCWSTR>(address), &module) == FALSE ||
+        module == nullptr) {
+        return u"0x%1"_s.arg(reinterpret_cast<quintptr>(address), 0, 16);
+    }
+    std::array<wchar_t, MAX_PATH> path{};
+    const DWORD length = GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
+    const QString file = QString::fromWCharArray(path.data(), static_cast<qsizetype>(length));
+    const qsizetype slash = file.lastIndexOf(u'\\');
+    return u"%1+0x%2"_s.arg(file.mid(slash + 1))
+        .arg(reinterpret_cast<quintptr>(address) - reinterpret_cast<quintptr>(module), 0, 16);
+}
+
 LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* const record = info != nullptr ? info->ExceptionRecord : nullptr;
     if (record != nullptr) {
-        note(u"unhandled exception 0x%1 at %2"_s
+        // The frames above the handler: the system's dispatcher first, then
+        // the code that faulted and its callers.
+        constexpr ULONG kFrames = 24;
+        std::array<void*, kFrames> frames{};
+        const USHORT captured = RtlCaptureStackBackTrace(0, kFrames, frames.data(), nullptr);
+        QStringList stack;
+        for (USHORT i = 0; i < captured; ++i) {
+            stack.append(placeOf(frames.at(i)));
+        }
+        note(u"unhandled exception 0x%1 at %2; stack %3"_s
                  .arg(static_cast<quint32>(record->ExceptionCode), 8, 16, QLatin1Char('0'))
-                 .arg(reinterpret_cast<quintptr>(record->ExceptionAddress), 0, 16));
+                 .arg(placeOf(record->ExceptionAddress), stack.join(u" < "_s)));
     } else {
         note(u"unhandled exception"_s);
     }
