@@ -1,5 +1,7 @@
 #include "sync/Repositories.h"
 
+#include "browse/HomeRows.h"
+
 #include <QDateTime>
 #include <QTimer>
 
@@ -195,6 +197,37 @@ void WatchStateRepository::reset() {
 
 AddonRepository::AddonRepository(ClientSource client, QObject* parent)
     : QObject(parent), client_(std::move(client)) {}
+
+QList<AddonEntry> AddonRepository::effective() const {
+    QList<AddonEntry> addons = addons_.global;
+    for (const AddonEntry& addon : addons_.user) {
+        if (!addon.providedGlobally) {
+            addons.append(addon);
+        }
+    }
+    return addons;
+}
+
+QList<BrowsableCatalog> browsableCatalogs(const QList<AddonEntry>& addons) {
+    QList<BrowsableCatalog> catalogs;
+    for (const AddonEntry& addon : addons) {
+        const QString addonName = addon.manifest.value(u"name"_s).toString();
+        for (const QJsonValue& value : addon.manifest.value(u"catalogs"_s).toArray()) {
+            const QJsonObject catalog = value.toObject();
+            if (!isHomeCatalogType(catalog.value(u"type"_s).toString())) {
+                continue;
+            }
+            bool needsInput = !catalog.value(u"extraRequired"_s).toArray().isEmpty();
+            for (const QJsonValue& extra : catalog.value(u"extra"_s).toArray()) {
+                needsInput = needsInput || extra.toObject().value(u"isRequired"_s) == true;
+            }
+            if (!needsInput) {
+                catalogs.append({addon.id, addonName, catalog});
+            }
+        }
+    }
+    return catalogs;
+}
 
 void AddonRepository::refresh(Reply<std::monostate> reply) {
     HaloClient* const client = client_();

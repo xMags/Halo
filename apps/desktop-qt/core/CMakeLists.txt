@@ -62,6 +62,8 @@ halo_add_library(halo_core
         subtitles/Languages.h
         subtitles/VideoHash.cpp
         subtitles/VideoHash.h
+        sync/CatalogCache.cpp
+        sync/CatalogCache.h
         sync/Capabilities.cpp
         sync/Capabilities.h
         sync/ClientSource.h
