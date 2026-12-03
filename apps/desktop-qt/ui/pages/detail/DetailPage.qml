@@ -569,6 +569,10 @@ Item {
                         metaLine: modelData.releaseInfo || ""
                         poster: modelData.poster || ""
                         onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                        onContextMenuRequested: (x, y, keyboard) => {
+                            const at = mapToItem(null, x, y)
+                            root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                        }
                     }
                 }
             }
@@ -624,6 +628,53 @@ Item {
         visible: root.model.error.length > 0
         text: qsTr("Could not load this title: %1").arg(root.model.error)
         color: HaloTheme.palette.critical
+    }
+
+    // Once the main button has scrolled away, a bar takes over the top so
+    // playing is never a scroll away.
+    Rectangle {
+        id: compactBar
+
+        readonly property bool shown: scroller.contentY > root.breakpoints.heroHeight - 60
+
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 60
+        color: HaloTheme.palette.sheetSurface
+        opacity: shown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 160 } }
+
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: HaloTheme.palette.cardStroke
+        }
+
+        Label {
+            x: 64
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 64 - playCompact.width - 40
+            elide: Text.ElideRight
+            text: root.title.name || ""
+            font.family: HaloTheme.displayFamily
+            font.pixelSize: 18
+            font.weight: Font.Bold
+        }
+
+        Button {
+            id: playCompact
+
+            anchors.right: parent.right
+            anchors.rightMargin: root.gutter
+            anchors.verticalCenter: parent.verticalCenter
+            kind: Button.Kind.Accent
+            iconName: "play"
+            text: root.model.playLabel
+            onClicked: root.openSheet("")
+        }
     }
 
     IconButton {
