@@ -12,15 +12,26 @@ qt_add_qml_module(halo_ui
         components/HaloMark.qml
         components/Icon.qml
         controls/Button.qml
+        controls/ComboBox.qml
+        controls/ContextMenu.qml
+        controls/DialogHost.qml
+        controls/FlyoutSurface.qml
         controls/FocusRing.qml
         controls/IconButton.qml
+        controls/InfoBar.qml
         controls/Kicker.qml
         controls/Label.qml
         controls/LinkButton.qml
+        controls/Menu.qml
+        controls/MenuItem.qml
+        controls/MenuSeparator.qml
         controls/MonoLabel.qml
+        controls/ProgressBar.qml
         controls/ProgressRing.qml
+        controls/SearchBox.qml
         controls/Segmented.qml
         controls/SelectorBar.qml
+        controls/Skeleton.qml
         controls/Slider.qml
         controls/Spinner.qml
         controls/Surface.qml

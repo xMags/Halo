@@ -72,6 +72,7 @@ private:
     void addPacingStep();
     void addGallerySteps();
     void addGalleryShot(bool dark, int contentWidth);
+    void addGalleryOverlayShot(bool dark, const QString& overlay);
 
     [[nodiscard]] static const char* outcomeName(Outcome outcome);
 
@@ -110,6 +111,7 @@ private:
     QRect geometryArea_;
     int galleryFrameWidth_ = 0;
     int galleryCorrections_ = 0;
+    bool galleryOverlayShown_ = false;
 };
 
 }  // namespace halo::diagnostics

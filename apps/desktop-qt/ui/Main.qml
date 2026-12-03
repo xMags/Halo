@@ -16,6 +16,10 @@ Window {
     readonly property bool titleBarShown: windowFrame.drawsTitleBar && !windowFrame.fullscreen
     readonly property int titleBarHeight: HaloTheme.titleBarHeight
 
+    // On the window, so popups, which inherit from their window and not from
+    // the item that owns them, are themed too.
+    HaloTheme.context: root.theme
+
     // Shown and placed by the window pair, never by itself.
     visible: false
     color: "transparent"
@@ -25,7 +29,6 @@ Window {
         id: surface
 
         anchors.fill: parent
-        HaloTheme.context: root.theme
 
         PrototypePlayer {
             anchors.fill: parent
