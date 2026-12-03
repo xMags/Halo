@@ -1,4 +1,5 @@
 #include "downloads/Containment.h"
+#include "downloads/HttpAnswer.h"
 #include "downloads/Naming.h"
 #include "downloads/RateWindow.h"
 #include "downloads/Redirect.h"
@@ -232,6 +233,36 @@ private slots:
     }
 };
 
+class HttpAnswerTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void contentRangeIsParsedAndImpossibleRangesAreRefused() {
+        const auto good = parseContentRange(u"bytes 100-199/1000"_s);
+        QVERIFY(good.has_value());
+        QCOMPARE(good->start, quint64(100));
+        QCOMPARE(good->end, quint64(199));
+        QCOMPARE(good->total, quint64(1000));
+        QVERIFY(parseContentRange(u"  bytes 0-0/1  "_s).has_value());
+        QVERIFY(!parseContentRange(u"bytes 200-100/1000"_s).has_value());
+        QVERIFY(!parseContentRange(u"bytes 0-1000/1000"_s).has_value());
+        QVERIFY(!parseContentRange(u"bytes 0-1/0"_s).has_value());
+        QVERIFY(!parseContentRange(u"bytes */1000"_s).has_value());
+        QVERIFY(!parseContentRange(u"items 0-1/10"_s).has_value());
+        QVERIFY(!parseContentRange(QString()).has_value());
+    }
+
+    void statusesAreClassifiedForRetry() {
+        QCOMPARE(classify(206).verdict, Verdict::Ok);
+        QCOMPARE(classify(404).verdict, Verdict::Permanent);
+        QCOMPARE(classify(404).failure, Failure::SourceExpired);
+        QCOMPARE(classify(416).failure, Failure::InvalidRange);
+        QCOMPARE(classify(429).verdict, Verdict::Retryable);
+        QCOMPARE(classify(503).failure, Failure::ServerUnavailable);
+        QCOMPARE(classify(418).failure, Failure::SourceRejected);
+    }
+};
+
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     int status = 0;
@@ -249,6 +280,10 @@ int main(int argc, char** argv) {
     }
     {
         ContainmentTest test;
+        status |= QTest::qExec(&test, argc, argv);
+    }
+    {
+        HttpAnswerTest test;
         status |= QTest::qExec(&test, argc, argv);
     }
     return status;
