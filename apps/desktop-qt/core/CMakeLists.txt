@@ -44,6 +44,14 @@ halo_add_library(halo_core
         browse/SourcePresentation.cpp
         browse/SourcePresentation.h
         browse/HomeRows.h
+        downloads/Containment.cpp
+        downloads/Containment.h
+        downloads/Naming.cpp
+        downloads/Naming.h
+        downloads/RateWindow.cpp
+        downloads/RateWindow.h
+        downloads/Redirect.cpp
+        downloads/Redirect.h
         error/Error.cpp
         error/Error.h
         net/HttpTransport.cpp
