@@ -408,7 +408,10 @@ export const FIXTURE_ADDONS: FixtureAddon[] = [
     entryId: 'fixture-cloud',
     manifest: cloudManifest,
     catalog: (type, id, extra) => (id === 'cloud' ? matchTitles(MOVIES, type, extra).slice(0, 4) : null),
-    stream: (_type, videoId, mediaUrl) => streamsFor(videoId, mediaUrl).slice(0, 1),
+    // Refuses The Godfather, so its sources sheet shows an add-on that did
+    // not answer beside one that did.
+    stream: (_type, videoId, mediaUrl) =>
+      videoId === 'tt0068646' ? null : streamsFor(videoId, mediaUrl).slice(0, 1),
   },
 ]
 
