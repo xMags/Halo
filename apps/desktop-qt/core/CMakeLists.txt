@@ -16,6 +16,8 @@ halo_add_library(halo_core
         auth/Pkce.h
         auth/ServerAddress.cpp
         auth/ServerAddress.h
+        auth/SessionManager.cpp
+        auth/SessionManager.h
         auth/SignInAddon.h
         auth/SignInFailure.cpp
         auth/SignInFailure.h

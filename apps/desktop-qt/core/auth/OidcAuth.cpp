@@ -425,6 +425,12 @@ void OidcAuth::signOut(Reply<std::monostate> reply) {
     }
 }
 
+void OidcAuth::clear(Reply<std::monostate> reply) {
+    session_.reset();
+    ++generation_;
+    store_->remove(QString::fromLatin1(kSecretKey), std::move(reply));
+}
+
 void OidcAuth::setDownloadOwner(const QString& downloadOwner) {
     if (!session_.has_value() || session_->downloadOwner == downloadOwner) {
         return;

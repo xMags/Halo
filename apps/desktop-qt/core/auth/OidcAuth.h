@@ -73,6 +73,9 @@ public:
     /// same account back in.
     void signOut(Reply<std::monostate> reply);
 
+    /// Forgets the session on this device only: no revocation, no browser.
+    void clear(Reply<std::monostate> reply);
+
     [[nodiscard]] const std::optional<Session>& session() const noexcept { return session_; }
     void setDownloadOwner(const QString& downloadOwner);
 
