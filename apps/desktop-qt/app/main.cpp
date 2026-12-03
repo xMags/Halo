@@ -22,6 +22,7 @@
 #include "models/PersonModel.h"
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
+#include "models/PresenceBridge.h"
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
@@ -365,6 +366,7 @@ int main(int argc, char* argv[]) {
                      &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
+    halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;
@@ -524,5 +526,8 @@ int main(int argc, char* argv[]) {
         });
     }
 
-    return QGuiApplication::exec();
+    const int exitCode = QGuiApplication::exec();
+    // What Discord shows is taken down before the program goes.
+    presence.shutdown();
+    return exitCode;
 }

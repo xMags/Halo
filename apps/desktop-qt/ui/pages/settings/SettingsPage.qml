@@ -262,6 +262,20 @@ Item {
             }
 
             Group {
+                heading: qsTr("Discord")
+
+                Row2 {
+                    label: qsTr("Show what I'm watching")
+                    hint: qsTr("Rich Presence in your Discord status. Only the title and poster are shared. Off by default.")
+
+                    Toggle {
+                        checked: root.model.discordPresence
+                        onToggled: root.model.setDiscordPresence(checked)
+                    }
+                }
+            }
+
+            Group {
                 heading: qsTr("Subtitles")
 
                 Row2 {
