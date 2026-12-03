@@ -93,6 +93,8 @@ public:
     /// The account's downloads, oldest first; a replaced one is not listed.
     [[nodiscard]] QList<Record> list(const QString& accountKey) const;
     [[nodiscard]] std::optional<Record> find(const QString& jobId) const;
+    /// Every record held, replaced ones included (what `DownloadService` copies).
+    [[nodiscard]] QList<Record> snapshot() const;
 
     StartOutcome start(StartRequest request, const QString& accountKey);
     /// Stops a transfer at once and keeps what has arrived.

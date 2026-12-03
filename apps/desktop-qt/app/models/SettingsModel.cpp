@@ -40,7 +40,7 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
 }  // namespace
 
 SettingsModel::SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
-                             core::downloads::DownloadEngine& engine, QSettings& settings,
+                             core::downloads::DownloadService& engine, QSettings& settings,
                              QObject* parent)
     : QObject(parent),
       data_(data),

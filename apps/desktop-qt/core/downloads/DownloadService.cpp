@@ -1,0 +1,143 @@
+#include "downloads/DownloadService.h"
+
+#include <QMetaObject>
+
+#include <algorithm>
+
+namespace halo::core::downloads {
+
+DownloadService::DownloadService(DownloadEngine::Options options, QObject* parent)
+    : QObject(parent) {
+    anchor_.moveToThread(&thread_);
+    thread_.setObjectName(QStringLiteral("halo-downloads"));
+    thread_.start();
+    // The engine is built on its own thread so its network manager, timers and
+    // sockets belong to it.
+    QMetaObject::invokeMethod(
+        &anchor_,
+        [this, options = std::move(options)]() mutable {
+            engine_ =
+                new DownloadEngine(std::move(options));  // NOLINT(cppcoreguidelines-owning-memory)
+            connect(engine_, &DownloadEngine::changed, this, [this](const QString& jobId) {
+                publish();
+                emit changed(jobId);
+            });
+            connect(engine_, &DownloadEngine::removed, this, [this](const QString& jobId) {
+                publish();
+                emit removed(jobId);
+            });
+            publish();
+        },
+        Qt::BlockingQueuedConnection);
+}
+
+DownloadService::~DownloadService() {
+    // The engine saves its index as it goes away, on its own thread.
+    QMetaObject::invokeMethod(
+        &anchor_,
+        [this] {
+            delete engine_;  // NOLINT(cppcoreguidelines-owning-memory)
+            engine_ = nullptr;
+        },
+        Qt::BlockingQueuedConnection);
+    thread_.quit();
+    thread_.wait();
+}
+
+void DownloadService::publish() {
+    QHash<QString, Record> records;
+    for (const Record& record : engine_->snapshot()) {
+        records.insert(record.jobId, record);
+    }
+    const std::lock_guard lock(mutex_);
+    records_ = std::move(records);
+    root_ = engine_->downloadRoot();
+    roots_ = engine_->approvedRoots();
+}
+
+template <typename Result>
+Result DownloadService::onEngine(const std::function<Result(DownloadEngine&)>& work) const {
+    std::optional<Result> result;
+    QMetaObject::invokeMethod(
+        &anchor_, [this, &work, &result] { result.emplace(work(*engine_)); },
+        Qt::BlockingQueuedConnection);
+    return std::move(*result);
+}
+
+void DownloadService::postToEngine(std::function<void(DownloadEngine&)> work) {
+    QMetaObject::invokeMethod(
+        &anchor_, [this, work = std::move(work)] { work(*engine_); }, Qt::QueuedConnection);
+}
+
+bool DownloadService::setDownloadRoot(const QString& root) {
+    const bool changedRoot =
+        onEngine<bool>([&root](DownloadEngine& engine) { return engine.setDownloadRoot(root); });
+    return changedRoot;
+}
+
+QString DownloadService::downloadRoot() const {
+    const std::lock_guard lock(mutex_);
+    return root_;
+}
+
+QStringList DownloadService::approvedRoots() const {
+    const std::lock_guard lock(mutex_);
+    return roots_;
+}
+
+void DownloadService::attachSubtitle(const QString& jobId, const SubtitleRequest& subtitle) {
+    postToEngine(
+        [jobId, subtitle](DownloadEngine& engine) { engine.attachSubtitle(jobId, subtitle); });
+}
+
+std::optional<QString> DownloadService::subtitleFile(const QString& jobId) const {
+    return onEngine<std::optional<QString>>(
+        [&jobId](DownloadEngine& engine) { return engine.subtitleFile(jobId); });
+}
+
+QList<Record> DownloadService::list(const QString& accountKey) const {
+    QList<Record> list;
+    {
+        const std::lock_guard lock(mutex_);
+        for (const Record& record : records_) {
+            if (record.accountKey == accountKey && !record.pendingDeletion) {
+                list.append(record);
+            }
+        }
+    }
+    std::ranges::sort(list, [](const Record& a, const Record& b) {
+        return a.createdAt != b.createdAt ? a.createdAt < b.createdAt : a.jobId < b.jobId;
+    });
+    return list;
+}
+
+std::optional<Record> DownloadService::find(const QString& jobId) const {
+    const std::lock_guard lock(mutex_);
+    const auto found = records_.constFind(jobId);
+    return found == records_.constEnd() ? std::nullopt : std::optional(*found);
+}
+
+StartOutcome DownloadService::start(StartRequest request, const QString& accountKey) {
+    return onEngine<StartOutcome>([&request, &accountKey](DownloadEngine& engine) {
+        return engine.start(std::move(request), accountKey);
+    });
+}
+
+void DownloadService::pause(const QString& jobId) {
+    postToEngine([jobId](DownloadEngine& engine) { engine.pause(jobId); });
+}
+
+void DownloadService::resume(const QString& jobId) {
+    postToEngine([jobId](DownloadEngine& engine) { engine.resume(jobId); });
+}
+
+void DownloadService::remove(const QString& jobId) {
+    postToEngine([jobId](DownloadEngine& engine) { engine.remove(jobId); });
+}
+
+std::optional<QString> DownloadService::playableFile(const QString& jobId) const {
+    return onEngine<std::optional<QString>>(
+        [&jobId](DownloadEngine& engine) { return engine.playableFile(jobId); });
+}
+
+}  // namespace halo::core::downloads

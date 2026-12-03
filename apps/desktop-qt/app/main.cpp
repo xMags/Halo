@@ -7,7 +7,7 @@
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/CrashLog.h"
 #include "diagnostics/SelfTest.h"
-#include "downloads/DownloadEngine.h"
+#include "downloads/DownloadService.h"
 #include "icons/IconImageProvider.h"
 #include "instance/Activation.h"
 #include "instance/InstanceGuard.h"
@@ -364,7 +364,7 @@ int main(int argc, char* argv[]) {
             : settings.value(QStringLiteral("downloads/folder"), defaultFolder).toString();
     downloadOptions.formerRoots = settings.value(QStringLiteral("downloads/former")).toStringList();
     downloadOptions.protector = protector.get();
-    halo::core::downloads::DownloadEngine downloadEngine(downloadOptions);
+    halo::core::downloads::DownloadService downloadEngine(downloadOptions);
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);

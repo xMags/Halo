@@ -73,6 +73,8 @@ halo_add_library(halo_core
         downloads/DataProtector.h
         downloads/DownloadEngine.cpp
         downloads/DownloadEngine.h
+        downloads/DownloadService.cpp
+        downloads/DownloadService.h
         downloads/DownloadTypes.cpp
         downloads/DownloadTypes.h
         downloads/Naming.cpp
