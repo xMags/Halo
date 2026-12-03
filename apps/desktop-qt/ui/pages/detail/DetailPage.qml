@@ -193,6 +193,8 @@ Item {
                         spacing: 10
 
                         Button {
+                            id: heroPlay
+
                             objectName: "playButton"
                             kind: Button.Kind.Accent
                             controlHeight: 40
@@ -635,7 +637,9 @@ Item {
     Rectangle {
         id: compactBar
 
-        readonly property bool shown: scroller.contentY > root.breakpoints.heroHeight - 60
+        // True once the hero's main button has scrolled out of sight.
+        readonly property bool shown:
+            heroPlay.mapToItem(scroller.contentItem, 0, heroPlay.height).y < scroller.contentY
 
         anchors.top: parent.top
         anchors.left: parent.left
