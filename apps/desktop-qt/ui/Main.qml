@@ -125,29 +125,15 @@ Window {
         HaloTheme.scheme: HaloTheme.Dark
 
         // The link answered with a clip that says the file is not ready: it was
-        // not played, and the way back is the arrow.
-        Column {
+        // not played. Try again asks the link once more.
+        PlayerAlertCard {
             anchors.centerIn: parent
-            width: Math.min(parent.width - 80, 520)
-            spacing: 8
             visible: root.playing && root.playback.notReady.title !== undefined
-
-            Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 22
-                font.weight: Font.DemiBold
-                color: "#ffffff"
-                text: root.playback.notReady.title || ""
-            }
-
-            Label {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                color: "#C8CCD6"
-                text: root.playback.notReady.text || ""
-            }
+            title: root.playback.notReady.title || ""
+            text: root.playback.notReady.text || ""
+            canRetry: root.playback.notReady.canRetry === true
+            onRetryRequested: root.playback.retry()
+            onChooseAnotherRequested: root.closePlayer()
         }
 
         PlayerControls {
@@ -156,6 +142,8 @@ Window {
             anchors.fill: parent
             visible: root.playing || root.playerMode
             pinned: root.checkAction === "controls"
+            canGoBack: !root.playerMode
+            onBackRequested: root.closePlayer()
             player: root.player
             tracks: root.tracks
             appVolume: root.appVolume

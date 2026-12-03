@@ -47,6 +47,9 @@ public:
     /// chosen card (its `url`).
     Q_INVOKABLE void start(const QVariantMap& subject, const QVariantMap& source);
     Q_INVOKABLE void stop();
+    /// Starts the last source again (after a not-ready clip). Nothing when
+    /// nothing was started.
+    Q_INVOKABLE void retry();
 
 signals:
     void changed();
@@ -69,6 +72,8 @@ private:
     QTimer stageTimer_;
     QTimer reportTimer_;
     QVariantMap subject_;
+    /// The source `start` was last given, for `retry`.
+    QVariantMap source_;
     /// A subtitle file saved with a download, added once the video is in.
     QString localSubtitle_;
     bool active_ = false;

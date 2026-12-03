@@ -76,6 +76,7 @@ qt_add_qml_module(halo_ui
         pages/home/ContinueCard.qml
         pages/home/FeaturedHero.qml
         pages/home/HomePage.qml
+        pages/player/PlayerAlertCard.qml
         pages/player/PlayerControls.qml
         pages/person/PersonPage.qml
         pages/search/SearchPage.qml

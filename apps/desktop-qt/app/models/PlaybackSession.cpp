@@ -48,6 +48,16 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject*
     });
 }
 
+void PlaybackSession::retry() {
+    if (source_.isEmpty()) {
+        return;
+    }
+    // Copies: `start` stops first, which clears what it was given.
+    const QVariantMap subject = subject_;
+    const QVariantMap source = source_;
+    start(subject, source);
+}
+
 void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& source) {
     if (active_) {
         stop();
@@ -57,6 +67,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
         return;
     }
     subject_ = subject;
+    source_ = source;
     localSubtitle_ = source.value(u"subtitle"_s).toString();
     itemId_ = subject.value(u"itemId"_s).toString();
     videoId_ = subject.value(u"videoId"_s).toString();
@@ -125,7 +136,10 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
                 QString::fromLatin1(answer->header("content-length")));
             if (const auto kind = core::statusVideoKind(seen, bySize)) {
                 const core::StatusVideoCopy copy = core::statusVideoCopy(*kind);
-                notReady_ = {{u"title"_s, copy.title}, {u"text"_s, copy.text}};
+                // A failed download stays failed; the others may change.
+                notReady_ = {{u"title"_s, copy.title},
+                             {u"text"_s, copy.text},
+                             {u"canRetry"_s, *kind != core::StatusVideoKind::Failed}};
                 emit changed();
                 return;
             }
@@ -181,6 +195,7 @@ void PlaybackSession::stop() {
     }
     notReady_.clear();
     subject_.clear();
+    source_.clear();
     stageTimer_.stop();
     reportTimer_.stop();
     data_.reportWatchStates({});
