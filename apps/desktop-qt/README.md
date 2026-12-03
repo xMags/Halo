@@ -115,6 +115,12 @@ service name `HaloPreview`. Without a credential service the session lives in
 memory only and the person signs in at the next start; nothing is ever written
 to a plain file.
 
+Check runs (`--smoke`, `--selftest`, `--snapshot`, `--open`, `--open-sheet`,
+`--search`, `--gallery`, `--player`) keep all of that under `HaloPreview-check`
+instead, so a test sign-in never becomes what a normal launch restores.
+`HALO_PROFILE=<name>` (letters, digits, dashes) puts any run under
+`HaloPreview-<name>`.
+
 `HALO_LOG=<file>` writes the application's messages to a file (a Windows build
 has no console). `--snapshot <file> [--snapshot-after <ms>]` saves a picture of
 the interface window and exits. The window opens only once the first page is in

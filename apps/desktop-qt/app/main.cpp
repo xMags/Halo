@@ -50,6 +50,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyleHints>
@@ -77,6 +78,18 @@ void applyVideoMargin(halo::mpv::MpvPlayer& player, const halo::platform::Window
         halo::player::topMarginRatio(reserve, pair.videoAreaPixelSize().height(), devicePixelRatio);
     static_cast<void>(
         player.setPropertyString("video-margin-ratio-top", QByteArray::number(ratio, 'f', 6)));
+}
+
+/// The name settings, the saved session and app data are kept under:
+/// `HaloPreview` for the person's own runs, `HaloPreview-check` for check
+/// runs, and `HaloPreview-<name>` when HALO_PROFILE names one (letters,
+/// digits and dashes, at most 32; anything else is ignored).
+QString profileNameFor(const QString& requested, bool scripted) {
+    static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9-]{1,32}$"));
+    if (valid.match(requested).hasMatch()) {
+        return QStringLiteral("HaloPreview-") + requested;
+    }
+    return scripted ? QStringLiteral("HaloPreview-check") : QStringLiteral("HaloPreview");
 }
 
 }  // namespace
@@ -215,6 +228,17 @@ int main(int argc, char* argv[]) {
                        snapshotAfter});
     parser.process(app);
 
+    // Check runs (scripted flags) never touch the person's own profile: their
+    // settings, saved session and app data go under a separate name, so a
+    // test sign-in can never be what a normal launch restores.
+    // HALO_PROFILE names another profile for any run.
+    const bool scripted = parser.isSet(smoke) || parser.isSet(selfTest) || parser.isSet(snapshot) ||
+                          parser.isSet(gallery) || parser.isSet(playerMode) ||
+                          parser.isSet(searchFor) || parser.isSet(openSheet) ||
+                          parser.isSet(openTitle);
+    const QString profileName = profileNameFor(qEnvironmentVariable("HALO_PROFILE"), scripted);
+    QGuiApplication::setApplicationName(profileName);
+
     // What fails leaves a line in crash.log, in the app's log folder.
     static halo::core::CrashLog* crashLog = nullptr;
     // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): it must outlive every handler, to process
@@ -240,10 +264,6 @@ int main(int argc, char* argv[]) {
 
     // One Halo Preview at a time: a second launch brings the first forward
     // and ends. Check runs (scripted flags) never take part.
-    const bool scripted = parser.isSet(smoke) || parser.isSet(selfTest) || parser.isSet(snapshot) ||
-                          parser.isSet(gallery) || parser.isSet(playerMode) ||
-                          parser.isSet(searchFor) || parser.isSet(openSheet) ||
-                          parser.isSet(openTitle);
     const QString instanceName = QStringLiteral("halo-preview-desktop-instance");
     halo::platform::InstanceGuard instanceGuard(instanceName);
     std::optional<halo::platform::ActivationServer> activation;
@@ -291,8 +311,7 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("HaloPreview"),
-                       QStringLiteral("HaloPreview"));
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, profileName, profileName);
 
     // The theme: the person's last choice (dark until they make one), unless
     // this run names one. Later changes are kept for the next start.
@@ -340,8 +359,7 @@ int main(int argc, char* argv[]) {
     }
 
     const auto transport = std::make_shared<halo::core::NetworkTransport>();
-    const auto secrets =
-        std::make_shared<halo::core::KeychainSecretStore>(QStringLiteral("HaloPreview"));
+    const auto secrets = std::make_shared<halo::core::KeychainSecretStore>(profileName);
     // A session just forgotten must not be left behind by a request to the
     // credential service that had not finished when the window closed.
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
