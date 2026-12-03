@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import Halo.App
 import Halo.Ui
 
 // What lies behind the sign-in card: a real backdrop, blurred and dimmed,

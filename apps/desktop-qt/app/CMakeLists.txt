@@ -8,6 +8,10 @@ qt_add_qml_module(halo_app
         models/AppData.cpp
         models/DownloadsModel.cpp
         models/DownloadsModel.h
+        models/HistoryModel.cpp
+        models/HistoryModel.h
+        models/LibraryModel.cpp
+        models/LibraryModel.h
         models/AppData.h
         models/CatalogPager.cpp
         models/CatalogPager.h

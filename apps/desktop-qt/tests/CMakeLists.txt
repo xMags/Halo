@@ -61,6 +61,10 @@ halo_add_test(tst_core_home_rows
     SOURCES core/tst_home_rows.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_history_rows
+    SOURCES core/tst_history_rows.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_detail_facts
     SOURCES core/tst_detail_facts.cpp
     DEPENDS halo_core)

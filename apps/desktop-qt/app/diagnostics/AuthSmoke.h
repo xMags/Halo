@@ -18,6 +18,8 @@ class AppData;
 class CatalogPager;
 class PlaybackSession;
 class DownloadsModel;
+class LibraryModel;
+class HistoryModel;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -35,6 +37,8 @@ namespace halo::diagnostics {
 ///             it advances, and that the stopped position reached the server
 ///   download  saves the best source of a film, waits for it, plays the saved
 ///             file and deletes it again
+///   library   saves a film to the library, finds it, removes it, then
+///             plays it to leave history, finds that and forgets it
 ///   none      expects no saved session after the start-up look for one
 ///
 /// Prints one `SMOKE` line and exits 0 when the phase held, 1 when it did
@@ -53,6 +57,8 @@ public:
         app::PlaybackSession* playback = nullptr;
         app::AppData* data = nullptr;
         app::DownloadsModel* downloads = nullptr;
+        app::LibraryModel* library = nullptr;
+        app::HistoryModel* history = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 
@@ -70,6 +76,7 @@ private:
     int browseStep_ = 0;
     double playedTo_ = 0.0;
     QString jobId_;
+    int baseline_ = 0;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;
