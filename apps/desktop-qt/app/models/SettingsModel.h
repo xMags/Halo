@@ -28,6 +28,12 @@ class SettingsModel : public QObject {
     Q_PROPERTY(QString audioLanguage READ audioLanguage NOTIFY changed FINAL)
     Q_PROPERTY(QString subtitleLanguage READ subtitleLanguage NOTIFY changed FINAL)
     Q_PROPERTY(bool autoplayNextEpisode READ autoplayNextEpisode NOTIFY changed FINAL)
+    /// Subtitle look, synced: font family ("" is the default), size in
+    /// percent, outline step 0 to 3 (none, thin, normal, thick) and shadow.
+    Q_PROPERTY(QString subtitleFont READ subtitleFont NOTIFY changed FINAL)
+    Q_PROPERTY(int subtitleScale READ subtitleScale NOTIFY changed FINAL)
+    Q_PROPERTY(int subtitleOutline READ subtitleOutline NOTIFY changed FINAL)
+    Q_PROPERTY(bool subtitleShadow READ subtitleShadow NOTIFY changed FINAL)
     Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
     Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
     /// `{code, label}` for the language pickers, with "none" first.
@@ -48,6 +54,10 @@ public:
     [[nodiscard]] QString audioLanguage() const;
     [[nodiscard]] QString subtitleLanguage() const;
     [[nodiscard]] bool autoplayNextEpisode() const;
+    [[nodiscard]] QString subtitleFont() const;
+    [[nodiscard]] int subtitleScale() const;
+    [[nodiscard]] int subtitleOutline() const;
+    [[nodiscard]] bool subtitleShadow() const;
     [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
     [[nodiscard]] QVariantList languages() const;
@@ -60,6 +70,10 @@ public:
     Q_INVOKABLE void setAudioLanguage(const QString& code);
     Q_INVOKABLE void setSubtitleLanguage(const QString& code);
     Q_INVOKABLE void setAutoplayNextEpisode(bool on);
+    Q_INVOKABLE void setSubtitleFont(const QString& family);
+    Q_INVOKABLE void setSubtitleScale(int percent);
+    Q_INVOKABLE void setSubtitleOutline(int step);
+    Q_INVOKABLE void setSubtitleShadow(bool on);
     Q_INVOKABLE void setHardwareDecoding(bool on);
     Q_INVOKABLE void setResumePlayback(bool on);
 

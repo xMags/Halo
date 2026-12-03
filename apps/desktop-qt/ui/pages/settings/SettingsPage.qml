@@ -262,6 +262,59 @@ Item {
             }
 
             Group {
+                heading: qsTr("Subtitles")
+
+                Row2 {
+                    label: qsTr("Font")
+                    enabled: root.model.ready
+
+                    ComboBox {
+                        readonly property var families: ["", "Inter", "Source Serif 4", "JetBrains Mono"]
+
+                        labels: [qsTr("Default"), "Inter", qsTr("Serif"), qsTr("Mono")]
+                        currentIndex: Math.max(0, families.indexOf(root.model.subtitleFont))
+                        onActivated: index => root.model.setSubtitleFont(families[index])
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Size")
+                    hint: qsTr("%1 %").arg(root.model.subtitleScale)
+                    enabled: root.model.ready
+
+                    Slider {
+                        width: 220
+                        from: 50
+                        to: 200
+                        stepSize: 5
+                        value: root.model.subtitleScale
+                        onMoved: root.model.setSubtitleScale(Math.round(value))
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Outline")
+                    enabled: root.model.ready
+
+                    ComboBox {
+                        labels: [qsTr("None"), qsTr("Thin"), qsTr("Normal"), qsTr("Thick")]
+                        currentIndex: root.model.subtitleOutline
+                        onActivated: index => root.model.setSubtitleOutline(index)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Shadow")
+                    enabled: root.model.ready
+
+                    Toggle {
+                        checked: root.model.subtitleShadow
+                        onToggled: root.model.setSubtitleShadow(checked)
+                    }
+                }
+            }
+
+            Group {
                 heading: qsTr("Add-ons")
 
                 Repeater {
