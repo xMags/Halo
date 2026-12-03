@@ -2,12 +2,12 @@
 
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
-#include "data/AppData.h"
-#include "data/CatalogPager.h"
-#include "data/DetailModel.h"
-#include "data/HomeModel.h"
-#include "data/PlaybackSession.h"
-#include "data/SourcesModel.h"
+#include "models/AppData.h"
+#include "models/CatalogPager.h"
+#include "models/DetailModel.h"
+#include "models/HomeModel.h"
+#include "models/PlaybackSession.h"
+#include "models/SourcesModel.h"
 
 #include <QCoreApplication>
 #include <QTextStream>
