@@ -42,6 +42,7 @@ namespace halo::diagnostics {
 ///             file and deletes it again
 ///   next      plays an episode to its end and expects the next one to start
 ///   marks     marks an episode watched and unwatched on its title page
+///   addons    removes an add-on installed for everyone and installs it again
 ///   settings  turns a synced setting off, reads it back from the server,
 ///             and puts it back
 ///   search    searches for a known title, finds it, then pastes a link
@@ -89,6 +90,7 @@ private:
     QString jobId_;
     int baseline_ = 0;
     bool prefSet_ = false;
+    QString installedUrl_;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;

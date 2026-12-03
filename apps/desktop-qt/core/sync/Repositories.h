@@ -105,6 +105,8 @@ public:
     void refresh(Reply<std::monostate> reply = nullptr);
     /// Declares the account's own list; the server's answer replaces ours.
     void setOwn(const QStringList& transportUrls, Reply<std::monostate> reply = nullptr);
+    /// Replaces the add-ons installed for every user (an admin's call).
+    void setGlobal(const QStringList& transportUrls, Reply<std::monostate> reply = nullptr);
     void reset();
 
 signals:

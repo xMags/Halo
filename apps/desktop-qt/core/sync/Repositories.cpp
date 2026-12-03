@@ -275,6 +275,29 @@ void AddonRepository::setOwn(const QStringList& transportUrls, Reply<std::monost
         }));
 }
 
+void AddonRepository::setGlobal(const QStringList& transportUrls, Reply<std::monostate> reply) {
+    HaloClient* const client = client_();
+    if (client == nullptr) {
+        failLater(this, reply, signedOut());
+        return;
+    }
+    const quint64 generation = generation_;
+    static_cast<void>(client->putGlobalAddons(
+        transportUrls, [this, generation, reply](Result<QList<AddonEntry>> answer) {
+            if (generation != generation_) {
+                return;
+            }
+            if (!answer) {
+                finish(reply, std::unexpected(std::move(answer.error())));
+                return;
+            }
+            addons_.global = std::move(*answer);
+            loaded_ = true;
+            emit changed();
+            finish(reply, std::monostate{});
+        }));
+}
+
 void AddonRepository::reset() {
     ++generation_;
     addons_ = {};
