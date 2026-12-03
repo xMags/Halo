@@ -187,6 +187,15 @@ std::optional<SourceRequest> DownloadEngine::readRequest(const QString& jobId) c
     return plain ? SourceRequest::fromJson(*plain) : std::nullopt;
 }
 
+void DownloadEngine::removeRequest(const QString& jobId) const {
+    if (options_.protector != nullptr) {
+        if (QFile file(vaultPath(jobId)); file.open(QIODevice::ReadOnly)) {
+            options_.protector->forget(file.readAll());
+        }
+    }
+    QFile::remove(vaultPath(jobId));
+}
+
 bool DownloadEngine::writeRequest(const QString& jobId, const SourceRequest& request) const {
     if (options_.protector == nullptr) {
         return false;
@@ -194,6 +203,11 @@ bool DownloadEngine::writeRequest(const QString& jobId, const SourceRequest& req
     const auto sealed = options_.protector->protect(request.toJson());
     if (!sealed) {
         return false;
+    }
+    // A request sealed earlier for this job is replaced: the protector lets
+    // its secret go.
+    if (QFile previous(vaultPath(jobId)); previous.open(QIODevice::ReadOnly)) {
+        options_.protector->forget(previous.readAll());
     }
     QSaveFile file(vaultPath(jobId));
     if (!file.open(QIODevice::WriteOnly)) {
@@ -519,7 +533,7 @@ void DownloadEngine::remove(const QString& jobId) {
     save();
     const Record record = *found;
     deleteFiles(record);
-    QFile::remove(vaultPath(jobId));
+    removeRequest(jobId);
     records_.remove(jobId);
     // What this download was replacing is wanted again.
     QStringList restored;
@@ -999,7 +1013,7 @@ void DownloadEngine::complete(Transfer& transfer) {
     record.bytesPerSecond = 0;
     record.totalBytes = std::max(record.totalBytes, record.downloadedBytes);
     touch(record);
-    QFile::remove(vaultPath(transfer.jobId));
+    removeRequest(transfer.jobId);
     const std::optional<SubtitleRequest> subtitle = transfer.source.subtitle;
     const Record done = record;
     stopTransfer(true);

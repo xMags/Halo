@@ -29,6 +29,12 @@ public:
         }
         return sealed.sliced(7).toByteArray();
     }
+    void forget(QByteArrayView sealed) const override {
+        forgotten.append(sealed.toByteArray());
+    }
+
+    /// What the engine let go of, in order.
+    mutable QList<QByteArray> forgotten;
 };
 
 QByteArray pattern(qsizetype size) {
@@ -120,6 +126,21 @@ private slots:
         QVERIFY(!index.contains("127.0.0.1"));
         QVERIFY(!QFileInfo::exists(options(u"d1"_s).dataDir + u"/download-requests/"_s +
                                    done.jobId + u".bin"_s));
+    }
+
+    void theProtectorForgetsARequestOnceItsFileIsWhole() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        protector_.forgotten.clear();
+        DownloadEngine engine(options(u"forget"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        // The sealed request it wrote, handed back once, so a keyring entry
+        // does not outlive its download.
+        QCOMPARE(protector_.forgotten.size(), 1);
+        QVERIFY(protector_.forgotten.first().startsWith("SEALED:"));
     }
 
     void aPausedDownloadResumesByRangeAndIfRange() {
