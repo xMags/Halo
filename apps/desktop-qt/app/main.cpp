@@ -385,6 +385,10 @@ int main(int argc, char* argv[]) {
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);
+    // The fill choice is kept between runs.
+    player.setFill(prefs.fillPicture());
+    QObject::connect(&player, &halo::mpv::MpvPlayer::fillChanged, &player,
+                     [&player, &prefs] { prefs.setFillPicture(player.fill()); });
     halo::app::ScrubPreview scrubPreview(halo::mpv::MpvApi::shared());
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &scrubPreview,
                      [&scrubPreview](const QString&, const QString&, const QString& url,

@@ -55,6 +55,8 @@ Item {
     Shortcut { sequence: "Down"; enabled: root.visible; onActivated: root.appVolume.step(-5) }
     Shortcut { sequence: "M"; enabled: root.visible; onActivated: root.player.muted = !root.player.muted }
     Shortcut { sequence: "F"; enabled: root.visible; onActivated: root.windowFrame.toggleFullscreen() }
+    // Fill the window with the picture, cropping what does not fit.
+    Shortcut { sequence: "Z"; enabled: root.visible; onActivated: root.player.fill = !root.player.fill }
     Shortcut {
         sequence: "Escape"
         enabled: root.visible && root.windowFrame.fullscreen

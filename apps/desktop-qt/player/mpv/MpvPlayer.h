@@ -34,6 +34,8 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
+    /// The picture is cropped to fill the window instead of showing its bars (`panscan`).
+    Q_PROPERTY(bool fill READ fill WRITE setFill NOTIFY fillChanged)
     Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
 
@@ -52,12 +54,14 @@ public:
     [[nodiscard]] bool buffering() const noexcept { return buffering_; }
     [[nodiscard]] double volume() const noexcept { return volume_; }
     [[nodiscard]] bool muted() const noexcept { return muted_; }
+    [[nodiscard]] bool fill() const noexcept { return fill_; }
     [[nodiscard]] double speed() const noexcept { return speed_; }
     [[nodiscard]] QString hwdec() const { return hwdec_; }
 
     void setPaused(bool paused);
     void setVolume(double percent);
     void setMuted(bool muted);
+    void setFill(bool fill);
     void setSpeed(double factor);
 
     Q_INVOKABLE void loadFile(const QString& target);
@@ -88,6 +92,7 @@ signals:
     void bufferingChanged();
     void volumeChanged();
     void mutedChanged();
+    void fillChanged();
     void speedChanged();
     void hwdecChanged();
     void fileLoaded();
@@ -112,6 +117,7 @@ private:
     bool buffering_ = false;
     double volume_ = 100.0;
     bool muted_ = false;
+    bool fill_ = false;
     double speed_ = 1.0;
     QString hwdec_;
 };

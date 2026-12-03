@@ -166,6 +166,14 @@ Window {
             onActivated: root.closePlayer()
         }
 
+        // Escape peels one layer: fullscreen first (the player's own shortcut),
+        // then the player itself.
+        Shortcut {
+            sequence: "Escape"
+            enabled: root.playing && !root.windowFrame.fullscreen
+            onActivated: root.closePlayer()
+        }
+
         // Opaque: mpv keeps the picture clear of the bar with its top margin.
         Rectangle {
             width: parent.width
