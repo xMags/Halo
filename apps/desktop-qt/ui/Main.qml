@@ -184,6 +184,7 @@ Window {
                 anchors.fill: parent
                 visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog"
                 model: root.home
+                search: root.search
                 navigator: root.navigator
                 breakpoints: appShell.breakpoints
             }

@@ -12,6 +12,7 @@ Item {
 
     required property HomeModel model
     required property Navigator navigator
+    required property SearchModel search
     required property Breakpoints breakpoints
 
     readonly property real gutter: breakpoints.gutter
@@ -35,6 +36,19 @@ Item {
                 width: parent.width
                 title: qsTr("Home")
                 gutter: root.gutter
+
+                // Enter carries the words to Search.
+                SearchBox {
+                    width: 260
+                    onAccepted: {
+                        const words = text.trim()
+                        if (words.length === 0)
+                            return
+                        text = ""
+                        root.navigator.setRoot("search")
+                        root.search.submit(words)
+                    }
+                }
 
                 Segmented {
                     labels: [qsTr("All"), qsTr("Movies"), qsTr("Series")]
