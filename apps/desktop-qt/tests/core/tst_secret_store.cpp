@@ -1,0 +1,69 @@
+#include "secrets/SecretStore.h"
+
+#include <QTest>
+#include <QUuid>
+
+using halo::core::ErrorKind;
+using halo::core::KeychainSecretStore;
+using halo::core::MemorySecretStore;
+using halo::core::Result;
+using halo::core::SecretStore;
+using Qt::Literals::StringLiterals::operator""_s;
+
+namespace {
+
+template <typename T, typename Start>
+Result<T> run(Start start) {
+    std::optional<Result<T>> result;
+    start([&result](Result<T> answer) { result.emplace(std::move(answer)); });
+    if (!QTest::qWaitFor([&result] { return result.has_value(); }, 10000)) {
+        return std::unexpected(halo::core::Error{ErrorKind::Storage, u"no answer"_s});
+    }
+    return std::move(*result);
+}
+
+/// Writes, reads, replaces and removes a value; the same for every store.
+void exercise(SecretStore& store, const QString& key) {
+    using Value = std::optional<QByteArray>;
+    QVERIFY(!run<Value>([&](auto reply) { store.read(key, reply); }).value().has_value());
+
+    QVERIFY(run<std::monostate>([&](auto reply) { store.write(key, "first", reply); }).has_value());
+    QCOMPARE(run<Value>([&](auto reply) { store.read(key, reply); }).value(), Value("first"));
+
+    // Binary-safe, and a write replaces.
+    const QByteArray binary("a\0b\xff", 4);
+    QVERIFY(run<std::monostate>([&](auto reply) { store.write(key, binary, reply); }).has_value());
+    QCOMPARE(run<Value>([&](auto reply) { store.read(key, reply); }).value(), Value(binary));
+
+    QVERIFY(run<std::monostate>([&](auto reply) { store.remove(key, reply); }).has_value());
+    QVERIFY(!run<Value>([&](auto reply) { store.read(key, reply); }).value().has_value());
+    // Forgetting what is not there succeeds.
+    QVERIFY(run<std::monostate>([&](auto reply) { store.remove(key, reply); }).has_value());
+}
+
+}  // namespace
+
+class SecretStoreTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void memoryStoreKeepsAndForgets() {
+        MemorySecretStore store;
+        QVERIFY(!store.persistent());
+        exercise(store, u"session"_s);
+    }
+
+    // The real credential store, under a throwaway service name that is
+    // cleaned up again. Skipped where the platform has none.
+    void systemStoreKeepsAndForgets() {
+        KeychainSecretStore store(u"HaloPreviewTest-"_s +
+                                  QUuid::createUuid().toString(QUuid::WithoutBraces));
+        exercise(store, u"session"_s);
+        if (!store.persistent()) {
+            QSKIP("this machine has no credential service; the store fell back to memory");
+        }
+    }
+};
+
+QTEST_GUILESS_MAIN(SecretStoreTest)
+#include "tst_secret_store.moc"

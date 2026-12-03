@@ -3,6 +3,13 @@
 halo_add_library(halo_core
     QT Core Network
     SOURCES
+        async/Reply.h
+        auth/LocalAuth.cpp
+        auth/LocalAuth.h
+        auth/ServerAddress.cpp
+        auth/ServerAddress.h
+        auth/SignInFailure.cpp
+        auth/SignInFailure.h
         art/ArtworkUrl.cpp
         art/ArtworkUrl.h
         api/Codec.cpp
@@ -19,6 +26,8 @@ halo_add_library(halo_core
         net/HttpTransport.h
         net/NetworkTransport.cpp
         net/NetworkTransport.h
+        secrets/SecretStore.cpp
+        secrets/SecretStore.h
         rules/ActionEntries.cpp
         rules/ActionEntries.h
 )

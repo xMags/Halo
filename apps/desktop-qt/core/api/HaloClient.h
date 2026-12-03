@@ -2,6 +2,7 @@
 
 #include "api/TokenProvider.h"
 #include "api/Types.h"
+#include "async/Reply.h"
 #include "error/Error.h"
 #include "net/HttpTransport.h"
 
@@ -23,14 +24,6 @@ namespace halo::core {
 namespace detail {
 struct ClientShared;
 }
-
-/// How a call reports back: once, on the calling thread, from the event
-/// loop. A cancelled call reports `ErrorKind::Cancelled`.
-template <typename T>
-using Reply = std::function<void(Result<T>)>;
-
-/// A request in flight; `cancel` calls it off.
-using Call = std::shared_ptr<HttpCall>;
 
 /// A video's own details, for the subtitle search.
 struct SubtitleQuery {
