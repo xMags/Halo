@@ -62,6 +62,7 @@ qt_add_qml_module(halo_ui
         pages/detail/DetailHero.qml
         pages/detail/DetailPage.qml
         pages/detail/DetailPalette.qml
+        pages/detail/DetailSkeleton.qml
         pages/detail/EpisodeRow.qml
         pages/detail/EpisodesPanel.qml
         pages/detail/FadeArt.qml

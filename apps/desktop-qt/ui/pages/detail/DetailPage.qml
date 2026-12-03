@@ -21,6 +21,10 @@ Item {
     // 32, then 48 from 1100 and 56 from 1500, by the content column.
     readonly property real gutter: width >= 1500 ? 56 : (width >= 1100 ? 48 : 32)
     // The hero: 74% of the page, 480 to 780.
+    // Loading, or not yet asked: nothing to show but the skeleton, so an
+    // empty hero (and the bar's play button) never flashes first.
+    readonly property bool pending: model.loading
+        || (model.error.length === 0 && Object.keys(model.title).length === 0)
     readonly property real heroHeight: Math.max(480, Math.min(780, height * 0.74))
     readonly property var title: model.title
 
@@ -99,7 +103,7 @@ Item {
             contentWidth: width
             contentHeight: column.height
             boundsBehavior: Flickable.StopAtBounds
-            visible: !root.model.loading && root.model.error.length === 0
+            visible: !root.pending && root.model.error.length === 0
 
             Column {
                 id: column
@@ -200,9 +204,12 @@ Item {
     }
 
     // Loading and failure.
-    Skeleton {
+    DetailSkeleton {
         anchors.fill: parent
-        visible: root.model.loading
+        visible: root.pending
+        gutter: root.gutter
+        heroHeight: root.heroHeight
+        tone: colors.skeleton
     }
 
     Text {
