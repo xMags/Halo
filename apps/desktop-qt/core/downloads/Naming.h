@@ -40,4 +40,8 @@ inline constexpr int kMaxFolderChars = 80;
 /// fragment. Anything that is not a known subtitle format is saved as SRT.
 [[nodiscard]] QString subtitleExtension(const QString& url);
 
+/// The picture saved beside a finished video: the video's path without its
+/// extension, then `.poster.jpg`. It is deleted with the video.
+[[nodiscard]] QString posterSidecarPath(const QString& videoPath);
+
 }  // namespace halo::core::downloads

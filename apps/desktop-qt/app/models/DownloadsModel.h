@@ -82,7 +82,13 @@ private:
     void reload();
     void saveSubtitleOf(const QString& jobId, const QVariantMap& subject);
 
+    /// Saves the poster beside a finished video once, so the row has its
+    /// picture offline.
+    void saveArtwork(const core::downloads::Record& record);
+
     core::downloads::DownloadService& engine_;
+    QNetworkAccessManager artwork_;
+    QSet<QString> artworkTried_;
     AppData& data_;
     QList<core::downloads::Record> rows_;
     int active_ = 0;

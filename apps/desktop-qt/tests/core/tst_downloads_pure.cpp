@@ -268,6 +268,13 @@ class DefaultFolderTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void aPosterSidecarSitsBesideTheVideoUnderItsName() {
+        QCOMPARE(posterSidecarPath(u"C:/v/Film/Film.1080p.mkv"_s),
+                 u"C:/v/Film/Film.1080p.poster.jpg"_s);
+        QCOMPARE(posterSidecarPath(u"/home/a/Show/S01E02.mp4"_s),
+                 u"/home/a/Show/S01E02.poster.jpg"_s);
+    }
+
     void theDefaultIsVideosUnlessItIsSynced() {
         const QString home = u"C:/Users/a"_s;
         const QStringList synced{u"C:/Users/a/OneDrive"_s};

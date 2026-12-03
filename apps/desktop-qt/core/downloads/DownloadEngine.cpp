@@ -486,7 +486,8 @@ void DownloadEngine::deleteFiles(const Record& record) {
     // Only inside the download folder, and never through a link.
     const QStringList roots = resolveRoots(approvedRoots());
     QStringList files{record.target(), record.partPath(), tablePath(record.partPath()),
-                      tableTempPath(tablePath(record.partPath()))};
+                      tableTempPath(tablePath(record.partPath())),
+                      posterSidecarPath(record.target())};
     if (record.subtitleFileName.has_value()) {
         files.append(QDir(record.rootPath).filePath(*record.subtitleFileName));
     }
