@@ -1,9 +1,12 @@
 #include "models/DownloadsModel.h"
 
 #include "browse/DetailFacts.h"
+#include "subtitles/Languages.h"
 
 #include <QCryptographicHash>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 
 #include <algorithm>
 
@@ -170,7 +173,8 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
     request.replaceExisting = replace;
     const StartOutcome outcome = engine_.start(std::move(request), key);
     reload();
-    if (std::holds_alternative<Started>(outcome)) {
+    if (const auto* started = std::get_if<Started>(&outcome)) {
+        saveSubtitleOf(started->download.jobId, subject);
         return {};
     }
     if (std::holds_alternative<AlreadyExists>(outcome)) {
@@ -180,6 +184,37 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
         return u"replace"_s;
     }
     return std::get<StartError>(outcome).message;
+}
+
+void DownloadsModel::saveSubtitleOf(const QString& jobId, const QVariantMap& subject) {
+    // The account's subtitle language, when it has one, is saved with the video.
+    const QString wanted = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
+    core::HaloClient* const client = data_.client();
+    const QString type = subject.value(u"type"_s).toString();
+    const QString videoId = subject.value(u"videoId"_s).toString();
+    if (wanted.isEmpty() || client == nullptr || type.isEmpty() || videoId.isEmpty()) {
+        return;
+    }
+    const QPointer<DownloadsModel> self(this);
+    static_cast<void>(client->getSubtitles(
+        type, videoId, {}, [self, jobId, wanted](core::Result<QJsonObject> answer) {
+            if (!self || !answer.has_value()) {
+                return;
+            }
+            for (const QJsonValue& group : answer->value(u"results"_s).toArray()) {
+                for (const QJsonValue& value : group.toObject().value(u"subtitles"_s).toArray()) {
+                    const QJsonObject row = value.toObject();
+                    if (core::languageMatches(row.value(u"lang"_s).toString(), wanted)) {
+                        self->engine_.attachSubtitle(
+                            jobId, SubtitleRequest{row.value(u"url"_s).toString(),
+                                                   row.value(u"lang"_s).toString(),
+                                                   row.value(u"id"_s).toVariant().toString(),
+                                                   {}});
+                        return;
+                    }
+                }
+            }
+        }));
 }
 
 void DownloadsModel::pause(const QString& jobId) {
@@ -196,6 +231,10 @@ void DownloadsModel::remove(const QString& jobId) {
 
 QString DownloadsModel::fileOf(const QString& jobId) const {
     return engine_.playableFile(jobId).value_or(QString());
+}
+
+QString DownloadsModel::subtitleOf(const QString& jobId) const {
+    return engine_.subtitleFile(jobId).value_or(QString());
 }
 
 QVariantMap DownloadsModel::subjectOf(const QString& jobId) const {

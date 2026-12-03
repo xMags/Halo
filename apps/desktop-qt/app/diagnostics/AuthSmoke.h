@@ -88,6 +88,7 @@ private:
     double playedTo_ = 0.0;
     QString jobId_;
     int baseline_ = 0;
+    bool prefSet_ = false;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;

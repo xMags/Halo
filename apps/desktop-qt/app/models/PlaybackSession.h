@@ -59,6 +59,8 @@ private:
     QTimer stageTimer_;
     QTimer reportTimer_;
     QVariantMap subject_;
+    /// A subtitle file saved with a download, added once the video is in.
+    QString localSubtitle_;
     bool active_ = false;
     bool seeked_ = false;
     QString title_;

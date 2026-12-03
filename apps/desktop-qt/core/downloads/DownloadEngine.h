@@ -82,6 +82,14 @@ public:
     /// The folders downloads may live in: the current one and the former ones.
     [[nodiscard]] QStringList approvedRoots() const;
 
+    /// Adds a subtitle to a download that is under way (it is saved with the
+    /// video) or finished (it is fetched now). Nothing for an unknown job.
+    void attachSubtitle(const QString& jobId, const SubtitleRequest& subtitle);
+
+    /// The saved subtitle of a finished download, when it has one and the file
+    /// is still inside a download folder.
+    [[nodiscard]] std::optional<QString> subtitleFile(const QString& jobId) const;
+
     /// The account's downloads, oldest first; a replaced one is not listed.
     [[nodiscard]] QList<Record> list(const QString& accountKey) const;
     [[nodiscard]] std::optional<Record> find(const QString& jobId) const;
@@ -124,6 +132,9 @@ private:
     void complete(Transfer& transfer);
     void stopTransfer(bool keepPart);
     void deleteFiles(const Record& record);
+    /// Saves the chosen subtitle beside the finished video, best effort: a
+    /// subtitle that cannot be had never fails the download.
+    void fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle);
 
     Options options_;
     QHash<QString, Record> records_;

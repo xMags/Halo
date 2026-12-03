@@ -62,6 +62,8 @@ public:
     Q_INVOKABLE QString fileOf(const QString& jobId) const;
     /// The sources-sheet subject a download plays under.
     Q_INVOKABLE QVariantMap subjectOf(const QString& jobId) const;
+    /// The saved subtitle of a finished download, or empty.
+    Q_INVOKABLE QString subtitleOf(const QString& jobId) const;
     /// Whether the account already saved this video.
     Q_INVOKABLE bool saved(const QString& videoId) const;
 
@@ -72,6 +74,7 @@ signals:
 private:
     [[nodiscard]] QString accountKey() const;
     void reload();
+    void saveSubtitleOf(const QString& jobId, const QVariantMap& subject);
 
     core::downloads::DownloadEngine& engine_;
     AppData& data_;
