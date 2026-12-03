@@ -136,11 +136,44 @@ Item {
             size: 28
         }
 
-        Label {
+        // Nothing to list: nobody answered, nobody had a file, or the filter hides them all.
+        Column {
+            readonly property bool poolEmpty: root.model.filterCounts.length > 0 && root.model.filterCounts[0] === 0
+
             anchors.centerIn: parent
+            width: parent.width - 80
+            spacing: 8
+            // When nobody could be reached the banner above says so, with its own button.
             visible: !root.model.loading && root.model.entries.length === 0
-            text: root.model.subject.title === undefined ? "" : qsTr("No sources for this one.")
-            color: HaloTheme.palette.textSecondary
+                     && root.model.subject.title !== undefined
+                     && !(banner.visible && banner.nothingAnswered)
+
+            Label {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+                text: banner.nothingAnswered && root.model.failedAddons > 0 ? qsTr("Nothing could be reached")
+                    : (parent.poolEmpty ? qsTr("Nothing playable came back") : qsTr("No source matches that filter"))
+            }
+
+            Label {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: HaloTheme.palette.textSecondary
+                text: banner.nothingAnswered && root.model.failedAddons > 0
+                    ? qsTr("Check your connection, or ask the add-ons again.")
+                    : (parent.poolEmpty ? qsTr("Every add-on answered, and none had a file for this. This usually clears up within a day of release.")
+                                        : qsTr("Try All, or widen the quality you are willing to accept."))
+            }
+
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.model.failedAddons > 0 || parent.poolEmpty
+                text: qsTr("Try again")
+                onClicked: root.model.retry()
+            }
         }
 
             // A copy already on this device: it plays without the network.
@@ -207,10 +240,45 @@ Item {
                 }
             }
 
+        // Some or all add-ons did not answer.
+        Item {
+            id: banner
+
+            readonly property bool nothingAnswered: root.model.answeredAddons === 0
+
+            anchors.top: savedCopy.bottom
+            anchors.topMargin: 8
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            visible: !root.model.loading && root.model.failedAddons > 0
+            height: visible ? bar.height : 0
+
+            InfoBar {
+                id: bar
+
+                width: parent.width
+                title: banner.nothingAnswered
+                    ? qsTr("Nothing could be reached")
+                    : (root.model.failedAddons === 1 ? qsTr("1 add-on did not answer")
+                                                     : qsTr("%1 add-ons did not answer").arg(root.model.failedAddons))
+                message: banner.nothingAnswered
+                    ? qsTr("Halo could not reach any add-on. A copy saved on this device still plays without a connection.")
+                    : qsTr("Showing what the other %1 returned. Some sources may be missing.").arg(
+                          root.model.answeredAddons === 1 ? qsTr("add-on") : qsTr("%1 add-ons").arg(root.model.answeredAddons))
+
+                Button {
+                    text: qsTr("Ask them again")
+                    onClicked: root.model.retry()
+                }
+            }
+        }
+
         ListView {
             id: list
 
-            anchors.top: savedCopy.bottom
+            anchors.top: banner.bottom
             anchors.topMargin: 4
             anchors.bottom: parent.bottom
             anchors.left: parent.left
@@ -270,13 +338,6 @@ Item {
                             text: modelData.name + "  ·  " + (modelData.count === 1 ? qsTr("1 source") : qsTr("%1 sources").arg(modelData.count))
                             font.pixelSize: 13
                         }
-                    }
-
-                    Label {
-                        visible: root.model.failedAddons > 0
-                        text: (root.model.failedAddons === 1 ? qsTr("1 add-on did not answer, so its sources are missing.") : qsTr("%1 add-ons did not answer, so their sources are missing.").arg(root.model.failedAddons))
-                        font.pixelSize: 13
-                        color: HaloTheme.palette.caution
                     }
 
                     MonoLabel {
