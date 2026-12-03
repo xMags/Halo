@@ -58,6 +58,12 @@ void SourcesModel::clear() {
     present();
 }
 
+void SourcesModel::retry() {
+    if (!subject_.isEmpty()) {
+        load(subject_);
+    }
+}
+
 void SourcesModel::load(const QVariantMap& subject) {
     const quint64 generation = ++generation_;
     subject_ = subject;

@@ -56,6 +56,8 @@ public:
     /// `runtimeMinutes`, ...) and lists what comes back.
     Q_INVOKABLE void load(const QVariantMap& subject);
     Q_INVOKABLE void clear();
+    /// Asks the add-ons again for the same subject.
+    Q_INVOKABLE void retry();
 
 signals:
     void changed();
