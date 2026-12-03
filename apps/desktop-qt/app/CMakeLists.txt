@@ -5,6 +5,8 @@ qt_add_qml_module(halo_app
     VERSION 1.0
     SOURCES
         art/Artwork.h
+        art/CachedNetworkFactory.cpp
+        art/CachedNetworkFactory.h
         models/AppData.cpp
         models/DownloadsModel.cpp
         models/DownloadsModel.h
