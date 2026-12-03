@@ -87,6 +87,10 @@ QString HaloTheme::monoFamily() const {
     return context_ ? context_->fonts().mono : QString();
 }
 
+QString HaloTheme::iconFamily() const {
+    return context_ ? context_->fonts().icons : QString();
+}
+
 void HaloTheme::attachedParentChange(QQuickAttachedPropertyPropagator* newParent,
                                      QQuickAttachedPropertyPropagator* /*oldParent*/) {
     inheritFrom(qobject_cast<HaloTheme*>(newParent));

@@ -38,6 +38,8 @@ class HaloTheme : public QQuickAttachedPropertyPropagator {
     Q_PROPERTY(QString sansFamily READ sansFamily NOTIFY contextChanged FINAL)
     Q_PROPERTY(QString displayFamily READ displayFamily NOTIFY contextChanged FINAL)
     Q_PROPERTY(QString monoFamily READ monoFamily NOTIFY contextChanged FINAL)
+    /// The system icon font, or empty where icons come from the SVG set.
+    Q_PROPERTY(QString iconFamily READ iconFamily NOTIFY contextChanged FINAL)
 
     // Shared metrics, in device-independent pixels (`tokens.css`, `theme.ts`).
     /// Also reserved by windowed playback: see `player/layout/VideoMargin.h`.
@@ -90,6 +92,7 @@ public:
     [[nodiscard]] QString sansFamily() const;
     [[nodiscard]] QString displayFamily() const;
     [[nodiscard]] QString monoFamily() const;
+    [[nodiscard]] QString iconFamily() const;
 
 signals:
     void contextChanged();
