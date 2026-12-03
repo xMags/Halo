@@ -2,12 +2,14 @@
 
 #include "api/Json.h"
 
+#include <QDate>
 #include <QDateTime>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 
+#include <algorithm>
 #include <cmath>
 
 namespace halo::core {
@@ -86,6 +88,77 @@ std::optional<QString> formatRuntime(const QString& runtime) {
         return u"%1 min"_s.arg(rest);
     }
     return rest == 0 ? u"%1 h"_s.arg(hours) : u"%1 h %2 min"_s.arg(hours).arg(rest);
+}
+
+namespace {
+
+/// An ISO date or date-time as UTC. A bare date is UTC midnight, as a
+/// JavaScript `Date` reads it, not local midnight.
+std::optional<QDate> utcDate(const QString& released) {
+    if (released.isEmpty()) {
+        return std::nullopt;
+    }
+    const QDate bare = QDate::fromString(released, Qt::ISODate);
+    if (bare.isValid()) {
+        return bare;
+    }
+    QDateTime date = QDateTime::fromString(released, Qt::ISODateWithMs);
+    if (!date.isValid()) {
+        date = QDateTime::fromString(released, Qt::ISODate);
+    }
+    if (!date.isValid()) {
+        return std::nullopt;
+    }
+    return date.toUTC().date();
+}
+
+}  // namespace
+
+QString formatAirDate(const QString& released) {
+    const std::optional<QDate> date = utcDate(released);
+    if (!date) {
+        return {};
+    }
+    return u"%1 %2 %3"_s.arg(QLocale::c().monthName(date->month(), QLocale::ShortFormat).toUpper())
+        .arg(date->day(), 2, 10, QChar(u'0'))
+        .arg(date->year());
+}
+
+QString airYear(const QString& released) {
+    const std::optional<QDate> date = utcDate(released);
+    return date ? QString::number(date->year()) : QString();
+}
+
+Availability summarizeAvailability(const QJsonArray& streams) {
+    Availability summary;
+    QSet<QString> languages;
+    for (const QJsonValue& value : streams) {
+        const QJsonObject stream = value.toObject();
+        const StreamInfo info = parseStreamInfo(stream);
+        const QString label = info.quality ? qualityTier(info.quality) : u"OTHER"_s;
+        const int rank = qualityRank(info.quality);
+        const Medal medal = medalFor(info.quality, std::nullopt);
+        auto group = std::find_if(summary.groups.begin(), summary.groups.end(),
+                                  [&label](const QualityGroup& g) { return g.label == label; });
+        if (group != summary.groups.end()) {
+            group->count += 1;
+            if (rank < group->rank) {
+                group->rank = rank;
+                group->medal = medal;
+            }
+        } else {
+            summary.groups.append(
+                {label, info.quality == Quality::P2160, medal, 1, rank});
+        }
+        for (const QJsonValue& subtitle : stream.value(u"subtitles"_s).toArray()) {
+            languages.insert(subtitle.toObject().value(u"lang"_s).toString());
+        }
+    }
+    std::stable_sort(summary.groups.begin(), summary.groups.end(),
+                     [](const QualityGroup& a, const QualityGroup& b) { return a.rank < b.rank; });
+    summary.total = static_cast<int>(streams.size());
+    summary.subtitleLanguages = static_cast<int>(languages.size());
+    return summary;
 }
 
 std::optional<QString> formatReleaseDate(const QString& released) {
