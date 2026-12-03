@@ -82,6 +82,78 @@ Item {
         }
     }
 
+    // Past searches and found names that hold what is typed, under the field.
+    Rectangle {
+        id: suggestionList
+
+        property bool dismissed: false
+
+        anchors.top: box.bottom
+        anchors.topMargin: 2
+        anchors.left: box.left
+        anchors.right: box.right
+        z: 10
+        height: suggestionColumn.height + 8
+        radius: 8
+        color: HaloTheme.palette.sheetSurface
+        border.width: 1
+        border.color: HaloTheme.palette.cardStroke
+        visible: box.inputItem.activeFocus && !dismissed && !root.hasPasted
+                 && box.text.trim().length > 0 && root.model.suggestions.length > 0
+
+        Connections {
+            target: box
+
+            function onTextChanged() { suggestionList.dismissed = false }
+        }
+
+        Column {
+            id: suggestionColumn
+
+            y: 4
+            width: parent.width
+
+            Repeater {
+                model: root.model.suggestions
+
+                Item {
+                    id: suggestion
+
+                    required property string modelData
+
+                    width: suggestionColumn.width
+                    height: 36
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: 6
+                        color: HaloTheme.palette.controlFill
+                        visible: hover.hovered
+                    }
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 14
+                        width: parent.width - 28
+                        elide: Text.ElideRight
+                        text: suggestion.modelData
+                    }
+
+                    HoverHandler { id: hover }
+
+                    TapHandler {
+                        onTapped: {
+                            suggestionList.dismissed = true
+                            box.text = suggestion.modelData
+                            root.model.submit(suggestion.modelData)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Segmented {
         id: kind
 
