@@ -12,6 +12,10 @@ struct FontFamilies {
     QString display;
     /// Numbers, kickers and badges.
     QString mono;
+    /// The system icon font (Segoe Fluent Icons, or Segoe MDL2 Assets on
+    /// Windows 10), empty where there is none: icons then come from the
+    /// bundled SVG set. The font is the system's and is never bundled.
+    QString icons;
 };
 
 /// Picks the families for this system and registers the bundled faces.

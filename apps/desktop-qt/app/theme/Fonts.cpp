@@ -58,6 +58,7 @@ FontFamilies loadFontFamilies() {
         firstInstalled({"Segoe UI Variable Text"_L1, "Segoe UI Variable"_L1, "Segoe UI"_L1});
     families.display =
         firstInstalled({"Segoe UI Variable Display"_L1, "Segoe UI Variable"_L1, "Segoe UI"_L1});
+    families.icons = firstInstalled({"Segoe Fluent Icons"_L1, "Segoe MDL2 Assets"_L1});
 #endif
 
     if (families.sans.isEmpty()) {

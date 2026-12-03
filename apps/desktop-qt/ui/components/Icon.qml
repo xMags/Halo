@@ -5,10 +5,15 @@ import Halo.App
 // One glyph of the app's icon set, drawn in a theme colour.
 //   Icon { name: "home" }
 //   Icon { set: "player"; name: "pause"; size: 20; color: "white" }
-Image {
+// The `fluent` set is drawn from the system's Segoe Fluent Icons font where
+// Windows has it (the code points the Tauri app's FluentIcon.tsx uses), and
+// from the bundled Fluent System Icons SVGs everywhere else. The `player`
+// set is always the bundled stroked SVGs, as in the Tauri player.
+Item {
     id: root
 
-    /// The glyph: a file name under `icons/<set>/`, without `.svg`.
+    /// The glyph: a name from the table below, or a file name under
+    /// `icons/<set>/` without `.svg`.
     required property string name
     /// `fluent` for the shared glyphs, `player` for the player's own set.
     property string set: "fluent"
@@ -16,11 +21,48 @@ Image {
     /// Side of the square glyph box.
     property real size: 16
 
-    width: root.size
-    height: root.size
-    // Rendered at the screen's real pixel size, so it is sharp at any scale.
-    sourceSize: Qt.size(Math.round(root.size * Screen.devicePixelRatio),
-                        Math.round(root.size * Screen.devicePixelRatio))
-    source: "image://halo-icons/" + root.set + "/" + root.name
-            + "?color=" + encodeURIComponent(root.color.toString())
+    // Segoe Fluent Icons code points, name for name with FluentIcon.tsx.
+    readonly property var codePoints: ({
+        menu: 0xE700, home: 0xE80F, search: 0xE721, library: 0xE8F1, downloads: 0xE896,
+        settings: 0xE713, play: 0xE768, close: 0xE711, chevronDown: 0xE70D,
+        chevronDownSmall: 0xE96E, chevronUp: 0xE70E, copy: 0xE8C8, warning: 0xE7BA,
+        radioBullet: 0xE915, back: 0xE72B, pause: 0xE769, retry: 0xE72C, folder: 0xE838,
+        delete: 0xE74D, more: 0xE712, switchSource: 0xE8AB, clear: 0xE894,
+        chevronLeft: 0xE76B, chevronRight: 0xE76C, star: 0xE734, starFilled: 0xE735,
+        check: 0xE73E, clock: 0xE823, grip: 0xE76F, lock: 0xE72E, info: 0xE946,
+        unfavorite: 0xE8D9, undo: 0xE7A7, checkList: 0xE762, openInNewWindow: 0xE8A7,
+        video: 0xE714, globe: 0xE774, sort: 0xE8CB, playSolid: 0xF5B0, film: 0xE8B2,
+        tv: 0xE7F4, person: 0xE77B, link: 0xE71B, idCard: 0xE779, filter: 0xE71C,
+        plugin: 0xEA86, networkOff: 0xE7BA, add: 0xE710, theme: 0xE790, captions: 0xE7F0,
+        signOut: 0xF3B1, sync: 0xE895, audio: 0xE767, autoplay: 0xE893, resume: 0xE81C,
+        chat: 0xE8F2, decoding: 0xE9F5, font: 0xE8D2, cloudDownload: 0xEBD3, queue: 0xE8FD,
+        changeFolder: 0xE8B7
+    })
+    readonly property int codePoint: root.set === "fluent" && HaloTheme.iconFamily.length > 0
+                                     && root.codePoints[root.name] !== undefined
+                                     ? root.codePoints[root.name] : 0
+
+    implicitWidth: root.size
+    implicitHeight: root.size
+
+    Text {
+        anchors.centerIn: parent
+        visible: root.codePoint !== 0
+        text: root.codePoint !== 0 ? String.fromCodePoint(root.codePoint) : ""
+        color: root.color
+        font.family: HaloTheme.iconFamily
+        font.pixelSize: root.size
+        textFormat: Text.PlainText
+    }
+
+    Image {
+        anchors.fill: parent
+        visible: root.codePoint === 0
+        // Rendered at the screen's real pixel size, so it is sharp at any scale.
+        sourceSize: Qt.size(Math.round(root.size * Screen.devicePixelRatio),
+                            Math.round(root.size * Screen.devicePixelRatio))
+        source: root.codePoint !== 0 ? ""
+                : "image://halo-icons/" + root.set + "/" + root.name
+                  + "?color=" + encodeURIComponent(root.color.toString())
+    }
 }
