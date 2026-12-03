@@ -57,3 +57,21 @@ add_subdirectory(platform/process)
 add_subdirectory(app)
 add_subdirectory(ui)
 add_subdirectory(tests)
+
+# `cpack` on Linux: a .deb that uses the distribution's Qt 6 and libmpv. The
+# QML modules the interface imports are loaded at run time, so shlibdeps
+# cannot see them and they are named here.
+if(UNIX AND NOT APPLE)
+    set(CPACK_GENERATOR DEB)
+    set(CPACK_PACKAGE_NAME halo-preview)
+    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    set(CPACK_PACKAGE_CONTACT "Halo Preview")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Halo Preview, the native Halo desktop client")
+    set(CPACK_DEBIAN_PACKAGE_SECTION video)
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_STRIP_FILES ON)
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS
+        "libmpv2, qml6-module-qtquick, qml6-module-qtquick-templates, qml6-module-qtquick-shapes, qml6-module-qtquick-window, qml6-module-qtquick-effects, qt6-svg-plugins, qt6-qpa-plugins, qt6-image-formats-plugins")
+    include(CPack)
+endif()

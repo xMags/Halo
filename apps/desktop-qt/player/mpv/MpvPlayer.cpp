@@ -90,6 +90,12 @@ MpvPlayer::MpvPlayer(quintptr hostWindowId, QObject* parent) : QObject(parent) {
     if (!fontsDir.isEmpty()) {
         options.emplace_back("sub-fonts-dir", fontsDir.constData());
     }
+    // Diagnostics only: HALO_MPV_SOFTWARE_GL=1 lets mpv draw on a software
+    // renderer, which it refuses by default; it is how a machine with no GPU
+    // (a virtual machine, WSL) can still run the checks.
+    if (qEnvironmentVariableIntValue("HALO_MPV_SOFTWARE_GL") != 0) {
+        options.emplace_back("gpu-sw", "yes");
+    }
     // Diagnostics only: HALO_MPV_LOG=<file> writes mpv's verbose log there.
     if (!logFile.isEmpty()) {
         options.emplace_back("log-file", logFile.constData());
