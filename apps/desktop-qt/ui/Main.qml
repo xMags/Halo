@@ -240,9 +240,11 @@ Window {
                 visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
                 model: root.home
                 search: root.search
+                library: root.library
                 navigator: root.navigator
                 breakpoints: appShell.breakpoints
                 onSearchBoxLeaving: (x, y, width) => searchPage.glideFrom(x, y, width)
+                onSearchRequested: searchPage.focusBox()
             }
 
             CatalogPage {
