@@ -1,0 +1,1211 @@
+{
+  "about": "Stream text parsing (packages/core, src/sources/streamInfo.ts): the technical facts of a source, read from the free text addons put in a stream's name, title, description and behaviorHints.filename. Text searched: those four joined by newlines, empty ones skipped. Filename: behaviorHints.filename, else the first line of title, description, then name (trimmed), else \"Unnamed source\". All patterns are case-insensitive unless noted and word boundaries are ASCII. Quality, tested in order after \"dts-hd\" and a \".ts\" at the end of a line have been blanked: 2160p (2160, 2160p, 4k, uhd), 1440p, 1080p (1080, 1080p, fullhd), 720p (720, 720p, hd), 480p (480, 480p), SD (sd, cam, ts). Dynamic range: DV (dolby vision, dovi, or the capital letters DV alone), HDR10 (hdr10, hdr10+), HLG, HDR. Codec: HEVC (hevc, h 265, x265; \"10-BIT\" appended beside 10bit), AV1 (same suffix), H.264 (avc, h 264, x264), XVID. Audio, each ending at anything but a letter: ATMOS, TRUEHD, DTS-HD, DTS, DDP (ddp, dd+, eac3, e-ac-3) and DD (dd, ac3) and AAC with the first channel count [2578] [. or space] [01] appended after a space, OPUS, FLAC. Size: videoSize of the hint when positive and finite, else the first number with GB/GiB/MB/MiB in the text (decimal comma allowed), times 1024^3 or 1024^2, always rounded to whole bytes; null when none or zero. Cached: true for [XX+] / [XXX+], a lightning bolt, or the word cached or instant; false for [XX download]; else null. Languages: the first four distinct of ENG ENGLISH JPN JAPANESE GER FRE FRENCH SPA SPANISH ITA KOR CHI HIN RUS POR DUT NOR SWE DAN FIN POL TUR ARA MULTI DUAL as whole words, upper-cased, ENGLISH JAPANESE FRENCH SPANISH becoming ENG JPN FRE SPA. Detail: the title (else the description) without its empty lines and without the file name line, joined by \" · \", pictographs removed, runs of spaces collapsed, trimmed. Identifying: the file name is not empty and not the placeholder. Tiers: 2160p 4K, 1440p 2K, 1080p FULL HD, 720p HD, 480p and SD SD, unknown the em dash; resolution text uses the multiplication sign; rank is the index in 2160p 1440p 1080p 720p 480p SD, 6 for unknown.",
+  "streams": [
+    {
+      "name": "DDP with its channels glued on",
+      "stream": {
+        "title": "Show.S01E01.1080p.WEB-DL.DDP5.1.H.264"
+      },
+      "expect": {
+        "filename": "Show.S01E01.1080p.WEB-DL.DDP5.1.H.264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "DDP 5.1",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DD+ with channels",
+      "stream": {
+        "title": "Film.2160p.DD+5.1.HEVC"
+      },
+      "expect": {
+        "filename": "Film.2160p.DD+5.1.HEVC",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": "HEVC",
+        "audio": "DDP 5.1",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DD+ without channels",
+      "stream": {
+        "title": "Film.1080p.DD+.x264"
+      },
+      "expect": {
+        "filename": "Film.1080p.DD+.x264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "DDP",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DD with channels",
+      "stream": {
+        "title": "Film.720p.DD5.1.x264"
+      },
+      "expect": {
+        "filename": "Film.720p.DD5.1.x264",
+        "quality": "720p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "DD 5.1",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "AAC with channels",
+      "stream": {
+        "title": "Film.720p.WEB.AAC2.0.H.264"
+      },
+      "expect": {
+        "filename": "Film.720p.WEB.AAC2.0.H.264",
+        "quality": "720p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "AAC 2.0",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DTS-HD is audio and not a quality",
+      "stream": {
+        "title": "Film.2160p.DTS-HD.MA7.1"
+      },
+      "expect": {
+        "filename": "Film.2160p.DTS-HD.MA7.1",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": "DTS-HD",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "TrueHD with channels glued on",
+      "stream": {
+        "title": "Film.2160p.TrueHD7.1.HEVC"
+      },
+      "expect": {
+        "filename": "Film.2160p.TrueHD7.1.HEVC",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": "HEVC",
+        "audio": "TRUEHD",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a letter after the codec is another word",
+      "stream": {
+        "title": "Film.1080p.Ddplus.x264"
+      },
+      "expect": {
+        "filename": "Film.1080p.Ddplus.x264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "Atmos wins over the codec under it",
+      "stream": {
+        "title": "Film.2160p.TrueHD.Atmos.7.1"
+      },
+      "expect": {
+        "filename": "Film.2160p.TrueHD.Atmos.7.1",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": "ATMOS",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "plain DTS",
+      "stream": {
+        "title": "Film.1080p.DTS.x264"
+      },
+      "expect": {
+        "filename": "Film.1080p.DTS.x264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "DTS",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "Opus and FLAC",
+      "stream": {
+        "title": "Film.1080p.OPUS.x264"
+      },
+      "expect": {
+        "filename": "Film.1080p.OPUS.x264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "OPUS",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "FLAC",
+      "stream": {
+        "title": "Film.1080p.FLAC.x264"
+      },
+      "expect": {
+        "filename": "Film.1080p.FLAC.x264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": "FLAC",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DTS-HD alone is no quality",
+      "stream": {
+        "title": "Movie.BluRay.DTS-HD.MA.5.1-GRP"
+      },
+      "expect": {
+        "filename": "Movie.BluRay.DTS-HD.MA.5.1-GRP",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": "DTS-HD",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DTSHD alone is no quality",
+      "stream": {
+        "title": "Movie.BluRay.DTSHD-GRP"
+      },
+      "expect": {
+        "filename": "Movie.BluRay.DTSHD-GRP",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": "DTS-HD",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a .ts extension is no quality",
+      "stream": {
+        "title": "Movie.Remux-GRP.ts\n💾 20 GB"
+      },
+      "expect": {
+        "filename": "Movie.Remux-GRP.ts",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 21474836480,
+        "cached": null,
+        "languages": [],
+        "detail": "20 GB"
+      },
+      "identifying": true
+    },
+    {
+      "name": "HD is 720p",
+      "stream": {
+        "title": "Movie.HD.WEB.DTS-HD-GRP"
+      },
+      "expect": {
+        "filename": "Movie.HD.WEB.DTS-HD-GRP",
+        "quality": "720p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": "DTS-HD",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "TS as a token is a telesync",
+      "stream": {
+        "title": "Movie.2023.TS.x264-GRP"
+      },
+      "expect": {
+        "filename": "Movie.2023.TS.x264-GRP",
+        "quality": "SD",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "the real quality beside DTS-HD",
+      "stream": {
+        "title": "Movie.1080p.DTS-HD.MA.5.1"
+      },
+      "expect": {
+        "filename": "Movie.1080p.DTS-HD.MA.5.1",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": "DTS-HD",
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "4K and UHD read as 2160p",
+      "stream": {
+        "title": "Movie.4K.HDR.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.4K.HDR.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "HDR",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "UHD",
+      "stream": {
+        "title": "Movie.UHD.BluRay"
+      },
+      "expect": {
+        "filename": "Movie.UHD.BluRay",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "1440p",
+      "stream": {
+        "title": "Movie.1440p.WEB"
+      },
+      "expect": {
+        "filename": "Movie.1440p.WEB",
+        "quality": "1440p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "FullHD",
+      "stream": {
+        "title": "Movie FullHD WEB"
+      },
+      "expect": {
+        "filename": "Movie FullHD WEB",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "480p",
+      "stream": {
+        "title": "Movie.480p.DVDRip"
+      },
+      "expect": {
+        "filename": "Movie.480p.DVDRip",
+        "quality": "480p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "CAM is SD",
+      "stream": {
+        "title": "Movie.2024.CAM.x264"
+      },
+      "expect": {
+        "filename": "Movie.2024.CAM.x264",
+        "quality": "SD",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "no quality at all",
+      "stream": {
+        "title": "Movie.2024.WEB-GRP"
+      },
+      "expect": {
+        "filename": "Movie.2024.WEB-GRP",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "Dolby Vision spelled out",
+      "stream": {
+        "title": "Movie.2160p.Dolby.Vision.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.Dolby.Vision.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "DV",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DoVi",
+      "stream": {
+        "title": "Movie.2160p.DoVi.HDR10.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.DoVi.HDR10.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "DV",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "DV in capitals",
+      "stream": {
+        "title": "Movie.2160p.DV.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.DV.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "DV",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "dv in lower case is a group name",
+      "stream": {
+        "title": "Movie.2160p.dv.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.dv.HEVC",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "HDR10+",
+      "stream": {
+        "title": "Movie.2160p.HDR10+.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.HDR10+.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "HDR10",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "HLG",
+      "stream": {
+        "title": "Movie.2160p.HLG.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.HLG.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "HLG",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "HDR alone",
+      "stream": {
+        "title": "Movie.2160p.HDR.HEVC"
+      },
+      "expect": {
+        "filename": "Movie.2160p.HDR.HEVC",
+        "quality": "2160p",
+        "dynamicRange": "HDR",
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "HEVC 10 bit",
+      "stream": {
+        "title": "Movie.2160p.HEVC.10bit"
+      },
+      "expect": {
+        "filename": "Movie.2160p.HEVC.10bit",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": "HEVC 10-BIT",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "x265 with a dash",
+      "stream": {
+        "title": "Movie.1080p.x265.10-bit"
+      },
+      "expect": {
+        "filename": "Movie.1080p.x265.10-bit",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "HEVC 10-BIT",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "H 265",
+      "stream": {
+        "title": "Movie 1080p H 265"
+      },
+      "expect": {
+        "filename": "Movie 1080p H 265",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "HEVC",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "AV1",
+      "stream": {
+        "title": "Movie.1080p.AV1"
+      },
+      "expect": {
+        "filename": "Movie.1080p.AV1",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "AV1",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "AV1 10 bit",
+      "stream": {
+        "title": "Movie.1080p.AV1.10bit"
+      },
+      "expect": {
+        "filename": "Movie.1080p.AV1.10bit",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "AV1 10-BIT",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "H.264",
+      "stream": {
+        "title": "Movie.1080p.H.264"
+      },
+      "expect": {
+        "filename": "Movie.1080p.H.264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "x264",
+      "stream": {
+        "title": "Movie.1080p.x264"
+      },
+      "expect": {
+        "filename": "Movie.1080p.x264",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": "H.264",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "XVID",
+      "stream": {
+        "title": "Movie.480p.XviD"
+      },
+      "expect": {
+        "filename": "Movie.480p.XviD",
+        "quality": "480p",
+        "dynamicRange": null,
+        "codec": "XVID",
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a size from text in gigabytes",
+      "stream": {
+        "title": "Inception.2010.2160p.mkv 29.35 GB"
+      },
+      "expect": {
+        "filename": "Inception.2010.2160p.mkv 29.35 GB",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 31514322534,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a size from text in megabytes",
+      "stream": {
+        "title": "Movie.mkv 700.5 MB"
+      },
+      "expect": {
+        "filename": "Movie.mkv 700.5 MB",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 734527488,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a size with a decimal comma",
+      "stream": {
+        "title": "Movie.mkv 1,5 GB"
+      },
+      "expect": {
+        "filename": "Movie.mkv 1,5 GB",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 1610612736,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a fractional size from the hint is rounded",
+      "stream": {
+        "title": "Movie.mkv",
+        "behaviorHints": {
+          "videoSize": 1234.6
+        }
+      },
+      "expect": {
+        "filename": "Movie.mkv",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 1235,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "a zero size in the hint is unknown, the text wins",
+      "stream": {
+        "title": "Movie.mkv 2 GB",
+        "behaviorHints": {
+          "videoSize": 0
+        }
+      },
+      "expect": {
+        "filename": "Movie.mkv 2 GB",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 2147483648,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "the hint wins over the text",
+      "stream": {
+        "title": "Movie.mkv 2 GB",
+        "behaviorHints": {
+          "videoSize": 5000000000
+        }
+      },
+      "expect": {
+        "filename": "Movie.mkv 2 GB",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 5000000000,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "no size",
+      "stream": {
+        "title": "Movie.mkv"
+      },
+      "expect": {
+        "filename": "Movie.mkv",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "cached by a plus in the provider tag",
+      "stream": {
+        "name": "Torrentio\n[RD+] 1080p",
+        "title": "Movie.1080p"
+      },
+      "expect": {
+        "filename": "Movie.1080p",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": true,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "cached by a lightning bolt",
+      "stream": {
+        "title": "Movie.1080p\n⚡ cached"
+      },
+      "expect": {
+        "filename": "Movie.1080p",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": true,
+        "languages": [],
+        "detail": "cached"
+      },
+      "identifying": true
+    },
+    {
+      "name": "cached by the word",
+      "stream": {
+        "title": "Movie.1080p Cached"
+      },
+      "expect": {
+        "filename": "Movie.1080p Cached",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": true,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "instant",
+      "stream": {
+        "title": "Movie.1080p instant"
+      },
+      "expect": {
+        "filename": "Movie.1080p instant",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": true,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "not cached by the download tag",
+      "stream": {
+        "name": "[RD download]",
+        "title": "Movie.1080p"
+      },
+      "expect": {
+        "filename": "Movie.1080p",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": false,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "download in a release name says nothing",
+      "stream": {
+        "title": "Movie.Download.Edition.1080p"
+      },
+      "expect": {
+        "filename": "Movie.Download.Edition.1080p",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "languages, once each, in order",
+      "stream": {
+        "title": "Movie.1080p.ENG.JPN.English"
+      },
+      "expect": {
+        "filename": "Movie.1080p.ENG.JPN.English",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [
+          "ENG",
+          "JPN"
+        ],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "language names become codes",
+      "stream": {
+        "title": "Movie.French.Spanish.Japanese"
+      },
+      "expect": {
+        "filename": "Movie.French.Spanish.Japanese",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [
+          "FRE",
+          "SPA",
+          "JPN"
+        ],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "multi and dual",
+      "stream": {
+        "title": "Movie.MULTI.DUAL.1080p"
+      },
+      "expect": {
+        "filename": "Movie.MULTI.DUAL.1080p",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [
+          "MULTI",
+          "DUAL"
+        ],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "at most four languages",
+      "stream": {
+        "title": "ENG GER FRE SPA ITA KOR CHI"
+      },
+      "expect": {
+        "filename": "ENG GER FRE SPA ITA KOR CHI",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [
+          "ENG",
+          "GER",
+          "FRE",
+          "SPA"
+        ],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "the file name hint is the name and is searched",
+      "stream": {
+        "name": "Addon",
+        "behaviorHints": {
+          "filename": "Movie.2160p.HDR.mkv"
+        }
+      },
+      "expect": {
+        "filename": "Movie.2160p.HDR.mkv",
+        "quality": "2160p",
+        "dynamicRange": "HDR",
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "the first line of the title is the name",
+      "stream": {
+        "name": "4K",
+        "title": "Movie.2160p.mkv\n👤 12 💾 3 GB ⚙️ Provider"
+      },
+      "expect": {
+        "filename": "Movie.2160p.mkv",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 3221225472,
+        "cached": null,
+        "languages": [],
+        "detail": "12 3 GB Provider"
+      },
+      "identifying": true
+    },
+    {
+      "name": "the detail drops the name and the emoji",
+      "stream": {
+        "title": "Movie.2160p.mkv\n👤 12   💾 3 GB\n⚙️ Provider"
+      },
+      "expect": {
+        "filename": "Movie.2160p.mkv",
+        "quality": "2160p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": 3221225472,
+        "cached": null,
+        "languages": [],
+        "detail": "12 3 GB · Provider"
+      },
+      "identifying": true
+    },
+    {
+      "name": "a description stands in for a title",
+      "stream": {
+        "description": "Movie.1080p.mkv\nSeeds 40"
+      },
+      "expect": {
+        "filename": "Movie.1080p.mkv",
+        "quality": "1080p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": "Seeds 40"
+      },
+      "identifying": true
+    },
+    {
+      "name": "the name when nothing else is given",
+      "stream": {
+        "name": "Only a name 720p"
+      },
+      "expect": {
+        "filename": "Only a name 720p",
+        "quality": "720p",
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": true
+    },
+    {
+      "name": "nothing identifies the source",
+      "stream": {},
+      "expect": {
+        "filename": "Unnamed source",
+        "quality": null,
+        "dynamicRange": null,
+        "codec": null,
+        "audio": null,
+        "sizeBytes": null,
+        "cached": null,
+        "languages": [],
+        "detail": ""
+      },
+      "identifying": false
+    }
+  ],
+  "tiers": [
+    {
+      "quality": "2160p",
+      "tier": "4K",
+      "resolution": "3840 × 2160",
+      "rank": 0
+    },
+    {
+      "quality": "1440p",
+      "tier": "2K",
+      "resolution": "2560 × 1440",
+      "rank": 1
+    },
+    {
+      "quality": "1080p",
+      "tier": "FULL HD",
+      "resolution": "1920 × 1080",
+      "rank": 2
+    },
+    {
+      "quality": "720p",
+      "tier": "HD",
+      "resolution": "1280 × 720",
+      "rank": 3
+    },
+    {
+      "quality": "480p",
+      "tier": "SD",
+      "resolution": "854 × 480",
+      "rank": 4
+    },
+    {
+      "quality": "SD",
+      "tier": "SD",
+      "resolution": null,
+      "rank": 5
+    },
+    {
+      "quality": null,
+      "tier": "—",
+      "resolution": null,
+      "rank": 6
+    }
+  ]
+}

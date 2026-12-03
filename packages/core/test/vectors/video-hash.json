@@ -1,0 +1,105 @@
+{
+  "about": "The OpenSubtitles hash (packages/core, src/subtitles/hash.ts, computeVideoHashFromChunks): the file size plus the sum of the first and the last 64 KiB read as little-endian unsigned 64-bit words, all modulo 2^64, as 16 lower-case hex digits. A chunk whose length is not a multiple of 8 counts its last bytes as one word padded with zeros at the high end. A chunk is given as `hex`, or as pattern `mod251`: `length` bytes where byte i of the chunk is (from + i) mod 251.",
+  "cases": [
+    {
+      "name": "a file of three chunks and a few bytes",
+      "size": 196625,
+      "head": {
+        "pattern": "mod251",
+        "from": 0,
+        "length": 65536
+      },
+      "tail": {
+        "pattern": "mod251",
+        "from": 131089,
+        "length": 65536
+      },
+      "hash": "823df2b36a21c049"
+    },
+    {
+      "name": "a file of exactly two chunks",
+      "size": 131072,
+      "head": {
+        "pattern": "mod251",
+        "from": 0,
+        "length": 65536
+      },
+      "tail": {
+        "pattern": "mod251",
+        "from": 65536,
+        "length": 65536
+      },
+      "hash": "bf7b30eba75ef876"
+    },
+    {
+      "name": "a large file",
+      "size": 4000000000,
+      "head": {
+        "pattern": "mod251",
+        "from": 0,
+        "length": 65536
+      },
+      "tail": {
+        "pattern": "mod251",
+        "from": 3999934464,
+        "length": 65536
+      },
+      "hash": "a96014d679b10a58"
+    },
+    {
+      "name": "tiny chunks that are whole words",
+      "size": 1000,
+      "head": {
+        "hex": "0102030405060708"
+      },
+      "tail": {
+        "hex": "1112131415161718"
+      },
+      "hash": "201e1c1a181617fa"
+    },
+    {
+      "name": "chunks whose last word is partial",
+      "size": 1000,
+      "head": {
+        "hex": "010203040506070809"
+      },
+      "tail": {
+        "hex": "aabbcc"
+      },
+      "hash": "0807060504cfc19c"
+    },
+    {
+      "name": "empty chunks leave only the size",
+      "size": 123456789,
+      "head": {
+        "hex": ""
+      },
+      "tail": {
+        "hex": ""
+      },
+      "hash": "00000000075bcd15"
+    },
+    {
+      "name": "words that carry past 64 bits",
+      "size": 5,
+      "head": {
+        "hex": "ffffffffffffffffffffffffffffffff"
+      },
+      "tail": {
+        "hex": "ffffffffffffffff"
+      },
+      "hash": "0000000000000002"
+    },
+    {
+      "name": "the size alone fills the hash with zeros",
+      "size": 1,
+      "head": {
+        "hex": ""
+      },
+      "tail": {
+        "hex": ""
+      },
+      "hash": "0000000000000001"
+    }
+  ]
+}

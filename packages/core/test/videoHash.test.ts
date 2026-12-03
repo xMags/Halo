@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { computeVideoHash, computeVideoHashFromChunks, VIDEO_HASH_CHUNK_BYTES } from '../src/subtitles/hash'
 
@@ -64,4 +65,33 @@ test('a host that ignores ranges gives no hash', async () => {
 test('a file smaller than two chunks gives no hash', async () => {
   const { doFetch } = server(VIDEO_HASH_CHUNK_BYTES)
   await assert.rejects(computeVideoHash(PLAY_LINK, { fetch: doFetch }), /too small/)
+})
+
+/*
+ * The shared vectors (test/vectors/video-hash.json) hold the hash both this
+ * package and the C++ app must compute; see their `about` line.
+ */
+interface Chunk {
+  pattern?: 'mod251'
+  from?: number
+  length?: number
+  hex?: string
+}
+
+const vectors = JSON.parse(readFileSync(new URL('./vectors/video-hash.json', import.meta.url), 'utf8')) as {
+  cases: Array<{ name: string; size: number; head: Chunk; tail: Chunk; hash: string }>
+}
+
+function chunkBytes(chunk: Chunk): ArrayBuffer {
+  const bytes =
+    chunk.pattern === 'mod251'
+      ? Uint8Array.from({ length: chunk.length! }, (_, i) => (chunk.from! + i) % 251)
+      : Uint8Array.from(Buffer.from(chunk.hex!, 'hex'))
+  return bytes.buffer
+}
+
+test('the hash of a file is its size plus the sums of its first and last chunks', () => {
+  for (const { name, size, head, tail, hash } of vectors.cases) {
+    assert.deepEqual(computeVideoHashFromChunks(size, chunkBytes(head), chunkBytes(tail)), { hash, size }, name)
+  }
 })

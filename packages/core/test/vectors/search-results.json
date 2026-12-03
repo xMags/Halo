@@ -1,0 +1,883 @@
+{
+  "about": "The search rules about one title (packages/core, src/search/results.ts; the Kotlin copy is browse/SearchResults.kt). foldedText: Unicode NFD, every combining mark (category M) removed, lower-cased. nameRelevance(name, query), lower is better: both are folded, split at anything that is not a letter or digit, empty words dropped, and the short forms dr, mr, vs become doctor, mister, versus; no query words is 0; the names joined by single spaces equal the query words joined: 0; start with them followed by a space: 1; start with them: 2; every query word is a whole word of the name: 3; every query word occurs in the joined name: 4; some does: 5; none: 6. byRelevance keeps the given order within one relevance (a stable sort). releaseYear: the first run of exactly four digits in the line (the first four digits of a longer run), else null. titleIdentities: `type:id`; then `type|imdb|ttXXXX` when the id is an IMDb id (tt and digits) or the meta carries a string imdb_id that is one; then `type|<name folded, letters and digits only>|<year>` when both the year and that name are not empty. withYearOutOfName: a name ending in `(dddd)` after at least one non-space character loses it (and the spaces before it), and the year becomes the release line unless the meta already has one with a four-digit run. hasNoPoster: an id of mf and digits only, no poster, an empty poster, a TMDB link ending in /t/p/<size>null, or a link ending /poster/<letters>/mf<digits>.<ext> with an optional query. isProductCodeName: 2 to 6 capital letters, a dash, 3 to 5 digits, then a word boundary, at the start of the name. mergeCopies(kept, other): fillMissingDetails(kept, other) when kept has an IMDb id or other has none, else fillMissingDetails(other, kept). fillMissingDetails(kept, other): the kept copy; poster from the other when the kept one has none (hasNoPoster), is a metahub.space link, or is marked posterMissing, and the other has a usable poster (not hasNoPoster and not posterMissing); imdbRating, releaseInfo and description from the other when the kept one has none (empty counts as none); posterMissing removed from the result when the other copy had a usable poster. Every other field of the kept copy is kept as it is.",
+  "folded": [
+    {
+      "text": "Amélie",
+      "folded": "amelie"
+    },
+    {
+      "text": "ÅNGSTRÖM",
+      "folded": "angstrom"
+    },
+    {
+      "text": "İstanbul",
+      "folded": "istanbul"
+    },
+    {
+      "text": "ISTANBUL",
+      "folded": "istanbul"
+    },
+    {
+      "text": "ıstanbul",
+      "folded": "ıstanbul"
+    },
+    {
+      "text": "Ǆ",
+      "folded": "ǆ"
+    },
+    {
+      "text": "ﬁle",
+      "folded": "ﬁle"
+    },
+    {
+      "text": "Crème Brûlée",
+      "folded": "creme brulee"
+    },
+    {
+      "text": "東京",
+      "folded": "東京"
+    },
+    {
+      "text": "Ørsted",
+      "folded": "ørsted"
+    },
+    {
+      "text": "ß",
+      "folded": "ß"
+    },
+    {
+      "text": "Ñandú",
+      "folded": "nandu"
+    },
+    {
+      "text": "",
+      "folded": ""
+    }
+  ],
+  "relevance": [
+    {
+      "name": "Doctor Strange",
+      "query": "doctor strange",
+      "relevance": 0
+    },
+    {
+      "name": "Doctor Strange",
+      "query": "Dr. Strange",
+      "relevance": 0
+    },
+    {
+      "name": "Doctor Strange in the Multiverse of Madness",
+      "query": "doctor strange",
+      "relevance": 1
+    },
+    {
+      "name": "Doctor Stranger",
+      "query": "doctor strange",
+      "relevance": 2
+    },
+    {
+      "name": "Doctor Stranger",
+      "query": "doctor stran",
+      "relevance": 2
+    },
+    {
+      "name": "The Strange Doctor",
+      "query": "doctor strange",
+      "relevance": 3
+    },
+    {
+      "name": "Strangers",
+      "query": "doctor strange",
+      "relevance": 5
+    },
+    {
+      "name": "Dune",
+      "query": "dune",
+      "relevance": 0
+    },
+    {
+      "name": "Dune: Part Two",
+      "query": "dune",
+      "relevance": 1
+    },
+    {
+      "name": "Dunes",
+      "query": "dune",
+      "relevance": 2
+    },
+    {
+      "name": "Amélie",
+      "query": "amelie",
+      "relevance": 0
+    },
+    {
+      "name": "Amelie",
+      "query": "AMÉLIE",
+      "relevance": 0
+    },
+    {
+      "name": "Mr. Bean",
+      "query": "mister bean",
+      "relevance": 0
+    },
+    {
+      "name": "Batman vs Superman",
+      "query": "batman versus superman",
+      "relevance": 0
+    },
+    {
+      "name": "Alien",
+      "query": "",
+      "relevance": 0
+    },
+    {
+      "name": "Alien",
+      "query": "   ",
+      "relevance": 0
+    },
+    {
+      "name": "Ocean's Eleven",
+      "query": "oceans eleven",
+      "relevance": 5
+    },
+    {
+      "name": "Se7en",
+      "query": "se7en",
+      "relevance": 0
+    },
+    {
+      "name": "Nothing like it",
+      "query": "zzz",
+      "relevance": 6
+    },
+    {
+      "name": "İstanbul",
+      "query": "istanbul",
+      "relevance": 0
+    },
+    {
+      "name": "東京物語",
+      "query": "東京物語",
+      "relevance": 0
+    },
+    {
+      "name": "東京物語",
+      "query": "東京",
+      "relevance": 2
+    },
+    {
+      "name": "Ağrı",
+      "query": "agri",
+      "relevance": 6
+    },
+    {
+      "name": "The Matrix Reloaded",
+      "query": "matrix revolutions",
+      "relevance": 5
+    },
+    {
+      "name": "Matrix",
+      "query": "The Matrix",
+      "relevance": 5
+    }
+  ],
+  "byRelevance": {
+    "query": "doctor strange",
+    "names": [
+      "Strangers",
+      "The Strange Doctor",
+      "Doctor Stranger",
+      "Doctor Strange",
+      "Doctor Strange II",
+      "Another",
+      "Doctor Strange"
+    ],
+    "order": [
+      "3",
+      "6",
+      "4",
+      "2",
+      "1",
+      "0",
+      "5"
+    ]
+  },
+  "releaseYear": [
+    {
+      "info": "2021",
+      "year": "2021"
+    },
+    {
+      "info": "2016–2025",
+      "year": "2016"
+    },
+    {
+      "info": "2024-",
+      "year": "2024"
+    },
+    {
+      "info": "1999-2003",
+      "year": "1999"
+    },
+    {
+      "info": "Dune 2021",
+      "year": "2021"
+    },
+    {
+      "info": "abc",
+      "year": null
+    },
+    {
+      "info": "",
+      "year": null
+    },
+    {
+      "info": "12",
+      "year": null
+    },
+    {
+      "info": "123",
+      "year": null
+    },
+    {
+      "info": null,
+      "year": null
+    }
+  ],
+  "identities": [
+    {
+      "meta": {
+        "id": "tt1160419",
+        "type": "movie",
+        "name": "Dune",
+        "releaseInfo": "2021"
+      },
+      "identities": [
+        "movie:tt1160419",
+        "movie|imdb|tt1160419",
+        "movie|dune|2021"
+      ]
+    },
+    {
+      "meta": {
+        "id": "tmdb:438631",
+        "type": "movie",
+        "name": "Dune",
+        "releaseInfo": "2021",
+        "imdb_id": "tt1160419"
+      },
+      "identities": [
+        "movie:tmdb:438631",
+        "movie|imdb|tt1160419",
+        "movie|dune|2021"
+      ]
+    },
+    {
+      "meta": {
+        "id": "tmdb:438631",
+        "type": "movie",
+        "name": "Dune",
+        "imdb_id": "not-an-id"
+      },
+      "identities": [
+        "movie:tmdb:438631"
+      ]
+    },
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Amélie!",
+        "releaseInfo": "2001–"
+      },
+      "identities": [
+        "movie:mf1",
+        "movie|amelie|2001"
+      ]
+    },
+    {
+      "meta": {
+        "id": "x",
+        "type": "series",
+        "name": "!!!",
+        "releaseInfo": "2020"
+      },
+      "identities": [
+        "series:x"
+      ]
+    },
+    {
+      "meta": {
+        "id": "x",
+        "type": "series",
+        "name": "Plain"
+      },
+      "identities": [
+        "series:x"
+      ]
+    },
+    {
+      "meta": {
+        "id": "x",
+        "type": "series",
+        "name": "東京 物語",
+        "releaseInfo": "1953"
+      },
+      "identities": [
+        "series:x",
+        "series|東京物語|1953"
+      ]
+    }
+  ],
+  "yearOutOfName": [
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange (2016)"
+      },
+      "result": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange",
+        "releaseInfo": "2016"
+      }
+    },
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange (2016)",
+        "releaseInfo": "2016"
+      },
+      "result": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange",
+        "releaseInfo": "2016"
+      }
+    },
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange  (2016)",
+        "releaseInfo": ""
+      },
+      "result": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange",
+        "releaseInfo": "2016"
+      }
+    },
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange"
+      },
+      "result": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Doctor Strange"
+      }
+    },
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "(2016)"
+      },
+      "result": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "(2016)"
+      }
+    },
+    {
+      "meta": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Blade Runner 2049 (2017)",
+        "releaseInfo": "abc"
+      },
+      "result": {
+        "id": "mf1",
+        "type": "movie",
+        "name": "Blade Runner 2049",
+        "releaseInfo": "2017"
+      }
+    }
+  ],
+  "noPoster": [
+    {
+      "meta": {},
+      "none": true
+    },
+    {
+      "meta": {
+        "poster": ""
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "poster": "https://a.test/p.jpg"
+      },
+      "none": false
+    },
+    {
+      "meta": {
+        "id": "mf123"
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "id": "mf123",
+        "poster": "https://a.test/p.jpg"
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "id": "mfx",
+        "poster": "https://a.test/p.jpg"
+      },
+      "none": false
+    },
+    {
+      "meta": {
+        "poster": "https://image.tmdb.org/t/p/w500null"
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "poster": "https://image.tmdb.org/t/p/originalnull"
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "poster": "https://image.tmdb.org/t/p/w500/abc.jpg"
+      },
+      "none": false
+    },
+    {
+      "meta": {
+        "poster": "https://images.metahub.space/poster/medium/mf123.jpg"
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "poster": "https://mf.test/poster/small/mf12.jpg?x=1"
+      },
+      "none": true
+    },
+    {
+      "meta": {
+        "poster": "https://mf.test/poster/small/tt12.jpg"
+      },
+      "none": false
+    }
+  ],
+  "productCodes": [
+    {
+      "name": "ABC-123 Something",
+      "code": true
+    },
+    {
+      "name": "AB-1234",
+      "code": true
+    },
+    {
+      "name": "ABCDEF-12345 x",
+      "code": true
+    },
+    {
+      "name": "A-123",
+      "code": false
+    },
+    {
+      "name": "ABCDEFG-123",
+      "code": false
+    },
+    {
+      "name": "abc-123",
+      "code": false
+    },
+    {
+      "name": "ABC-12",
+      "code": false
+    },
+    {
+      "name": "ABC-123456",
+      "code": false
+    },
+    {
+      "name": "The ABC-123",
+      "code": false
+    },
+    {
+      "name": "ABC-123x",
+      "code": false
+    }
+  ],
+  "imdbIds": [
+    {
+      "id": "tt0111161",
+      "imdb": true
+    },
+    {
+      "id": "tt",
+      "imdb": false
+    },
+    {
+      "id": "nm0000001",
+      "imdb": false
+    },
+    {
+      "id": "tt12a",
+      "imdb": false
+    },
+    {
+      "id": "",
+      "imdb": false
+    },
+    {
+      "id": "TT123",
+      "imdb": false
+    },
+    {
+      "id": "tt123",
+      "imdb": true
+    }
+  ],
+  "copies": [
+    {
+      "name": "the better copy leads and takes what it lacks",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune"
+      },
+      "other": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/1.jpg",
+        "imdbRating": "8.0",
+        "releaseInfo": "2021",
+        "description": "Sand."
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/1.jpg",
+        "imdbRating": "8.0",
+        "releaseInfo": "2021",
+        "description": "Sand."
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/1.jpg",
+        "imdbRating": "8.0",
+        "releaseInfo": "2021",
+        "description": "Sand."
+      }
+    },
+    {
+      "name": "nothing is taken that the kept copy has",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/a.jpg",
+        "imdbRating": "7.9",
+        "releaseInfo": "2021",
+        "description": "Own."
+      },
+      "other": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/b.jpg",
+        "imdbRating": "8.0",
+        "releaseInfo": "2020",
+        "description": "Other."
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/a.jpg",
+        "imdbRating": "7.9",
+        "releaseInfo": "2021",
+        "description": "Own."
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/a.jpg",
+        "imdbRating": "7.9",
+        "releaseInfo": "2021",
+        "description": "Own."
+      }
+    },
+    {
+      "name": "only the other is named by its IMDb id: it leads",
+      "kept": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/a.jpg"
+      },
+      "other": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune (other)",
+        "imdbRating": "8"
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune (other)",
+        "imdbRating": "8",
+        "poster": "https://p.test/a.jpg"
+      },
+      "filled": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://p.test/a.jpg",
+        "imdbRating": "8"
+      }
+    },
+    {
+      "name": "neither has an IMDb id: the kept one leads",
+      "kept": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune"
+      },
+      "other": {
+        "id": "kitsu:2",
+        "type": "movie",
+        "name": "Dune",
+        "description": "D"
+      },
+      "merged": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "description": "D"
+      },
+      "filled": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "description": "D"
+      }
+    },
+    {
+      "name": "a metahub poster is replaced by one that loads",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://images.metahub.space/poster/medium/tt1/img"
+      },
+      "other": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500/x.jpg"
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500/x.jpg"
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500/x.jpg"
+      }
+    },
+    {
+      "name": "a poster known not to load is replaced",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://dead.test/p.jpg",
+        "posterMissing": true
+      },
+      "other": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500/x.jpg"
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500/x.jpg"
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500/x.jpg"
+      }
+    },
+    {
+      "name": "the other copy has no poster either",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://dead.test/p.jpg",
+        "posterMissing": true
+      },
+      "other": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://image.tmdb.org/t/p/w500null"
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://dead.test/p.jpg",
+        "posterMissing": true
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "poster": "https://dead.test/p.jpg",
+        "posterMissing": true
+      }
+    },
+    {
+      "name": "the other copy is itself missing its poster",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune"
+      },
+      "other": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "posterMissing": true,
+        "poster": "https://dead.test/p.jpg"
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune"
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune"
+      }
+    },
+    {
+      "name": "fields the app does not know are kept",
+      "kept": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "extra": {
+          "a": 1
+        }
+      },
+      "other": {
+        "id": "tmdb:1",
+        "type": "movie",
+        "name": "Dune",
+        "other": 2
+      },
+      "merged": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "extra": {
+          "a": 1
+        }
+      },
+      "filled": {
+        "id": "tt1",
+        "type": "movie",
+        "name": "Dune",
+        "extra": {
+          "a": 1
+        }
+      }
+    }
+  ],
+  "unique": [
+    {
+      "metas": [
+        {
+          "id": "a",
+          "type": "movie"
+        },
+        {
+          "id": "a",
+          "type": "movie"
+        },
+        {
+          "id": "a",
+          "type": "series"
+        }
+      ],
+      "unique": [
+        "movie:a",
+        "series:a"
+      ]
+    },
+    {
+      "metas": [],
+      "unique": []
+    },
+    {
+      "metas": [
+        {
+          "id": "a",
+          "type": "movie"
+        },
+        {
+          "id": "b",
+          "type": "movie"
+        },
+        {
+          "id": "a",
+          "type": "movie"
+        },
+        {
+          "id": "b",
+          "type": "movie"
+        }
+      ],
+      "unique": [
+        "movie:a",
+        "movie:b"
+      ]
+    }
+  ]
+}

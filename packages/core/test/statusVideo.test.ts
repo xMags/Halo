@@ -1,54 +1,33 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { probeStatusVideo, statusVideoKind, type PlaybackAnswer } from '../src/addon/statusVideo'
 
 const ADDON = { bySize: true }
-const PASTED = { bySize: false }
 const GB = 1024 * 1024 * 1024
 
-function answer(url: string, contentType: string | null = 'video/mp4', totalBytes: number | null = 2 * GB): PlaybackAnswer {
-  return { url, contentType, totalBytes }
+/*
+ * The shared vectors (test/vectors/status-video.json) hold the rule both this
+ * package and the C++ app must follow; see their `about` line.
+ */
+interface AnswerCase {
+  name: string
+  url: string
+  contentType: string | null
+  totalBytes: number | null
+  bySize: boolean
+  kind: string | null
 }
 
-test("ElfHosted's slate is a status clip whatever it streams", () => {
-  assert.equal(statusVideoKind(answer('https://slate.elfhosted.com/cache/abc/playlist.m3u8', 'application/vnd.apple.mpegurl', 300), ADDON), 'unknown')
-  assert.equal(statusVideoKind(answer('https://SLATE.elfhosted.com/x.mp4'), PASTED), 'unknown')
-})
+const vectors = JSON.parse(readFileSync(new URL('./vectors/status-video.json', import.meta.url), 'utf8')) as {
+  answers: AnswerCase[]
+}
 
-test("Torrentio's clips say what happened", () => {
-  const base = 'https://torrentio.strem.fun/videos/'
-  assert.equal(statusVideoKind(answer(`${base}downloading_v3.mp4`), PASTED), 'downloading')
-  assert.equal(statusVideoKind(answer(`${base}limits_exceeded_v2.mp4`), PASTED), 'limit')
-  for (const name of ['download_failed_v3', 'failed_rar_v3', 'failed_too_big_v2', 'failed_unavailable_v1', 'blocked_access_v2']) {
-    assert.equal(statusVideoKind(answer(`${base}${name}.mp4`), PASTED), 'failed', name)
+test('an answer is a status clip, or the title, by where the link ended up', () => {
+  for (const { name, url, contentType, totalBytes, bySize, kind } of vectors.answers) {
+    const answer: PlaybackAnswer = { url, contentType, totalBytes }
+    assert.equal(statusVideoKind(answer, { bySize }), kind, name)
   }
-})
-
-test("MediaFusion's exception clips say what happened", () => {
-  const base = 'https://mediafusion.elfhosted.com/static/exceptions/'
-  assert.equal(statusVideoKind(answer(`${base}torrent_not_downloaded.mp4`), PASTED), 'downloading')
-  assert.equal(statusVideoKind(answer(`${base}daily_download_limit.mp4`), PASTED), 'limit')
-  assert.equal(statusVideoKind(answer(`${base}no_matching_file.mp4`), PASTED), 'failed')
-})
-
-test('real files are left alone, even with status words in their names', () => {
-  for (const url of [
-    'https://nexus-080.indi.tb-cdn.pw/dld/123?token=k',
-    'https://cdn.example.com/videos/Downloading.2024.1080p.mkv',
-    'https://cdn.example.com/exceptions/movie.mp4',
-    'https://cdn.example.com/files/downloading_v3.mp4',
-  ]) {
-    assert.equal(statusVideoKind(answer(url), ADDON), null, url)
-  }
-  assert.equal(statusVideoKind(answer('not a url'), ADDON), null)
-})
-
-test('a tiny video from an addon is a status clip; playlists and pasted links are not', () => {
-  assert.equal(statusVideoKind(answer('https://comet.example/playback/abc', 'video/mp4', 900_000), ADDON), 'unknown')
-  assert.equal(statusVideoKind(answer('https://comet.example/playback/abc', 'video/mp4', 900_000), PASTED), null)
-  assert.equal(statusVideoKind(answer('https://cdn.example/master.m3u8', 'application/x-mpegURL', 900), ADDON), null)
-  assert.equal(statusVideoKind(answer('https://cdn.example/a.mkv', 'video/x-matroska', null), ADDON), null)
-  assert.equal(statusVideoKind(answer('https://cdn.example/a.mkv', 'application/octet-stream', 900), ADDON), null)
 })
 
 function fakeFetch(res: Response, finalUrl: string, seen: RequestInit[] = []): typeof fetch {

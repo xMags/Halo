@@ -1,0 +1,253 @@
+{
+  "about": "Status videos (packages/core, src/addon/statusVideo.ts): the short clip a debrid add-on plays in place of a file it cannot give. statusVideoKind(answer, bySize): the answer's url is where the play link ended up. A url that does not parse is no clip. Host slate.elfhosted.com (any case) is `unknown`. A path whose last two segments are `videos` and a name matching downloading|download_failed|failed_<letters or _>|limits_exceeded|blocked_access, then `_v` and digits, then `.mp4` is Torrentio's: `downloading` for downloading, `limit` for limits_exceeded, else `failed`. A path ending static/exceptions/<name>.mp4 (name of letters, digits, _ and -) is MediaFusion's: `downloading` for torrent_downloading and torrent_not_downloaded, `limit` for daily_download_limit, exceed_remote_traffic_limit, queue_full, too_many_requests and torrent_limit, else `failed`. Segments and names compare in lower case. Otherwise, only when bySize is true (an add-on's stream, never a pasted link): `unknown` when the content type, lower-cased, starts with video/ and is not a playlist type (contains mpegurl or dash+xml), and totalBytes is known, above zero and below 8 MiB (8388608); else null.",
+  "answers": [
+    {
+      "name": "an ElfHosted slate playlist",
+      "url": "https://slate.elfhosted.com/cache/abc/playlist.m3u8",
+      "contentType": "application/vnd.apple.mpegurl",
+      "totalBytes": 300,
+      "bySize": true,
+      "kind": "unknown"
+    },
+    {
+      "name": "the slate host in capitals, for a pasted link",
+      "url": "https://SLATE.elfhosted.com/x.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "unknown"
+    },
+    {
+      "name": "Torrentio downloading",
+      "url": "https://torrentio.strem.fun/videos/downloading_v3.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "downloading"
+    },
+    {
+      "name": "Torrentio limits exceeded",
+      "url": "https://torrentio.strem.fun/videos/limits_exceeded_v2.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "limit"
+    },
+    {
+      "name": "Torrentio download failed",
+      "url": "https://torrentio.strem.fun/videos/download_failed_v3.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "failed"
+    },
+    {
+      "name": "Torrentio failed rar",
+      "url": "https://torrentio.strem.fun/videos/failed_rar_v3.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "failed"
+    },
+    {
+      "name": "Torrentio failed too big",
+      "url": "https://torrentio.strem.fun/videos/failed_too_big_v2.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "failed"
+    },
+    {
+      "name": "Torrentio failed unavailable",
+      "url": "https://torrentio.strem.fun/videos/failed_unavailable_v1.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "failed"
+    },
+    {
+      "name": "Torrentio blocked access",
+      "url": "https://torrentio.strem.fun/videos/blocked_access_v2.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "failed"
+    },
+    {
+      "name": "MediaFusion not downloaded",
+      "url": "https://mediafusion.elfhosted.com/static/exceptions/torrent_not_downloaded.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "downloading"
+    },
+    {
+      "name": "MediaFusion downloading",
+      "url": "https://mediafusion.elfhosted.com/static/exceptions/torrent_downloading.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "downloading"
+    },
+    {
+      "name": "MediaFusion daily limit",
+      "url": "https://mediafusion.elfhosted.com/static/exceptions/daily_download_limit.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "limit"
+    },
+    {
+      "name": "MediaFusion queue full",
+      "url": "https://mediafusion.elfhosted.com/static/exceptions/queue_full.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "limit"
+    },
+    {
+      "name": "MediaFusion anything else is a failure",
+      "url": "https://mediafusion.elfhosted.com/static/exceptions/no_matching_file.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": "failed"
+    },
+    {
+      "name": "a debrid CDN file",
+      "url": "https://nexus-080.indi.tb-cdn.pw/dld/123?token=k",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "status words in a real file name",
+      "url": "https://cdn.example.com/videos/Downloading.2024.1080p.mkv",
+      "contentType": "video/x-matroska",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "an exceptions folder that is not MediaFusion static",
+      "url": "https://cdn.example.com/exceptions/movie.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "a downloading file outside the videos folder",
+      "url": "https://cdn.example.com/files/downloading_v3.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "a status name outside the videos folder with one segment",
+      "url": "https://cdn.example.com/downloading_v3.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "not a url",
+      "url": "not a url",
+      "contentType": "video/mp4",
+      "totalBytes": 2147483648,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "a tiny video from an add-on",
+      "url": "https://comet.example/playback/abc",
+      "contentType": "video/mp4",
+      "totalBytes": 900000,
+      "bySize": true,
+      "kind": "unknown"
+    },
+    {
+      "name": "a tiny video from a pasted link",
+      "url": "https://comet.example/playback/abc",
+      "contentType": "video/mp4",
+      "totalBytes": 900000,
+      "bySize": false,
+      "kind": null
+    },
+    {
+      "name": "a tiny video in capitals",
+      "url": "https://comet.example/playback/abc",
+      "contentType": "VIDEO/MP4",
+      "totalBytes": 900000,
+      "bySize": true,
+      "kind": "unknown"
+    },
+    {
+      "name": "a playlist is no status clip",
+      "url": "https://cdn.example/master.m3u8",
+      "contentType": "application/x-mpegURL",
+      "totalBytes": 900,
+      "bySize": true,
+      "kind": null
+    },
+    {
+      "name": "a video playlist type",
+      "url": "https://cdn.example/master.m3u8",
+      "contentType": "video/mpegurl",
+      "totalBytes": 900,
+      "bySize": true,
+      "kind": null
+    },
+    {
+      "name": "an unknown size",
+      "url": "https://cdn.example/a.mkv",
+      "contentType": "video/x-matroska",
+      "totalBytes": null,
+      "bySize": true,
+      "kind": null
+    },
+    {
+      "name": "a zero size",
+      "url": "https://cdn.example/a.mkv",
+      "contentType": "video/x-matroska",
+      "totalBytes": 0,
+      "bySize": true,
+      "kind": null
+    },
+    {
+      "name": "not a video type",
+      "url": "https://cdn.example/a.mkv",
+      "contentType": "application/octet-stream",
+      "totalBytes": 900,
+      "bySize": true,
+      "kind": null
+    },
+    {
+      "name": "no type",
+      "url": "https://cdn.example/a.mkv",
+      "contentType": null,
+      "totalBytes": 900,
+      "bySize": true,
+      "kind": null
+    },
+    {
+      "name": "just under the size limit",
+      "url": "https://cdn.example/a.mkv",
+      "contentType": "video/mp4",
+      "totalBytes": 8388607,
+      "bySize": true,
+      "kind": "unknown"
+    },
+    {
+      "name": "exactly the size limit",
+      "url": "https://cdn.example/a.mkv",
+      "contentType": "video/mp4",
+      "totalBytes": 8388608,
+      "bySize": true,
+      "kind": null
+    }
+  ]
+}
