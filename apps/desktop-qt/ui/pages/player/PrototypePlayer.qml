@@ -36,13 +36,13 @@ Item {
         onClicked: root.player.togglePause()
     }
 
-    Shortcut { sequence: "Space"; onActivated: root.player.togglePause() }
-    Shortcut { sequence: "Left"; onActivated: root.player.seekRelative(-10) }
-    Shortcut { sequence: "Right"; onActivated: root.player.seekRelative(10) }
-    Shortcut { sequence: "F"; onActivated: root.windowFrame.toggleFullscreen() }
+    Shortcut { sequence: "Space"; enabled: root.visible; onActivated: root.player.togglePause() }
+    Shortcut { sequence: "Left"; enabled: root.visible; onActivated: root.player.seekRelative(-10) }
+    Shortcut { sequence: "Right"; enabled: root.visible; onActivated: root.player.seekRelative(10) }
+    Shortcut { sequence: "F"; enabled: root.visible; onActivated: root.windowFrame.toggleFullscreen() }
     Shortcut {
         sequence: "Escape"
-        enabled: root.windowFrame.fullscreen
+        enabled: root.visible && root.windowFrame.fullscreen
         onActivated: root.windowFrame.fullscreen = false
     }
 
