@@ -13,10 +13,12 @@ Item {
 
     required property SourcesModel model
     required property Navigator navigator
+    required property DownloadsModel downloads
 
     signal sourceChosen(var source, var subject)
     signal saveRequested(var source, var subject)
     signal copyRequested(string text)
+    signal playSavedRequested(string jobId)
 
     readonly property bool shown: navigator.sheetOpen
 
@@ -141,11 +143,75 @@ Item {
             color: HaloTheme.palette.textSecondary
         }
 
+            // A copy already on this device: it plays without the network.
+    Item {
+                id: savedCopy
+
+                // Read again whenever the list of downloads or what is running changes.
+                readonly property var copy: {
+                    const rows = root.downloads.count + root.downloads.active
+                    return rows >= 0 ? root.downloads.copyOf(root.model.subject.videoId || "") : ({})
+                }
+
+                anchors.top: head.bottom
+                anchors.topMargin: 14
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 24
+                anchors.rightMargin: 24
+                height: Object.keys(copy).length > 0 ? 70 : 0
+                visible: height > 0
+
+                Rectangle {
+                    width: parent.width
+                    height: 60
+                    radius: 10
+                    color: HaloTheme.palette.successTint
+                    border.width: 1
+                    border.color: HaloTheme.palette.successStroke
+
+                    QualityMedal {
+                        x: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        plate: savedCopy.copy.plate || ""
+                        tag: savedCopy.copy.tag || ""
+                        finish: savedCopy.copy.finish || "plain"
+                        size: QualityMedal.Size.Small
+                    }
+
+                    Column {
+                        x: 130
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 3
+
+                        Label {
+                            text: qsTr("Saved on this device")
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                        }
+
+                        MonoLabel {
+                            text: savedCopy.copy.meta || ""
+                        }
+                    }
+
+                    Button {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        kind: Button.Kind.Accent
+                        iconName: "play"
+                        text: qsTr("Play")
+                        onClicked: root.playSavedRequested(savedCopy.copy.jobId)
+                    }
+                }
+            }
+
         ListView {
             id: list
 
-            anchors.top: head.bottom
-            anchors.topMargin: 14
+            anchors.top: savedCopy.bottom
+            anchors.topMargin: 4
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
