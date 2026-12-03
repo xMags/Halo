@@ -190,6 +190,11 @@ void SettingsModel::setHardwareDecoding(bool on) {
     emit changed();
 }
 
+void SettingsModel::setNavPaneOpen(bool open) {
+    prefs_.setNavPaneOpen(open);
+    emit changed();
+}
+
 void SettingsModel::setDiscordPresence(bool on) {
     prefs_.setDiscordPresence(on);
     emit changed();
