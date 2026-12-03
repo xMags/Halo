@@ -7,6 +7,10 @@
 namespace halo::app {
 class AppSession;
 class SignInController;
+class HomeModel;
+class DetailModel;
+class SourcesModel;
+class AppData;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -18,6 +22,8 @@ namespace halo::diagnostics {
 ///   signin    signs in through the sign-in controller and waits for the app
 ///   restore   expects the saved session to bring the app up by itself
 ///   signout   signs out and expects to be signed out
+///   browse    signed in already: Home has its rows, a title page loads, its
+///             sources list is not empty
 ///   none      expects no saved session after the start-up look for one
 ///
 /// Prints one `SMOKE` line and exits 0 when the phase held, 1 when it did
@@ -27,8 +33,15 @@ class AuthSmoke : public QObject {
     Q_OBJECT
 
 public:
+    /// The `browse` phase also needs the pages' models.
+    struct Pages {
+        app::HomeModel* home = nullptr;
+        app::DetailModel* detail = nullptr;
+        app::SourcesModel* sources = nullptr;
+    };
+
     AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn,
-              QObject* parent = nullptr);
+              Pages pages = {}, QObject* parent = nullptr);
 
 private:
     void poll();
@@ -37,6 +50,8 @@ private:
     QString phase_;
     app::AppSession& session_;
     app::SignInController& signIn_;
+    Pages pages_;
+    int browseStep_ = 0;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;

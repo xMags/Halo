@@ -2,6 +2,9 @@
 
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
+#include "data/DetailModel.h"
+#include "data/HomeModel.h"
+#include "data/SourcesModel.h"
 
 #include <QCoreApplication>
 #include <QTextStream>
@@ -20,8 +23,13 @@ constexpr int kTimeoutMilliseconds = 15000;
 
 }  // namespace
 
-AuthSmoke::AuthSmoke(QString phase, AppSession& session, SignInController& signIn, QObject* parent)
-    : QObject(parent), phase_(std::move(phase)), session_(session), signIn_(signIn) {
+AuthSmoke::AuthSmoke(QString phase, AppSession& session, SignInController& signIn, Pages pages,
+                     QObject* parent)
+    : QObject(parent),
+      phase_(std::move(phase)),
+      session_(session),
+      signIn_(signIn),
+      pages_(pages) {
     ticker_.setInterval(kTickMilliseconds);
     connect(&ticker_, &QTimer::timeout, this, &AuthSmoke::poll);
     ticker_.start();
@@ -48,6 +56,34 @@ void AuthSmoke::poll() {
         }
         if (session_.showApp() && !session_.accountName().isEmpty()) {
             finish(true, u"as %1 (%2)"_s.arg(session_.accountName(), session_.accountLabel()));
+        }
+        return;
+    }
+    if (phase_ == u"browse"_s) {
+        if (!session_.showApp() || pages_.home == nullptr) {
+            return;
+        }
+        // Home has rows and no error; then a title; then its sources.
+        if (browseStep_ == 0 && pages_.home->rowCount() > 0 && !pages_.home->loading() &&
+            !pages_.home->featured().isEmpty()) {
+            browseStep_ = 1;
+            pages_.detail->open(u"movie"_s, u"tt0133093"_s);
+        } else if (browseStep_ == 1 && !pages_.detail->loading()) {
+            if (!pages_.detail->error().isEmpty() ||
+                pages_.detail->title().value(u"name"_s).toString() != u"The Matrix"_s) {
+                finish(false, u"title page: %1"_s.arg(pages_.detail->error()));
+                return;
+            }
+            browseStep_ = 2;
+            pages_.sources->load(pages_.detail->sheetSubject());
+        } else if (browseStep_ == 2 && !pages_.sources->loading()) {
+            if (pages_.sources->entries().isEmpty()) {
+                finish(false, u"no sources: %1"_s.arg(pages_.sources->summary()));
+                return;
+            }
+            finish(true, u"%1 home rows, \"%2\", %3"_s.arg(pages_.home->rowCount())
+                             .arg(pages_.detail->title().value(u"name"_s).toString(),
+                                  pages_.sources->summary()));
         }
         return;
     }

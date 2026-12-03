@@ -17,6 +17,7 @@ Window {
     required property SignInController signIn
     required property HomeModel home
     required property DetailModel detail
+    required property SourcesModel sources
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -117,6 +118,13 @@ Window {
                             root.detail.open(screen.type, screen.id)
                     }
                 }
+            }
+
+            SourcesSheet {
+                anchors.fill: parent
+                z: 5
+                model: root.sources
+                navigator: root.navigator
             }
 
             SignedInNote {

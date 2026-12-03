@@ -6,6 +6,7 @@
 #include "data/AppData.h"
 #include "data/DetailModel.h"
 #include "data/HomeModel.h"
+#include "data/SourcesModel.h"
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/SelfTest.h"
 #include "icons/IconImageProvider.h"
@@ -154,8 +155,13 @@ int main(int argc, char* argv[]) {
         QStringLiteral("open"),
         QStringLiteral("Open the title page of <type:id> once signed in (for checks)."),
         QStringLiteral("title"));
-    parser.addOptions({openTitle, smoke, selfTest, pacing, subtitle, gallery, themeChoice,
-                       playerMode, snapshot, snapshotAfter});
+    const QCommandLineOption openSheet(
+        QStringLiteral("open-sheet"),
+        QStringLiteral(
+            "Open the sources sheet for <type,videoId,title> once signed in (for checks)."),
+        QStringLiteral("subject"));
+    parser.addOptions({openSheet, openTitle, smoke, selfTest, pacing, subtitle, gallery,
+                       themeChoice, playerMode, snapshot, snapshotAfter});
     parser.process(app);
 
     // Order matters for teardown: the engine (interface window) goes first,
@@ -247,6 +253,7 @@ int main(int argc, char* argv[]) {
     halo::app::AppData appData(sessions, settings);
     halo::app::HomeModel homeModel(appData);
     halo::app::DetailModel detailModel(appData);
+    halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;
@@ -263,6 +270,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("signIn"), QVariant::fromValue(&signIn)},
         {QStringLiteral("home"), QVariant::fromValue(&homeModel)},
         {QStringLiteral("detail"), QVariant::fromValue(&detailModel)},
+        {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
@@ -315,6 +323,15 @@ int main(int argc, char* argv[]) {
     }
 
     const QStringList positional = parser.positionalArguments();
+    if (parser.isSet(openSheet)) {
+        const QStringList parts = parser.value(openSheet).split(u',');
+        if (parts.size() == 3) {
+            navigator.openSheet({{QStringLiteral("type"), parts[0]},
+                                 {QStringLiteral("videoId"), parts[1]},
+                                 {QStringLiteral("title"), parts[2]},
+                                 {QStringLiteral("runtimeMinutes"), 148}});
+        }
+    }
     if (parser.isSet(openTitle)) {
         const QStringList parts = parser.value(openTitle).split(u':');
         if (parts.size() == 2) {
@@ -345,7 +362,9 @@ int main(int argc, char* argv[]) {
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;
     if (parser.isSet(smoke)) {
-        authSmoke.emplace(parser.value(smoke), appSession, signIn);
+        authSmoke.emplace(
+            parser.value(smoke), appSession, signIn,
+            halo::diagnostics::AuthSmoke::Pages{&homeModel, &detailModel, &sourcesModel});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

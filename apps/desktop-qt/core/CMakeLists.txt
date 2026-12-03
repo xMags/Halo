@@ -41,6 +41,8 @@ halo_add_library(halo_core
         browse/DetailFacts.cpp
         browse/DetailFacts.h
         browse/HomeRows.cpp
+        browse/SourcePresentation.cpp
+        browse/SourcePresentation.h
         browse/HomeRows.h
         error/Error.cpp
         error/Error.h
