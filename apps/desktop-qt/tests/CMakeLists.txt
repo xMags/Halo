@@ -19,6 +19,18 @@ halo_add_test(tst_core_fixture_contract
     SOURCES core/tst_fixture_contract.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_secret_store
+    SOURCES core/tst_secret_store.cpp
+    DEPENDS halo_core)
+
+halo_add_test(tst_core_sign_in_rules
+    SOURCES core/tst_sign_in_rules.cpp
+    DEPENDS halo_core)
+
+halo_add_test(tst_core_local_auth
+    SOURCES core/tst_local_auth.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)
