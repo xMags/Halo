@@ -30,6 +30,9 @@ enum class ErrorKind {
 struct Error {
     ErrorKind kind;
     QString message;
+    /// The HTTP status behind a `ServerStatus` or `Unauthorized` error; 0
+    /// when there was none.
+    int status = 0;
 
     friend bool operator==(const Error&, const Error&) = default;
 };

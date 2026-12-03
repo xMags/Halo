@@ -2,6 +2,18 @@ halo_add_test(tst_core_error
     SOURCES core/tst_error.cpp
     DEPENDS halo_core)
 
+# The rule vectors shared with the TypeScript tests.
+set(HALO_VECTORS_DIR "${CMAKE_SOURCE_DIR}/../../packages/core/test/vectors")
+
+halo_add_test(tst_core_action_entries
+    SOURCES core/tst_action_entries.cpp
+    DEPENDS halo_core)
+target_compile_definitions(tst_core_action_entries PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
+
+halo_add_test(tst_core_halo_client
+    SOURCES core/tst_halo_client.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)

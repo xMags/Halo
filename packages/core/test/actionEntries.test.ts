@@ -1,34 +1,44 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { isActionEntry, isActionStream, withoutActionEntries } from '../src/addon/actionEntries'
 import { normalizeStreamsResponse } from '../src/addon/normalize'
 
-test("MediaFusion's delete-all entry is not a title", () => {
-  assert.equal(isActionEntry({ id: 'dltorbox', name: '🗑️💩 Delete all files' }), true)
-  assert.equal(isActionEntry({ id: 'dlrealdebrid', name: 'Anything' }), true)
-})
+/*
+ * The shared vectors (test/vectors/action-entries.json) hold the rule both
+ * this package and the C++ app must follow; see their `about` line.
+ */
+interface EntryCase {
+  name: string
+  id: string
+  title: string | null
+  action: boolean
+}
 
-test('an action named any other way is still caught', () => {
-  for (const name of ['🗑 Empty', 'Clear all watched', 'Remove all torrents', 'Wipe the library', 'Purge cache']) {
-    assert.equal(isActionEntry({ id: 'x:1', name }), true, name)
+interface StreamCase {
+  name: string
+  url?: string
+  label?: string
+  title?: string
+  description?: string
+  action: boolean
+}
+
+const vectors = JSON.parse(readFileSync(new URL('./vectors/action-entries.json', import.meta.url), 'utf8')) as {
+  entries: EntryCase[]
+  streams: StreamCase[]
+}
+
+test('catalog entries are told apart from titles', () => {
+  for (const entry of vectors.entries) {
+    assert.equal(isActionEntry({ id: entry.id, name: entry.title ?? undefined }), entry.action, entry.name)
   }
 })
 
-test('real titles stay, whatever their id or name', () => {
-  for (const meta of [
-    { id: 'tt12735488', name: 'Kalki 2898-AD' },
-    { id: 'kitsu:1234', name: 'Delete' },
-    { id: 'dl:42', name: 'Download Days' },
-    { id: 'tt1', name: 'All Clear' },
-    { id: 'tt2', name: 'Deleted Scenes' },
-    { id: 'tt3', name: 'The Purge: Election Year' },
-    { id: 'tt4', name: 'Delete History' },
-  ]) {
-    assert.equal(isActionEntry(meta), false, meta.name)
-  }
+test('entries that are actions never reach a row', () => {
   assert.deepEqual(
     withoutActionEntries([
-      { id: 'dltorbox', name: '🗑️💩 Delete all files' },
+      { id: 'dltorbox', name: '\u{1F5D1}️\u{1F4A9} Delete all files' },
       { id: 'tt1', name: 'Minions & Monsters' },
     ]).map((meta) => meta.id),
     ['tt1'],
@@ -36,13 +46,10 @@ test('real titles stay, whatever their id or name', () => {
 })
 
 test('a stream that would delete is never offered, however it is labelled', () => {
-  assert.equal(
-    isActionStream({ url: 'https://mf.test/streaming_provider/s/delete_all_watchlist?provider=torbox', name: 'TorBox' }),
-    true,
-  )
-  assert.equal(isActionStream({ url: 'https://cdn.test/v.mkv', description: '🚨💀⚠ Delete all files in TorBox watchlist.' }), true)
-  assert.equal(isActionStream({ url: 'https://cdn.test/Delete.History.2024.1080p.mkv', name: 'Delete History' }), false)
-  assert.equal(isActionStream({ url: 'https://cdn.test/Deleted.Scenes.mkv', title: 'Deleted Scenes' }), false)
+  for (const stream of vectors.streams) {
+    const { name: caseName, label, action, ...fields } = stream
+    assert.equal(isActionStream({ ...fields, ...(label === undefined ? {} : { name: label }) }), action, caseName)
+  }
 })
 
 test('addon streams are filtered as they are read', () => {

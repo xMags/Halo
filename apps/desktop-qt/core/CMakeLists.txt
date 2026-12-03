@@ -5,8 +5,22 @@ halo_add_library(halo_core
     SOURCES
         art/ArtworkUrl.cpp
         art/ArtworkUrl.h
+        api/Codec.cpp
+        api/Codec.h
+        api/HaloClient.cpp
+        api/HaloClient.h
+        api/Json.cpp
+        api/Json.h
+        api/TokenProvider.h
+        api/Types.h
         error/Error.cpp
         error/Error.h
+        net/HttpTransport.cpp
+        net/HttpTransport.h
+        net/NetworkTransport.cpp
+        net/NetworkTransport.h
+        rules/ActionEntries.cpp
+        rules/ActionEntries.h
 )
 # Built here so a break in the pinned dependency shows up at once; the secret
 # store that uses it is part of this library.

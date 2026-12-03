@@ -1,0 +1,34 @@
+{
+  "about": "Addon entries and streams that are actions, not titles (packages/core, src/addon/actionEntries.ts). An entry is an action when its id is `dl` plus lower-case letters only, or its name matches the action text rule; a stream is an action when its url matches the action link rule or its name, title or description matches the action text rule. Action text: the wastebasket glyph U+1F5D1, or one of delete, remove, clear, wipe, erase, purge as a whole word followed within 40 characters by a whole word from all, file, files, everything, watchlist, library, download, downloads, torrent, torrents, cache; case-insensitive. Action link: one of delete, remove, clear, wipe, erase, purge, then an optional _ or -, then all, watchlist, files or everything; case-insensitive, anywhere in the url.",
+  "entries": [
+    { "name": "MediaFusion delete-all entry", "id": "dltorbox", "title": "🗑️💩 Delete all files", "action": true },
+    { "name": "MediaFusion id alone", "id": "dlrealdebrid", "title": "Anything", "action": true },
+    { "name": "wastebasket glyph alone", "id": "x:1", "title": "🗑 Empty", "action": true },
+    { "name": "clear all", "id": "x:1", "title": "Clear all watched", "action": true },
+    { "name": "remove all torrents", "id": "x:1", "title": "Remove all torrents", "action": true },
+    { "name": "wipe the library", "id": "x:1", "title": "Wipe the library", "action": true },
+    { "name": "purge cache", "id": "x:1", "title": "Purge cache", "action": true },
+    { "name": "verb in capitals", "id": "x:1", "title": "DELETE ALL FILES", "action": true },
+    { "name": "a real film", "id": "tt12735488", "title": "Kalki 2898-AD", "action": false },
+    { "name": "a title that is a verb", "id": "kitsu:1234", "title": "Delete", "action": false },
+    { "name": "an id with a colon", "id": "dl:42", "title": "Download Days", "action": false },
+    { "name": "all clear", "id": "tt1", "title": "All Clear", "action": false },
+    { "name": "deleted scenes", "id": "tt2", "title": "Deleted Scenes", "action": false },
+    { "name": "the purge", "id": "tt3", "title": "The Purge: Election Year", "action": false },
+    { "name": "delete history", "id": "tt4", "title": "Delete History", "action": false },
+    { "name": "dl with a digit", "id": "dl2", "title": "Two", "action": false },
+    { "name": "dl in capitals", "id": "DLTORBOX", "title": "Two", "action": false },
+    { "name": "verb too far from its object", "id": "tt5", "title": "Remove the sticker carefully before you ever think about the files", "action": false },
+    { "name": "no name at all", "id": "tt6", "title": null, "action": false }
+  ],
+  "streams": [
+    { "name": "link that deletes the watchlist", "url": "https://mf.test/streaming_provider/s/delete_all_watchlist?provider=torbox", "label": "TorBox", "action": true },
+    { "name": "description that warns", "url": "https://cdn.test/v.mkv", "description": "🚨💀⚠ Delete all files in TorBox watchlist.", "action": true },
+    { "name": "title that wipes", "url": "https://cdn.test/v.mkv", "title": "Wipe everything now", "action": true },
+    { "name": "link with a dash", "url": "https://x.test/remove-files", "action": true },
+    { "name": "a file named after a film", "url": "https://cdn.test/Delete.History.2024.1080p.mkv", "label": "Delete History", "action": false },
+    { "name": "deleted scenes", "url": "https://cdn.test/Deleted.Scenes.mkv", "title": "Deleted Scenes", "action": false },
+    { "name": "a plain stream", "url": "https://cdn.test/film.mkv", "label": "Film", "action": false },
+    { "name": "no url", "label": "Film", "action": false }
+  ]
+}
