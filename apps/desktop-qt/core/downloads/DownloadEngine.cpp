@@ -119,6 +119,36 @@ struct DownloadEngine::Transfer {
     bool superseded = false;
 };
 
+QStringList DownloadEngine::approvedRoots() const {
+    QStringList roots{options_.downloadRoot};
+    for (const QString& root : options_.formerRoots) {
+        if (!roots.contains(root)) {
+            roots.append(root);
+        }
+    }
+    return roots;
+}
+
+bool DownloadEngine::setDownloadRoot(const QString& root) {
+    if (root.isEmpty() || !QDir().mkpath(root)) {
+        return false;
+    }
+    // A folder that cannot be written would fail every download after it.
+    QFile probe(QDir(root).filePath(u".halo-write-test"_s));
+    if (!probe.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    probe.close();
+    probe.remove();
+    if (!samePath(root, options_.downloadRoot)) {
+        if (!options_.formerRoots.contains(options_.downloadRoot)) {
+            options_.formerRoots.append(options_.downloadRoot);
+        }
+        options_.downloadRoot = root;
+    }
+    return true;
+}
+
 DownloadEngine::DownloadEngine(Options options, QObject* parent)
     : QObject(parent), options_(std::move(options)) {
     QDir().mkpath(options_.dataDir);
@@ -260,7 +290,7 @@ std::optional<QString> DownloadEngine::playableFile(const QString& jobId) const 
         return std::nullopt;
     }
     const QString target = found->target();
-    const QStringList roots = resolveRoots({options_.downloadRoot});
+    const QStringList roots = resolveRoots(approvedRoots());
     if (!QFileInfo::exists(target) || !isContained(target, roots)) {
         return std::nullopt;
     }
@@ -411,7 +441,7 @@ void DownloadEngine::resume(const QString& jobId) {
 
 void DownloadEngine::deleteFiles(const Record& record) {
     // Only inside the download folder, and never through a link.
-    const QStringList roots = resolveRoots({options_.downloadRoot});
+    const QStringList roots = resolveRoots(approvedRoots());
     for (const QString& path : {record.target(), record.partPath()}) {
         if (QFileInfo::exists(path) && isContained(path, roots)) {
             QFile::remove(path);
@@ -419,8 +449,10 @@ void DownloadEngine::deleteFiles(const Record& record) {
     }
     // The title's folder goes with its last file.
     QDir folder(record.rootPath);
-    if (isContained(record.rootPath, roots) && folder.isEmpty() &&
-        !samePath(record.rootPath, options_.downloadRoot)) {
+    const QStringList approved = approvedRoots();
+    const bool isRootItself = std::ranges::any_of(
+        approved, [&record](const QString& root) { return samePath(record.rootPath, root); });
+    if (isContained(record.rootPath, roots) && folder.isEmpty() && !isRootItself) {
         QDir().rmdir(record.rootPath);
     }
 }

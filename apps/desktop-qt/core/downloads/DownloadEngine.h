@@ -53,6 +53,9 @@ public:
         QString dataDir;
         /// Where new downloads go: a folder per title inside it.
         QString downloadRoot;
+        /// Folders earlier downloads were saved in: their files are still
+        /// the app's to open and to delete, but nothing new goes there.
+        QStringList formerRoots;
         /// Outlives the engine.
         const DataProtector* protector = nullptr;
         /// The longest wait for the first answer, and for the next bytes.
@@ -70,6 +73,14 @@ public:
 
     explicit DownloadEngine(Options options, QObject* parent = nullptr);
     ~DownloadEngine() override;
+
+    /// Where new downloads go from now on. The folder it replaces keeps
+    /// counting as a place the app may open and delete files in. False when
+    /// the folder cannot be made or written.
+    [[nodiscard]] bool setDownloadRoot(const QString& root);
+    [[nodiscard]] const QString& downloadRoot() const noexcept { return options_.downloadRoot; }
+    /// The folders downloads may live in: the current one and the former ones.
+    [[nodiscard]] QStringList approvedRoots() const;
 
     /// The account's downloads, oldest first; a replaced one is not listed.
     [[nodiscard]] QList<Record> list(const QString& accountKey) const;

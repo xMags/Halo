@@ -1,10 +1,13 @@
 #pragma once
 
+#include "downloads/DownloadEngine.h"
 #include "models/AppData.h"
 #include "sync/LocalPrefs.h"
 
 #include <QObject>
+#include <QSettings>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
@@ -32,14 +35,14 @@ class SettingsModel : public QObject {
     /// Every add-on that applies to the account: `{id, name, url, version,
     /// description, hidden, global}`; global ones belong to the admin.
     Q_PROPERTY(QVariantList addons READ addons NOTIFY addonsChanged FINAL)
-    Q_PROPERTY(QString downloadFolder READ downloadFolder CONSTANT FINAL)
+    Q_PROPERTY(QString downloadFolder READ downloadFolder NOTIFY downloadFolderChanged FINAL)
     Q_PROPERTY(QString version READ version CONSTANT FINAL)
     Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed FINAL)
 
 public:
-    /// `data`, `prefs` outlive this. `downloadFolder` is where the engine saves.
-    SettingsModel(AppData& data, core::LocalPrefs& prefs, QString downloadFolder,
-                  QObject* parent = nullptr);
+    /// `data`, `prefs`, `engine` and `settings` outlive this.
+    SettingsModel(AppData& data, core::LocalPrefs& prefs, core::downloads::DownloadEngine& engine,
+                  QSettings& settings, QObject* parent = nullptr);
 
     [[nodiscard]] bool ready() const;
     [[nodiscard]] QString audioLanguage() const;
@@ -49,7 +52,7 @@ public:
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
     [[nodiscard]] QVariantList languages() const;
     [[nodiscard]] QVariantList addons() const;
-    [[nodiscard]] QString downloadFolder() const { return downloadFolder_; }
+    [[nodiscard]] QString downloadFolder() const { return engine_.downloadRoot(); }
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString serverUrl() const;
 
@@ -67,10 +70,14 @@ public:
     Q_INVOKABLE void removeAddon(const QString& url);
     Q_INVOKABLE void setCatalogsHidden(const QString& addonId, bool hidden, bool global);
     Q_INVOKABLE void openDownloadFolder() const;
+    /// New downloads go to this folder; the ones already saved stay where
+    /// they are. The answer comes through `actionFinished("downloads", ...)`.
+    Q_INVOKABLE void setDownloadFolder(const QUrl& folder);
 
 signals:
     void changed();
     void addonsChanged();
+    void downloadFolderChanged();
     /// A change was refused or failed; the message says why. Empty on success.
     void actionFinished(const QString& what, const QString& error);
 
@@ -82,7 +89,8 @@ private:
 
     AppData& data_;
     core::LocalPrefs& prefs_;
-    QString downloadFolder_;
+    core::downloads::DownloadEngine& engine_;
+    QSettings& settings_;
 };
 
 }  // namespace halo::app

@@ -339,18 +339,24 @@ int main(int argc, char* argv[]) {
     const auto protector = halo::platform::createDataProtector();
     halo::core::downloads::DownloadEngine::Options downloadOptions;
     downloadOptions.dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    downloadOptions.downloadRoot =
+    const QString defaultFolder =
         qEnvironmentVariableIsSet("HALO_DOWNLOADS")
             ? qEnvironmentVariable("HALO_DOWNLOADS")
             : QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) +
                   QStringLiteral("/Halo Preview");
+    // The folder the person chose last, and the ones they used before it.
+    downloadOptions.downloadRoot =
+        qEnvironmentVariableIsSet("HALO_DOWNLOADS")
+            ? defaultFolder
+            : settings.value(QStringLiteral("downloads/folder"), defaultFolder).toString();
+    downloadOptions.formerRoots = settings.value(QStringLiteral("downloads/former")).toStringList();
     downloadOptions.protector = protector.get();
     halo::core::downloads::DownloadEngine downloadEngine(downloadOptions);
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);
-    halo::app::SettingsModel settingsModel(appData, prefs, downloadOptions.downloadRoot);
+    halo::app::SettingsModel settingsModel(appData, prefs, downloadEngine, settings);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
