@@ -300,6 +300,16 @@ void MpvPlayer::setMuted(bool muted) {
     static_cast<void>(setPropertyString("mute", muted ? "yes" : "no"));
 }
 
+void MpvPlayer::setFill(bool fill) {
+    if (fill_ == fill) {
+        return;
+    }
+    fill_ = fill;
+    // Remembered even before a player exists, so the choice is applied when it does.
+    static_cast<void>(setPropertyString("panscan", fill ? "1.0" : "0.0"));
+    emit fillChanged();
+}
+
 void MpvPlayer::setSpeed(double factor) {
     static_cast<void>(
         setPropertyString("speed", QByteArray::number(qBound(0.25, factor, 4.0), 'f', 2)));
