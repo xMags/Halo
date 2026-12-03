@@ -1,0 +1,348 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Halo.App
+import Halo.Ui
+
+// Settings: one scrolling page of sections. Synced preferences go to the
+// server (last write wins) and so follow the account; the rest belong to this
+// PC. Signing out is the one destructive control here, and it is red.
+Item {
+    id: root
+
+    required property SettingsModel model
+    required property AppSession session
+    required property ThemeContext theme
+    required property Navigator navigator
+    required property Breakpoints breakpoints
+    required property var dialogs
+
+    readonly property real gutter: breakpoints.gutter
+    property string addonError: ""
+
+    function languageIndex(code) {
+        const list = model.languages
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].code === code)
+                return i
+        }
+        return 0
+    }
+
+    function languageLabels() {
+        return model.languages.map(entry => entry.label)
+    }
+
+    function confirmSignOut() {
+        dialogs.show({
+            title: qsTr("Sign out?"),
+            body: qsTr("You will need to sign in again to use this server."),
+            primary: qsTr("Sign out"),
+            close: qsTr("Cancel"),
+            destructive: true
+        }, confirmed => {
+            if (confirmed)
+                session.signOut()
+        })
+    }
+
+    Connections {
+        target: root.model
+
+        function onActionFinished(what, error) {
+            if (what === "addons")
+                root.addonError = error
+        }
+    }
+
+    SectionHeader {
+        id: head
+
+        width: parent.width
+        title: qsTr("Settings")
+        gutter: root.gutter
+    }
+
+    Flickable {
+        anchors.top: head.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        clip: true
+        contentWidth: width
+        contentHeight: sections.height + 32
+
+        Column {
+            id: sections
+
+            x: root.gutter
+            width: Math.min(parent.width - 2 * root.gutter, 760)
+            spacing: 28
+
+            // A titled group of rows on one card.
+            component Group: Column {
+                id: group
+
+                property string heading
+                default property alias rows: card.data
+
+                width: parent.width
+                spacing: 8
+
+                Label {
+                    text: group.heading
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: card.childrenRect.height
+                    radius: 10
+                    color: HaloTheme.palette.cardFill
+                    border.width: 1
+                    border.color: HaloTheme.palette.cardStroke
+
+                    Column {
+                        id: card
+
+                        width: parent.width
+                    }
+                }
+            }
+
+            // One setting: its name and hint on the left, its control on the right.
+            component Row2: Item {
+                id: row
+
+                property string label
+                property string hint
+                default property alias control: slot.data
+
+                width: parent.width
+                height: Math.max(56, text.height + 24)
+
+                Column {
+                    id: text
+
+                    anchors.left: parent.left
+                    anchors.leftMargin: 16
+                    anchors.right: slot.left
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+
+                    Label {
+                        width: parent.width
+                        text: row.label
+                        font.pixelSize: 14
+                        elide: Text.ElideRight
+                    }
+
+                    Label {
+                        width: parent.width
+                        visible: row.hint.length > 0
+                        text: row.hint
+                        font.pixelSize: 12
+                        color: HaloTheme.palette.textTertiary
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Item {
+                    id: slot
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: childrenRect.width
+                    height: childrenRect.height
+                }
+            }
+
+            Group {
+                heading: qsTr("Account")
+
+                Row2 {
+                    label: root.session.accountName
+                    hint: root.session.accountLabel + "  ·  " + root.model.serverUrl
+
+                    Button {
+                        kind: Button.Kind.DangerFill
+                        iconName: "signOut"
+                        text: qsTr("Sign out")
+                        onClicked: root.confirmSignOut()
+                    }
+                }
+            }
+
+            Group {
+                heading: qsTr("Appearance")
+
+                Row2 {
+                    label: qsTr("Theme")
+                    hint: qsTr("System follows your Windows setting")
+
+                    Segmented {
+                        labels: [qsTr("System"), qsTr("Light"), qsTr("Dark")]
+                        currentIndex: root.theme.choice
+                        onActivated: index => root.theme.choice = index
+                    }
+                }
+            }
+
+            Group {
+                heading: qsTr("Playback")
+
+                Row2 {
+                    label: qsTr("Audio language")
+                    hint: qsTr("Picked when the file offers a match")
+                    enabled: root.model.ready
+
+                    ComboBox {
+                        labels: root.languageLabels()
+                        currentIndex: root.languageIndex(root.model.audioLanguage)
+                        onActivated: index => root.model.setAudioLanguage(root.model.languages[index].code)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Subtitle language")
+                    hint: qsTr("Falls back to add-on results")
+                    enabled: root.model.ready
+
+                    ComboBox {
+                        labels: root.languageLabels()
+                        currentIndex: root.languageIndex(root.model.subtitleLanguage)
+                        onActivated: index => root.model.setSubtitleLanguage(root.model.languages[index].code)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Play the next episode")
+                    hint: qsTr("Starts the next episode when one ends")
+                    enabled: root.model.ready
+
+                    Toggle {
+                        checked: root.model.autoplayNextEpisode
+                        onToggled: root.model.setAutoplayNextEpisode(checked)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Resume where you stopped")
+                    hint: qsTr("Opens a video at its saved position")
+
+                    Toggle {
+                        checked: root.model.resumePlayback
+                        onToggled: root.model.setResumePlayback(checked)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Hardware decoding")
+                    hint: qsTr("Uses the graphics card; turn off if video looks wrong. Applies to the next video.")
+
+                    Toggle {
+                        checked: root.model.hardwareDecoding
+                        onToggled: root.model.setHardwareDecoding(checked)
+                    }
+                }
+            }
+
+            Group {
+                heading: qsTr("Add-ons")
+
+                Repeater {
+                    model: root.model.addons
+
+                    delegate: Row2 {
+                        id: addonRow
+
+                        required property var modelData
+
+                        label: modelData.name + (modelData.version.length > 0 ? "  " + modelData.version : "")
+                        hint: modelData.global ? qsTr("Installed for everyone by the admin") : modelData.description
+
+                        Row {
+                            spacing: 8
+
+                            Toggle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: !addonRow.modelData.hidden
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Show this add-on's catalogs on Home")
+                                enabled: !addonRow.modelData.global
+                                onToggled: root.model.setCatalogsHidden(addonRow.modelData.id, !checked, addonRow.modelData.global)
+                            }
+
+                            // Removing an add-on is destructive: red, with a trash can.
+                            IconButton {
+                                visible: !addonRow.modelData.global
+                                controlSize: 32
+                                danger: true
+                                iconName: "delete"
+                                Accessible.name: qsTr("Remove add-on")
+                                onClicked: root.model.removeAddon(addonRow.modelData.url)
+                            }
+                        }
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Add an add-on")
+                    hint: root.addonError.length > 0 ? root.addonError : qsTr("Paste its address; it ends in manifest.json")
+
+                    Row {
+                        spacing: 8
+
+                        TextField {
+                            id: addonUrl
+
+                            width: 280
+                            placeholderText: qsTr("https://example.com/manifest.json")
+                            onAccepted: addButton.clicked()
+                        }
+
+                        Button {
+                            id: addButton
+
+                            kind: Button.Kind.Accent
+                            text: qsTr("Add")
+                            enabled: addonUrl.text.trim().length > 0
+                            onClicked: {
+                                root.addonError = ""
+                                root.model.addAddon(addonUrl.text)
+                                addonUrl.text = ""
+                            }
+                        }
+                    }
+                }
+            }
+
+            Group {
+                heading: qsTr("Downloads")
+
+                Row2 {
+                    label: qsTr("Download folder")
+                    hint: root.model.downloadFolder
+
+                    Button {
+                        iconName: "folder"
+                        text: qsTr("Open")
+                        onClicked: root.model.openDownloadFolder()
+                    }
+                }
+            }
+
+            Group {
+                heading: qsTr("About")
+
+                Row2 {
+                    label: qsTr("Halo Preview")
+                    hint: qsTr("Version %1").arg(root.model.version)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,88 @@
+#pragma once
+
+#include "models/AppData.h"
+#include "sync/LocalPrefs.h"
+
+#include <QObject>
+#include <QStringList>
+#include <QVariantList>
+#include <QtQml/qqmlregistration.h>
+
+namespace halo::app {
+
+/// What the Settings page reads and changes: the account's synced
+/// preferences (kept on the server, last write wins), this machine's own
+/// preferences, and the add-on list. The page only draws and forwards; the
+/// rules live here and in `core`. GUI thread only.
+class SettingsModel : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the application")
+
+    /// The synced settings have been read (server or mirror); changes are
+    /// refused before that, as a patch on nothing would wipe the rest.
+    Q_PROPERTY(bool ready READ ready NOTIFY changed FINAL)
+    Q_PROPERTY(QString audioLanguage READ audioLanguage NOTIFY changed FINAL)
+    Q_PROPERTY(QString subtitleLanguage READ subtitleLanguage NOTIFY changed FINAL)
+    Q_PROPERTY(bool autoplayNextEpisode READ autoplayNextEpisode NOTIFY changed FINAL)
+    Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
+    Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
+    /// `{code, label}` for the language pickers, with "none" first.
+    Q_PROPERTY(QVariantList languages READ languages CONSTANT FINAL)
+    /// Every add-on that applies to the account: `{id, name, url, version,
+    /// description, hidden, global}`; global ones belong to the admin.
+    Q_PROPERTY(QVariantList addons READ addons NOTIFY addonsChanged FINAL)
+    Q_PROPERTY(QString downloadFolder READ downloadFolder CONSTANT FINAL)
+    Q_PROPERTY(QString version READ version CONSTANT FINAL)
+    Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed FINAL)
+
+public:
+    /// `data`, `prefs` outlive this. `downloadFolder` is where the engine saves.
+    SettingsModel(AppData& data, core::LocalPrefs& prefs, QString downloadFolder,
+                  QObject* parent = nullptr);
+
+    [[nodiscard]] bool ready() const;
+    [[nodiscard]] QString audioLanguage() const;
+    [[nodiscard]] QString subtitleLanguage() const;
+    [[nodiscard]] bool autoplayNextEpisode() const;
+    [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
+    [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
+    [[nodiscard]] QVariantList languages() const;
+    [[nodiscard]] QVariantList addons() const;
+    [[nodiscard]] QString downloadFolder() const { return downloadFolder_; }
+    [[nodiscard]] QString version() const;
+    [[nodiscard]] QString serverUrl() const;
+
+    /// An empty code clears the preference.
+    Q_INVOKABLE void setAudioLanguage(const QString& code);
+    Q_INVOKABLE void setSubtitleLanguage(const QString& code);
+    Q_INVOKABLE void setAutoplayNextEpisode(bool on);
+    Q_INVOKABLE void setHardwareDecoding(bool on);
+    Q_INVOKABLE void setResumePlayback(bool on);
+
+    /// Adds an add-on by its manifest address, at the end of the account's
+    /// own list as the server has it now (another device may have changed it).
+    /// The answer comes through `actionFinished`.
+    Q_INVOKABLE void addAddon(const QString& url);
+    Q_INVOKABLE void removeAddon(const QString& url);
+    Q_INVOKABLE void setCatalogsHidden(const QString& addonId, bool hidden, bool global);
+    Q_INVOKABLE void openDownloadFolder() const;
+
+signals:
+    void changed();
+    void addonsChanged();
+    /// A change was refused or failed; the message says why. Empty on success.
+    void actionFinished(const QString& what, const QString& error);
+
+private:
+    void saveSynced(const QJsonObject& patch);
+    /// Reads the add-on list again, then applies `edit` to the account's own URLs.
+    void editOwnList(const std::function<QStringList(const QStringList&)>& edit);
+    [[nodiscard]] QStringList ownUrls() const;
+
+    AppData& data_;
+    core::LocalPrefs& prefs_;
+    QString downloadFolder_;
+};
+
+}  // namespace halo::app

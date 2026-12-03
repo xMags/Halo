@@ -10,6 +10,8 @@ qt_add_qml_module(halo_app
         models/DownloadsModel.h
         models/HistoryModel.cpp
         models/HistoryModel.h
+        models/SettingsModel.cpp
+        models/SettingsModel.h
         models/SearchModel.cpp
         models/SearchModel.h
         models/LibraryModel.cpp
@@ -72,7 +74,8 @@ halo_apply_warnings(halo_app)
 
 qt_add_executable(halo-preview main.cpp)
 target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin)
-target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}")
+target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
+                                                 HALO_APP_VERSION="${PROJECT_VERSION}")
 halo_apply_warnings(halo-preview)
 set_target_properties(halo-preview PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
