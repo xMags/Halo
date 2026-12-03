@@ -1,0 +1,83 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+namespace halo::app {
+
+/// Where the app is: a stack of screens under one rail section, and beside
+/// it the sources sheet.
+///
+/// A screen is a map with a `name` (`home`, `search`, `library`, `history`,
+/// `downloads`, `settings`, `detail`, `person`, `catalog`, `player`) and
+/// that screen's own parameters. The stack's first screen is always a
+/// section root, which is what the rail highlights.
+///
+/// Source selection is not a screen: it is a sheet that slides over whatever
+/// opened it and leaves that screen in place. So it lives beside the stack:
+/// closing it pops nothing, and playing from it pushes the player onto the
+/// screen that opened it. Any move except `replace` dismisses the sheet,
+/// because it describes one video and must not be stranded over another
+/// screen.
+///
+/// GUI thread only.
+class Navigator : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the application")
+
+    /// The screen on top of the stack.
+    Q_PROPERTY(QVariantMap screen READ screen NOTIFY screenChanged FINAL)
+    /// The stack's root: drives the rail's highlight.
+    Q_PROPERTY(QString section READ section NOTIFY screenChanged FINAL)
+    /// False on a section root, where there is nowhere to go back to.
+    Q_PROPERTY(bool canPop READ canPop NOTIFY screenChanged FINAL)
+    Q_PROPERTY(int depth READ depth NOTIFY screenChanged FINAL)
+    /// The sources sheet's subject; empty while it is closed.
+    Q_PROPERTY(QVariantMap sheet READ sheet NOTIFY sheetChanged FINAL)
+    Q_PROPERTY(bool sheetOpen READ sheetOpen NOTIFY sheetChanged FINAL)
+
+public:
+    explicit Navigator(QObject* parent = nullptr);
+
+    [[nodiscard]] QVariantMap screen() const { return stack_.constLast(); }
+    [[nodiscard]] QString section() const;
+    [[nodiscard]] bool canPop() const noexcept { return stack_.size() > 1; }
+    [[nodiscard]] int depth() const noexcept { return static_cast<int>(stack_.size()); }
+    [[nodiscard]] QVariantMap sheet() const { return sheet_; }
+    [[nodiscard]] bool sheetOpen() const noexcept { return !sheet_.isEmpty(); }
+
+    /// Whether `name` is one of the rail's sections.
+    [[nodiscard]] static bool isSection(const QString& name);
+
+    /// Opens `screen` over the current one. A screen without a name is
+    /// refused.
+    Q_INVOKABLE void push(const QVariantMap& screen);
+    /// Back to the screen underneath; nothing on a section root.
+    Q_INVOKABLE void pop();
+    /// Swaps the current screen without growing the stack (the player's
+    /// handoff to the next episode). Keeps the sheet.
+    Q_INVOKABLE void replace(const QVariantMap& screen);
+    /// Jumps to a rail section, dropping every pushed screen. An unknown
+    /// section is refused.
+    Q_INVOKABLE void setRoot(const QString& section);
+    /// Back to Home, as after signing in or out.
+    Q_INVOKABLE void reset();
+    Q_INVOKABLE void openSheet(const QVariantMap& subject);
+    Q_INVOKABLE void closeSheet();
+
+signals:
+    void screenChanged();
+    void sheetChanged();
+
+private:
+    void setStack(QList<QVariantMap> stack);
+
+    QList<QVariantMap> stack_;
+    QVariantMap sheet_;
+};
+
+}  // namespace halo::app

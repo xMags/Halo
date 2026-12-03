@@ -2,6 +2,10 @@ halo_add_test(tst_core_error
     SOURCES core/tst_error.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_artwork_url
+    SOURCES core/tst_artwork_url.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_player_video_margin
     SOURCES player/tst_video_margin.cpp
     DEPENDS halo_player)
@@ -16,6 +20,10 @@ halo_add_test(tst_app_theme GUI
 # The palette is checked against the Tauri client's own token file.
 target_compile_definitions(tst_app_theme PRIVATE
     HALO_TOKENS_CSS="${CMAKE_SOURCE_DIR}/../desktop/src/styles/tokens.css")
+
+halo_add_test(tst_app_navigator
+    SOURCES app/tst_navigator.cpp
+    DEPENDS halo_app)
 
 halo_add_test(tst_app_icons GUI
     SOURCES app/tst_icons.cpp

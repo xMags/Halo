@@ -4,10 +4,13 @@ qt_add_qml_module(halo_app
     URI Halo.App
     VERSION 1.0
     SOURCES
+        art/Artwork.h
         diagnostics/SelfTest.cpp
         diagnostics/SelfTest.h
         icons/IconImageProvider.cpp
         icons/IconImageProvider.h
+        navigation/Navigator.cpp
+        navigation/Navigator.h
         qml/ForeignTypes.h
         theme/Fonts.cpp
         theme/Fonts.h
@@ -29,6 +32,8 @@ qt_add_resources(halo_app "halo_fonts"
 target_include_directories(halo_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Qt's generated QML type registration includes annotated headers by bare name.
 target_include_directories(halo_app PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/art
+    ${CMAKE_CURRENT_SOURCE_DIR}/navigation
     ${CMAKE_CURRENT_SOURCE_DIR}/qml
     ${CMAKE_CURRENT_SOURCE_DIR}/theme)
 target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_window)
