@@ -76,16 +76,11 @@ LoadResult loadLibrary() {
             bindSymbol(*library, "mpv_get_property_string", api->getPropertyString, missing) &&
             bindSymbol(*library, "mpv_observe_property", api->observeProperty, missing) &&
             bindSymbol(*library, "mpv_command", api->command, missing) &&
+            bindSymbol(*library, "mpv_command_async", api->commandAsync, missing) &&
             bindSymbol(*library, "mpv_wait_event", api->waitEvent, missing) &&
             bindSymbol(*library, "mpv_set_wakeup_callback", api->setWakeupCallback, missing) &&
             bindSymbol(*library, "mpv_free", api->free, missing) &&
-            bindSymbol(*library, "mpv_error_string", api->errorString, missing) &&
-            bindSymbol(*library, "mpv_render_context_create", api->renderContextCreate, missing) &&
-            bindSymbol(*library, "mpv_render_context_render", api->renderContextRender, missing) &&
-            bindSymbol(*library, "mpv_render_context_update", api->renderContextUpdate, missing) &&
-            bindSymbol(*library, "mpv_render_context_set_update_callback",
-                       api->renderContextSetUpdateCallback, missing) &&
-            bindSymbol(*library, "mpv_render_context_free", api->renderContextFree, missing);
+            bindSymbol(*library, "mpv_error_string", api->errorString, missing);
         if (!bound) {
             attempts << QStringLiteral("%1: missing symbol %2").arg(candidate, missing);
             continue;

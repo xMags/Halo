@@ -1,17 +1,22 @@
 import QtQuick
-import Halo.Prototype
+import Halo.Ui
 
+// The interface window: frameless and see-through, kept exactly over the
+// window mpv paints. Whatever is not drawn here shows the video beneath.
 Window {
     id: root
 
-    width: 1280
-    height: 720
-    visible: true
-    color: "black"
-    title: "Halo (Qt prototype)"
+    required property MpvPlayer player
+    required property WindowPair windowFrame
 
-    readonly property var player: video.player
+    // Shown and placed by the window pair, never by itself.
+    visible: false
+    color: "transparent"
+    title: "Halo Preview"
+
     readonly property bool controlsShown: player.paused || hideTimer.running || seekArea.pressed
+    readonly property bool titleBarShown: windowFrame.drawsTitleBar && !windowFrame.fullscreen
+    readonly property int titleBarHeight: 32
 
     function formatTime(seconds) {
         const total = Math.max(0, Math.floor(seconds))
@@ -20,16 +25,6 @@ Window {
         const s = total % 60
         const pad = n => (n < 10 ? "0" : "") + n
         return (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(s)
-    }
-
-    function toggleFullscreen() {
-        visibility = visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
-    }
-
-    MpvVideo {
-        id: video
-        objectName: "video"
-        anchors.fill: parent
     }
 
     Timer {
@@ -48,14 +43,14 @@ Window {
     Shortcut { sequence: "Space"; onActivated: root.player.togglePause() }
     Shortcut { sequence: "Left"; onActivated: root.player.seekRelative(-10) }
     Shortcut { sequence: "Right"; onActivated: root.player.seekRelative(10) }
-    Shortcut { sequence: "F"; onActivated: root.toggleFullscreen() }
+    Shortcut { sequence: "F"; onActivated: root.windowFrame.toggleFullscreen() }
     Shortcut {
         sequence: "Escape"
-        enabled: root.visibility === Window.FullScreen
-        onActivated: root.visibility = Window.Windowed
+        enabled: root.windowFrame.fullscreen
+        onActivated: root.windowFrame.fullscreen = false
     }
 
-    // Overlay: ordinary QML items blended over the video in the same scene.
+    // Controls drawn over the video, which shows through everything else.
     Item {
         id: overlay
         anchors.fill: parent
@@ -78,6 +73,7 @@ Window {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
+            anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
             height: 90
             gradient: Gradient {
                 GradientStop { position: 0.0; color: "#B3000000" }
@@ -233,5 +229,89 @@ Window {
         color: "white"
         font.pixelSize: 22
         text: "Buffering…"
+    }
+
+    // App-drawn title bar, where the platform leaves that to the app. Opaque:
+    // the picture is kept clear of it by mpv's top margin.
+    Rectangle {
+        id: titleBar
+        visible: root.titleBarShown
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: root.titleBarHeight
+        color: "#0a0c11"
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            onPressed: root.windowFrame.startMove()
+            onDoubleClicked: root.windowFrame.toggleMaximized()
+        }
+
+        // The host's own top resize border lies under this window.
+        MouseArea {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 4
+            visible: !root.windowFrame.maximized
+            cursorShape: Qt.SizeVerCursor
+            onPressed: root.windowFrame.startResize(Qt.TopEdge)
+        }
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            color: "#c7cdd9"
+            font.pixelSize: 12
+            text: root.title
+        }
+
+        Row {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+
+            component CaptionButton: Rectangle {
+                id: captionButton
+                property string glyph
+                property color hoverColor: "#26ffffff"
+                signal clicked()
+
+                width: 46
+                height: parent.height
+                color: captionArea.containsMouse ? hoverColor : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    color: "#f4f6fb"
+                    font.pixelSize: 13
+                    text: captionButton.glyph
+                }
+
+                MouseArea {
+                    id: captionArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: captionButton.clicked()
+                }
+            }
+
+            CaptionButton {
+                glyph: "–"
+                onClicked: root.windowFrame.minimize()
+            }
+            CaptionButton {
+                glyph: root.windowFrame.maximized ? "❐" : "□"
+                onClicked: root.windowFrame.toggleMaximized()
+            }
+            CaptionButton {
+                glyph: "✕"
+                hoverColor: "#c42b1c"
+                onClicked: root.windowFrame.requestClose()
+            }
+        }
     }
 }

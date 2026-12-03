@@ -2,8 +2,10 @@
 
 #include "mpv/MpvHandle.h"
 
+#include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
 #include <atomic>
@@ -13,25 +15,33 @@ namespace halo::mpv {
 
 /// Playback state and commands for one mpv instance, for QML.
 ///
+/// mpv draws into a native window of its own (the host window named at
+/// construction) through its own GPU output, which is what lets HDR video
+/// reach an HDR display. The interface is a second window above it.
+///
 /// Lives on the GUI thread. libmpv's events arrive on its own threads through
 /// a wakeup callback; that callback only posts a queued call here, and the
 /// events are read on the GUI thread, so every property below changes there.
 class MpvPlayer : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    QML_UNCREATABLE("Owned by MpvVideo")
+    QML_UNCREATABLE("Created by the application")
 
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(QString errorText READ errorText CONSTANT)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
-    Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
+    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
 
 public:
-    explicit MpvPlayer(QObject* parent = nullptr);
+    /// `hostWindowId` is the native handle of the window mpv paints (an HWND
+    /// on Windows, an X11 window on Linux). It must outlive this object.
+    explicit MpvPlayer(quintptr hostWindowId, QObject* parent = nullptr);
     ~MpvPlayer() override;
 
     [[nodiscard]] bool available() const noexcept { return handle_ != nullptr; }
@@ -41,23 +51,32 @@ public:
     [[nodiscard]] bool paused() const noexcept { return paused_; }
     [[nodiscard]] bool buffering() const noexcept { return buffering_; }
     [[nodiscard]] double volume() const noexcept { return volume_; }
+    [[nodiscard]] bool muted() const noexcept { return muted_; }
+    [[nodiscard]] double speed() const noexcept { return speed_; }
     [[nodiscard]] QString hwdec() const { return hwdec_; }
 
-    /// Shared with the renderer; null when libmpv is unavailable.
-    [[nodiscard]] std::shared_ptr<MpvHandle> handle() const { return handle_; }
-
+    void setPaused(bool paused);
     void setVolume(double percent);
+    void setMuted(bool muted);
+    void setSpeed(double factor);
 
-    /// Starts playback of a file or URL. If the video renderer has not
-    /// attached yet, the load waits for it: libmpv must have its render
-    /// context before a file's video starts, or the video output fails.
     Q_INVOKABLE void loadFile(const QString& target);
-
-    /// Called (queued) by the renderer once libmpv's render context exists.
-    void onRenderContextReady();
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void seekRelative(double seconds);
     Q_INVOKABLE void seekAbsolute(double seconds);
+
+    /// Reads any mpv property as text; empty when it has no value. A quick
+    /// in-memory read, safe on the GUI thread.
+    [[nodiscard]] QString propertyString(const QByteArray& name) const;
+
+    /// Sets any mpv property from text. False when mpv refuses it.
+    bool setPropertyString(const QByteArray& name, const QByteArray& value);
+
+    /// Runs an mpv command without waiting for it: some (adding a subtitle
+    /// from a URL, saving a screenshot) take as long as their I/O does, and
+    /// the GUI thread must not wait. `commandFinished` reports the outcome
+    /// with the id returned here. Returns 0 when the command was not sent.
+    quint64 commandAsync(const QStringList& arguments);
 
 signals:
     void positionChanged();
@@ -65,27 +84,31 @@ signals:
     void pausedChanged();
     void bufferingChanged();
     void volumeChanged();
+    void mutedChanged();
+    void speedChanged();
     void hwdecChanged();
     void fileLoaded();
     void endReached();
+    /// `status` is mpv's error code: 0 or more on success, negative on failure.
+    void commandFinished(quint64 id, int status);
 
 private:
     static void onWakeup(void* context);
     void drainEvents();
     void applyProperty(const mpv_event_property& property);
-    void runCommand(std::initializer_list<const char*> arguments);
 
     std::shared_ptr<MpvHandle> handle_;
     QString errorText_;
     std::atomic_bool wakeupQueued_{false};
-    bool renderReady_ = false;
-    QString pendingTarget_;
+    quint64 nextCommandId_ = 1;
 
     double position_ = 0.0;
     double duration_ = 0.0;
     bool paused_ = false;
     bool buffering_ = false;
     double volume_ = 100.0;
+    bool muted_ = false;
+    double speed_ = 1.0;
     QString hwdec_;
 };
 
