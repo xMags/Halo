@@ -12,6 +12,7 @@ Item {
     id: root
 
     required property DetailModel model
+    required property SourcesModel availability
     required property Navigator navigator
     required property ContextMenu contextMenu
     required property Breakpoints breakpoints
@@ -25,6 +26,24 @@ Item {
         const screen = navigator.screen
         if (screen.name === "detail")
             model.open(screen.type, screen.id)
+    }
+
+    // What the title is available as: asked once per video the page settles on.
+    property string askedFor: ""
+
+    Connections {
+        target: root.model
+
+        function onChanged() {
+            const subject = root.model.sheetSubject("")
+            if (subject.videoId === undefined || subject.videoId.length === 0)
+                return
+            const key = subject.type + ":" + subject.videoId
+            if (key === root.askedFor)
+                return
+            root.askedFor = key
+            root.availability.load(subject)
+        }
     }
 
     function openSheet(videoId) {
@@ -202,6 +221,108 @@ Item {
                             iconName: "video"
                             Accessible.name: qsTr("Watch the trailer on YouTube")
                             onClicked: Qt.openUrlExternally(root.title.trailer)
+                        }
+                    }
+
+                    // Ways to watch: how many sources come in each quality.
+                    Surface {
+                        id: ways
+
+                        readonly property var tiers: [
+                            { label: qsTr("4K"), count: root.availability.filterCounts[1] || 0 },
+                            { label: qsTr("Full HD"), count: root.availability.filterCounts[2] || 0 },
+                            { label: qsTr("HD"), count: root.availability.filterCounts[3] || 0 }
+                        ]
+                        readonly property int most: Math.max(1, tiers[0].count, tiers[1].count, tiers[2].count)
+
+                        width: Math.min(340, parent.width)
+                        height: waysColumn.height + 24
+                        fill: HaloTheme.palette.cardFill
+                        stroke: HaloTheme.palette.cardStroke
+
+                        Column {
+                            id: waysColumn
+
+                            x: 14
+                            y: 12
+                            width: parent.width - 28
+                            spacing: 8
+
+                            Kicker { text: qsTr("WAYS TO WATCH") }
+
+                            Row {
+                                visible: root.availability.loading
+                                spacing: 8
+
+                                Spinner { size: 14 }
+                                Label {
+                                    text: qsTr("Asking your add-ons…")
+                                    font.pixelSize: 13
+                                    color: HaloTheme.palette.textSecondary
+                                }
+                            }
+
+                            Repeater {
+                                model: root.availability.loading ? [] : ways.tiers
+
+                                Item {
+                                    id: tier
+
+                                    required property var modelData
+
+                                    visible: modelData.count > 0
+                                    width: waysColumn.width
+                                    height: visible ? 22 : 0
+
+                                    Label {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 64
+                                        text: tier.modelData.label
+                                        font.pixelSize: 13
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Rectangle {
+                                        x: 72
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 72 - 90
+                                        height: 6
+                                        radius: 3
+                                        color: HaloTheme.palette.controlStrongStroke
+
+                                        Rectangle {
+                                            width: Math.max(6, parent.width * tier.modelData.count / ways.most)
+                                            height: parent.height
+                                            radius: 3
+                                            color: HaloTheme.palette.accent
+                                        }
+                                    }
+
+                                    MonoLabel {
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: tier.modelData.count === 1 ? qsTr("1 source")
+                                                                          : qsTr("%1 sources").arg(tier.modelData.count)
+                                    }
+                                }
+                            }
+
+                            Label {
+                                visible: !root.availability.loading && (root.availability.filterCounts[0] || 0) === 0
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: 13
+                                color: HaloTheme.palette.textSecondary
+                                text: root.availability.failedAddons > 0
+                                    ? qsTr("Your add-ons could not be reached.")
+                                    : qsTr("No add-on offers streams for this title.")
+                            }
+
+                            LinkButton {
+                                visible: !root.availability.loading && (root.availability.filterCounts[0] || 0) > 0
+                                text: qsTr("Browse all sources")
+                                onClicked: root.openSheet("")
+                            }
                         }
                     }
 
