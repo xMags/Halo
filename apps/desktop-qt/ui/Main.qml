@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
@@ -150,6 +151,8 @@ Window {
         }
 
         PlayerControls {
+            id: playerControls
+
             anchors.fill: parent
             visible: root.playing || root.playerMode
             pinned: root.checkAction === "controls"
@@ -160,27 +163,68 @@ Window {
             windowFrame: root.windowFrame
         }
 
-        // The way back, and what is playing.
+        // The way back, and what is playing; it fades with the controls.
         Row {
-            visible: root.playing
-            x: 16
-            y: root.titleBarHeight + 14
-            spacing: 12
-            opacity: 0.92
+            visible: root.playing && opacity > 0
+            x: 24
+            y: root.titleBarHeight + 18
+            spacing: 14
+            opacity: playerControls.controlsShown ? 1 : 0
 
-            IconButton {
-                controlSize: 36
-                iconName: "back"
-                Accessible.name: qsTr("Back")
-                onClicked: root.closePlayer()
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 180
+                }
             }
 
-            Label {
+            T.AbstractButton {
+                id: playerBack
+
                 anchors.verticalCenter: parent.verticalCenter
-                text: [root.playback.title, root.playback.subtitle].filter(t => t.length > 0).join("  ·  ")
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
-                color: "#ffffff"
+                width: 34
+                height: 34
+                Accessible.name: qsTr("Back")
+                onClicked: root.closePlayer()
+
+                background: Rectangle {
+                    radius: 4
+                    color: playerBack.hovered ? Qt.rgba(40 / 255, 40 / 255, 46 / 255, 0.7)
+                                              : Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                }
+
+                contentItem: Item {
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "back"
+                        size: 16
+                        color: "#ffffff"
+                    }
+                }
+            }
+
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3
+
+                Text {
+                    text: root.playback.title
+                    color: "#ffffff"
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    visible: text.length > 0
+                    text: root.playback.subtitle
+                    color: Qt.rgba(1, 1, 1, 0.78)
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 14
+                    textFormat: Text.PlainText
+                }
             }
         }
 
