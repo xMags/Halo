@@ -63,4 +63,16 @@ QStringList headerLines(const QJsonObject& raw) {
     return lines;
 }
 
+QList<QPair<QByteArray, QByteArray>> headersFromLines(const QStringList& lines) {
+    QList<QPair<QByteArray, QByteArray>> pairs;
+    for (const QString& line : lines) {
+        const qsizetype colon = line.indexOf(u':');
+        if (colon <= 0) {
+            continue;
+        }
+        pairs.append({line.left(colon).toLatin1(), line.mid(colon + 1).trimmed().toLatin1()});
+    }
+    return pairs;
+}
+
 }  // namespace halo::core

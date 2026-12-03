@@ -390,9 +390,10 @@ int main(int argc, char* argv[]) {
     QObject::connect(&player, &halo::mpv::MpvPlayer::fillChanged, &player,
                      [&player, &prefs] { prefs.setFillPicture(player.fill()); });
     halo::app::ScrubPreview scrubPreview(halo::mpv::MpvApi::shared());
-    QObject::connect(&playback, &halo::app::PlaybackSession::started, &scrubPreview,
-                     [&scrubPreview](const QString&, const QString&, const QString& url,
-                                     const QString&) { scrubPreview.open(url); });
+    QObject::connect(
+        &playback, &halo::app::PlaybackSession::started, &scrubPreview,
+        [&scrubPreview](const QString&, const QString&, const QString& url, const QString&,
+                        const QStringList& headerLines) { scrubPreview.open(url, headerLines); });
     QObject::connect(&playback, &halo::app::PlaybackSession::changed, &scrubPreview,
                      [&scrubPreview, &playback] {
                          if (!playback.active()) {

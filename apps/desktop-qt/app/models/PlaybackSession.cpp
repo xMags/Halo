@@ -1,7 +1,9 @@
 #include "models/PlaybackSession.h"
 
 #include "browse/HomeRows.h"
+#include "net/HttpTransport.h"
 #include "rules/RequestHeaders.h"
+#include "rules/StatusVideo.h"
 
 #include <QDateTime>
 #include <QJsonObject>
@@ -10,6 +12,9 @@ namespace halo::app {
 
 namespace {
 using Qt::Literals::StringLiterals::operator""_s;
+
+/// How long the probe for a status clip may take before the link is just played.
+constexpr int kStatusProbeMilliseconds = 8000;
 }
 
 PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject* parent)
@@ -78,13 +83,62 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
                                     .toObject()
                                     .value(u"request"_s)
                                     .toObject();
-    player_.loadFile(url, core::headerLines(headers));
+    const QStringList lines = core::headerLines(headers);
+    const QString filename = source.value(u"filename"_s).toString();
+    notReady_.clear();
+    const quint64 generation = ++startGeneration_;
     stageTimer_.start();
     reportTimer_.start();
     emit changed();
+    const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
+    const bool remote = url.startsWith(u"http://"_s) || url.startsWith(u"https://"_s);
+    if (!remote || !transport) {
+        open(url, lines, filename);
+        return;
+    }
+    // A debrid add-on that has no file ready answers with a short clip that
+    // says so; ask first, so the clip is not played as if it were the title.
+    // A pasted link (no identity) may really be a short clip, so only the
+    // known links count there. Fails open: any trouble just plays the link.
+    const bool bySize = !itemId_.isEmpty();
+    core::HttpRequest request;
+    request.method = "GET";
+    request.url = QUrl(url);
+    request.headers = core::headersFromLines(lines);
+    request.headers.append({QByteArrayLiteral("Range"), QByteArrayLiteral("bytes=0-0")});
+    request.headersOnly = true;
+    request.timeoutMilliseconds = kStatusProbeMilliseconds;
+    probe_ = transport->send(std::move(request), [this, generation, url, lines, filename,
+                                                  bySize](core::Result<core::HttpResponse> answer) {
+        if (generation != startGeneration_ || !active_) {
+            return;
+        }
+        probe_.reset();
+        if (answer.has_value() && (answer->status == 200 || answer->status == 206)) {
+            core::PlaybackAnswer seen;
+            seen.url = answer->finalUrl.isEmpty() ? url : answer->finalUrl.toString();
+            if (const QByteArray type = answer->header("content-type"); !type.isEmpty()) {
+                seen.contentType = QString::fromLatin1(type);
+            }
+            seen.totalBytes = core::totalBytesOf(
+                answer->status, QString::fromLatin1(answer->header("content-range")),
+                QString::fromLatin1(answer->header("content-length")));
+            if (const auto kind = core::statusVideoKind(seen, bySize)) {
+                const core::StatusVideoCopy copy = core::statusVideoCopy(*kind);
+                notReady_ = {{u"title"_s, copy.title}, {u"text"_s, copy.text}};
+                emit changed();
+                return;
+            }
+        }
+        open(url, lines, filename);
+    });
+}
+
+void PlaybackSession::open(const QString& url, const QStringList& headerLines,
+                           const QString& filename) {
+    player_.loadFile(url, headerLines);
     if (!itemId_.isEmpty() && !videoId_.isEmpty()) {
-        emit started(subject.value(u"type"_s).toString(), videoId_, url,
-                     source.value(u"filename"_s).toString());
+        emit started(subject_.value(u"type"_s).toString(), videoId_, url, filename, headerLines);
     }
 }
 
@@ -119,6 +173,12 @@ void PlaybackSession::stop() {
     }
     stage(false);
     active_ = false;
+    ++startGeneration_;
+    if (probe_) {
+        probe_->cancel();
+        probe_.reset();
+    }
+    notReady_.clear();
     subject_.clear();
     stageTimer_.stop();
     reportTimer_.stop();

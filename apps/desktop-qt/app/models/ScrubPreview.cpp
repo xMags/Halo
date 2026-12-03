@@ -33,12 +33,12 @@ ScrubPreview::ScrubPreview(std::shared_ptr<const mpv::MpvApi> api, QObject* pare
     connect(source_.get(), &mpv::ScrubPreviewSource::frameReady, this, &ScrubPreview::onFrame);
 }
 
-void ScrubPreview::open(const QString& source) {
+void ScrubPreview::open(const QString& source, const QStringList& headerLines) {
     if (!source_) {
         return;
     }
     close();
-    source_->open(source);
+    source_->open(source, headerLines);
 }
 
 void ScrubPreview::close() {

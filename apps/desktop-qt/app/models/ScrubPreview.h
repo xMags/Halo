@@ -64,7 +64,7 @@ public:
     [[nodiscard]] double aspect() const noexcept { return aspect_; }
 
     /// The video being previewed. Nothing is decoded until a request.
-    void open(const QString& source);
+    void open(const QString& source, const QStringList& headerLines = {});
     void close();
 
     Q_INVOKABLE void requestAt(double seconds);

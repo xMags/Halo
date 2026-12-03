@@ -271,6 +271,75 @@ void AuthSmoke::poll() {
         }
         return;
     }
+    if (phase_ == u"playerror"_s) {
+        if (!session_.showApp() || pages_.playback == nullptr || pages_.player == nullptr) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            // Nothing listens on port 9: the file cannot be opened.
+            pages_.playback->start({{u"type"_s, u"movie"_s},
+                                    {u"videoId"_s, u"tt0133093"_s},
+                                    {u"itemId"_s, u"movie:tt0133093"_s},
+                                    {u"title"_s, u"The Matrix"_s}},
+                                   {{u"url"_s, u"http://127.0.0.1:9/nothing.mp4"_s}});
+        } else if (!pages_.player->playbackError().isEmpty()) {
+            const QString reason = pages_.player->playbackError();
+            pages_.playback->stop();
+            finish(true, u"a file that cannot be opened was reported: %1"_s.arg(reason));
+        }
+        return;
+    }
+    if (phase_ == u"playheaders"_s) {
+        // The stream's own request headers must reach the file's host. A local
+        // server named by HALO_SMOKE_URL records what it was sent; this phase
+        // only starts the playback and waits for the first bytes.
+        const QString url = qEnvironmentVariable("HALO_SMOKE_URL");
+        if (!session_.showApp() || pages_.playback == nullptr || pages_.player == nullptr ||
+            url.isEmpty()) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            const QVariantMap headers{{u"X-Halo-Check"_s, u"reached the host"_s},
+                                      {u"Range"_s, u"bytes=0-9"_s},
+                                      {u"Bad Name"_s, u"x"_s}};
+            const QVariantMap hints{{u"proxyHeaders"_s, QVariantMap{{u"request"_s, headers}}}};
+            pages_.playback->start(
+                {{u"type"_s, u"movie"_s},
+                 {u"videoId"_s, u"tt0133093"_s},
+                 {u"itemId"_s, u"movie:tt0133093"_s},
+                 {u"title"_s, u"The Matrix"_s}},
+                {{u"url"_s, url}, {u"stream"_s, QVariantMap{{u"behaviorHints"_s, hints}}}});
+        } else if (pages_.player->position() > 0.5) {
+            pages_.playback->stop();
+            finish(true, u"playing from the header-recording server"_s);
+        }
+        return;
+    }
+    if (phase_ == u"playstatus"_s) {
+        // HALO_SMOKE_URL names a small video file, which a debrid add-on's link
+        // is not allowed to be: it is a status clip, and must not be played.
+        const QString url = qEnvironmentVariable("HALO_SMOKE_URL");
+        if (!session_.showApp() || pages_.playback == nullptr || url.isEmpty()) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.playback->start({{u"type"_s, u"movie"_s},
+                                    {u"videoId"_s, u"tt0133093"_s},
+                                    {u"itemId"_s, u"movie:tt0133093"_s},
+                                    {u"title"_s, u"The Matrix"_s}},
+                                   {{u"url"_s, url}});
+        } else if (!pages_.playback->notReady().isEmpty()) {
+            const QString title = pages_.playback->notReady().value(u"title"_s).toString();
+            const bool loaded = pages_.player->duration() > 0.0;
+            pages_.playback->stop();
+            finish(!loaded, u"the link was recognised as a status clip (\"%1\") and %2"_s.arg(
+                                title, loaded ? u"was played anyway"_s : u"was not played"_s));
+        }
+        return;
+    }
     if (phase_ == u"scrub"_s) {
         if (!session_.showApp() || pages_.sources == nullptr || pages_.scrub == nullptr) {
             return;

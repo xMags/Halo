@@ -23,6 +23,9 @@ class PlaybackSession : public QObject {
     Q_PROPERTY(bool active READ active NOTIFY changed FINAL)
     Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
     Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed FINAL)
+    /// Set (`title`, `text`) when the link answered with a clip that says the
+    /// file is not ready, instead of the file: it is not played.
+    Q_PROPERTY(QVariantMap notReady READ notReady NOTIFY changed FINAL)
 
 public:
     /// How often the position is staged and sent.
@@ -36,6 +39,7 @@ public:
     [[nodiscard]] bool active() const noexcept { return active_; }
     [[nodiscard]] QString title() const { return title_; }
     [[nodiscard]] QString subtitle() const { return subtitle_; }
+    [[nodiscard]] QVariantMap notReady() const { return notReady_; }
     /// What the playing video was started with (empty when nothing plays).
     [[nodiscard]] const QVariantMap& subject() const noexcept { return subject_; }
 
@@ -48,14 +52,20 @@ signals:
     void changed();
     /// A video with an identity started playing from `url`: its subtitles can be asked for.
     void started(const QString& type, const QString& videoId, const QString& url,
-                 const QString& filename);
+                 const QString& filename, const QStringList& headerLines);
 
 private:
     [[nodiscard]] core::WatchState snapshot(bool final) const;
     void stage(bool final);
 
+    /// Opens the file in the player and announces it.
+    void open(const QString& url, const QStringList& headerLines, const QString& filename);
+
     AppData& data_;
     mpv::MpvPlayer& player_;
+    QVariantMap notReady_;
+    std::shared_ptr<core::HttpCall> probe_;
+    quint64 startGeneration_ = 0;
     QTimer stageTimer_;
     QTimer reportTimer_;
     QVariantMap subject_;

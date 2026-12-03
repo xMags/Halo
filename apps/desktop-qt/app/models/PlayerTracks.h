@@ -46,7 +46,7 @@ public:
     /// They join the subtitle list when they arrive, and the preferred
     /// language is applied when the file has no subtitle of its own in it.
     void loadExternal(const QString& type, const QString& videoId, const QString& url,
-                      const QString& filename);
+                      const QString& filename, const QStringList& headerLines);
 
 signals:
     void changed();

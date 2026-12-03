@@ -193,6 +193,8 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `library` | Adds a title to the library, finds it, removes it; plays one into the history, finds it, forgets it |
 | `search` | Searches for a known title, then reads a magnet and a web link as cards |
 | `volume` | Plays, sets the volume slider to 40 and reads the Windows mixer session back (Windows only) |
+| `playerror` | Plays a file that cannot be opened and checks the player reports why |
+| `playstatus` | Offers a small video link (`HALO_SMOKE_URL`) and checks it is held back as a "not ready" status clip |
 | `scrub` | Plays and checks a hover-preview frame arrives from the second mpv instance |
 | `addons` | As the admin, removes an add-on installed for everyone and installs it again |
 | `settings` | Turns a synced setting off, reads it back from the server, restores it |
