@@ -12,6 +12,8 @@ qt_add_qml_module(halo_app
         models/DownloadsModel.h
         models/HistoryModel.cpp
         models/HistoryModel.h
+        models/AppVolume.cpp
+        models/AppVolume.h
         models/ScreenAwake.cpp
         models/ScreenAwake.h
         models/PresenceBridge.cpp

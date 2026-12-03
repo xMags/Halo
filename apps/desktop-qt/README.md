@@ -192,6 +192,7 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `download` | Saves a source, waits for it, plays the saved file, deletes it (set `HALO_DOWNLOADS` to a scratch folder) |
 | `library` | Adds a title to the library, finds it, removes it; plays one into the history, finds it, forgets it |
 | `search` | Searches for a known title, then reads a magnet and a web link as cards |
+| `volume` | Plays, sets the volume slider to 40 and reads the Windows mixer session back (Windows only) |
 | `addons` | As the admin, removes an add-on installed for everyone and installs it again |
 | `settings` | Turns a synced setting off, reads it back from the server, restores it |
 

@@ -13,6 +13,7 @@ Item {
 
     required property MpvPlayer player
     required property PlayerTracks tracks
+    required property AppVolume appVolume
     required property WindowPair windowFrame
 
     readonly property var speedValues: [0.5, 0.75, 1, 1.25, 1.5, 2]
@@ -49,8 +50,8 @@ Item {
     Shortcut { sequence: "Space"; onActivated: root.player.togglePause() }
     Shortcut { sequence: "Left"; onActivated: root.player.seekRelative(-10) }
     Shortcut { sequence: "Right"; onActivated: root.player.seekRelative(10) }
-    Shortcut { sequence: "Up"; onActivated: root.player.volume = Math.min(130, root.player.volume + 5) }
-    Shortcut { sequence: "Down"; onActivated: root.player.volume = Math.max(0, root.player.volume - 5) }
+    Shortcut { sequence: "Up"; onActivated: root.appVolume.step(5) }
+    Shortcut { sequence: "Down"; onActivated: root.appVolume.step(-5) }
     Shortcut { sequence: "M"; onActivated: root.player.muted = !root.player.muted }
     Shortcut { sequence: "F"; onActivated: root.windowFrame.toggleFullscreen() }
     Shortcut {
@@ -170,7 +171,7 @@ Item {
                     IconButton {
                         controlSize: 40
                         iconSet: "player"
-                        iconName: root.player.muted || root.player.volume === 0 ? "volumeOff" : "volume"
+                        iconName: root.player.muted || root.appVolume.volume === 0 ? "volumeOff" : "volume"
                         Accessible.name: qsTr("Mute")
                         onClicked: root.player.muted = !root.player.muted
                     }
@@ -179,11 +180,11 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 110
                         from: 0
-                        to: 130
-                        value: root.player.muted ? 0 : root.player.volume
+                        to: root.appVolume.maximum
+                        value: root.player.muted ? 0 : root.appVolume.volume
                         onMoved: {
                             root.player.muted = false
-                            root.player.volume = value
+                            root.appVolume.setVolume(Math.round(value))
                         }
                     }
                 }

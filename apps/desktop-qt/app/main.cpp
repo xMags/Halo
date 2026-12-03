@@ -13,6 +13,7 @@
 #include "instance/InstanceGuard.h"
 #include "layout/VideoMargin.h"
 #include "models/AppData.h"
+#include "models/AppVolume.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
 #include "models/DownloadsModel.h"
@@ -370,6 +371,7 @@ int main(int argc, char* argv[]) {
     halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
+    halo::app::AppVolume appVolume(player);
     const auto sleepInhibitor = halo::platform::createSleepInhibitor();
     halo::app::ScreenAwake screenAwake(playback, player, *sleepInhibitor);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
@@ -401,6 +403,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("history"), QVariant::fromValue(&historyModel)},
         {QStringLiteral("search"), QVariant::fromValue(&searchModel)},
         {QStringLiteral("person"), QVariant::fromValue(&personModel)},
+        {QStringLiteral("appVolume"), QVariant::fromValue(&appVolume)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
@@ -528,7 +531,7 @@ int main(int argc, char* argv[]) {
                           halo::diagnostics::AuthSmoke::Pages{
                               &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
                               &appData, &downloadsModel, &libraryModel, &historyModel, &searchModel,
-                              &settingsModel, &tracks, &player});
+                              &settingsModel, &tracks, &appVolume, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

@@ -26,6 +26,7 @@ Window {
     required property HistoryModel history
     required property SearchModel search
     required property PersonModel person
+    required property AppVolume appVolume
     required property SettingsModel settingsModel
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
@@ -120,6 +121,7 @@ Window {
             visible: root.playing
             player: root.player
             tracks: root.tracks
+            appVolume: root.appVolume
             windowFrame: root.windowFrame
         }
 

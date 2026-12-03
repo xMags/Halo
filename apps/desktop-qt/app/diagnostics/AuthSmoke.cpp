@@ -3,6 +3,7 @@
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
 #include "models/AppData.h"
+#include "models/AppVolume.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
 #include "models/DownloadsModel.h"
@@ -14,6 +15,7 @@
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
+#include "process/AudioSession.h"
 
 #include <QCoreApplication>
 #include <QTextStream>
@@ -241,6 +243,37 @@ void AuthSmoke::poll() {
         } else if (browseStep_ == 3 && pages_.playback->subject().value(u"videoId"_s) == second) {
             finish(true, u"the first episode ended and the second started: %1 %2"_s.arg(
                              pages_.playback->subtitle(), pages_.playback->title()));
+        }
+        return;
+    }
+    if (phase_ == u"volume"_s) {
+        if (!session_.showApp() || pages_.sources == nullptr || pages_.volume == nullptr) {
+            return;
+        }
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.sources->load({{u"type"_s, u"movie"_s},
+                                  {u"videoId"_s, u"tt0133093"_s},
+                                  {u"itemId"_s, u"movie:tt0133093"_s},
+                                  {u"title"_s, u"The Matrix"_s}});
+        } else if (browseStep_ == 1 && !pages_.sources->loading() &&
+                   !pages_.sources->entries().isEmpty()) {
+            browseStep_ = 2;
+            pages_.playback->start(pages_.sources->subject(),
+                                   pages_.sources->entries().first().toMap());
+        } else if (browseStep_ == 2 && pages_.volume->usesMixer()) {
+            // The session exists once audio flows: remember its level, then set ours.
+            const auto before = platform::readAudioSession();
+            playedTo_ = before ? before->volume : 1.0;
+            browseStep_ = 3;
+            pages_.volume->setVolume(40);
+        } else if (browseStep_ == 3) {
+            const auto now = platform::readAudioSession();
+            if (now.has_value() && std::abs(now->volume - 0.4F) < 0.02F) {
+                pages_.volume->setVolume(static_cast<int>(std::lround(playedTo_ * 100.0)));
+                pages_.playback->stop();
+                finish(true, u"the volume slider moved the mixer session to 40%, then back"_s);
+            }
         }
         return;
     }
