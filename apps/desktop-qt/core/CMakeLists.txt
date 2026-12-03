@@ -46,6 +46,11 @@ halo_add_library(halo_core
         browse/HomeRows.h
         downloads/Containment.cpp
         downloads/Containment.h
+        downloads/DataProtector.h
+        downloads/DownloadEngine.cpp
+        downloads/DownloadEngine.h
+        downloads/DownloadTypes.cpp
+        downloads/DownloadTypes.h
         downloads/Naming.cpp
         downloads/Naming.h
         downloads/RateWindow.cpp
