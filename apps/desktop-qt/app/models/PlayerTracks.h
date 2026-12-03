@@ -1,8 +1,10 @@
 #pragma once
 
+#include "api/HaloClient.h"
 #include "models/AppData.h"
 #include "mpv/MpvPlayer.h"
 
+#include <QHash>
 #include <QObject>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
@@ -31,15 +33,36 @@ public:
 
     /// Chooses an audio track by mpv's id.
     Q_INVOKABLE void selectAudio(int id);
-    /// Chooses a subtitle track by mpv's id; 0 turns subtitles off.
+    /// Chooses a subtitle track by mpv's id; 0 turns subtitles off. Ids from
+    /// `kExternalBase` up are the add-ons' subtitles, added to the file the
+    /// first time they are chosen.
     Q_INVOKABLE void selectSubtitle(int id);
+
+    /// The first id of the add-ons' subtitles in the list.
+    static constexpr int kExternalBase = 100000;
+
+    /// Asks the add-ons for subtitles of the video that just started playing
+    /// from `url`, matched by the file's hash when its host allows ranges.
+    /// They join the subtitle list when they arrive, and the preferred
+    /// language is applied when the file has no subtitle of its own in it.
+    void loadExternal(const QString& type, const QString& videoId, const QString& url,
+                      const QString& filename);
 
 signals:
     void changed();
 
 private:
+    /// One subtitle an add-on offers; `trackId` is mpv's id once it was added.
+    struct External {
+        QString key;
+        QString url;
+        QString language;
+        int trackId = 0;
+    };
+
     struct Track {
         int id = 0;
+        bool external = false;
         QString type;
         QString language;
         QString title;
@@ -50,8 +73,16 @@ private:
     void applyPreferences(const QList<Track>& tracks);
     [[nodiscard]] QList<Track> read() const;
 
+    void applyExternalPreference();
+    void addExternal(int index);
+
     AppData& data_;
     mpv::MpvPlayer& player_;
+    QList<External> externals_;
+    /// Add-on subtitles whose `sub-add` is still running, by command id.
+    QHash<quint64, int> adding_;
+    quint64 generation_ = 0;
+    core::Call call_;
     QVariantList audio_;
     QVariantList subtitles_;
 };

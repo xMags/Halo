@@ -92,6 +92,10 @@ public:
     /// forgets it on this device, and drops the client.
     void signOut();
 
+    /// The transport the session's requests use, for requests of the app's
+    /// own (a video's hash is read from the file's host with it).
+    [[nodiscard]] std::shared_ptr<HttpTransport> transport() const { return transport_; }
+
     /// The signed-in person's id on the server, once known (it names their
     /// downloads); empty before.
     [[nodiscard]] const QString& accountId() const noexcept { return accountId_; }

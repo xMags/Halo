@@ -352,6 +352,8 @@ int main(int argc, char* argv[]) {
     halo::app::SettingsModel settingsModel(appData, prefs, downloadOptions.downloadRoot);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
+    QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
+                     &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
@@ -499,7 +501,7 @@ int main(int argc, char* argv[]) {
                           halo::diagnostics::AuthSmoke::Pages{
                               &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
                               &appData, &downloadsModel, &libraryModel, &historyModel, &searchModel,
-                              &settingsModel, &player});
+                              &settingsModel, &tracks, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

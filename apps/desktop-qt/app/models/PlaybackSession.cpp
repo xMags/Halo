@@ -64,6 +64,10 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     stageTimer_.start();
     reportTimer_.start();
     emit changed();
+    if (!itemId_.isEmpty() && !videoId_.isEmpty()) {
+        emit started(subject.value(u"type"_s).toString(), videoId_, url,
+                     source.value(u"filename"_s).toString());
+    }
 }
 
 core::WatchState PlaybackSession::snapshot(bool final) const {

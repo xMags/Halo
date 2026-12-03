@@ -10,6 +10,7 @@
 #include "models/HomeModel.h"
 #include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
+#include "models/PlayerTracks.h"
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
@@ -139,6 +140,29 @@ void AuthSmoke::poll() {
             browseStep_ = 2;
             pages_.playback->start(pages_.sources->subject(), entries.first().toMap());
         } else if (browseStep_ == 2 && pages_.player->position() > 1.5) {
+            // An add-on's subtitle for this video is offered, and choosing it adds it.
+            int addon = 0;
+            for (const QVariant& entry : pages_.tracks->subtitles()) {
+                if (entry.toMap().value(u"id"_s).toInt() >= app::PlayerTracks::kExternalBase) {
+                    addon = entry.toMap().value(u"id"_s).toInt();
+                    break;
+                }
+            }
+            if (addon == 0) {
+                return;
+            }
+            browseStep_ = 21;
+            pages_.tracks->selectSubtitle(addon);
+        } else if (browseStep_ == 21) {
+            bool shown = false;
+            for (const QVariant& entry : pages_.tracks->subtitles()) {
+                shown = shown ||
+                        (entry.toMap().value(u"selected"_s).toBool() &&
+                         entry.toMap().value(u"id"_s).toInt() >= app::PlayerTracks::kExternalBase);
+            }
+            if (!shown) {
+                return;
+            }
             browseStep_ = 3;
             playedTo_ = pages_.player->position();
             pages_.playback->stop();
@@ -150,8 +174,9 @@ void AuthSmoke::poll() {
         } else if (browseStep_ == 5) {
             const auto saved = pages_.data->watchStates.forVideo(u"tt0133093"_s);
             if (saved.has_value() && saved->positionSec >= 1.0) {
-                finish(true, u"played to %1 s, the server holds %2 s"_s.arg(playedTo_).arg(
-                                 saved->positionSec));
+                finish(true, u"played to %1 s with an add-on subtitle on, the server holds %2 s"_s
+                                 .arg(playedTo_)
+                                 .arg(saved->positionSec));
             } else {
                 finish(false, u"the server did not get the position"_s);
             }
