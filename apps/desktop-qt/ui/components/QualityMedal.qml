@@ -152,6 +152,10 @@ Item {
             source: ink
             maskEnabled: true
             maskSource: plateText
+            // The glyphs' own antialiased alpha is the lettering's opacity;
+            // the default hard threshold smeared small letters.
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
         }
     }
 
