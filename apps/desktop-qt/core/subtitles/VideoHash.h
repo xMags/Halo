@@ -4,6 +4,8 @@
 #include "net/HttpTransport.h"
 
 #include <QByteArrayView>
+#include <QList>
+#include <QPair>
 #include <QString>
 
 namespace halo::core {
@@ -42,7 +44,11 @@ inline constexpr qint64 kVideoHashChunkBytes = 65536;
 /// the file the player will get. The size comes from `Content-Range`, and the
 /// chunks are read from where the redirects ended, so both come from that one
 /// file and the play link is resolved once rather than once per request.
+///
+/// `headers` are the request headers the stream needs (a Referer, an auth
+/// header), sent with every one of these requests as the player sends them.
 [[nodiscard]] Call computeVideoHash(HttpTransport& transport, const QString& url,
-                                    Reply<VideoHash> reply);
+                                    Reply<VideoHash> reply,
+                                    QList<QPair<QByteArray, QByteArray>> headers = {});
 
 }  // namespace halo::core

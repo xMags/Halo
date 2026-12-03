@@ -55,6 +55,15 @@ private slots:
         QCOMPARE(kept.first().first, u"Ok"_s);
     }
 
+    void linesBecomePairsAtTheFirstColon() {
+        const auto pairs = headersFromLines({u"Referer: https://a.example/x?y=1"_s,
+                                             u"X-Token: a: b"_s, u"no colon"_s, u": empty"_s});
+        QCOMPARE(pairs.size(), 2);
+        QCOMPARE(pairs[0].first, QByteArray("Referer"));
+        QCOMPARE(pairs[0].second, QByteArray("https://a.example/x?y=1"));
+        QCOMPARE(pairs[1].second, QByteArray("a: b"));
+    }
+
     void atMostSixtyFourHeadersAreLookedAt() {
         QJsonObject raw;
         for (int index = 0; index < 100; ++index) {

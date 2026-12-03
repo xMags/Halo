@@ -131,6 +131,46 @@ private slots:
         QCOMPARE(transport.requests[1].maxBodyBytes, kVideoHashChunkBytes);
     }
 
+    void theStreamsHeadersGoWithEveryRequestOnItsOwnHostOnly() {
+        const QList<QPair<QByteArray, QByteArray>> headers{{"X-Halo-Check", "yes"}};
+        const auto hasHeader = [](const HttpRequest& request) {
+            for (const auto& [key, value] : request.headers) {
+                if (key == "X-Halo-Check") {
+                    return true;
+                }
+            }
+            return false;
+        };
+        // The play link leads to another host: only the first request carries them.
+        FakeTransport away;
+        away.fallback = server(4 * kVideoHashChunkBytes);
+        QVERIFY(run<VideoHash>([&](auto reply) {
+                    static_cast<void>(computeVideoHash(away, kPlayLink, reply, headers));
+                }).has_value());
+        QCOMPARE(away.requests.size(), size_t{3});
+        QVERIFY(hasHeader(away.requests[0]));
+        QVERIFY(!hasHeader(away.requests[1]));
+        QVERIFY(!hasHeader(away.requests[2]));
+
+        // The file is on the same host: all three carry them.
+        FakeTransport home;
+        const FakeTransport::Responder inner = server(4 * kVideoHashChunkBytes);
+        home.fallback = [inner](const HttpRequest& request) -> Result<HttpResponse> {
+            Result<HttpResponse> response = inner(request);
+            if (response.has_value()) {
+                response->finalUrl = QUrl(request.url.toString() + u"/file.mkv"_s);
+            }
+            return response;
+        };
+        QVERIFY(run<VideoHash>([&](auto reply) {
+                    static_cast<void>(computeVideoHash(home, kPlayLink, reply, headers));
+                }).has_value());
+        QCOMPARE(home.requests.size(), size_t{3});
+        for (const HttpRequest& request : home.requests) {
+            QVERIFY(hasHeader(request));
+        }
+    }
+
     void aHostThatIgnoresRangesGivesNoHash() {
         FakeTransport transport;
         transport.fallback = [](const HttpRequest&) -> Result<HttpResponse> {

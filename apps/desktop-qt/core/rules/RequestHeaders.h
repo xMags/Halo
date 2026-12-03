@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QJsonObject>
 #include <QList>
 #include <QPair>
@@ -22,5 +23,9 @@ namespace halo::core {
 /// One `Name: value` line per usable header, as mpv's `http-header-fields`
 /// takes them (one list item each, so a value keeps its commas).
 [[nodiscard]] QStringList headerLines(const QJsonObject& raw);
+
+/// The `Name: value` lines back as name and value pairs, for requests the app
+/// makes itself (the lines are already checked).
+[[nodiscard]] QList<QPair<QByteArray, QByteArray>> headersFromLines(const QStringList& lines);
 
 }  // namespace halo::core

@@ -36,10 +36,14 @@ std::uint64_t sumWords(QByteArrayView chunk) {
     return sum;
 }
 
-HttpRequest ranged(const QUrl& url, qint64 first, qint64 last) {
+using Headers = QList<QPair<QByteArray, QByteArray>>;
+
+HttpRequest ranged(const QUrl& url, qint64 first, qint64 last, const Headers& extra) {
     HttpRequest request;
     request.method = "GET";
     request.url = url;
+    // The stream's own headers first; the Range below is this request's own.
+    request.headers = extra;
     request.headers.append(
         {QByteArrayLiteral("Range"), u"bytes=%1-%2"_s.arg(first).arg(last).toLatin1()});
     return request;
@@ -48,13 +52,18 @@ HttpRequest ranged(const QUrl& url, qint64 first, qint64 last) {
 /// The two chunk reads of one hash, after the size is known.
 class ChunkReads final : public HttpCall, public std::enable_shared_from_this<ChunkReads> {
 public:
-    ChunkReads(HttpTransport& transport, QUrl url, qint64 size, Reply<VideoHash> reply)
-        : transport_(transport), url_(std::move(url)), size_(size), reply_(std::move(reply)) {}
+    ChunkReads(HttpTransport& transport, QUrl url, qint64 size, Reply<VideoHash> reply,
+               Headers headers)
+        : transport_(transport),
+          url_(std::move(url)),
+          size_(size),
+          reply_(std::move(reply)),
+          headers_(std::move(headers)) {}
 
     void start() {
         const auto read = [this](qint64 first, qint64 last, QByteArray& into,
                                  std::shared_ptr<HttpCall>& call) {
-            HttpRequest request = ranged(url_, first, last);
+            HttpRequest request = ranged(url_, first, last, headers_);
             // A host that ignores Range sends the whole file: refuse it
             // rather than downloading gigabytes for a hash.
             request.maxBodyBytes = kVideoHashChunkBytes;
@@ -108,6 +117,7 @@ private:
     QUrl url_;
     qint64 size_;
     Reply<VideoHash> reply_;
+    Headers headers_;
     QByteArray head_;
     QByteArray tail_;
     std::shared_ptr<HttpCall> headCall_;
@@ -119,11 +129,14 @@ private:
 /// The size probe and, after it, the chunk reads.
 class HashCall final : public HttpCall, public std::enable_shared_from_this<HashCall> {
 public:
-    HashCall(HttpTransport& transport, QString url, Reply<VideoHash> reply)
-        : transport_(transport), url_(std::move(url)), reply_(std::move(reply)) {}
+    HashCall(HttpTransport& transport, QString url, Reply<VideoHash> reply, Headers headers)
+        : transport_(transport),
+          url_(std::move(url)),
+          reply_(std::move(reply)),
+          headers_(std::move(headers)) {}
 
     void start() {
-        HttpRequest probe = ranged(QUrl(url_), 0, 0);
+        HttpRequest probe = ranged(QUrl(url_), 0, 0, headers_);
         probe.headersOnly = true;
         probeCall_ = transport_.send(std::move(probe),
                                      [self = shared_from_this()](Result<HttpResponse> answer) {
@@ -169,13 +182,20 @@ private:
             return;
         }
         const QUrl source = answer->finalUrl.isEmpty() ? QUrl(url_) : answer->finalUrl;
-        chunks_ = std::make_shared<ChunkReads>(transport_, source, size, std::move(reply_));
+        // The stream's headers stay with the host they were meant for: a
+        // redirect to another origin gets none of them.
+        const QUrl first(url_);
+        const bool sameOrigin = source.scheme() == first.scheme() &&
+                                source.host() == first.host() && source.port() == first.port();
+        chunks_ = std::make_shared<ChunkReads>(transport_, source, size, std::move(reply_),
+                                               sameOrigin ? headers_ : Headers{});
         chunks_->start();
     }
 
     HttpTransport& transport_;
     QString url_;
     Reply<VideoHash> reply_;
+    Headers headers_;
     std::shared_ptr<HttpCall> probeCall_;
     std::shared_ptr<ChunkReads> chunks_;
     bool cancelled_ = false;
@@ -188,8 +208,9 @@ VideoHash computeVideoHashFromChunks(qint64 size, QByteArrayView head, QByteArra
     return {QStringLiteral("%1").arg(hash, 16, 16, QLatin1Char('0')), size};
 }
 
-Call computeVideoHash(HttpTransport& transport, const QString& url, Reply<VideoHash> reply) {
-    auto call = std::make_shared<HashCall>(transport, url, std::move(reply));
+Call computeVideoHash(HttpTransport& transport, const QString& url, Reply<VideoHash> reply,
+                      QList<QPair<QByteArray, QByteArray>> headers) {
+    auto call = std::make_shared<HashCall>(transport, url, std::move(reply), std::move(headers));
     call->start();
     return call;
 }

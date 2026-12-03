@@ -46,6 +46,8 @@ namespace halo::diagnostics {
 ///   marks     marks an episode watched and unwatched on its title page
 ///   volume    plays, sets the volume to 40 and reads it back from the Windows
 ///             mixer session (Windows only), then restores it
+///   playerror plays a file that cannot be opened and checks the player says why
+///   playstatus asks about a small video link and checks it is held back as a status clip
 ///   scrub     plays, asks the hover preview for a frame and checks a picture
 ///             arrives from the second mpv instance
 ///   addons    removes an add-on installed for everyone and installs it again

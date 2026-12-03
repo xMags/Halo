@@ -1,5 +1,6 @@
 #include "models/PlayerTracks.h"
 
+#include "rules/RequestHeaders.h"
 #include "subtitles/Languages.h"
 #include "subtitles/VideoHash.h"
 
@@ -196,7 +197,7 @@ void PlayerTracks::selectSubtitle(int id) {
 }
 
 void PlayerTracks::loadExternal(const QString& type, const QString& videoId, const QString& url,
-                                const QString& filename) {
+                                const QString& filename, const QStringList& headerLines) {
     ++generation_;
     if (call_) {
         call_->cancel();
@@ -248,14 +249,16 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
         ask(base);
         return;
     }
-    call_ = core::computeVideoHash(*transport, url,
-                                   [ask, base](core::Result<core::VideoHash> hashed) mutable {
-                                       if (hashed.has_value()) {
-                                           base.videoHash = hashed->hash;
-                                           base.videoSize = hashed->size;
-                                       }
-                                       ask(base);
-                                   });
+    call_ = core::computeVideoHash(
+        *transport, url,
+        [ask, base](core::Result<core::VideoHash> hashed) mutable {
+            if (hashed.has_value()) {
+                base.videoHash = hashed->hash;
+                base.videoSize = hashed->size;
+            }
+            ask(base);
+        },
+        core::headersFromLines(headerLines));
 }
 
 void PlayerTracks::applyExternalPreference() {
