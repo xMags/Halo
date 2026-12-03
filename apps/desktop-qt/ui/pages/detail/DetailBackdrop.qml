@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import Halo.App
 
 // The title's art pinned behind the page (detail.css "Backdrop"): blurred and
 // dimmed across the whole page, and sharp across the top, fading into the

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import Halo.App
 
 // Frosted glass: what lies behind, blurred and saturated, under a translucent
 // fill with a faint edge, an inset shine along the top and a soft shadow.
