@@ -1,0 +1,205 @@
+#include "models/SettingsModel.h"
+
+#include "subtitles/Languages.h"
+
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QJsonObject>
+#include <QUrl>
+
+#include <algorithm>
+
+namespace halo::app {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+/// The synced keys, as the server and the other clients spell them.
+const QString kAudioKey = u"preferredAudioLang"_s;
+const QString kSubtitleKey = u"preferredSubtitleLang"_s;
+const QString kAutoplayKey = u"autoplayNextEpisode"_s;
+
+QString errorText(const core::Error& error) {
+    return error.message.isEmpty() ? QObject::tr("The server did not accept the change.")
+                                   : error.message;
+}
+
+QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
+    return {{u"id"_s, entry.id},
+            {u"name"_s, entry.manifest.value(u"name"_s).toString()},
+            {u"url"_s, entry.transportUrl.value_or(QString())},
+            {u"version"_s, entry.manifest.value(u"version"_s).toString()},
+            {u"description"_s, entry.manifest.value(u"description"_s).toString()},
+            {u"hidden"_s, entry.hideCatalogs},
+            {u"global"_s, global}};
+}
+
+}  // namespace
+
+SettingsModel::SettingsModel(AppData& data, core::LocalPrefs& prefs, QString downloadFolder,
+                             QObject* parent)
+    : QObject(parent), data_(data), prefs_(prefs), downloadFolder_(std::move(downloadFolder)) {
+    connect(&data_.settings, &core::SyncedSettings::changed, this, &SettingsModel::changed);
+    connect(&data_.settings, &core::SyncedSettings::loadedChanged, this, &SettingsModel::changed);
+    connect(&data_.addons, &core::AddonRepository::changed, this, &SettingsModel::addonsChanged);
+    connect(&data_.session(), &core::SessionManager::stateChanged, this, &SettingsModel::changed);
+}
+
+bool SettingsModel::ready() const {
+    return data_.settings.loaded() && data_.settings.payload().has_value();
+}
+
+QString SettingsModel::audioLanguage() const {
+    return data_.settings.value().value(kAudioKey).toString();
+}
+
+QString SettingsModel::subtitleLanguage() const {
+    return data_.settings.value().value(kSubtitleKey).toString();
+}
+
+bool SettingsModel::autoplayNextEpisode() const {
+    // On unless the person turned it off.
+    return data_.settings.value().value(kAutoplayKey).toBool(true);
+}
+
+QVariantList SettingsModel::languages() const {
+    QVariantList list;
+    list.append(QVariantMap{{u"code"_s, QString()}, {u"label"_s, tr("First track")}});
+    for (const core::LanguageOption& option : core::languageOptions()) {
+        list.append(QVariantMap{{u"code"_s, option.code}, {u"label"_s, option.label}});
+    }
+    return list;
+}
+
+QVariantList SettingsModel::addons() const {
+    QVariantList list;
+    const core::AddonsResponse& all = data_.addons.addons();
+    for (const core::AddonEntry& entry : all.global) {
+        list.append(addonOf(entry, true));
+    }
+    for (const core::AddonEntry& entry : all.user) {
+        if (!entry.providedGlobally) {
+            list.append(addonOf(entry, false));
+        }
+    }
+    return list;
+}
+
+QString SettingsModel::version() const {
+    return QCoreApplication::applicationVersion();
+}
+
+QString SettingsModel::serverUrl() const {
+    return data_.session().serverUrl();
+}
+
+void SettingsModel::saveSynced(const QJsonObject& patch) {
+    data_.settings.update(patch, [this](core::Result<std::monostate> answer) {
+        if (!answer.has_value()) {
+            emit actionFinished(u"settings"_s, errorText(answer.error()));
+        }
+    });
+}
+
+void SettingsModel::setAudioLanguage(const QString& code) {
+    saveSynced({{kAudioKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
+}
+
+void SettingsModel::setSubtitleLanguage(const QString& code) {
+    saveSynced({{kSubtitleKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
+}
+
+void SettingsModel::setAutoplayNextEpisode(bool on) {
+    saveSynced({{kAutoplayKey, on}});
+}
+
+void SettingsModel::setHardwareDecoding(bool on) {
+    prefs_.setHardwareDecoding(on);
+    emit changed();
+}
+
+void SettingsModel::setResumePlayback(bool on) {
+    prefs_.setResumePlayback(on);
+    emit changed();
+}
+
+QStringList SettingsModel::ownUrls() const {
+    QStringList urls;
+    for (const core::AddonEntry& entry : data_.addons.addons().user) {
+        if (!entry.providedGlobally && entry.transportUrl.has_value()) {
+            urls.append(*entry.transportUrl);
+        }
+    }
+    return urls;
+}
+
+void SettingsModel::editOwnList(const std::function<QStringList(const QStringList&)>& edit) {
+    // A save replaces the whole list, so it is built from the list as the
+    // server has it now: another device may have added one since this copy.
+    data_.addons.refresh([this, edit](core::Result<std::monostate> read) {
+        if (!read.has_value()) {
+            emit actionFinished(u"addons"_s, errorText(read.error()));
+            return;
+        }
+        const QStringList current = ownUrls();
+        const QStringList next = edit(current);
+        if (next == current) {
+            emit actionFinished(u"addons"_s, QString());
+            return;
+        }
+        data_.addons.setOwn(next, [this](core::Result<std::monostate> saved) {
+            emit actionFinished(u"addons"_s,
+                                saved.has_value() ? QString() : errorText(saved.error()));
+        });
+    });
+}
+
+void SettingsModel::addAddon(const QString& url) {
+    const QString trimmed = url.trimmed();
+    const QUrl parsed(trimmed);
+    if (!parsed.isValid() || (parsed.scheme() != u"https"_s && parsed.scheme() != u"http"_s) ||
+        parsed.host().isEmpty()) {
+        emit actionFinished(u"addons"_s,
+                            tr("Paste the add-on's address (it ends in manifest.json)."));
+        return;
+    }
+    editOwnList([trimmed](const QStringList& current) {
+        QStringList next = current;
+        if (!next.contains(trimmed)) {
+            next.append(trimmed);
+        }
+        return next;
+    });
+}
+
+void SettingsModel::removeAddon(const QString& url) {
+    editOwnList([url](const QStringList& current) {
+        QStringList next = current;
+        next.removeAll(url);
+        return next;
+    });
+}
+
+void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool global) {
+    core::HaloClient* const client = data_.client();
+    if (client == nullptr) {
+        return;
+    }
+    const auto done = [this](core::Result<std::monostate> answer) {
+        if (!answer.has_value()) {
+            emit actionFinished(u"addons"_s, errorText(answer.error()));
+        }
+        data_.addons.refresh();
+    };
+    static_cast<void>(global ? client->patchGlobalAddon(addonId, hidden, done)
+                             : client->patchAddon(addonId, hidden, done));
+}
+
+void SettingsModel::openDownloadFolder() const {
+    QDir().mkpath(downloadFolder_);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(downloadFolder_));
+}
+
+}  // namespace halo::app

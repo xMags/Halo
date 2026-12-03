@@ -21,6 +21,7 @@
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
 #include "models/SearchModel.h"
+#include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
@@ -130,6 +131,7 @@ int main(int argc, char* argv[]) {
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo Preview"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(HALO_APP_VERSION));
     // Closing is decided by the window pair, not by whichever window Qt
     // happens to see closing last.
     QGuiApplication::setQuitOnLastWindowClosed(false);
@@ -292,7 +294,8 @@ int main(int argc, char* argv[]) {
             break;
         }
         // Only a person's own choice is kept: the checks switch themes too.
-        const bool checkRun = parser.isSet(gallery) || parser.isSet(selfTest) || parser.isSet(smoke);
+        const bool checkRun =
+            parser.isSet(gallery) || parser.isSet(selfTest) || parser.isSet(smoke);
         if (!checkRun) {
             QObject::connect(&theme, &halo::app::ThemeContext::choiceChanged, &prefs,
                              [&theme, &prefs] {
@@ -342,6 +345,7 @@ int main(int argc, char* argv[]) {
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);
+    halo::app::SettingsModel settingsModel(appData, prefs, downloadOptions.downloadRoot);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
     halo::app::SourcesModel sourcesModel(appData, prefs);
@@ -367,6 +371,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("library"), QVariant::fromValue(&libraryModel)},
         {QStringLiteral("history"), QVariant::fromValue(&historyModel)},
         {QStringLiteral("search"), QVariant::fromValue(&searchModel)},
+        {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
@@ -486,11 +491,11 @@ int main(int argc, char* argv[]) {
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;
     if (parser.isSet(smoke)) {
-        authSmoke.emplace(
-            parser.value(smoke), appSession, signIn,
-            halo::diagnostics::AuthSmoke::Pages{
-                &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback, &appData,
-                &downloadsModel, &libraryModel, &historyModel, &searchModel, &player});
+        authSmoke.emplace(parser.value(smoke), appSession, signIn,
+                          halo::diagnostics::AuthSmoke::Pages{
+                              &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
+                              &appData, &downloadsModel, &libraryModel, &historyModel, &searchModel,
+                              &settingsModel, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

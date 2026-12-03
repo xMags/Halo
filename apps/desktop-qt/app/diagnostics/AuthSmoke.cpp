@@ -11,6 +11,7 @@
 #include "models/LibraryModel.h"
 #include "models/PlaybackSession.h"
 #include "models/SearchModel.h"
+#include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
 
 #include <QCoreApplication>
@@ -23,6 +24,7 @@ using app::DownloadsModel;
 using app::HistoryModel;
 using app::LibraryModel;
 using app::SearchModel;
+using app::SettingsModel;
 using app::SignInController;
 
 namespace {
@@ -153,6 +155,27 @@ void AuthSmoke::poll() {
             } else {
                 finish(false, u"the server did not get the position"_s);
             }
+        }
+        return;
+    }
+    if (phase_ == u"settings"_s) {
+        if (!session_.showApp() || pages_.settings == nullptr || !pages_.settings->ready()) {
+            return;
+        }
+        SettingsModel& settings = *pages_.settings;
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            settings.setAutoplayNextEpisode(false);
+        } else if (browseStep_ == 1 && !settings.autoplayNextEpisode()) {
+            // Read it back from the server, not from what was patched in.
+            browseStep_ = 2;
+            pages_.data->settings.load();
+        } else if (browseStep_ == 2 && pages_.data->settings.loaded() &&
+                   !settings.autoplayNextEpisode()) {
+            browseStep_ = 3;
+            settings.setAutoplayNextEpisode(true);
+        } else if (browseStep_ == 3 && settings.autoplayNextEpisode()) {
+            finish(true, u"changed a synced setting, read it back, restored it"_s);
         }
         return;
     }

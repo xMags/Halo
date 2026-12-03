@@ -21,6 +21,7 @@ class DownloadsModel;
 class LibraryModel;
 class HistoryModel;
 class SearchModel;
+class SettingsModel;
 }  // namespace halo::app
 
 namespace halo::diagnostics {
@@ -38,6 +39,8 @@ namespace halo::diagnostics {
 ///             it advances, and that the stopped position reached the server
 ///   download  saves the best source of a film, waits for it, plays the saved
 ///             file and deletes it again
+///   settings  turns a synced setting off, reads it back from the server,
+///             and puts it back
 ///   search    searches for a known title, finds it, then pastes a link
 ///   library   saves a film to the library, finds it, removes it, then
 ///             plays it to leave history, finds that and forgets it
@@ -62,6 +65,7 @@ public:
         app::LibraryModel* library = nullptr;
         app::HistoryModel* history = nullptr;
         app::SearchModel* search = nullptr;
+        app::SettingsModel* settings = nullptr;
         mpv::MpvPlayer* player = nullptr;
     };
 

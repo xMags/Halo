@@ -62,6 +62,7 @@ qt_add_qml_module(halo_ui
         pages/player/PlayerControls.qml
         pages/player/PrototypePlayer.qml
         pages/search/SearchPage.qml
+        pages/settings/SettingsPage.qml
         pages/sources/SourcesSheet.qml
         pages/signin/PosterFan.qml
         pages/signin/SignInBackdrop.qml
