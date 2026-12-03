@@ -26,6 +26,7 @@
 #include "models/PlayerTracks.h"
 #include "models/PresenceBridge.h"
 #include "models/ScreenAwake.h"
+#include "models/ScrubPreview.h"
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
@@ -378,6 +379,16 @@ int main(int argc, char* argv[]) {
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);
+    halo::app::ScrubPreview scrubPreview(halo::mpv::MpvApi::shared());
+    QObject::connect(&playback, &halo::app::PlaybackSession::started, &scrubPreview,
+                     [&scrubPreview](const QString&, const QString&, const QString& url,
+                                     const QString&) { scrubPreview.open(url); });
+    QObject::connect(&playback, &halo::app::PlaybackSession::changed, &scrubPreview,
+                     [&scrubPreview, &playback] {
+                         if (!playback.active()) {
+                             scrubPreview.close();
+                         }
+                     });
     const auto sleepInhibitor = halo::platform::createSleepInhibitor();
     halo::app::ScreenAwake screenAwake(playback, player, *sleepInhibitor);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
@@ -393,6 +404,9 @@ int main(int argc, char* argv[]) {
     engine.addImageProvider(
         QString::fromLatin1(halo::app::IconImageProvider::kProviderId),
         new halo::app::IconImageProvider);  // NOLINT(cppcoreguidelines-owning-memory)
+    engine.addImageProvider(QString::fromLatin1(halo::app::ScrubImageProvider::kProviderId),
+                            new halo::app::ScrubImageProvider(
+                                scrubPreview.store()));  // NOLINT(cppcoreguidelines-owning-memory)
     engine.setInitialProperties({
         {QStringLiteral("player"), QVariant::fromValue(&player)},
         {QStringLiteral("windowFrame"), QVariant::fromValue(pair.get())},
@@ -410,6 +424,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("search"), QVariant::fromValue(&searchModel)},
         {QStringLiteral("person"), QVariant::fromValue(&personModel)},
         {QStringLiteral("appVolume"), QVariant::fromValue(&appVolume)},
+        {QStringLiteral("scrubPreview"), QVariant::fromValue(&scrubPreview)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
@@ -541,7 +556,7 @@ int main(int argc, char* argv[]) {
                           halo::diagnostics::AuthSmoke::Pages{
                               &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
                               &appData, &downloadsModel, &libraryModel, &historyModel, &searchModel,
-                              &settingsModel, &tracks, &appVolume, &player});
+                              &settingsModel, &tracks, &appVolume, &scrubPreview, &player});
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {

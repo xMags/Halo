@@ -14,6 +14,7 @@ Item {
     required property MpvPlayer player
     required property PlayerTracks tracks
     required property AppVolume appVolume
+    required property ScrubPreview scrubPreview
     required property WindowPair windowFrame
 
     readonly property var speedValues: [0.5, 0.75, 1, 1.25, 1.5, 2]
@@ -126,6 +127,66 @@ Item {
                     value: root.player.position
                     live: false
                     onMoved: root.player.seekAbsolute(value)
+
+                    // The moment under the pointer, as a picture and a time.
+                    readonly property real hoverFraction: hover.hovered
+                        ? Math.max(0, Math.min(1, hover.point.position.x / Math.max(1, bar.width)))
+                        : 0
+                    readonly property real hoverSeconds: hoverFraction * Math.max(1, root.player.duration)
+
+                    HoverHandler {
+                        id: hover
+
+                        // Frames are asked for a few times a second, not on every pixel.
+                        onPointChanged: if (hovered) askTimer.restart()
+                    }
+
+                    Timer {
+                        id: askTimer
+
+                        interval: 90
+                        onTriggered: root.scrubPreview.requestAt(bar.hoverSeconds)
+                    }
+
+                    Rectangle {
+                        id: previewCard
+
+                        readonly property real pictureWidth: 220
+
+                        visible: hover.hovered && root.player.duration > 0
+                        width: pictureWidth + 12
+                        height: pictureWidth / root.scrubPreview.aspect + 12 + timeLabel.height
+                        x: Math.max(-40, Math.min(bar.width - width + 40,
+                                                  hover.point.position.x - width / 2))
+                        y: -height - 14
+                        radius: 8
+                        color: "#E6101620"
+                        border.width: 1
+                        border.color: "#33FFFFFF"
+
+                        Image {
+                            x: 6
+                            y: 6
+                            width: previewCard.pictureWidth
+                            height: previewCard.pictureWidth / root.scrubPreview.aspect
+                            fillMode: Image.Stretch
+                            cache: false
+                            asynchronous: true
+                            visible: root.scrubPreview.serial > 0
+                            source: root.scrubPreview.serial > 0
+                                ? "image://scrubpreview/" + root.scrubPreview.serial : ""
+                        }
+
+                        MonoLabel {
+                            id: timeLabel
+
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 4
+                            text: root.formatTime(bar.hoverSeconds)
+                            color: "#ffffff"
+                        }
+                    }
                 }
 
                 MonoLabel {

@@ -43,6 +43,9 @@ public:
     decltype(&mpv_observe_property) observeProperty = nullptr;
     decltype(&mpv_command) command = nullptr;
     decltype(&mpv_command_async) commandAsync = nullptr;
+    decltype(&mpv_command_ret) commandRet = nullptr;
+    decltype(&mpv_free_node_contents) freeNodeContents = nullptr;
+    decltype(&mpv_wakeup) wakeup = nullptr;
     decltype(&mpv_wait_event) waitEvent = nullptr;
     decltype(&mpv_set_wakeup_callback) setWakeupCallback = nullptr;
     decltype(&mpv_free) free = nullptr;

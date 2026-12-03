@@ -77,6 +77,9 @@ LoadResult loadLibrary() {
             bindSymbol(*library, "mpv_observe_property", api->observeProperty, missing) &&
             bindSymbol(*library, "mpv_command", api->command, missing) &&
             bindSymbol(*library, "mpv_command_async", api->commandAsync, missing) &&
+            bindSymbol(*library, "mpv_command_ret", api->commandRet, missing) &&
+            bindSymbol(*library, "mpv_free_node_contents", api->freeNodeContents, missing) &&
+            bindSymbol(*library, "mpv_wakeup", api->wakeup, missing) &&
             bindSymbol(*library, "mpv_wait_event", api->waitEvent, missing) &&
             bindSymbol(*library, "mpv_set_wakeup_callback", api->setWakeupCallback, missing) &&
             bindSymbol(*library, "mpv_free", api->free, missing) &&
