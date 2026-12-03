@@ -175,6 +175,21 @@ void AuthSmoke::poll() {
             if (!shown || pages_.player->position() < 6.0) {
                 return;
             }
+            // The audio track and the speed can be chosen, and the player is told.
+            const QVariantList audio = pages_.tracks->audio();
+            if (audio.isEmpty()) {
+                finish(false, u"the file has no audio track to choose"_s);
+                return;
+            }
+            const int audioId = audio.first().toMap().value(u"id"_s).toInt();
+            pages_.tracks->selectAudio(audioId);
+            pages_.player->setSpeed(1.5);
+            if (pages_.player->propertyString("aid").toInt() != audioId ||
+                std::abs(pages_.player->propertyString("speed").toDouble() - 1.5) > 0.001) {
+                finish(false, u"the audio track or the speed did not reach the player"_s);
+                return;
+            }
+            pages_.player->setSpeed(1.0);
             // The subtitles can be shifted, and the player is told.
             pages_.tracks->nudgeSubtitleDelay(0.5);
             pages_.tracks->nudgeSubtitleDelay(0.2);
