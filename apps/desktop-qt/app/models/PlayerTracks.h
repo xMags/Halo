@@ -3,6 +3,7 @@
 #include "api/HaloClient.h"
 #include "models/AppData.h"
 #include "mpv/MpvPlayer.h"
+#include "subtitles/SubtitleMemory.h"
 
 #include <QHash>
 #include <QObject>
@@ -26,7 +27,8 @@ class PlayerTracks : public QObject {
     Q_PROPERTY(QVariantList subtitles READ subtitles NOTIFY changed FINAL)
 
 public:
-    PlayerTracks(AppData& data, mpv::MpvPlayer& player, QObject* parent = nullptr);
+    PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::SubtitleMemory& memory,
+                 QObject* parent = nullptr);
 
     [[nodiscard]] QVariantList audio() const { return audio_; }
     [[nodiscard]] QVariantList subtitles() const { return subtitles_; }
@@ -40,13 +42,16 @@ public:
 
     /// The first id of the add-ons' subtitles in the list.
     static constexpr int kExternalBase = 100000;
+    /// How long after the file opens a remembered subtitle is put back.
+    static constexpr int kRestoreDelayMs = 400;
 
     /// Asks the add-ons for subtitles of the video that just started playing
     /// from `url`, matched by the file's hash when its host allows ranges.
     /// They join the subtitle list when they arrive, and the preferred
     /// language is applied when the file has no subtitle of its own in it.
     void loadExternal(const QString& type, const QString& videoId, const QString& url,
-                      const QString& filename, const QStringList& headerLines);
+                      const QString& filename, const QStringList& headerLines,
+                      const QString& itemId);
 
 signals:
     void changed();
@@ -74,12 +79,28 @@ private:
     [[nodiscard]] QList<Track> read() const;
 
     void applyExternalPreference();
+    /// Puts back what was chosen by hand for this video (or its title), when
+    /// it can be found; true when one was found, so no preference overrides it.
+    bool applyRemembered(bool externalsToo);
+    void restoreRemembered();
+    /// Records the choice for `id` as made by hand.
+    void remember(int id);
+    /// The choice of `id`, as the track list says it (not a hand choice yet).
+    void chooseSubtitle(int id);
     /// Size, font, outline and shadow of the subtitle text, from the synced settings.
     void applyStyle();
     void addExternal(int index);
 
     AppData& data_;
     mpv::MpvPlayer& player_;
+    core::SubtitleMemory& memory_;
+    QString videoId_;
+    QString itemId_;
+    /// A remembered choice was put back for the file now playing.
+    bool restored_ = false;
+    bool fileReady_ = false;
+    bool restorePending_ = false;
+    bool externalsReady_ = false;
     QList<External> externals_;
     /// Add-on subtitles whose `sub-add` is still running, by command id.
     QHash<quint64, int> adding_;

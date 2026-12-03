@@ -38,6 +38,7 @@
 #include "process/SleepInhibitor.h"
 #include "protect/DataProtectorFactory.h"
 #include "secrets/SecretStore.h"
+#include "subtitles/SubtitleMemory.h"
 #include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
@@ -263,6 +264,11 @@ int main(int argc, char* argv[]) {
     const std::unique_ptr<halo::platform::WindowPair> pair =
         halo::platform::createWindowPair(QGuiApplication::applicationDisplayName(), kInitialSize);
     halo::mpv::MpvPlayer player(pair->hostWindowId());
+    // Check runs play test pictures and tones: they start muted, so running
+    // them never makes a sound. A normal launch keeps its own volume.
+    if (scripted || parser.isSet(autoplay)) {
+        player.setMuted(true);
+    }
     if (!player.available()) {
         qCritical().noquote() << player.errorText();
         return 1;
@@ -376,7 +382,8 @@ int main(int argc, char* argv[]) {
     halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
     halo::app::PlaybackSession playback(appData, player);
-    halo::app::PlayerTracks tracks(appData, player);
+    halo::core::SubtitleMemory subtitleMemory(settings);
+    halo::app::PlayerTracks tracks(appData, player, subtitleMemory);
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
                      &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);

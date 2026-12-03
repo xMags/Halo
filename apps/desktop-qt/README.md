@@ -182,6 +182,8 @@ machine as it was found.
 
 ## More smoke phases
 
+Every check run (`--smoke`, `--selftest`, `--snapshot`, `--autoplay`, `--player`, `--open-sheet`, `--open`, `--search`) starts with the player muted, so running them makes no sound. A normal launch keeps its own volume.
+
 With the fixture server running (`dev:fixtures`, add `--media <file>` for the
 ones that play), each phase is one launch and prints one `SMOKE` line:
 
