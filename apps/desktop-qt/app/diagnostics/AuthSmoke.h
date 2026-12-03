@@ -46,6 +46,7 @@ namespace halo::diagnostics {
 ///   marks     marks an episode watched and unwatched on its title page
 ///   volume    plays, sets the volume to 40 and reads it back from the Windows
 ///             mixer session (Windows only), then restores it
+///   paging    opens a Home row as a grid and pages it to the end
 ///   playerror plays a file that cannot be opened and checks the player says why
 ///   playstatus asks about a small video link and checks it is held back as a status clip
 ///   scrub     plays, asks the hover preview for a frame and checks a picture
@@ -99,6 +100,7 @@ private:
     double playedTo_ = 0.0;
     double savedAt_ = 0.0;
     QString savedNote_;
+    int firstPage_ = 0;
     QString jobId_;
     int baseline_ = 0;
     bool prefSet_ = false;
