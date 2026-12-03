@@ -158,6 +158,11 @@ void SettingsModel::setHardwareDecoding(bool on) {
     emit changed();
 }
 
+void SettingsModel::setDiscordPresence(bool on) {
+    prefs_.setDiscordPresence(on);
+    emit changed();
+}
+
 void SettingsModel::setResumePlayback(bool on) {
     prefs_.setResumePlayback(on);
     emit changed();
