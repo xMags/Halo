@@ -3,6 +3,7 @@
 #include "api/Codec.h"
 #include "api/Json.h"
 #include "rules/ActionEntries.h"
+#include "rules/Ranking.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -463,7 +464,8 @@ Call HaloClient::getMeta(const QString& type, const QString& id, Reply<QJsonObje
 }
 
 Call HaloClient::getStreams(const QString& type, const QString& videoId,
-                            const StreamRankingInput& ranking, Reply<QJsonObject> reply) {
+                            const StreamRankingInput& rankingInput, Reply<QJsonObject> reply) {
+    const StreamRankingInput ranking = normalizeRankingInput(rankingInput);
     Query query;
     query.add(u"type"_s, type).add(u"videoId"_s, videoId);
     if (ranking.lineMbps > 0.0) {

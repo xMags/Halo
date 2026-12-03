@@ -31,12 +31,14 @@ public:
     bool hold = false;
 
     static halo::core::Result<halo::core::HttpResponse> json(int status, const QJsonObject& body) {
-        return halo::core::HttpResponse{
-            status, {}, QJsonDocument(body).toJson(QJsonDocument::Compact)};
+        return text(status, QJsonDocument(body).toJson(QJsonDocument::Compact));
     }
 
     static halo::core::Result<halo::core::HttpResponse> text(int status, const QByteArray& body) {
-        return halo::core::HttpResponse{status, {}, body};
+        halo::core::HttpResponse response;
+        response.status = status;
+        response.body = body;
+        return response;
     }
 
     static halo::core::Result<halo::core::HttpResponse> networkFailure() {
