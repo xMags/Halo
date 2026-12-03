@@ -1,0 +1,121 @@
+{
+  "about": "The episode that follows another (packages/core, src/addon/nextVideo.ts). Playback order: seasons ascending with specials (season 0) after every regular season, episodes ascending within a season. A video without a season or an episode number is compared as equal to every other, so when none are numbered the given order stays (real metas number every video or none). The answer is the video after `current` in that order, or null when `current` is not listed, is the last one, or its follower has a release date after `now` (epoch milliseconds): meta addons list episodes that have not aired, and \"next\" must never point at one without streams. A `released` that does not parse as a date counts as already released.",
+  "cases": [
+    {
+      "name": "the next episode of the same season",
+      "videos": [
+        { "id": "s:1:1", "season": 1, "episode": 1 },
+        { "id": "s:1:2", "season": 1, "episode": 2 },
+        { "id": "s:1:3", "season": 1, "episode": 3 }
+      ],
+      "current": "s:1:1",
+      "now": 1800000000000,
+      "next": "s:1:2"
+    },
+    {
+      "name": "the first episode of the next season after a finale",
+      "videos": [
+        { "id": "s:1:1", "season": 1, "episode": 1 },
+        { "id": "s:1:2", "season": 1, "episode": 2 },
+        { "id": "s:2:1", "season": 2, "episode": 1 }
+      ],
+      "current": "s:1:2",
+      "now": 1800000000000,
+      "next": "s:2:1"
+    },
+    {
+      "name": "a list out of order is put in order first",
+      "videos": [
+        { "id": "s:2:1", "season": 2, "episode": 1 },
+        { "id": "s:1:2", "season": 1, "episode": 2 },
+        { "id": "s:1:1", "season": 1, "episode": 1 }
+      ],
+      "current": "s:1:2",
+      "now": 1800000000000,
+      "next": "s:2:1"
+    },
+    {
+      "name": "specials come after every regular season",
+      "videos": [
+        { "id": "s:0:1", "season": 0, "episode": 1 },
+        { "id": "s:1:1", "season": 1, "episode": 1 },
+        { "id": "s:2:1", "season": 2, "episode": 1 }
+      ],
+      "current": "s:2:1",
+      "now": 1800000000000,
+      "next": "s:0:1"
+    },
+    {
+      "name": "the last of the specials has no follower",
+      "videos": [
+        { "id": "s:0:1", "season": 0, "episode": 1 },
+        { "id": "s:0:2", "season": 0, "episode": 2 },
+        { "id": "s:1:1", "season": 1, "episode": 1 }
+      ],
+      "current": "s:0:2",
+      "now": 1800000000000,
+      "next": null
+    },
+    {
+      "name": "the last episode has no follower",
+      "videos": [
+        { "id": "s:1:1", "season": 1, "episode": 1 },
+        { "id": "s:1:2", "season": 1, "episode": 2 }
+      ],
+      "current": "s:1:2",
+      "now": 1800000000000,
+      "next": null
+    },
+    {
+      "name": "a video that is not listed has no follower",
+      "videos": [{ "id": "s:1:1", "season": 1, "episode": 1 }],
+      "current": "elsewhere",
+      "now": 1800000000000,
+      "next": null
+    },
+    {
+      "name": "an empty list has no follower",
+      "videos": [],
+      "current": "s:1:1",
+      "now": 1800000000000,
+      "next": null
+    },
+    {
+      "name": "a follower that has not aired is not offered",
+      "videos": [
+        { "id": "s:1:1", "season": 1, "episode": 1, "released": "2026-01-01T00:00:00.000Z" },
+        { "id": "s:1:2", "season": 1, "episode": 2, "released": "2030-01-01T00:00:00.000Z" }
+      ],
+      "current": "s:1:1",
+      "now": 1800000000000,
+      "next": null
+    },
+    {
+      "name": "a follower that has aired is offered",
+      "videos": [
+        { "id": "s:1:1", "season": 1, "episode": 1 },
+        { "id": "s:1:2", "season": 1, "episode": 2, "released": "2026-01-01T00:00:00.000Z" }
+      ],
+      "current": "s:1:1",
+      "now": 1800000000000,
+      "next": "s:1:2"
+    },
+    {
+      "name": "a release date that is not a date counts as released",
+      "videos": [
+        { "id": "s:1:1", "season": 1, "episode": 1 },
+        { "id": "s:1:2", "season": 1, "episode": 2, "released": "soon" }
+      ],
+      "current": "s:1:1",
+      "now": 1800000000000,
+      "next": "s:1:2"
+    },
+    {
+      "name": "unnumbered videos keep their given order",
+      "videos": [{ "id": "a" }, { "id": "b" }, { "id": "c" }],
+      "current": "a",
+      "now": 1800000000000,
+      "next": "b"
+    }
+  ]
+}

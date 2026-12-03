@@ -1,0 +1,51 @@
+{
+  "about": "Subtitle and audio language rules (packages/core, src/subtitles/languages.ts). languageLabel: the table's label for a three-letter ISO 639-2 code (trimmed, lower-cased), else the given text unchanged. languageMatches(tag, preferred): both sides are reduced to a language identity: the tag trimmed, lower-cased, `_` as `-`; `pt-br` is Brazilian Portuguese; otherwise its first part, a two-letter code mapped to its three-letter one, then the table's label (lower-cased) when there is one, else the tag itself; two tags match when their identities are equal. languageCodeVariants(code): the trimmed lower-cased code first, then every three-letter code of the same language in table order, `pt-br` for Brazilian Portuguese, then every two-letter code of that language in table order, without repeats; empty for an empty code.",
+  "labels": [
+    { "code": "eng", "label": "English" },
+    { "code": "ENG", "label": "English" },
+    { "code": " ger ", "label": "German" },
+    { "code": "deu", "label": "German" },
+    { "code": "pob", "label": "Portuguese (BR)" },
+    { "code": "zho", "label": "Chinese" },
+    { "code": "xyz", "label": "xyz" },
+    { "code": "En", "label": "En" },
+    { "code": "", "label": "" }
+  ],
+  "options": [
+    "eng", "spa", "por", "pob", "fre", "ger", "ita", "dut", "pol", "rus",
+    "ukr", "swe", "nor", "dan", "fin", "cze", "slo", "slv", "hrv", "srp",
+    "hun", "rum", "bul", "gre", "tur", "ara", "heb", "per", "hin", "tha",
+    "vie", "ind", "may", "chi", "jpn", "kor", "est", "lav", "lit"
+  ],
+  "matches": [
+    { "tag": "en", "preferred": "eng", "match": true },
+    { "tag": "en-US", "preferred": "eng", "match": true },
+    { "tag": "EN_gb", "preferred": "eng", "match": true },
+    { "tag": "de", "preferred": "ger", "match": true },
+    { "tag": "deu", "preferred": "ger", "match": true },
+    { "tag": "English", "preferred": "eng", "match": true },
+    { "tag": "zh_Hans", "preferred": "chi", "match": true },
+    { "tag": " nb ", "preferred": "nor", "match": true },
+    { "tag": "por", "preferred": "eng", "match": false },
+    { "tag": "es", "preferred": "eng", "match": false },
+    { "tag": "und", "preferred": "eng", "match": false },
+    { "tag": "enm", "preferred": "eng", "match": false },
+    { "tag": "pt-BR", "preferred": "pob", "match": true },
+    { "tag": "pt", "preferred": "por", "match": true },
+    { "tag": "pt-BR", "preferred": "por", "match": false },
+    { "tag": "pt", "preferred": "pob", "match": false },
+    { "tag": "xx", "preferred": "xx", "match": true },
+    { "tag": "xx", "preferred": "yy", "match": false }
+  ],
+  "variants": [
+    { "code": "eng", "variants": ["eng", "en"] },
+    { "code": "ger", "variants": ["ger", "deu", "de"] },
+    { "code": "pob", "variants": ["pob", "pt-br"] },
+    { "code": "chi", "variants": ["chi", "zho", "zh"] },
+    { "code": "nor", "variants": ["nor", "no", "nb"] },
+    { "code": " EN ", "variants": ["en", "eng"] },
+    { "code": "xyz", "variants": ["xyz"] },
+    { "code": "", "variants": [] },
+    { "code": "   ", "variants": [] }
+  ]
+}

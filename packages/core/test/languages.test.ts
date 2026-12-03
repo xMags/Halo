@@ -1,33 +1,38 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { languageCodeVariants, languageMatches } from '../src/subtitles/languages'
+import { languageCodeVariants, languageLabel, languageMatches, LANGUAGE_OPTIONS } from '../src/subtitles/languages'
 
-test('a track tagged with a two-letter or regional code matches the three-letter preference', () => {
-  assert.equal(languageMatches('en', 'eng'), true)
-  assert.equal(languageMatches('en-US', 'eng'), true)
-  assert.equal(languageMatches('EN_gb', 'eng'), true)
-  assert.equal(languageMatches('de', 'ger'), true)
-  assert.equal(languageMatches('deu', 'ger'), true)
-  assert.equal(languageMatches('English', 'eng'), true)
+/*
+ * The shared vectors (test/vectors/languages.json) hold the rule both this
+ * package and the C++ app must follow; see their `about` line.
+ */
+const vectors = JSON.parse(readFileSync(new URL('./vectors/languages.json', import.meta.url), 'utf8')) as {
+  labels: Array<{ code: string; label: string }>
+  options: string[]
+  matches: Array<{ tag: string; preferred: string; match: boolean }>
+  variants: Array<{ code: string; variants: string[] }>
+}
+
+test('a code reads as its label, and an unknown one as itself', () => {
+  for (const { code, label } of vectors.labels) assert.equal(languageLabel(code), label, JSON.stringify(code))
 })
 
-test('different languages do not match, including ones that share letters', () => {
-  assert.equal(languageMatches('por', 'eng'), false)
-  assert.equal(languageMatches('es', 'eng'), false)
-  assert.equal(languageMatches('und', 'eng'), false)
-  assert.equal(languageMatches('enm', 'eng'), false)
+test('the preference pickers list one entry per language, in order', () => {
+  assert.deepEqual(
+    LANGUAGE_OPTIONS.map((option) => option.code),
+    vectors.options,
+  )
 })
 
-test('Brazilian Portuguese stays apart from Portuguese', () => {
-  assert.equal(languageMatches('pt-BR', 'pob'), true)
-  assert.equal(languageMatches('pt', 'por'), true)
-  assert.equal(languageMatches('pt-BR', 'por'), false)
-  assert.equal(languageMatches('pt', 'pob'), false)
+test('a track matches a preference however either side spells the language', () => {
+  for (const { tag, preferred, match } of vectors.matches) {
+    assert.equal(languageMatches(tag, preferred), match, `${tag} / ${preferred}`)
+  }
 })
 
 test('a preference lists every spelling of its language, its own first', () => {
-  assert.deepEqual(languageCodeVariants('eng'), ['eng', 'en'])
-  assert.deepEqual(languageCodeVariants('ger'), ['ger', 'deu', 'de'])
-  assert.deepEqual(languageCodeVariants('pob'), ['pob', 'pt-br'])
-  assert.deepEqual(languageCodeVariants(''), [])
+  for (const { code, variants } of vectors.variants) {
+    assert.deepEqual(languageCodeVariants(code), variants, JSON.stringify(code))
+  }
 })
