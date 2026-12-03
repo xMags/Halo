@@ -10,11 +10,8 @@
 
 namespace halo::mpv {
 
-/// Owns one `mpv_handle`. The player (GUI thread) and the video renderer
-/// (render thread) each hold a shared reference, so the handle is destroyed
-/// only after the last user lets go, whichever thread that is. The renderer
-/// frees its render context before dropping its reference, which is the order
-/// libmpv requires.
+/// Owns one `mpv_handle`: created, configured and initialized together, and
+/// destroyed with its last reference.
 class MpvHandle {
 public:
     using Option = std::pair<const char*, const char*>;

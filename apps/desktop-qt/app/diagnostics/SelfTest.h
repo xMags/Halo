@@ -1,0 +1,104 @@
+#pragma once
+
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QObject>
+#include <QRect>
+#include <QString>
+#include <QTimer>
+
+#include <functional>
+#include <vector>
+
+class QQuickWindow;
+
+namespace halo::mpv {
+class MpvPlayer;
+}
+namespace halo::platform {
+class WindowPair;
+}
+
+namespace halo::diagnostics {
+
+/// Scripted checks of the video path and the window pair, run inside the real
+/// app: it plays, pauses, seeks, moves and resizes the windows, saves a video
+/// frame and the interface window as images, writes `selftest.json` into the
+/// output folder, prints one summary line and exits. Exit code 0 means every
+/// check that ran passed.
+///
+/// The video frame comes from mpv itself (`screenshot-to-file`), because the
+/// video lives in mpv's own window and is not part of the Qt Quick scene.
+class SelfTest : public QObject {
+    Q_OBJECT
+
+public:
+    struct Options {
+        QString outputDir;
+        /// Loaded while playing to check external subtitles; empty to skip.
+        QString subtitleFile;
+        /// Above zero: only play for this long and report frame timing.
+        int pacingSeconds = 0;
+    };
+
+    SelfTest(QQuickWindow& interfaceWindow, platform::WindowPair& pair, mpv::MpvPlayer& player,
+             Options options, QObject* parent = nullptr);
+
+private:
+    enum class Outcome { Waiting, Passed, Failed, Skipped };
+
+    struct Step {
+        QString name;
+        int timeoutMilliseconds = 5000;
+        /// Runs once when the step starts.
+        std::function<void()> begin;
+        /// Polled until it stops answering `Waiting`; may set `detail_`.
+        std::function<Outcome()> poll;
+        /// A failure here ends the run: nothing after it could be trusted.
+        bool required = false;
+    };
+
+    void addPlaybackStep();
+    void addControlSteps();
+    void addFrameSteps();
+    void addSubtitleSteps();
+    void addWindowSteps();
+    void addPacingStep();
+
+    [[nodiscard]] static const char* outcomeName(Outcome outcome);
+
+    void tick();
+    void record(const Step& step, Outcome outcome);
+    void finish();
+
+    void runCommand(const QStringList& arguments);
+    [[nodiscard]] Outcome commandOutcome() const;
+    [[nodiscard]] QString outputPath(const QString& fileName) const;
+    [[nodiscard]] double numberProperty(const char* name) const;
+    void applyGeometryStep(int index);
+
+    QQuickWindow& interfaceWindow_;
+    platform::WindowPair& pair_;
+    mpv::MpvPlayer& player_;
+    Options options_;
+
+    std::vector<Step> steps_;
+    std::size_t current_ = 0;
+    bool begun_ = false;
+    QElapsedTimer stepClock_;
+    QTimer ticker_;
+    QString detail_;
+    QJsonArray results_;
+    int failed_ = 0;
+
+    quint64 pendingCommand_ = 0;
+    bool commandDone_ = true;
+    int commandStatus_ = 0;
+
+    double mark_ = 0.0;
+    int geometryIndex_ = -1;
+    int geometryMisaligned_ = 0;
+    QRect geometryArea_;
+};
+
+}  // namespace halo::diagnostics

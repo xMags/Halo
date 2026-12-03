@@ -1,0 +1,285 @@
+#include "mpv/MpvPlayer.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QMetaObject>
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+namespace halo::mpv {
+
+namespace {
+
+// Options fixed before the instance starts. mpv is a video surface here: the
+// app draws every control itself, so mpv's own OSD, key bindings and console
+// are off.
+constexpr auto kStartupOptions = std::to_array<MpvHandle::Option>({
+    // mpv's own GPU output into the host window. This, not the render API,
+    // is what can hand HDR video to the display untouched.
+    {"vo", "gpu-next"},
+#if defined(Q_OS_WIN)
+    {"gpu-api", "d3d11"},
+#endif
+    // Switch the output to the video's own colour space (HDR10 on an HDR
+    // display) instead of converting everything to SDR.
+    {"target-colorspace-hint", "yes"},
+    {"hwdec", "auto-safe"},
+    // Paint the host window black from the start, before any file is loaded.
+    {"force-window", "yes"},
+    {"keep-open", "yes"},
+    {"idle", "yes"},
+    // The app resolves streams itself; mpv's bundled scripts (youtube-dl
+    // hook, on-screen controller) are not wanted and add start-up work.
+    {"load-scripts", "no"},
+    {"ytdl", "no"},
+    {"terminal", "no"},
+    {"osd-level", "0"},
+    {"input-default-bindings", "no"},
+    {"input-vo-keyboard", "no"},
+    {"audio-client-name", "Halo"},
+});
+
+// Observation ids double as the property table below.
+enum ObservedProperty : std::uint64_t {
+    TimePos = 1,
+    Duration,
+    Pause,
+    PausedForCache,
+    Volume,
+    Mute,
+    Speed,
+    HwdecCurrent,
+};
+
+/// The bundled subtitle fonts: beside the executable in a packaged build, the
+/// repository's folder in a development build. Empty when neither exists;
+/// mpv then uses the system's fonts.
+QByteArray subtitleFontsDir() {
+    const QDir packaged(QCoreApplication::applicationDirPath() + QStringLiteral("/fonts"));
+    if (packaged.exists()) {
+        return QDir::toNativeSeparators(packaged.absolutePath()).toUtf8();
+    }
+#if defined(HALO_DEV_FONTS_DIR)
+    const QDir development(QStringLiteral(HALO_DEV_FONTS_DIR));
+    if (development.exists()) {
+        return QDir::toNativeSeparators(development.absolutePath()).toUtf8();
+    }
+#endif
+    return {};
+}
+
+}  // namespace
+
+MpvPlayer::MpvPlayer(quintptr hostWindowId, QObject* parent) : QObject(parent) {
+    const auto api = MpvApi::shared();
+    if (!api) {
+        errorText_ = MpvApi::loadError();
+        return;
+    }
+
+    // The byte arrays below stay alive until `create` has copied the options.
+    const QByteArray windowId = QByteArray::number(static_cast<qulonglong>(hostWindowId));
+    const QByteArray fontsDir = subtitleFontsDir();
+    const QByteArray logFile = qgetenv("HALO_MPV_LOG");
+
+    std::vector<MpvHandle::Option> options(kStartupOptions.begin(), kStartupOptions.end());
+    options.emplace_back("wid", windowId.constData());
+    if (!fontsDir.isEmpty()) {
+        options.emplace_back("sub-fonts-dir", fontsDir.constData());
+    }
+    // Diagnostics only: HALO_MPV_LOG=<file> writes mpv's verbose log there.
+    if (!logFile.isEmpty()) {
+        options.emplace_back("log-file", logFile.constData());
+        options.emplace_back("msg-level", "all=v");
+    }
+
+    handle_ = MpvHandle::create(api, options, errorText_);
+    if (!handle_) {
+        return;
+    }
+
+    mpv_handle* const raw = handle_->get();
+    const MpvApi& lib = handle_->api();
+    lib.observeProperty(raw, TimePos, "time-pos", MPV_FORMAT_DOUBLE);
+    lib.observeProperty(raw, Duration, "duration", MPV_FORMAT_DOUBLE);
+    lib.observeProperty(raw, Pause, "pause", MPV_FORMAT_FLAG);
+    lib.observeProperty(raw, PausedForCache, "paused-for-cache", MPV_FORMAT_FLAG);
+    lib.observeProperty(raw, Volume, "volume", MPV_FORMAT_DOUBLE);
+    lib.observeProperty(raw, Mute, "mute", MPV_FORMAT_FLAG);
+    lib.observeProperty(raw, Speed, "speed", MPV_FORMAT_DOUBLE);
+    lib.observeProperty(raw, HwdecCurrent, "hwdec-current", MPV_FORMAT_STRING);
+    lib.setWakeupCallback(raw, &MpvPlayer::onWakeup, this);
+}
+
+MpvPlayer::~MpvPlayer() {
+    if (handle_) {
+        // libmpv serializes this against an in-flight callback, so once it
+        // returns nothing can reach this object any more.
+        handle_->api().setWakeupCallback(handle_->get(), nullptr, nullptr);
+    }
+}
+
+void MpvPlayer::onWakeup(void* context) {
+    auto* const self = static_cast<MpvPlayer*>(context);
+    // One queued drain at a time is enough: it empties the whole event queue.
+    if (self->wakeupQueued_.exchange(true)) {
+        return;
+    }
+    QMetaObject::invokeMethod(self, &MpvPlayer::drainEvents, Qt::QueuedConnection);
+}
+
+void MpvPlayer::drainEvents() {
+    wakeupQueued_.store(false);
+    if (!handle_) {
+        return;
+    }
+
+    const MpvApi& lib = handle_->api();
+    for (;;) {
+        const mpv_event* const event = lib.waitEvent(handle_->get(), 0.0);
+        if (event->event_id == MPV_EVENT_NONE) {
+            return;
+        }
+        switch (event->event_id) {
+        case MPV_EVENT_PROPERTY_CHANGE:
+            applyProperty(*static_cast<const mpv_event_property*>(event->data));
+            break;
+        case MPV_EVENT_FILE_LOADED:
+            emit fileLoaded();
+            break;
+        case MPV_EVENT_END_FILE:
+            emit endReached();
+            break;
+        case MPV_EVENT_COMMAND_REPLY:
+            emit commandFinished(event->reply_userdata, event->error);
+            break;
+        case MPV_EVENT_SHUTDOWN:
+            return;
+        default:
+            break;
+        }
+    }
+}
+
+void MpvPlayer::applyProperty(const mpv_event_property& property) {
+    const bool hasValue = property.format != MPV_FORMAT_NONE && property.data != nullptr;
+
+    // Assigns and signals only on change, so QML bindings are not re-run by
+    // mpv's repeated identical updates.
+    const auto assign = [this](auto& field, auto value, void (MpvPlayer::*signal)()) {
+        if (field == value) {
+            return;
+        }
+        field = value;
+        (this->*signal)();
+    };
+    const auto number = [&](double fallback) {
+        return hasValue ? *static_cast<const double*>(property.data) : fallback;
+    };
+    const auto flag = [&] { return hasValue && *static_cast<const int*>(property.data) != 0; };
+
+    if (std::strcmp(property.name, "time-pos") == 0) {
+        assign(position_, number(0.0), &MpvPlayer::positionChanged);
+    } else if (std::strcmp(property.name, "duration") == 0) {
+        assign(duration_, number(0.0), &MpvPlayer::durationChanged);
+    } else if (std::strcmp(property.name, "pause") == 0) {
+        assign(paused_, flag(), &MpvPlayer::pausedChanged);
+    } else if (std::strcmp(property.name, "paused-for-cache") == 0) {
+        assign(buffering_, flag(), &MpvPlayer::bufferingChanged);
+    } else if (std::strcmp(property.name, "volume") == 0) {
+        assign(volume_, number(100.0), &MpvPlayer::volumeChanged);
+    } else if (std::strcmp(property.name, "mute") == 0) {
+        assign(muted_, flag(), &MpvPlayer::mutedChanged);
+    } else if (std::strcmp(property.name, "speed") == 0) {
+        assign(speed_, number(1.0), &MpvPlayer::speedChanged);
+    } else if (std::strcmp(property.name, "hwdec-current") == 0) {
+        const QString value =
+            hasValue ? QString::fromUtf8(*static_cast<char* const*>(property.data)) : QString();
+        assign(hwdec_, value, &MpvPlayer::hwdecChanged);
+    }
+}
+
+QString MpvPlayer::propertyString(const QByteArray& name) const {
+    if (!handle_) {
+        return {};
+    }
+    const MpvApi& lib = handle_->api();
+    char* const value = lib.getPropertyString(handle_->get(), name.constData());
+    if (value == nullptr) {
+        return {};
+    }
+    const QString text = QString::fromUtf8(value);
+    lib.free(value);
+    return text;
+}
+
+bool MpvPlayer::setPropertyString(const QByteArray& name, const QByteArray& value) {
+    if (!handle_) {
+        return false;
+    }
+    return handle_->api().setPropertyString(handle_->get(), name.constData(), value.constData()) >=
+           0;
+}
+
+quint64 MpvPlayer::commandAsync(const QStringList& arguments) {
+    if (!handle_ || arguments.isEmpty()) {
+        return 0;
+    }
+    std::vector<QByteArray> storage;
+    storage.reserve(static_cast<std::size_t>(arguments.size()));
+    for (const QString& argument : arguments) {
+        storage.push_back(argument.toUtf8());
+    }
+    std::vector<const char*> argv;
+    argv.reserve(storage.size() + 1);
+    for (const QByteArray& argument : storage) {
+        argv.push_back(argument.constData());
+    }
+    argv.push_back(nullptr);
+
+    // mpv copies the arguments before this returns.
+    const quint64 id = nextCommandId_++;
+    const int status = handle_->api().commandAsync(handle_->get(), id, argv.data());
+    return status >= 0 ? id : 0;
+}
+
+void MpvPlayer::loadFile(const QString& target) {
+    static_cast<void>(commandAsync({QStringLiteral("loadfile"), target, QStringLiteral("replace")}));
+}
+
+void MpvPlayer::togglePause() {
+    setPaused(!paused_);
+}
+
+void MpvPlayer::seekRelative(double seconds) {
+    static_cast<void>(commandAsync({QStringLiteral("seek"), QString::number(seconds, 'f', 3),
+                                    QStringLiteral("relative")}));
+}
+
+void MpvPlayer::seekAbsolute(double seconds) {
+    static_cast<void>(commandAsync({QStringLiteral("seek"), QString::number(seconds, 'f', 3),
+                                    QStringLiteral("absolute")}));
+}
+
+void MpvPlayer::setPaused(bool paused) {
+    static_cast<void>(setPropertyString("pause", paused ? "yes" : "no"));
+}
+
+void MpvPlayer::setVolume(double percent) {
+    static_cast<void>(
+        setPropertyString("volume", QByteArray::number(qBound(0.0, percent, 130.0), 'f', 1)));
+}
+
+void MpvPlayer::setMuted(bool muted) {
+    static_cast<void>(setPropertyString("mute", muted ? "yes" : "no"));
+}
+
+void MpvPlayer::setSpeed(double factor) {
+    static_cast<void>(
+        setPropertyString("speed", QByteArray::number(qBound(0.25, factor, 4.0), 'f', 2)));
+}
+
+}  // namespace halo::mpv
