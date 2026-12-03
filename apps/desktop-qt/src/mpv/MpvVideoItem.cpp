@@ -3,7 +3,6 @@
 #include <QMetaObject>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
-#include <QOpenGLFunctions>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
 
@@ -14,11 +13,12 @@ namespace halo::mpv {
 
 namespace {
 
-/// What the update callback needs, kept apart from the renderer so libmpv's
-/// thread never touches a half-destroyed renderer. The item is a QPointer
-/// because the GUI thread can delete it while mpv is still calling.
-struct UpdateTarget {
+/// What libmpv's callbacks need, kept apart from the renderer so libmpv's
+/// threads never touch a half-destroyed renderer. Both objects are QPointers
+/// because the GUI thread can delete them while mpv is still calling.
+struct CallbackTarget {
     QPointer<QQuickItem> item;
+    QPointer<MpvPlayer> player;
 };
 
 void* resolveOpenGl(void* context, const char* name) {
@@ -27,7 +27,7 @@ void* resolveOpenGl(void* context, const char* name) {
 }
 
 void requestRepaint(void* context) {
-    const auto* const target = static_cast<const UpdateTarget*>(context);
+    const auto* const target = static_cast<const CallbackTarget*>(context);
     // Any thread; queued so the item repaints on the GUI thread.
     if (QQuickItem* const item = target->item.data()) {
         QMetaObject::invokeMethod(item, &QQuickItem::update, Qt::QueuedConnection);
@@ -38,9 +38,10 @@ void requestRepaint(void* context) {
 /// whenever its members run (Qt's contract for `Renderer`).
 class MpvRenderer final : public QQuickFramebufferObject::Renderer {
 public:
-    MpvRenderer(std::shared_ptr<MpvHandle> handle, QQuickItem* item)
-        : handle_(std::move(handle)), target_(std::make_unique<UpdateTarget>()) {
+    MpvRenderer(std::shared_ptr<MpvHandle> handle, QQuickItem* item, MpvPlayer* player)
+        : handle_(std::move(handle)), target_(std::make_unique<CallbackTarget>()) {
         target_->item = item;
+        target_->player = player;
     }
 
     ~MpvRenderer() override {
@@ -106,11 +107,17 @@ private:
             return false;
         }
         lib.renderContextSetUpdateCallback(context_, &requestRepaint, target_.get());
+
+        // Only now may the player start a file; see MpvPlayer::loadFile.
+        if (MpvPlayer* const player = target_->player.data()) {
+            QMetaObject::invokeMethod(player, &MpvPlayer::onRenderContextReady,
+                                      Qt::QueuedConnection);
+        }
         return true;
     }
 
     std::shared_ptr<MpvHandle> handle_;
-    std::unique_ptr<UpdateTarget> target_;
+    std::unique_ptr<CallbackTarget> target_;
     mpv_render_context* context_ = nullptr;
 };
 
@@ -120,7 +127,7 @@ MpvVideoItem::MpvVideoItem(QQuickItem* parent)
     : QQuickFramebufferObject(parent), player_(new MpvPlayer(this)) {}
 
 QQuickFramebufferObject::Renderer* MpvVideoItem::createRenderer() const {
-    return new MpvRenderer(player_->handle(), const_cast<MpvVideoItem*>(this));
+    return new MpvRenderer(player_->handle(), const_cast<MpvVideoItem*>(this), player_);
 }
 
 }  // namespace halo::mpv
