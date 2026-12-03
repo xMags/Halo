@@ -134,6 +134,8 @@ private:
     [[nodiscard]] QString vaultPath(const QString& jobId) const;
     [[nodiscard]] std::optional<SourceRequest> readRequest(const QString& jobId) const;
     bool writeRequest(const QString& jobId, const SourceRequest& request) const;
+    /// Deletes a job's sealed request, letting the protector forget it first.
+    void removeRequest(const QString& jobId) const;
 
     void pump();
     void begin(const QString& jobId);
