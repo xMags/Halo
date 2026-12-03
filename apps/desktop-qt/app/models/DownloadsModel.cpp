@@ -18,6 +18,7 @@
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QProcess>
+#include <QStorageInfo>
 #include <QUrl>
 
 #include <algorithm>
@@ -65,7 +66,140 @@ DownloadsModel::DownloadsModel(DownloadService& engine, AppData& data, QObject* 
     connect(&engine_, &DownloadService::removed, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::accountIdChanged, this, [this] { reload(); });
+    sampler_.setInterval(kThroughputSampleMilliseconds);
+    connect(&sampler_, &QTimer::timeout, this, &DownloadsModel::sample);
     reload();
+}
+
+void DownloadsModel::sample() {
+    throughput_ = pushThroughputSample(throughput_, aggregateRate(rows_));
+    // Stops once nothing moves and the chart has rested on the floor.
+    const bool moving = std::ranges::any_of(
+        rows_, [](const Record& record) { return record.status == Status::Downloading; });
+    if (!moving && std::ranges::all_of(throughput_, [](double value) { return value == 0.0; })) {
+        sampler_.stop();
+    }
+    present();
+}
+
+void DownloadsModel::present() {
+    QList<DownloadRow> all;
+    all.reserve(rows_.size());
+    for (const Record& record : std::as_const(rows_)) {
+        all.append(rowOf(record));
+    }
+    const auto filter = static_cast<DownloadFilter>(filter_);
+    QVariantList attention;
+    QVariantList running;
+    QVariantList waiting;
+    QVariantList ready;
+    quint64 readyBytes = 0;
+    int readyCount = 0;
+    for (qsizetype i = 0; i < all.size(); ++i) {
+        const DownloadRow& row = all.at(i);
+        const Record& record = rows_.at(i);
+        if (row.status == Status::Done) {
+            ++readyCount;
+            readyBytes += record.totalBytes > 0 ? record.totalBytes : record.downloadedBytes;
+        }
+        if (!matchesFilter(row.status, filter)) {
+            continue;
+        }
+        // The picture saved beside the video, so it shows with no network.
+        QString artwork = row.rowArtwork;
+        const QString saved = posterSidecarPath(record.target());
+        if (row.status == Status::Done && QFileInfo::exists(saved)) {
+            artwork = QUrl::fromLocalFile(saved).toString();
+        }
+        const QString tone = row.tone == RowTone::Caution
+                                 ? u"caution"_s
+                                 : (row.tone == RowTone::Critical ? u"critical"_s : u"normal"_s);
+        const QVariantMap entry{
+            {u"jobId"_s, row.id},
+            {u"name"_s, row.name},
+            {u"episodeLabel"_s, row.episodeLabel},
+            {u"sub"_s, row.sub},
+            {u"status"_s, statusName(row.status)},
+            {u"progress"_s, row.progress},
+            {u"lead"_s, row.lead},
+            {u"tone"_s, tone},
+            {u"downloadedLine"_s, row.downloadedLine},
+            {u"transferMeta"_s, row.transferMeta},
+            {u"cardSub"_s, row.cardSub},
+            {u"cardMeta"_s, row.cardMeta},
+            {u"qualityBadge"_s, row.qualityBadge},
+            {u"qualityGold"_s, row.qualityGold},
+            {u"qualityLine"_s, row.qualityLine},
+            {u"subs"_s, row.subs},
+            {u"added"_s, addedFact(row.addedLabel)},
+            {u"fileName"_s, row.fileName},
+            {u"artwork"_s, artwork},
+            {u"metaId"_s, record.media.metaId.value_or(QString())},
+            {u"mediaType"_s, record.media.mediaType},
+            {u"canPause"_s, row.canPause},
+            {u"canResume"_s, row.canResume},
+            {u"canRetry"_s, row.canRetry},
+            {u"requiresNewSource"_s, row.requiresNewSource},
+        };
+        switch (row.status) {
+        case Status::Failed:
+            attention.append(entry);
+            break;
+        case Status::Downloading:
+        case Status::Paused:
+            running.append(entry);
+            break;
+        case Status::Queued:
+            waiting.append(entry);
+            break;
+        case Status::Done:
+            ready.append(entry);
+            break;
+        }
+    }
+
+    // Free space where downloads go, when the system can say.
+    std::optional<quint64> freeBytes;
+    const QStorageInfo volume(engine_.downloadRoot());
+    if (volume.isValid() && volume.isReady() && volume.bytesAvailable() >= 0) {
+        freeBytes = static_cast<quint64>(volume.bytesAvailable());
+    }
+    const StorageFigures storage = storageFigures(rows_, freeBytes);
+    const SplitBytes used =
+        splitBytes(static_cast<double>(storage.storedBytes + storage.inFlightBytes));
+    const bool pausedAll = allPaused();
+    const RateFigure figure = rateFigure(aggregateRate(rows_), pausedAll);
+    const QString rate = pausedAll ? tr("All paused")
+                                   : (figure.unit.isEmpty() ? figure.value
+                                                            : figure.value + u' ' + figure.unit);
+    QVariantList bars;
+    for (const ChartBar& bar : chartBars(throughput_)) {
+        bars.append(QVariantMap{{u"fraction"_s, bar.fraction}, {u"opacity"_s, bar.opacity}});
+    }
+    const bool any = !rows_.isEmpty();
+    page_ = {
+        {u"attention"_s, attention},
+        {u"running"_s, running},
+        {u"waiting"_s, waiting},
+        {u"ready"_s, ready},
+        {u"summary"_s, summaryLine(all)},
+        {u"statusLine"_s, rate + u" \u00b7 "_s + freeLine(freeBytes)},
+        {u"peak"_s, peakText(throughput_)},
+        {u"bars"_s, bars},
+        {u"storage"_s,
+         QVariantMap{
+             {u"storedFraction"_s, storage.storedFraction},
+             {u"flightFraction"_s, std::max(0.0, storage.usedFraction - storage.storedFraction)},
+             {u"stored"_s, formatDownloadBytes(static_cast<double>(storage.storedBytes))},
+             {u"arriving"_s, formatDownloadBytes(static_cast<double>(storage.inFlightBytes))},
+             {u"total"_s, used.unit + u" \u00b7 "_s + freeLine(freeBytes)},
+         }},
+        {u"readyHeadline"_s, readyHeadline(readyCount, readyBytes)},
+        {u"empty"_s, !any},
+        {u"noMatches"_s, any && attention.isEmpty() && running.isEmpty() && waiting.isEmpty() &&
+                             ready.isEmpty()},
+    };
+    emit pageChanged();
 }
 
 QString DownloadsModel::accountKey() const {
@@ -202,6 +336,7 @@ void DownloadsModel::setFilter(int filter) {
     filter_ = clamped;
     static_cast<FilterProxy*>(shown_.get())->setFilter(static_cast<DownloadFilter>(clamped));
     emit viewChanged();
+    present();
 }
 
 QVariantList DownloadsModel::filterCounts() const {
@@ -308,6 +443,12 @@ void DownloadsModel::reload() {
     }
     // What the filter counts, the bulk button and the empty text read from the rows.
     emit viewChanged();
+    const bool moving = std::ranges::any_of(
+        rows_, [](const Record& record) { return record.status == Status::Downloading; });
+    if (moving && !sampler_.isActive()) {
+        sampler_.start();
+    }
+    present();
 }
 
 QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& source, bool replace) {
