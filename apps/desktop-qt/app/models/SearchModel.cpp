@@ -1,5 +1,6 @@
 #include "models/SearchModel.h"
 
+#include "magnets/MagnetReaders.h"
 #include "people/PeopleRows.h"
 #include "rules/SearchResults.h"
 #include "search/SearchInput.h"
@@ -63,6 +64,8 @@ SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
     debounce_.setInterval(core::kSearchDebounceMs);
     connect(&debounce_, &QTimer::timeout, this, &SearchModel::restartSearch);
     revealCheck_.setInterval(kRevealCheckMs);
+    magnetPoll_.setInterval(2000);
+    connect(&magnetPoll_, &QTimer::timeout, this, &SearchModel::pollMagnet);
     connect(&revealCheck_, &QTimer::timeout, this, &SearchModel::evaluate);
     connect(&data_.addons, &core::AddonRepository::changed, this, &SearchModel::evaluate);
     connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this,
@@ -235,6 +238,44 @@ void SearchModel::openPasted() {
     const QString kind = pasted_.value(u"kind"_s).toString();
     if (kind == u"webLink"_s) {
         emit playLink(pasted_.value(u"url"_s).toString(), pasted_.value(u"title"_s).toString());
+        return;
+    }
+    if (kind == u"magnet"_s) {
+        if (!magnetCard_.has_value()) {
+            return;
+        }
+        switch (magnetCard_->action) {
+        case core::MagnetCardAction::OpenTitle:
+            if (magnetCard_->identity.has_value()) {
+                emit openTitle(magnetCard_->identity->type, magnetCard_->identity->id);
+            }
+            break;
+        case core::MagnetCardAction::PlayUnidentified:
+            if (magnetCard_->unidentifiedFile.has_value()) {
+                emit playLink(magnetCard_->unidentifiedFile->playUrl,
+                              magnetCard_->unidentifiedFile->name);
+            }
+            break;
+        case core::MagnetCardAction::Cancel:
+            if (magnetRequest_.has_value()) {
+                if (core::HaloClient* const client = data_.client()) {
+                    static_cast<void>(client->forgetMagnet(magnetRequest_->id,
+                                                           [](core::Result<std::monostate>) {}));
+                }
+            }
+            magnetPoll_.stop();
+            magnetPhase_ = core::MagnetPhase::Stopped;
+            renderMagnet();
+            break;
+        case core::MagnetCardAction::Retry: {
+            const QString hash = magnetHash_;
+            magnetHash_.clear();
+            askMagnet(hash, magnetName_);
+            break;
+        }
+        case core::MagnetCardAction::None:
+            break;
+        }
         return;
     }
     if (kind != u"imdbTitle"_s) {
@@ -733,6 +774,97 @@ void SearchModel::rebuildView() {
     emit viewChanged();
 }
 
+void SearchModel::askMagnet(const QString& infoHash, const QString& name) {
+    core::HaloClient* const client = data_.client();
+    magnetHash_ = infoHash;
+    magnetName_ = name;
+    magnetRequest_.reset();
+    magnetPoll_.stop();
+    const quint64 generation = ++magnetGeneration_;
+    if (client == nullptr) {
+        magnetPhase_ = core::MagnetPhase::Failed;
+        renderMagnet();
+        return;
+    }
+    magnetPhase_ = core::MagnetPhase::Checking;
+    renderMagnet();
+    magnetCall_ =
+        client->addMagnet(infoHash, name, [this, generation](core::Result<QJsonObject> answer) {
+            answerMagnet(std::move(answer), generation);
+        });
+}
+
+void SearchModel::answerMagnet(core::Result<QJsonObject> answer, quint64 generation) {
+    if (generation != magnetGeneration_) {
+        return;
+    }
+    if (!answer.has_value()) {
+        magnetPhase_ = core::MagnetPhase::Failed;
+        magnetPoll_.stop();
+        renderMagnet();
+        return;
+    }
+    const core::Result<core::MagnetRequest> read =
+        core::readMagnet(*answer, data_.session().serverUrl());
+    if (!read.has_value()) {
+        magnetPhase_ = core::MagnetPhase::Failed;
+        magnetPoll_.stop();
+        renderMagnet();
+        return;
+    }
+    magnetRequest_ = *read;
+    magnetPhase_ = core::MagnetPhase::Answered;
+    // A torrent still being fetched is asked about again until it is ready.
+    if (read->state == core::MagnetState::Downloading) {
+        magnetPoll_.start();
+    } else {
+        magnetPoll_.stop();
+    }
+    renderMagnet();
+}
+
+void SearchModel::pollMagnet() {
+    core::HaloClient* const client = data_.client();
+    if (client == nullptr || !magnetRequest_.has_value()) {
+        magnetPoll_.stop();
+        return;
+    }
+    const quint64 generation = magnetGeneration_;
+    magnetCall_ =
+        client->getMagnet(magnetRequest_->id, [this, generation](core::Result<QJsonObject> answer) {
+            answerMagnet(std::move(answer), generation);
+        });
+}
+
+void SearchModel::renderMagnet() {
+    core::MagnetCardInput input;
+    input.phase = magnetPhase_;
+    input.linkName = magnetName_;
+    input.request = magnetRequest_;
+    input.cachedOnly = data_.capabilities.capabilities().magnetsCachedOnly;
+    input.formatSize = [](std::optional<qint64> bytes) {
+        if (!bytes.has_value()) {
+            return QString();
+        }
+        const double gib = static_cast<double>(*bytes) / (1024.0 * 1024.0 * 1024.0);
+        return QString::number(gib, 'f', gib >= 10 ? 1 : 2) + u" GB"_s;
+    };
+    const core::MagnetCard card = core::buildMagnetCard(input);
+    magnetCard_ = card;
+    const QString details = QStringList{card.mono, card.plain, card.tail}.join(u"  \u00B7  "_s);
+    pasted_ = {{u"kind"_s, u"magnet"_s},
+               {u"tone"_s, core::magnetToneName(card.tone)},
+               {u"title"_s, card.title},
+               {u"message"_s, card.secondary.isEmpty() ? details : card.secondary},
+               {u"details"_s, card.secondary.isEmpty() ? QString() : details},
+               {u"progress"_s, card.progress.value_or(-1.0)},
+               {u"action"_s, core::magnetActionName(card.action)},
+               {u"actionLabel"_s, card.actionLabel},
+               {u"poster"_s,
+                card.identity.has_value() ? card.identity->poster.value_or(QString()) : QString()}};
+    emit pastedChanged();
+}
+
 void SearchModel::classifyPasted(const QString& trimmed) {
     const core::SearchInput input = core::classifySearchInput(trimmed);
     QVariantMap card;
@@ -761,15 +893,20 @@ void SearchModel::classifyPasted(const QString& trimmed) {
                 {u"host"_s, input.host}};
         break;
     case core::SearchInput::Kind::Magnet:
-        card = {
-            {u"kind"_s, u"magnet"_s},
-            {u"tone"_s, u"mute"_s},
-            {u"title"_s, data_.capabilities.capabilities().magnets
-                             ? tr("Magnet links aren't supported in this build yet")
-                             : tr("Magnet links aren't available")},
-            {u"message"_s, data_.capabilities.capabilities().magnets
-                               ? tr("Use the Halo web client to add this magnet for now.")
-                               : tr("This server doesn't open magnet links for your account.")}};
+        if (!data_.capabilities.capabilities().magnets) {
+            magnetHash_.clear();
+            magnetPhase_ = core::MagnetPhase::Unavailable;
+            magnetRequest_.reset();
+            magnetPoll_.stop();
+            renderMagnet();
+            card = pasted_;
+            break;
+        }
+        // The same magnet is not asked about again as the box changes around it.
+        if (input.infoHash != magnetHash_) {
+            askMagnet(input.infoHash, input.displayName);
+        }
+        card = pasted_;
         break;
     case core::SearchInput::Kind::ImdbPerson:
     case core::SearchInput::Kind::TvdbNumeric:

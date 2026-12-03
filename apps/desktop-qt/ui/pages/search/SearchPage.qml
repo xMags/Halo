@@ -140,8 +140,10 @@ Item {
             anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
             visible: root.model.pasted.kind === "imdbTitle" || root.model.pasted.kind === "webLink"
-            kind: Button.Kind.Accent
-            text: root.model.pasted.kind === "webLink" ? qsTr("Play") : qsTr("Open title")
+                     || (root.model.pasted.kind === "magnet" && (root.model.pasted.action || "none") !== "none")
+            kind: root.model.pasted.action === "cancel" ? Button.Kind.DangerFill : Button.Kind.Accent
+            text: root.model.pasted.kind === "webLink" ? qsTr("Play")
+                  : (root.model.pasted.kind === "magnet" ? root.model.pasted.actionLabel : qsTr("Open title"))
             onClicked: root.model.openPasted()
         }
     }
