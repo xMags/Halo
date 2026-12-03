@@ -406,6 +406,10 @@ StartOutcome DownloadEngine::start(StartRequest request, const QString& accountK
         }
     }
     if (fileName.isEmpty()) {
+        // Nothing was saved here: the folder made for it goes again.
+        if (QDir(folder).isEmpty()) {
+            QDir().rmdir(folder);
+        }
         return StartError{tr("A safe download filename could not be created.")};
     }
 
