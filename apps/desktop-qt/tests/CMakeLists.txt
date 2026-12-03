@@ -71,6 +71,11 @@ halo_add_test(tst_core_search_board
     DEPENDS halo_core)
 target_compile_definitions(tst_core_search_board PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
 
+halo_add_test(tst_core_magnets
+    SOURCES core/tst_magnets.cpp
+    DEPENDS halo_core)
+target_compile_definitions(tst_core_magnets PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
+
 halo_add_test(tst_core_watch_marks
     SOURCES core/tst_watch_marks.cpp
     DEPENDS halo_core)
