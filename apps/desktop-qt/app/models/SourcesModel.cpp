@@ -106,7 +106,33 @@ void SourcesModel::load(const QVariantMap& subject) {
                     entry.speed = static_cast<int>(core::speedOf(status));
                     entry.sizeBytes = info.sizeBytes.value_or(0);
                     entry.rank = rank ? rank->rank : 0;
+                    QStringList subtitleCodes;
+                    for (const QJsonValue& subtitle : stream.value(u"subtitles"_s).toArray()) {
+                        const QString code = subtitle.toObject().value(u"lang"_s).toString();
+                        if (!code.isEmpty()) {
+                            subtitleCodes.append(code);
+                        }
+                    }
+                    const core::SourceDetails details =
+                        core::detailsFor(info, subtitleCodes, provider,
+                                         core::neededMbps(info.sizeBytes, input.runtimeSeconds),
+                                         prefs_.measuredLineMbps());
+                    QVariantList detailRows;
+                    for (const core::DetailRow& row : details.rows) {
+                        detailRows.append(
+                            QVariantMap{{u"label"_s, row.label}, {u"value"_s, row.value}});
+                    }
                     entry.fields = {
+                        {u"details"_s,
+                         QVariantMap{{u"rows"_s, detailRows},
+                                     {u"cacheLabel"_s, details.cacheLabel},
+                                     {u"cacheGood"_s, details.cacheGood},
+                                     {u"bandwidth"_s,
+                                      details.bandwidth ? details.bandwidth->label : QString()},
+                                     {u"bandwidthNote"_s,
+                                      details.bandwidth ? details.bandwidth->note : QString()},
+                                     {u"bandwidthFraction"_s,
+                                      details.bandwidth ? details.bandwidth->fraction : 0.0}}},
                         {u"url"_s, stream.value(u"url"_s).toString()},
                         {u"provider"_s, provider},
                         {u"file"_s, info.filename},

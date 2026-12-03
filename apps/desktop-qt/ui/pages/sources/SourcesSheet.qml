@@ -16,6 +16,7 @@ Item {
 
     signal sourceChosen(var source, var subject)
     signal saveRequested(var source, var subject)
+    signal copyRequested(string text)
 
     readonly property bool shown: navigator.sheetOpen
 
@@ -158,6 +159,8 @@ Item {
                 id: card
 
                 required property var modelData
+                property bool expanded: false
+                readonly property var details: modelData.details
 
                 width: list.width
                 height: cardColumn.height + 24
@@ -247,6 +250,96 @@ Item {
                         text: card.modelData.warning
                         font.pixelSize: 12
                         color: HaloTheme.palette.caution
+                    }
+
+                    // What the release says about itself, and what it asks of the line.
+                    LinkButton {
+                        text: card.expanded ? qsTr("Hide details") : qsTr("Details")
+                        onClicked: card.expanded = !card.expanded
+                    }
+
+                    Column {
+                        visible: card.expanded
+                        width: parent.width
+                        spacing: 6
+
+                        Repeater {
+                            model: card.details.rows
+
+                            Row {
+                                id: fact
+
+                                required property var modelData
+
+                                spacing: 12
+
+                                MonoLabel {
+                                    width: 84
+                                    text: fact.modelData.label.toUpperCase()
+                                    color: HaloTheme.palette.textTertiary
+                                }
+
+                                Label {
+                                    width: cardColumn.width - 96
+                                    wrapMode: Text.WordWrap
+                                    text: fact.modelData.value
+                                    font.pixelSize: 13
+                                }
+                            }
+                        }
+
+                        Row {
+                            spacing: 12
+
+                            MonoLabel {
+                                width: 84
+                                text: qsTr("FROM")
+                                color: HaloTheme.palette.textTertiary
+                            }
+
+                            Label {
+                                text: card.modelData.provider + (card.details.cacheLabel.length > 0 ? "  ·  " + card.details.cacheLabel : "")
+                                font.pixelSize: 13
+                                color: card.details.cacheGood ? HaloTheme.palette.success : HaloTheme.palette.textPrimary
+                            }
+                        }
+
+                        Row {
+                            visible: card.details.bandwidth.length > 0
+                            spacing: 12
+
+                            MonoLabel {
+                                width: 84
+                                text: qsTr("BANDWIDTH")
+                                color: HaloTheme.palette.textTertiary
+                            }
+
+                            Label {
+                                text: card.details.bandwidth + (card.details.bandwidthNote.length > 0 ? "  ·  " + card.details.bandwidthNote : "")
+                                font.pixelSize: 13
+                            }
+                        }
+
+                        Rectangle {
+                            visible: card.details.bandwidthFraction > 0
+                            width: parent.width
+                            height: 4
+                            radius: 2
+                            color: HaloTheme.palette.controlStrongStroke
+
+                            Rectangle {
+                                width: parent.width * card.details.bandwidthFraction
+                                height: parent.height
+                                radius: 2
+                                color: card.modelData.warning.length > 0 ? HaloTheme.palette.caution : HaloTheme.palette.accent
+                            }
+                        }
+
+                        Button {
+                            text: qsTr("Copy file name")
+                            iconName: "copy"
+                            onClicked: root.copyRequested(card.modelData.file)
+                        }
                     }
                 }
             }

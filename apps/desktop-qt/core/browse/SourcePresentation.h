@@ -3,7 +3,9 @@
 #include "rules/Ranking.h"
 #include "rules/StreamInfo.h"
 
+#include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -62,5 +64,44 @@ struct Medal {
 /// An add-on's name as it may be shown: control characters, links and long
 /// opaque tokens (a key) turn it into `An addon`.
 [[nodiscard]] QString sanitizeAddonName(const std::optional<QString>& name);
+
+/// One fact in a source's details: a short label, then what the release says.
+struct DetailRow {
+    QString label;
+    QString value;
+
+    friend bool operator==(const DetailRow&, const DetailRow&) = default;
+};
+
+/// How much of the line a source asks for.
+struct Bandwidth {
+    QString label;
+    QString note;
+    double fraction = 0.0;
+};
+
+/// A source's details as a short list. A fact the release does not name is
+/// left out rather than spelled out as "not listed", so the list is only as
+/// long as what is known. The same words as the Tauri sheet's
+/// `detailsFor`.
+struct SourceDetails {
+    QList<DetailRow> rows;
+    QString provider;
+    /// `Cached`, `Caching now`, `Not cached`, or empty when the add-on did not say.
+    QString cacheLabel;
+    bool cacheGood = false;
+    /// Nothing when the size or runtime is missing, so nothing could be measured.
+    std::optional<Bandwidth> bandwidth;
+};
+
+/// `subtitleLanguages` are the codes the add-on lists for the stream;
+/// `neededMbps` is zero when size or runtime is unknown; `lineMbps` is zero
+/// when the line was never measured.
+[[nodiscard]] SourceDetails detailsFor(const StreamInfo& info, const QStringList& subtitleLanguages,
+                                       const QString& provider, double neededMbps, double lineMbps);
+
+/// A language's name from the three-letter or two-letter tag add-ons send; the
+/// code itself when it is not a tag in the table.
+[[nodiscard]] QString languageName(const QString& code);
 
 }  // namespace halo::core
