@@ -194,6 +194,11 @@ int main(int argc, char* argv[]) {
         QStringLiteral("search"),
         QStringLiteral("Open Search with <text> typed in, once signed in (for checks)."),
         QStringLiteral("text"));
+    const QCommandLineOption systemMenuCheck(
+        QStringLiteral("system-menu-after"),
+        QStringLiteral(
+            "Open the title bar's system menu <ms> after the window shows (for checks)."),
+        QStringLiteral("ms"));
     const QCommandLineOption openSheet(
         QStringLiteral("open-sheet"),
         QStringLiteral(
@@ -202,8 +207,9 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption autoplay(
         QStringLiteral("autoplay"),
         QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
-    parser.addOptions({autoplay, searchFor, openSheet, openTitle, smoke, selfTest, pacing, subtitle,
-                       gallery, themeChoice, playerMode, snapshot, snapshotAfter});
+    parser.addOptions({autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
+                       pacing, subtitle, gallery, themeChoice, playerMode, snapshot,
+                       snapshotAfter});
     parser.process(app);
 
     // What fails leaves a line in crash.log, in the app's log folder.
@@ -421,6 +427,10 @@ int main(int argc, char* argv[]) {
     }
 
     pair->attachInterface(*interfaceWindow);
+    if (parser.isSet(systemMenuCheck)) {
+        QTimer::singleShot(parser.value(systemMenuCheck).toInt(), pair.get(),
+                           [&pair] { pair->showSystemMenu(); });
+    }
     if (activation.has_value()) {
         // A second launch asks this one to come forward.
         QObject::connect(&*activation, &halo::platform::ActivationServer::activationRequested,
