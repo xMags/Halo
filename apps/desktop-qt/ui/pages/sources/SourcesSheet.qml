@@ -221,6 +221,89 @@ Item {
             spacing: 10
             model: root.model.entries
 
+            // How the list was built: who answered, what came back, how it was chosen.
+            footer: Column {
+                id: built
+
+                property bool open: false
+                // Sources per add-on, in the order the add-ons first appear.
+                readonly property var providers: {
+                    const names = []
+                    const counts = {}
+                    for (const entry of root.model.entries) {
+                        if (counts[entry.provider] === undefined) {
+                            counts[entry.provider] = 0
+                            names.push(entry.provider)
+                        }
+                        counts[entry.provider] += 1
+                    }
+                    return names.map(name => ({ name: name, count: counts[name] }))
+                }
+
+                width: list.width
+                spacing: 8
+                visible: root.model.entries.length > 0
+                topPadding: 8
+                bottomPadding: 12
+
+                LinkButton {
+                    text: built.open ? qsTr("Hide how this list was built") : qsTr("How this list was built")
+                    onClicked: built.open = !built.open
+                }
+
+                Column {
+                    visible: built.open
+                    width: parent.width
+                    spacing: 6
+
+                    MonoLabel {
+                        text: qsTr("PROVIDERS")
+                        color: HaloTheme.palette.textTertiary
+                    }
+
+                    Repeater {
+                        model: built.providers
+
+                        Label {
+                            required property var modelData
+
+                            text: modelData.name + "  ·  " + (modelData.count === 1 ? qsTr("1 source") : qsTr("%1 sources").arg(modelData.count))
+                            font.pixelSize: 13
+                        }
+                    }
+
+                    Label {
+                        visible: root.model.failedAddons > 0
+                        text: (root.model.failedAddons === 1 ? qsTr("1 add-on did not answer, so its sources are missing.") : qsTr("%1 add-ons did not answer, so their sources are missing.").arg(root.model.failedAddons))
+                        font.pixelSize: 13
+                        color: HaloTheme.palette.caution
+                    }
+
+                    MonoLabel {
+                        text: qsTr("QUALITY MIX")
+                        color: HaloTheme.palette.textTertiary
+                    }
+
+                    Label {
+                        text: qsTr("4K %1  ·  Full HD %2  ·  HD %3").arg(root.model.filterCounts[1]).arg(root.model.filterCounts[2]).arg(root.model.filterCounts[3])
+                        font.pixelSize: 13
+                    }
+
+                    MonoLabel {
+                        text: qsTr("HOW HALO CHOSE")
+                        color: HaloTheme.palette.textTertiary
+                    }
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Best quality first, then how soon it starts (already cached before it has to download), then how well the file fits your connection and screen.")
+                        font.pixelSize: 13
+                        color: HaloTheme.palette.textSecondary
+                    }
+                }
+            }
+
             delegate: Rectangle {
                 id: card
 
