@@ -38,6 +38,8 @@ halo_add_library(halo_core
         api/Types.h
         browse/CatalogPaging.cpp
         browse/CatalogPaging.h
+        browse/DetailFacts.cpp
+        browse/DetailFacts.h
         browse/HomeRows.cpp
         browse/HomeRows.h
         error/Error.cpp
