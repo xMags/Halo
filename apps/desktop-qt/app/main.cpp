@@ -4,9 +4,12 @@
 #include "auth/SessionManager.h"
 #include "auth/SignInController.h"
 #include "diagnostics/AuthSmoke.h"
+#include "diagnostics/CrashLog.h"
 #include "diagnostics/SelfTest.h"
 #include "downloads/DownloadEngine.h"
 #include "icons/IconImageProvider.h"
+#include "instance/Activation.h"
+#include "instance/InstanceGuard.h"
 #include "layout/VideoMargin.h"
 #include "models/AppData.h"
 #include "models/CatalogPager.h"
@@ -22,6 +25,7 @@
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
 #include "net/NetworkTransport.h"
+#include "process/ProcessHardening.h"
 #include "protect/DataProtectorFactory.h"
 #include "secrets/SecretStore.h"
 #include "sync/LocalPrefs.h"
@@ -41,6 +45,7 @@
 #include <QTimer>
 
 #include <chrono>
+#include <cstdio>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -98,7 +103,13 @@ void openLog() {
 }  // namespace
 
 int main(int argc, char* argv[]) {
+    // First, before any window exists: a hook DLL loads the first time this
+    // process handles window messages.
+    const std::optional<QString> hardeningFailure = halo::platform::refuseExtensionPoints();
     openLog();
+    if (hardeningFailure.has_value()) {
+        qWarning().noquote() << *hardeningFailure;
+    }
     // The threaded render loop stalls the GUI thread's timers and animations
     // while the interface window sits over the video window (QML `Timer`
     // never fires, `Behavior`s never move), so the basic loop is used: the
@@ -182,6 +193,50 @@ int main(int argc, char* argv[]) {
                        gallery, themeChoice, playerMode, snapshot, snapshotAfter});
     parser.process(app);
 
+    // What fails leaves a line in crash.log, in the app's log folder.
+    static halo::core::CrashLog* crashLog = nullptr;
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): it must outlive every handler, to process
+    // end.
+    crashLog = new halo::core::CrashLog(
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+        QStringLiteral("/logs"));
+    halo::platform::installCrashRecorder([](const QString& message) { crashLog->record(message); });
+    static QtMessageHandler previousHandler = nullptr;
+    previousHandler = qInstallMessageHandler(
+        [](QtMsgType type, const QMessageLogContext& context, const QString& message) {
+            if (type == QtFatalMsg) {
+                crashLog->record(QStringLiteral("fatal: %1 (%2:%3)")
+                                     .arg(message, QString::fromUtf8(context.file))
+                                     .arg(context.line));
+            }
+            if (previousHandler != nullptr) {
+                previousHandler(type, context, message);
+                return;
+            }
+            std::fprintf(stderr, "%s\n", qPrintable(message));
+        });
+
+    // One Halo Preview at a time: a second launch brings the first forward
+    // and ends. Check runs (scripted flags) never take part.
+    const bool scripted = parser.isSet(smoke) || parser.isSet(selfTest) || parser.isSet(snapshot) ||
+                          parser.isSet(gallery) || parser.isSet(playerMode) ||
+                          parser.isSet(searchFor) || parser.isSet(openSheet) ||
+                          parser.isSet(openTitle);
+    const QString instanceName = QStringLiteral("halo-preview-desktop-instance");
+    halo::platform::InstanceGuard instanceGuard(instanceName);
+    std::optional<halo::platform::ActivationServer> activation;
+    if (!scripted) {
+        const auto claim = instanceGuard.claim();
+        if (claim == halo::platform::InstanceGuard::Claim::HeldElsewhere) {
+            static_cast<void>(halo::platform::ActivationServer::notify(instanceName));
+            return 0;
+        }
+        if (claim == halo::platform::InstanceGuard::Claim::Owned) {
+            activation.emplace(instanceName);
+            static_cast<void>(activation->listen());
+        }
+    }
+
     // Order matters for teardown: the engine (interface window) goes first,
     // then mpv, and the host window mpv painted into goes last.
     const std::unique_ptr<halo::platform::WindowPair> pair =
@@ -237,9 +292,8 @@ int main(int argc, char* argv[]) {
             break;
         }
         // Only a person's own choice is kept: the checks switch themes too.
-        const bool scripted =
-            parser.isSet(gallery) || parser.isSet(selfTest) || parser.isSet(smoke);
-        if (!scripted) {
+        const bool checkRun = parser.isSet(gallery) || parser.isSet(selfTest) || parser.isSet(smoke);
+        if (!checkRun) {
             QObject::connect(&theme, &halo::app::ThemeContext::choiceChanged, &prefs,
                              [&theme, &prefs] {
                                  switch (theme.choice()) {
@@ -329,6 +383,15 @@ int main(int argc, char* argv[]) {
     }
 
     pair->attachInterface(*interfaceWindow);
+    if (activation.has_value()) {
+        // A second launch asks this one to come forward.
+        QObject::connect(&*activation, &halo::platform::ActivationServer::activationRequested,
+                         interfaceWindow, [&pair, interfaceWindow] {
+                             pair->show();
+                             interfaceWindow->raise();
+                             interfaceWindow->requestActivate();
+                         });
+    }
     const auto updateMargin = [&player, &pair, interfaceWindow] {
         applyVideoMargin(player, *pair, interfaceWindow->effectiveDevicePixelRatio());
     };

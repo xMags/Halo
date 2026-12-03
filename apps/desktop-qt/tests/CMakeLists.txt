@@ -99,6 +99,14 @@ halo_add_test(tst_player_video_margin
     SOURCES player/tst_video_margin.cpp
     DEPENDS halo_player)
 
+halo_add_test(tst_core_crash_log
+    SOURCES core/tst_crash_log.cpp
+    DEPENDS halo_core)
+
+halo_add_test(tst_instance
+    SOURCES instance/tst_instance.cpp
+    DEPENDS halo_platform_instance)
+
 halo_add_test(tst_window_pair GUI
     SOURCES window/tst_window_pair.cpp
     DEPENDS halo_window)

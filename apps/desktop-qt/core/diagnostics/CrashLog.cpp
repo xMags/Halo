@@ -1,0 +1,48 @@
+#include "diagnostics/CrashLog.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QTimeZone>
+
+#include <utility>
+
+namespace halo::core {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+}  // namespace
+
+CrashLog::CrashLog(QString directory)
+    : directory_(std::move(directory)),
+      path_(QDir(directory_).filePath(u"crash.log"_s)),
+      oldPath_(QDir(directory_).filePath(u"crash.old.log"_s)) {}
+
+QString CrashLog::utcTimestamp(const QDateTime& moment) {
+    return moment.toUTC().toString(u"yyyy-MM-dd'T'HH:mm:ss'Z'"_s);
+}
+
+void CrashLog::record(const QString& message) const {
+    if (!QDir().mkpath(directory_)) {
+        return;
+    }
+    if (QFileInfo(path_).size() >= kRotateAtBytes) {
+        // Replaces the previous old log; a failed move only means this file
+        // keeps growing until the next try.
+        QFile::remove(oldPath_);
+        QFile::rename(path_, oldPath_);
+    }
+    QString flat = message;
+    flat.replace(u'\r', u' ').replace(u'\n', u' ');
+    // One write per line keeps lines from different threads whole.
+    const QByteArray line =
+        (utcTimestamp(QDateTime::currentDateTimeUtc()) + u' ' + flat + u'\n').toUtf8();
+    QFile file(path_);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        file.write(line);
+    }
+}
+
+}  // namespace halo::core
