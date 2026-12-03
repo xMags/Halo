@@ -13,6 +13,10 @@ Item {
     required property HomeModel model
     required property Navigator navigator
     required property SearchModel search
+
+    /// The search box is about to hand over to Search: where it was, in window
+    /// coordinates, so the Search field can glide from there.
+    signal searchBoxLeaving(real x, real y, real width)
     required property Breakpoints breakpoints
 
     readonly property real gutter: breakpoints.gutter
@@ -45,6 +49,8 @@ Item {
                         if (words.length === 0)
                             return
                         text = ""
+                        const origin = mapToItem(null, 0, 0)
+                        root.searchBoxLeaving(origin.x, origin.y, width)
                         root.navigator.setRoot("search")
                         root.search.submit(words)
                     }

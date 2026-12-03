@@ -211,6 +211,7 @@ Window {
                 search: root.search
                 navigator: root.navigator
                 breakpoints: appShell.breakpoints
+                onSearchBoxLeaving: (x, y, width) => searchPage.glideFrom(x, y, width)
             }
 
             CatalogPage {
