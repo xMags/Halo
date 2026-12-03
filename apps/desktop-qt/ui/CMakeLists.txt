@@ -9,8 +9,19 @@ qt_add_qml_module(halo_ui
     DEPENDENCIES Halo.App
     QML_FILES
         Main.qml
+        components/ArtImage.qml
+        components/Breakpoints.qml
+        components/EdgeFade.qml
+        components/FillGrid.qml
         components/HaloMark.qml
         components/Icon.qml
+        components/PosterCard.qml
+        components/PosterCardSkeleton.qml
+        components/QualityMedal.qml
+        components/RoundedClip.qml
+        components/ScrollRow.qml
+        components/SectionHeader.qml
+        components/Shelf.qml
         controls/Button.qml
         controls/ComboBox.qml
         controls/ContextMenu.qml

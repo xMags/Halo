@@ -14,10 +14,14 @@ T.Button {
     property real iconSize: 16
     property bool bare: false
     property bool danger: false
+    /// Draws the glyph in the secondary ink.
+    property bool quiet: false
 
     readonly property color ink: {
         if (danger)
             return enabled ? HaloTheme.palette.critical : HaloTheme.palette.textQuaternary
+        if (quiet)
+            return HaloTheme.palette.textSecondary
         return bare ? HaloTheme.palette.textTertiary : HaloTheme.palette.textPrimary
     }
 

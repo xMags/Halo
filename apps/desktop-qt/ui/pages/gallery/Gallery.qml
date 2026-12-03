@@ -14,6 +14,24 @@ Rectangle {
 
     color: HaloTheme.palette.window
 
+    readonly property Breakpoints breakpoints: Breakpoints {
+        width: root.width
+    }
+    readonly property var sampleTitles: [
+        { title: "The Long Way Round", meta: "2024 · ★ 7.9" },
+        { title: "Harbour Lights", meta: "2019 · ★ 8.4" },
+        { title: "Paper Moon Station", meta: "2021" },
+        { title: "A Very Long Title That Does Not Fit On One Line", meta: "" },
+        { title: "North", meta: "1998 · ★ 6.2" },
+        { title: "Salt", meta: "2016 · ★ 7.0" },
+        { title: "Glasshouse", meta: "2023 · ★ 6.8" },
+        { title: "Winter Field", meta: "2011 · ★ 7.3" },
+        { title: "Low Tide", meta: "2020" },
+        { title: "The Orchard", meta: "2015 · ★ 8.1" },
+        { title: "Signal", meta: "2022 · ★ 7.7" },
+        { title: "Kiln", meta: "2018" }
+    ]
+
     function openContextMenu(item) {
         const point = item.mapToItem(null, 0, item.height)
         contextMenu.openAt(point.x, point.y, [
@@ -279,6 +297,101 @@ Rectangle {
 
                     labels: ["Overview", "Episodes", "Cast"]
                     onActivated: index => selector.currentIndex = index
+                }
+            }
+
+            GallerySection {
+                width: parent.width
+                title: "Quality medals"
+
+                QualityMedal { plate: "4K"; tag: "DV"; finish: "gold"; size: QualityMedal.Size.Large }
+                QualityMedal { plate: "4K"; tag: "HDR"; finish: "gold" }
+                QualityMedal { plate: "1080p"; tag: "FHD"; finish: "silver" }
+                QualityMedal { plate: "720p"; tag: "HD"; finish: "bronze" }
+                QualityMedal { plate: "480p" }
+                QualityMedal { plate: "4K"; tag: "HDR"; finish: "gold"; size: QualityMedal.Size.Small }
+                QualityMedal { plate: "1080p"; tag: "FHD"; finish: "silver"; size: QualityMedal.Size.Small }
+                QualityMedal { plate: "SD"; size: QualityMedal.Size.Small }
+            }
+
+            SectionHeader {
+                width: parent.width
+                gutter: 0
+                title: "Section header"
+                showBack: true
+
+                SearchBox { width: 220 }
+                Button { text: "Sort"; iconName: "sort" }
+            }
+
+            Shelf {
+                width: parent.width
+                title: "Popular movies"
+                source: "CINEMETA"
+
+                action: LinkButton { text: "See all" }
+
+                Repeater {
+                    model: root.sampleTitles
+
+                    PosterCard {
+                        required property var modelData
+                        required property int index
+
+                        width: root.breakpoints.posterWidth
+                        title: modelData.title
+                        metaLine: modelData.meta
+                        badge: index === 1 ? "SERIES" : ""
+                        placeholder: index === 2 ? "movie" : (index === 3 ? "series" : "")
+                    }
+                }
+                PosterCardSkeleton { width: root.breakpoints.posterWidth }
+                PosterCardSkeleton { width: root.breakpoints.posterWidth; showBadge: true }
+            }
+
+            ScrollRow {
+                width: Math.min(parent.width, 700)
+                title: "Cast"
+                note: "12"
+
+                Repeater {
+                    model: 12
+
+                    ArtImage {
+                        required property int index
+
+                        width: 96
+                        height: 128
+                        radius: 12
+                        placeholder: "person"
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: 12
+
+                Kicker { text: "Fill-width grid, " + grid.columns + " columns" }
+
+                FillGrid {
+                    id: grid
+
+                    width: parent.width
+                    height: itemHeight + rowGap
+                    interactive: false
+                    minimumCellWidth: root.breakpoints.posterWidth
+                    columnGap: 22
+                    rowGap: 14
+                    itemHeight: Math.round(itemWidth * 1.5) + 47
+                    model: 24
+                    delegate: PosterCard {
+                        required property int index
+
+                        width: grid.itemWidth
+                        title: "Title " + (index + 1)
+                        metaLine: String(2000 + index)
+                    }
                 }
             }
 
