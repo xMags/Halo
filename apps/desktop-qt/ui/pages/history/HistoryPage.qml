@@ -18,6 +18,9 @@ Item {
     required property var dialogs
 
     readonly property real gutter: breakpoints.gutter
+    // The header and the list share one column, capped at 1100 and centred
+    // past it, so a wide window does not strand a row's time far from its title.
+    readonly property real inset: Math.max(32, (width - 1100) / 2)
 
     function askClear() {
         const count = model.total()
@@ -50,21 +53,30 @@ Item {
     Column {
         id: head
 
-        width: parent.width
+        x: root.inset
+        y: 28
+        width: parent.width - 2 * root.inset
+        spacing: 6
+        bottomPadding: 4
 
-        SectionHeader {
-            width: parent.width
-            title: qsTr("History")
-            gutter: root.gutter
+        Text {
+            text: qsTr("History")
+            color: HaloTheme.palette.textPrimary
+            font.family: HaloTheme.displayFamily
+            font.pixelSize: 28
+            font.weight: Font.DemiBold
+            lineHeightMode: Text.FixedHeight
+            lineHeight: 36
+            textFormat: Text.PlainText
         }
 
         Item {
             width: parent.width
-            height: 48
+            height: 36
 
             SelectorBar {
-                anchors.left: parent.left
-                anchors.leftMargin: root.gutter
+                id: views
+
                 anchors.verticalCenter: parent.verticalCenter
                 labels: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie), qsTr("Series (%1)").arg(root.model.counts.series), qsTr("In progress (%1)").arg(root.model.counts.inProgress)]
                 currentIndex: root.model.view
@@ -73,12 +85,11 @@ Item {
 
             Row {
                 anchors.right: parent.right
-                anchors.rightMargin: root.gutter
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
+                spacing: 4
 
                 SearchBox {
-                    width: 260
+                    width: Math.max(160, Math.min(280, head.width - views.width - 12 - 36))
                     placeholderText: qsTr("Search history")
                     text: root.model.query
                     onTextChanged: root.model.query = text
@@ -117,8 +128,8 @@ Item {
         anchors.top: head.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: root.gutter
-        anchors.rightMargin: root.gutter
+        anchors.leftMargin: root.inset
+        anchors.rightMargin: root.inset
         visible: root.model.failed
         title: qsTr("Your history could not be loaded.")
         message: qsTr("Check the connection to your Halo server.")
@@ -143,11 +154,11 @@ Item {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: failure.visible ? failure.height + 8 : 0
+        anchors.topMargin: failure.visible ? failure.height + 8 : 16
         clip: true
-        spacing: 22
+        spacing: 28
         model: root.model.groups
-        bottomMargin: 24
+        bottomMargin: 40
 
         delegate: Item {
             id: section
@@ -157,32 +168,44 @@ Item {
             width: ListView.view.width
             height: card.height
 
+            // The section's heading in a 160 px column beside its videos.
             Column {
-                x: root.gutter
-                width: 150
-                spacing: 4
+                x: root.inset
+                y: 13
+                width: 160
+                spacing: 2
 
-                Label {
+                Text {
                     width: parent.width
                     elide: Text.ElideRight
                     text: section.modelData.label
-                    font.pixelSize: 16
+                    color: HaloTheme.palette.textPrimary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 15
                     font.weight: Font.DemiBold
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: 20
+                    textFormat: Text.PlainText
                 }
 
-                MonoLabel {
+                Text {
                     text: section.modelData.count
                     color: HaloTheme.palette.textTertiary
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 13
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: 18
+                    textFormat: Text.PlainText
                 }
             }
 
             Rectangle {
                 id: card
 
-                x: root.gutter + 170
-                width: parent.width - x - root.gutter
-                height: rows.height
-                radius: 10
+                x: root.inset + 160 + 24
+                width: parent.width - x - root.inset
+                height: rows.height + 2
+                radius: 8
                 color: HaloTheme.palette.cardFill
                 border.width: 1
                 border.color: HaloTheme.palette.cardStroke
@@ -191,7 +214,9 @@ Item {
                 Column {
                     id: rows
 
-                    width: parent.width
+                    x: 1
+                    y: 1
+                    width: parent.width - 2
 
                     Repeater {
                         model: section.modelData.entries
@@ -205,18 +230,20 @@ Item {
                             readonly property bool hot: hover.hovered || rowOpen.activeFocus
 
                             width: rows.width
-                            height: 76
+                            height: 70
 
                             Rectangle {
                                 anchors.fill: parent
                                 color: entryRow.hot ? HaloTheme.palette.subtleHover : "transparent"
                             }
 
+                            // The rule between rows starts past the poster.
                             Rectangle {
                                 visible: entryRow.index > 0
-                                width: parent.width
+                                x: 62
+                                width: parent.width - 62
                                 height: 1
-                                color: HaloTheme.palette.divider
+                                color: HaloTheme.palette.cardStroke
                             }
 
                             HoverHandler {
@@ -243,9 +270,9 @@ Item {
 
                                 x: 12
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 40
-                                height: 56
-                                radius: 5
+                                width: 36
+                                height: 54
+                                radius: 4
                                 source: entryRow.modelData.poster
                                 label: ""
                             }
@@ -262,38 +289,71 @@ Item {
                                     width: parent.width
                                     elide: Text.ElideRight
                                     text: entryRow.modelData.name
-                                    font.pixelSize: 14
-                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 15
                                 }
 
                                 Row {
+                                    height: 20
                                     spacing: 10
 
-                                    MonoLabel {
-                                        text: entryRow.modelData.tag
-                                        color: HaloTheme.palette.textTertiary
+                                    // The kind or episode, as a small mono chip.
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: tagText.implicitWidth + 12
+                                        height: 20
+                                        radius: 4
+                                        color: HaloTheme.palette.controlFill
+                                        border.width: 1
+                                        border.color: HaloTheme.palette.controlStroke
+
+                                        Text {
+                                            id: tagText
+
+                                            anchors.centerIn: parent
+                                            text: entryRow.modelData.tag
+                                            color: HaloTheme.palette.textSecondary
+                                            font.family: HaloTheme.monoFamily
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                            font.letterSpacing: 0.44
+                                            textFormat: Text.PlainText
+                                        }
                                     }
 
                                     Rectangle {
                                         visible: entryRow.modelData.showsProgress
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 120
-                                        height: 3
-                                        radius: 1.5
-                                        color: HaloTheme.palette.controlStrongStroke
+                                        height: 4
+                                        radius: 2
+                                        color: root.HaloTheme.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)
 
                                         Rectangle {
                                             width: Math.max(1, Math.round(120 * entryRow.modelData.progress))
                                             height: parent.height
-                                            radius: 1.5
+                                            radius: 2
                                             color: HaloTheme.palette.accent
                                         }
                                     }
 
-                                    Label {
-                                        text: entryRow.modelData.stateText
-                                        font.pixelSize: 12
-                                        color: HaloTheme.palette.textSecondary
+                                    Row {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 6
+
+                                        Icon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: entryRow.modelData.finished === true
+                                            name: "check"
+                                            size: 12
+                                            color: HaloTheme.palette.success
+                                        }
+
+                                        Label {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: entryRow.modelData.stateText
+                                            font.pixelSize: 13
+                                            color: HaloTheme.palette.textSecondary
+                                        }
                                     }
                                 }
                             }
@@ -312,7 +372,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !entryRow.hot
                                     text: entryRow.modelData.time
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     color: HaloTheme.palette.textTertiary
                                 }
 
