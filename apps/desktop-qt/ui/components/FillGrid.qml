@@ -1,0 +1,46 @@
+import QtQuick
+
+// A grid whose columns share the whole row: as many as fit at
+// `minimumCellWidth`, stretched to fill the width, so a wide window leaves
+// no empty band at the right. Only the cells in view exist.
+//
+// A delegate sizes itself to this grid's `itemWidth` by `itemHeight`.
+Item {
+    id: root
+
+    /// The narrowest a cell may be.
+    required property real minimumCellWidth
+    property real columnGap: 0
+    property real rowGap: 0
+    /// Height of a cell that is `itemWidth` wide.
+    required property real itemHeight
+
+    property alias model: view.model
+    property alias delegate: view.delegate
+    property alias header: view.header
+    property alias footer: view.footer
+    property alias interactive: view.interactive
+    property alias contentY: view.contentY
+    property alias count: view.count
+    /// The scrolling view itself, for what the aliases above do not cover.
+    readonly property alias view: view
+
+    readonly property int columns: Math.max(
+        1, Math.floor((width + columnGap) / (minimumCellWidth + columnGap)))
+    readonly property real itemWidth: Math.floor((width - (columns - 1) * columnGap) / columns)
+
+    clip: true
+
+    GridView {
+        id: view
+
+        // Each cell carries its trailing gap, so the view is one gap wider
+        // than the row: the last column's gap falls outside, where this
+        // item clips it.
+        width: root.columns * cellWidth
+        height: parent.height
+        cellWidth: root.itemWidth + root.columnGap
+        cellHeight: root.itemHeight + root.rowGap
+        boundsBehavior: Flickable.StopAtBounds
+    }
+}
