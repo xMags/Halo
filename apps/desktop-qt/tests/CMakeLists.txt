@@ -129,6 +129,22 @@ halo_add_test(tst_core_download_segmented
     SOURCES core/tst_download_segmented.cpp
     DEPENDS halo_core)
 
+# A separate process that the kill test terminates mid-download.
+add_executable(halo_download_probe core/download_probe.cpp)
+target_link_libraries(halo_download_probe PRIVATE halo_core Qt6::Core)
+target_compile_features(halo_download_probe PRIVATE cxx_std_23)
+
+halo_add_test(tst_core_download_kill
+    SOURCES core/tst_download_kill.cpp
+    DEPENDS halo_core)
+add_dependencies(tst_core_download_kill halo_download_probe)
+target_compile_definitions(tst_core_download_kill PRIVATE
+    HALO_DOWNLOAD_PROBE="$<TARGET_FILE:halo_download_probe>")
+
+halo_add_test(tst_core_download_import
+    SOURCES core/tst_download_import.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_download_service
     SOURCES core/tst_download_service.cpp
     DEPENDS halo_core)
