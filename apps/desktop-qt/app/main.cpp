@@ -1,6 +1,9 @@
 #include "diagnostics/SelfTest.h"
+#include "icons/IconImageProvider.h"
 #include "layout/VideoMargin.h"
 #include "mpv/MpvPlayer.h"
+#include "theme/Fonts.h"
+#include "theme/ThemeContext.h"
 #include "window/WindowPair.h"
 
 #include <QCommandLineOption>
@@ -8,6 +11,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QStyleHints>
 
 #include <memory>
 #include <optional>
@@ -66,7 +70,12 @@ int main(int argc, char* argv[]) {
         QStringLiteral("sub"),
         QStringLiteral("An external subtitle file for the self-test to load while playing."),
         QStringLiteral("file"));
-    parser.addOptions({selfTest, pacing, subtitle});
+    const QCommandLineOption gallery(
+        QStringLiteral("gallery"), QStringLiteral("Show the control gallery instead of the app."));
+    const QCommandLineOption themeChoice(
+        QStringLiteral("theme"), QStringLiteral("Start in this theme: light, dark or system."),
+        QStringLiteral("name"), QStringLiteral("system"));
+    parser.addOptions({selfTest, pacing, subtitle, gallery, themeChoice});
     parser.process(app);
 
     // Order matters for teardown: the engine (interface window) goes first,
@@ -79,10 +88,23 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    halo::app::ThemeContext theme(*QGuiApplication::styleHints(), halo::app::loadFontFamilies());
+    if (parser.value(themeChoice) == QLatin1StringView("light")) {
+        theme.setChoice(halo::app::ThemeContext::Choice::Light);
+    } else if (parser.value(themeChoice) == QLatin1StringView("dark")) {
+        theme.setChoice(halo::app::ThemeContext::Choice::Dark);
+    }
+
     QQmlApplicationEngine engine;
+    // The engine owns its image providers.
+    engine.addImageProvider(
+        QString::fromLatin1(halo::app::IconImageProvider::kProviderId),
+        new halo::app::IconImageProvider);  // NOLINT(cppcoreguidelines-owning-memory)
     engine.setInitialProperties({
         {QStringLiteral("player"), QVariant::fromValue(&player)},
         {QStringLiteral("windowFrame"), QVariant::fromValue(pair.get())},
+        {QStringLiteral("theme"), QVariant::fromValue(&theme)},
+        {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
     engine.loadFromModule("Halo.Ui", "Main");
     auto* const interfaceWindow =
@@ -108,8 +130,10 @@ int main(int argc, char* argv[]) {
     updateMargin();
 
     const QStringList positional = parser.positionalArguments();
-    player.loadFile(positional.isEmpty() ? QString::fromLatin1(kDefaultMedia)
-                                         : positional.constFirst());
+    if (!parser.isSet(gallery)) {
+        player.loadFile(positional.isEmpty() ? QString::fromLatin1(kDefaultMedia)
+                                             : positional.constFirst());
+    }
 
     // Declared last, so it is gone before the windows and the player it drives.
     std::optional<halo::diagnostics::SelfTest> selfTestRun;
@@ -118,7 +142,8 @@ int main(int argc, char* argv[]) {
         options.outputDir = parser.value(selfTest);
         options.subtitleFile = parser.value(subtitle);
         options.pacingSeconds = parser.value(pacing).toInt();
-        selfTestRun.emplace(*interfaceWindow, *pair, player, std::move(options));
+        options.gallery = parser.isSet(gallery);
+        selfTestRun.emplace(*interfaceWindow, *pair, player, theme, std::move(options));
     }
 
     return QGuiApplication::exec();

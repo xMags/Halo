@@ -2,6 +2,7 @@
 
 #include "layout/VideoMargin.h"
 #include "mpv/MpvPlayer.h"
+#include "theme/ThemeContext.h"
 #include "window/WindowPair.h"
 
 #include <QCoreApplication>
@@ -10,6 +11,7 @@
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QTextStream>
@@ -111,11 +113,13 @@ double opaqueFraction(const QImage& image, const QRect& band) {
 }  // namespace
 
 SelfTest::SelfTest(QQuickWindow& interfaceWindow, platform::WindowPair& pair,
-                   mpv::MpvPlayer& player, Options options, QObject* parent)
+                   mpv::MpvPlayer& player, app::ThemeContext& theme, Options options,
+                   QObject* parent)
     : QObject(parent),
       interfaceWindow_(interfaceWindow),
       pair_(pair),
       player_(player),
+      theme_(theme),
       options_(std::move(options)) {
     QDir().mkpath(options_.outputDir);
 
@@ -126,8 +130,14 @@ SelfTest::SelfTest(QQuickWindow& interfaceWindow, platform::WindowPair& pair,
         }
     });
 
-    addPlaybackStep();
-    if (options_.pacingSeconds > 0) {
+    if (options_.gallery) {
+        addGallerySteps();
+    } else {
+        addPlaybackStep();
+    }
+    if (options_.gallery) {
+        // Nothing plays in the gallery.
+    } else if (options_.pacingSeconds > 0) {
         addPacingStep();
     } else {
         addFrameSteps();
@@ -477,6 +487,87 @@ void SelfTest::addPacingStep() {
                               .arg(mistimed)
                               .arg(share, 0, 'f', 5);
                 return share < 0.001 ? Outcome::Passed : Outcome::Failed;
+            },
+    });
+}
+
+void SelfTest::addGallerySteps() {
+    for (const bool dark : {true, false}) {
+        for (const int contentWidth : {900, 1200, 1600}) {
+            addGalleryShot(dark, contentWidth);
+        }
+    }
+}
+
+void SelfTest::addGalleryShot(bool dark, int contentWidth) {
+    const QString name = QStringLiteral("gallery-%1-%2")
+                             .arg(dark ? QStringLiteral("dark") : QStringLiteral("light"))
+                             .arg(contentWidth);
+    // Places the host frame, in physical pixels, at the current trial width.
+    const auto placeFrame = [this] {
+        const double ratio = interfaceWindow_.effectiveDevicePixelRatio();
+        const QRect available = interfaceWindow_.screen()->availableGeometry();
+        pair_.setHostFrame(
+            QRect(static_cast<int>(available.x() * ratio) + 20,
+                  static_cast<int>(available.y() * ratio) + 20, galleryFrameWidth_,
+                  static_cast<int>(std::min(1000, available.height() - 60) * ratio)));
+    };
+    steps_.push_back({
+        .name = name,
+        .timeoutMilliseconds = 20000,
+        .begin =
+            [this, dark, contentWidth, placeFrame] {
+                theme_.setChoice(dark ? app::ThemeContext::Choice::Dark
+                                      : app::ThemeContext::Choice::Light);
+                pair_.setFullscreen(false);
+                pair_.setMaximized(false);
+                galleryFrameWidth_ = static_cast<int>(
+                    std::lround(contentWidth * interfaceWindow_.effectiveDevicePixelRatio()));
+                galleryCorrections_ = 0;
+                placeFrame();
+            },
+        .poll =
+            [this, name, contentWidth, placeFrame] {
+                if (stepClock_.elapsed() < 500) {
+                    return Outcome::Waiting;
+                }
+                // The frame is wider than the area inside it by the window
+                // borders; widen it by whatever the first try fell short.
+                const int wanted = static_cast<int>(
+                    std::lround(contentWidth * interfaceWindow_.effectiveDevicePixelRatio()));
+                const int actual = pair_.videoAreaPixelSize().width();
+                if (actual != wanted && galleryCorrections_ < 3) {
+                    ++galleryCorrections_;
+                    galleryFrameWidth_ += wanted - actual;
+                    placeFrame();
+                    stepClock_.restart();
+                    return Outcome::Waiting;
+                }
+
+                QQuickItem* const flick = interfaceWindow_.findChild<QQuickItem*>(QStringLiteral("galleryFlick"));
+                if (flick == nullptr) {
+                    detail_ = QStringLiteral("the gallery is not showing");
+                    return Outcome::Failed;
+                }
+                // One picture per screenful, top to bottom.
+                const double pageHeight = flick->height();
+                const double contentHeight = flick->property("contentHeight").toDouble();
+                int page = 0;
+                for (double top = 0.0; top < contentHeight && page < 12; top += pageHeight) {
+                    flick->setProperty("contentY",
+                                       std::max(0.0, std::min(top, contentHeight - pageHeight)));
+                    const QImage shot = interfaceWindow_.grabWindow();
+                    if (shot.isNull() ||
+                        !shot.save(outputPath(QStringLiteral("%1-p%2.png").arg(name).arg(page)))) {
+                        detail_ = QStringLiteral("could not save page %1").arg(page);
+                        return Outcome::Failed;
+                    }
+                    ++page;
+                }
+                flick->setProperty("contentY", 0.0);
+                detail_ =
+                    QStringLiteral("width=%1 pages=%2").arg(interfaceWindow_.width()).arg(page);
+                return actual == wanted ? Outcome::Passed : Outcome::Failed;
             },
     });
 }
