@@ -61,6 +61,11 @@ halo_add_test(tst_core_home_rows
     SOURCES core/tst_home_rows.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_search_board
+    SOURCES core/tst_search_board.cpp
+    DEPENDS halo_core)
+target_compile_definitions(tst_core_search_board PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
+
 halo_add_test(tst_core_history_rows
     SOURCES core/tst_history_rows.cpp
     DEPENDS halo_core)
