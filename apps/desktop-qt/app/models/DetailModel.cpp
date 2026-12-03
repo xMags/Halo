@@ -3,6 +3,7 @@
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "browse/SimilarTitles.h"
+#include "history/WatchMarks.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -111,6 +112,82 @@ void DetailModel::showSeason(int season) {
     seasonChosen_ = true;
     season_ = season;
     rebuild();
+}
+
+core::WatchMarkTarget DetailModel::markTarget(const QString& videoId) const {
+    core::WatchMarkTarget target;
+    target.videoId = videoId;
+    target.itemId = core::LibraryRepository::itemId(type_, id_);
+    // The show's name for an episode, the title for a film.
+    target.name = meta_.value(u"name"_s).toString();
+    const QString poster = meta_.value(u"poster"_s).toString();
+    if (!poster.isEmpty()) {
+        target.poster = poster;
+    }
+    return target;
+}
+
+std::optional<double> DetailModel::runtimeSeconds(const QString& videoId) const {
+    // An episode's own runtime when the add-on gives one, else the title's.
+    for (const QJsonValue& value : meta_.value(u"videos"_s).toArray()) {
+        const QJsonObject video = value.toObject();
+        if (video.value(u"id"_s).toString() == videoId && video.value(u"runtime"_s).isString()) {
+            if (const auto minutes = core::runtimeMinutes(video.value(u"runtime"_s).toString())) {
+                return *minutes * 60.0;
+            }
+        }
+    }
+    if (const auto minutes = core::runtimeMinutes(meta_.value(u"runtime"_s).toString())) {
+        return *minutes * 60.0;
+    }
+    return std::nullopt;
+}
+
+void DetailModel::markWatched(const QString& videoId) {
+    if (!haveMeta_) {
+        return;
+    }
+    std::optional<core::WatchState> existing = data_.watchStates.forVideo(videoId);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    data_.reportWatchStates(
+        {core::watchedRow(markTarget(videoId), existing, runtimeSeconds(videoId), now)});
+}
+
+void DetailModel::markUnwatched(const QString& videoId) {
+    if (!haveMeta_) {
+        return;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    data_.reportWatchStates(
+        {core::unwatchedRow(markTarget(videoId), data_.watchStates.forVideo(videoId), now)});
+}
+
+void DetailModel::markEarlierWatched(const QString& videoId) {
+    if (!haveMeta_) {
+        return;
+    }
+    QList<QJsonObject> videos;
+    QJsonObject chosen;
+    for (const QJsonValue& value : meta_.value(u"videos"_s).toArray()) {
+        videos.append(value.toObject());
+        if (value.toObject().value(u"id"_s).toString() == videoId) {
+            chosen = value.toObject();
+        }
+    }
+    QList<core::WatchMarkTarget> targets;
+    QHash<QString, core::WatchState> existing;
+    for (const QJsonObject& video : core::earlierEpisodes(videos, chosen)) {
+        const QString id = video.value(u"id"_s).toString();
+        targets.append(markTarget(id));
+        if (const auto state = data_.watchStates.forVideo(id)) {
+            existing.insert(id, *state);
+        }
+    }
+    if (targets.isEmpty()) {
+        return;
+    }
+    data_.reportWatchStates(core::watchedRowsInOrder(targets, existing, runtimeSeconds(videoId),
+                                                     QDateTime::currentMSecsSinceEpoch()));
 }
 
 void DetailModel::toggleLibrary() {

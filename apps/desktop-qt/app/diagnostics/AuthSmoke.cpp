@@ -183,6 +183,34 @@ void AuthSmoke::poll() {
         }
         return;
     }
+    if (phase_ == u"marks"_s) {
+        if (!session_.showApp() || pages_.detail == nullptr) {
+            return;
+        }
+        const QString episode = u"tt0903747:1:2"_s;
+        const auto watched = [this, &episode]() {
+            for (const QVariant& entry : pages_.detail->episodes()) {
+                if (entry.toMap().value(u"id"_s).toString() == episode) {
+                    return entry.toMap().value(u"watched"_s).toBool();
+                }
+            }
+            return false;
+        };
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            pages_.detail->open(u"series"_s, u"tt0903747"_s);
+        } else if (browseStep_ == 1 && !pages_.detail->loading() &&
+                   !pages_.detail->episodes().isEmpty()) {
+            browseStep_ = 2;
+            pages_.detail->markWatched(episode);
+        } else if (browseStep_ == 2 && watched()) {
+            browseStep_ = 3;
+            pages_.detail->markUnwatched(episode);
+        } else if (browseStep_ == 3 && !watched()) {
+            finish(true, u"an episode was marked watched, then unwatched"_s);
+        }
+        return;
+    }
     if (phase_ == u"next"_s) {
         if (!session_.showApp() || pages_.sources == nullptr || pages_.playback == nullptr) {
             return;
