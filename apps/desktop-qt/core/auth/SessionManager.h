@@ -1,0 +1,131 @@
+#pragma once
+
+#include "api/HaloClient.h"
+#include "async/Reply.h"
+#include "auth/LocalAuth.h"
+#include "auth/OidcAuth.h"
+#include "auth/SignInAddon.h"
+#include "auth/UrlOpener.h"
+#include "net/HttpTransport.h"
+#include "secrets/SecretStore.h"
+
+#include <QObject>
+#include <QString>
+
+#include <memory>
+#include <optional>
+#include <variant>
+#include <vector>
+
+namespace halo::core {
+
+/// Who the app is signed in as, and the client that speaks for them.
+///
+/// The server a build signs in to is fixed when it is built. A session saved
+/// for another server (the same machine ran a build for a different one)
+/// must never reach this one: it is wiped locally only, since signing out of
+/// the other server is not this build's call. A local-account session is the
+/// exception: it records the server it was opened on and only ever talks to
+/// that one, so it is kept, and it may name a server of the person's own.
+///
+/// Only a definitive rejection ends a session (the provider refused the
+/// refresh, or there is no way to refresh); a network failure never does.
+/// That policy lives in the auth modules and the client; this class reacts.
+/// GUI thread only.
+class SessionManager final : public QObject {
+    Q_OBJECT
+
+public:
+    enum class State {
+        /// `restore` has not finished.
+        Starting,
+        SignedOut,
+        SignedIn,
+    };
+
+    /// Which kind of sign-in the session runs under.
+    enum class Kind { None, Oidc, Local, Addon };
+
+    struct Options {
+        /// The server this build signs in to, as `parseServerUrl` gives it.
+        QString serverUrl;
+        std::shared_ptr<HttpTransport> transport;
+        std::shared_ptr<SecretStore> store;
+        /// Outlives the manager.
+        UrlOpener* opener = nullptr;
+        LocalAuth::Clock clock;
+    };
+
+    explicit SessionManager(Options options, QObject* parent = nullptr);
+    ~SessionManager() override;
+
+    [[nodiscard]] State state() const noexcept { return state_; }
+    [[nodiscard]] Kind kind() const noexcept { return kind_; }
+    /// The add-on's mode while `kind` is `Addon`; empty otherwise.
+    [[nodiscard]] const QString& addonMode() const noexcept { return addonMode_; }
+
+    /// The server the app is talking to: the built-in one, or the
+    /// self-hosted server a local-account session was opened on.
+    [[nodiscard]] QString serverUrl() const;
+    [[nodiscard]] const QString& builtInServerUrl() const noexcept { return builtInServerUrl_; }
+
+    /// The signed-in account's client; null while signed out.
+    [[nodiscard]] HaloClient* client() noexcept { return client_.get(); }
+
+    // The sign-in methods, for the sign-in page to drive. After one of them
+    // succeeds, `activate` binds the client to it.
+    [[nodiscard]] LocalAuth& local() noexcept { return *local_; }
+    [[nodiscard]] OidcAuth& oidc() noexcept { return *oidc_; }
+    [[nodiscard]] SignInAddon* addonFor(const QString& mode) const;
+    [[nodiscard]] const std::vector<std::unique_ptr<SignInAddon>>& addons() const noexcept {
+        return addons_;
+    }
+
+    /// Looks for a saved session of any kind and binds the client to it.
+    /// Answers whether one was found.
+    void restore(Reply<bool> reply);
+
+    /// Called after a sign-in succeeded (its session is already saved).
+    void activate(Kind kind, const QString& addonMode = {});
+
+    /// Signs out: ends the session with its provider where there is one,
+    /// forgets it on this device, and drops the client.
+    void signOut();
+
+    /// The opaque partition of this session's downloads; empty until one
+    /// has been derived.
+    [[nodiscard]] QString downloadOwner() const;
+    void setDownloadOwner(const QString& downloadOwner);
+
+signals:
+    void stateChanged();
+    /// The session ended on the server's say (not the person's): the
+    /// provider refused the refresh, or there was no way to refresh.
+    void sessionEnded();
+
+private:
+    struct RestoreRun;
+
+    void forgetForeignSessions(const std::shared_ptr<RestoreRun>& run, std::size_t addonIndex);
+    void tryOidc(const std::shared_ptr<RestoreRun>& run);
+    void tryLocal(const std::shared_ptr<RestoreRun>& run);
+    void tryAddon(const std::shared_ptr<RestoreRun>& run, std::size_t addonIndex);
+    void finishRestore(const std::shared_ptr<RestoreRun>& run, bool found);
+
+    [[nodiscard]] TokenProvider* tokens() const;
+    void bindClient();
+    void endSession();
+
+    QString builtInServerUrl_;
+    std::shared_ptr<HttpTransport> transport_;
+    std::shared_ptr<SecretStore> store_;
+    std::shared_ptr<LocalAuth> local_;
+    std::shared_ptr<OidcAuth> oidc_;
+    std::vector<std::unique_ptr<SignInAddon>> addons_;
+    State state_ = State::Starting;
+    Kind kind_ = Kind::None;
+    QString addonMode_;
+    std::unique_ptr<HaloClient> client_;
+};
+
+}  // namespace halo::core
