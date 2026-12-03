@@ -88,18 +88,50 @@ Rectangle {
             height: 32
         }
 
-        Text {
+        // "Your shows, everywhere.", the second line in the accent. Segoe UI
+        // Variable has no italic face (Qt would fall to a thin one), so the
+        // line is slanted the way a browser synthesizes an oblique.
+        Column {
             width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.StyledText
-            text: qsTr("Your shows,<br><span style=\"color:%1; font-style:italic; font-weight:700\">everywhere.</span>").arg(root.accent)
-            color: "#ffffff"
-            font.family: HaloTheme.displayFamily
-            font.pixelSize: 52
-            font.weight: Font.ExtraBold
-            font.letterSpacing: -1.8
-            lineHeightMode: Text.FixedHeight
-            lineHeight: 53
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: qsTr("Your shows,")
+                color: "#ffffff"
+                font.family: HaloTheme.displayFamily
+                font.pixelSize: 52
+                font.weight: Font.ExtraBold
+                // Segoe UI Variable has no named 800 instance: drive its axis.
+                font.variableAxes: ({ "wght": 800 })
+                font.letterSpacing: -1.8
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 53
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: qsTr("everywhere.")
+                color: root.accent
+                font.family: HaloTheme.displayFamily
+                font.pixelSize: 52
+                font.weight: Font.Bold
+                font.letterSpacing: -1.8
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 53
+                transform: Matrix4x4 {
+                    // A 14 degree slant about the line's baseline.
+                    readonly property real slant: -0.25
+                    readonly property real baseline: 42
+                    matrix: Qt.matrix4x4(1, slant, 0, -slant * baseline,
+                                         0, 1, 0, 0,
+                                         0, 0, 1, 0,
+                                         0, 0, 0, 1)
+                }
+            }
         }
 
         // The tagline and feature chips: left out of the forms, whose fields
