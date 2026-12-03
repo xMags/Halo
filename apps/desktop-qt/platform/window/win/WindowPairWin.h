@@ -23,6 +23,7 @@ public:
     [[nodiscard]] quintptr hostWindowId() const override;
     void attachInterface(QWindow& interfaceWindow) override;
     void show() override;
+    void showOffScreen() override;
 
     [[nodiscard]] bool maximized() const override;
     [[nodiscard]] bool fullscreen() const override;
@@ -61,6 +62,8 @@ private:
     /// True while Windows runs its modal move/size loop on the host; focus
     /// must not be pulled away from the host during it.
     bool inSizeMove_ = false;
+    /// Set by `showOffScreen`: the pair never takes focus.
+    bool offScreen_ = false;
 };
 
 }  // namespace halo::platform

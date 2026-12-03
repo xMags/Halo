@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QTimer>
+#include <QVariant>
 #include <qt_windows.h>
 
 #include <dwmapi.h>
@@ -111,6 +112,25 @@ void WindowPairWin::show() {
     interface_->show();
     alignInterface();
     activateInterface();
+}
+
+void WindowPairWin::showOffScreen() {
+    offScreen_ = true;
+    // Qt's Windows platform reads this to show with SW_SHOWNOACTIVATE.
+    host_.setProperty("_q_showWithoutActivating", QVariant(true));
+    const int right = GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    const int top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    constexpr int kGap = 64;
+    SetWindowPos(asWindowHandle(hostId_), nullptr, right + kGap, top, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    host_.show();
+    if (!interface_) {
+        return;
+    }
+    interface_->setProperty("_q_showWithoutActivating", QVariant(true));
+    alignInterface();
+    interface_->show();
+    alignInterface();
 }
 
 bool WindowPairWin::maximized() const {
@@ -266,7 +286,7 @@ void WindowPairWin::alignInterface() {
 }
 
 void WindowPairWin::activateInterface() {
-    if (!interface_ || !interface_->isVisible() || inSizeMove_) {
+    if (!interface_ || !interface_->isVisible() || inSizeMove_ || offScreen_) {
         return;
     }
     if (IsIconic(asWindowHandle(hostId_)) != FALSE) {
