@@ -42,6 +42,11 @@ public:
     std::vector<Seen> seen;
     /// How many requests are answered normally before `statuses` applies.
     int passFirst = 0;
+    /// Accept requests and never answer the first `silentRequests` of them.
+    int silentRequests = 0;
+    /// Stop sending after this many body bytes of a response but keep the
+    /// connection open (once); 0 for never.
+    qint64 stallAfter = 0;
     /// Most connections open at the same time, and how many are open now.
     int peakLive = 0;
     int live = 0;
@@ -84,6 +89,10 @@ private:
         entry.ifRange = entry.headers.value("if-range");
         seen.push_back(entry);
 
+        if (silentRequests > 0) {
+            --silentRequests;
+            return;
+        }
         if (!statuses.empty() && static_cast<int>(seen.size()) > passFirst) {
             const int status = statuses.front();
             statuses.erase(statuses.begin());
@@ -127,7 +136,7 @@ private:
     }
 
     void send(QTcpSocket* socket, QByteArray slice) {
-        if (chunk <= 0 && dropAfter == 0) {
+        if (chunk <= 0 && dropAfter == 0 && stallAfter == 0) {
             socket->write(slice);
             socket->disconnectFromHost();
             return;
@@ -144,6 +153,11 @@ private:
             const qint64 step = chunk > 0 ? chunk : slice.size();
             guard->write(slice.mid(*offset, step));
             *offset += step;
+            if (stallAfter > 0 && *offset >= stallAfter) {
+                stallAfter = 0;
+                timer->stop();
+                return;
+            }
             if (dropAfter > 0 && *offset >= dropAfter && !*dropped) {
                 *dropped = true;
                 dropAfter = 0;

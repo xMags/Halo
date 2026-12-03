@@ -216,6 +216,9 @@ QJsonObject Record::toJson() const {
     put(object, u"subtitle_file_name"_s, subtitleFileName);
     put(object, u"subtitle_lang"_s, subtitleLang);
     put(object, u"validator"_s, validator);
+    if (!replacedBy.isEmpty()) {
+        object.insert(u"replaced_by"_s, replacedBy);
+    }
     object.insert(u"failure"_s, failure.has_value() ? QJsonValue(failureName(*failure))
                                                     : QJsonValue(QJsonValue::Null));
     return object;
@@ -252,6 +255,7 @@ std::optional<Record> Record::fromJson(const QJsonObject& object) {
     record.createdAt = whole(u"created_at"_s);
     record.updatedAt = whole(u"updated_at"_s);
     record.pendingDeletion = json::booleanOr(object, u"pending_deletion"_s, false);
+    record.replacedBy = text(object, u"replaced_by"_s).value_or(QString());
     return record;
 }
 

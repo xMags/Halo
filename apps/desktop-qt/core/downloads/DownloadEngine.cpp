@@ -233,6 +233,23 @@ void DownloadEngine::load() {
         // A removal a previous run began but did not finish.
         remove(jobId);
     }
+    // A kept file whose replacement is gone comes back; one whose replacement
+    // finished before the old file was deleted is deleted now.
+    QStringList settled;
+    for (Record& record : records_) {
+        if (record.replacedBy.isEmpty()) {
+            continue;
+        }
+        const auto replacement = records_.constFind(record.replacedBy);
+        if (replacement == records_.constEnd()) {
+            record.replacedBy.clear();
+        } else if (replacement->status == Status::Done) {
+            settled.append(record.jobId);
+        }
+    }
+    for (const QString& jobId : settled) {
+        remove(jobId);
+    }
 }
 
 void DownloadEngine::save() {
@@ -269,7 +286,8 @@ void DownloadEngine::announce(const Record& record) {
 QList<Record> DownloadEngine::list(const QString& accountKey) const {
     QList<Record> list;
     for (const Record& record : records_) {
-        if (record.accountKey == accountKey && !record.pendingDeletion) {
+        if (record.accountKey == accountKey && !record.pendingDeletion &&
+            record.replacedBy.isEmpty()) {
             list.append(record);
         }
     }
@@ -317,9 +335,10 @@ StartOutcome DownloadEngine::start(StartRequest request, const QString& accountK
     const QString fingerprint = fingerprintOf(request.source.url);
 
     std::optional<Record> existing;
+    QString replacing;
     for (const Record& record : records_) {
         if (record.accountKey == accountKey && record.media.videoId == media.videoId &&
-            !record.pendingDeletion) {
+            !record.pendingDeletion && record.replacedBy.isEmpty()) {
             existing = record;
         }
     }
@@ -338,8 +357,8 @@ StartOutcome DownloadEngine::start(StartRequest request, const QString& accountK
             resume(existing->jobId);
             return Started{records_.value(existing->jobId)};
         }
-        // The old file is deleted now, not kept until the new one finishes.
-        remove(existing->jobId);
+        // The old file stays, out of the list, until the new one is done.
+        replacing = existing->jobId;
     }
 
     if (!QDir().mkpath(options_.downloadRoot)) {
@@ -401,7 +420,15 @@ StartOutcome DownloadEngine::start(StartRequest request, const QString& accountK
     record.createdAt = nowMs();
     record.updatedAt = record.createdAt;
     records_.insert(record.jobId, record);
+    if (!replacing.isEmpty()) {
+        Record& old = records_[replacing];
+        old.replacedBy = record.jobId;
+        touch(old);
+    }
     save();
+    if (!replacing.isEmpty()) {
+        announce(records_.value(replacing));
+    }
     announce(record);
     QTimer::singleShot(0, this, &DownloadEngine::pump);
     return Started{record};
@@ -481,8 +508,20 @@ void DownloadEngine::remove(const QString& jobId) {
     deleteFiles(record);
     QFile::remove(vaultPath(jobId));
     records_.remove(jobId);
+    // What this download was replacing is wanted again.
+    QStringList restored;
+    for (Record& other : records_) {
+        if (other.replacedBy == jobId) {
+            other.replacedBy.clear();
+            touch(other);
+            restored.append(other.jobId);
+        }
+    }
     save();
     emit removed(jobId);
+    for (const QString& id : restored) {
+        announce(records_.value(id));
+    }
     QTimer::singleShot(0, this, &DownloadEngine::pump);
 }
 
@@ -955,6 +994,16 @@ void DownloadEngine::complete(Transfer& transfer) {
     announce(done);
     if (subtitle.has_value() && isHttpUrl(subtitle->url)) {
         fetchSubtitle(done.jobId, *subtitle);
+    }
+    // The file this one replaced goes now that the new one is whole.
+    QStringList backups;
+    for (const Record& other : records_) {
+        if (other.replacedBy == done.jobId) {
+            backups.append(other.jobId);
+        }
+    }
+    for (const QString& id : backups) {
+        remove(id);
     }
     QTimer::singleShot(0, this, &DownloadEngine::pump);
 }
