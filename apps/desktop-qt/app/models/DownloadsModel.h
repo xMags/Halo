@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QSortFilterProxyModel>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -37,6 +38,12 @@ class DownloadsModel : public QAbstractListModel {
     Q_PROPERTY(bool hasTransfers READ hasTransfers NOTIFY viewChanged FINAL)
     /// Every transfer that moved was stopped by "Pause all" and still is.
     Q_PROPERTY(bool allPaused READ allPaused NOTIFY viewChanged FINAL)
+    /// Everything the Downloads page lays out, from the rules of
+    /// `DownloadsPresentation` (Tauri's downloadsPresentation.ts):
+    /// `attention`, `running`, `waiting` and `ready` (rows that pass the
+    /// filter), `summary`, `statusLine`, `peak`, `bars`, `storage`,
+    /// `readyHeadline`, `empty` and `noMatches`.
+    Q_PROPERTY(QVariantMap page READ page NOTIFY pageChanged FINAL)
 
 public:
     enum Role {
@@ -73,6 +80,7 @@ public:
     [[nodiscard]] QString noMatchesText() const;
     [[nodiscard]] bool hasTransfers() const;
     [[nodiscard]] bool allPaused() const;
+    [[nodiscard]] QVariantMap page() const { return page_; }
     /// Stops every transfer that moves, or restarts the ones "Pause all" stopped.
     Q_INVOKABLE void togglePauseAll();
     /// Deletes every download of the account, finished ones included.
@@ -105,10 +113,15 @@ signals:
     void activeChanged();
     void countChanged();
     void viewChanged();
+    void pageChanged();
 
 private:
     [[nodiscard]] QString accountKey() const;
     void reload();
+    /// Lays out `page` again from the rows and the throughput history.
+    void present();
+    /// One throughput sample, taken on its own clock while anything moves.
+    void sample();
     void saveSubtitleOf(const QString& jobId, const QVariantMap& subject);
 
     /// Saves the poster beside a finished video once, so the row has its
@@ -125,6 +138,10 @@ private:
     QSet<QString> pausedByBulk_;
     std::unique_ptr<QSortFilterProxyModel> shown_;
     int active_ = 0;
+    QVariantMap page_;
+    /// The last minute's throughput, megabytes per second, oldest first.
+    QList<double> throughput_;
+    QTimer sampler_;
 };
 
 }  // namespace halo::app
