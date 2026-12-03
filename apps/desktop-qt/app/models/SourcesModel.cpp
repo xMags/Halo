@@ -1,5 +1,6 @@
 #include "models/SourcesModel.h"
 
+#include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
 #include "rules/Ranking.h"
 #include "rules/StatusVideo.h"
@@ -55,6 +56,8 @@ void SourcesModel::clear() {
     loading_ = false;
     subject_.clear();
     entries_.clear();
+    availability_.clear();
+    failedNames_.clear();
     present();
 }
 
@@ -68,6 +71,8 @@ void SourcesModel::load(const QVariantMap& subject) {
     const quint64 generation = ++generation_;
     subject_ = subject;
     entries_.clear();
+    availability_.clear();
+    failedNames_.clear();
     loading_ = true;
     filter_ = 0;
     present();
@@ -97,12 +102,19 @@ void SourcesModel::load(const QVariantMap& subject) {
             const QJsonObject ranked = core::rankStreamResults(*answer, input);
             answered_ = static_cast<int>(ranked.value(u"results"_s).toArray().size());
             failed_ = static_cast<int>(ranked.value(u"errors"_s).toArray().size());
+            for (const QJsonValue& error : ranked.value(u"errors"_s).toArray()) {
+                const QString name = core::sanitizeAddonName(
+                    error.toObject().value(u"name"_s).toString());
+                failedNames_.append(name.isEmpty() ? tr("An add-on") : name);
+            }
+            QJsonArray allStreams;
             for (const QJsonValue& groupValue : ranked.value(u"results"_s).toArray()) {
                 const QJsonObject group = groupValue.toObject();
                 const QString provider = core::sanitizeAddonName(
                     group.value(u"addon"_s).toObject().value(u"name"_s).toString());
                 for (const QJsonValue& streamValue : group.value(u"streams"_s).toArray()) {
                     const QJsonObject stream = streamValue.toObject();
+                    allStreams.append(stream);
                     const core::StreamInfo info = core::parseStreamInfo(stream);
                     const auto rank = core::readSourceRank(stream.value(u"halo"_s));
                     const core::Medal medal = core::medalFor(info.quality, info.dynamicRange);
@@ -156,6 +168,19 @@ void SourcesModel::load(const QVariantMap& subject) {
                     entries_.append(entry);
                 }
             }
+            const core::Availability offered = core::summarizeAvailability(allStreams);
+            QVariantList groups;
+            for (const core::QualityGroup& group : offered.groups) {
+                groups.append(QVariantMap{{u"label"_s, group.label},
+                                          {u"gold"_s, group.gold},
+                                          {u"plate"_s, group.medal.plate},
+                                          {u"tag"_s, group.medal.tag.value_or(QString())},
+                                          {u"finish"_s, core::finishName(group.medal.finish)},
+                                          {u"count"_s, group.count}});
+            }
+            availability_ = {{u"groups"_s, groups},
+                             {u"total"_s, offered.total},
+                             {u"subtitleLanguages"_s, offered.subtitleLanguages}};
             present();
         }));
 }

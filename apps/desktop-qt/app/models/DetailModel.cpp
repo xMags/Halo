@@ -3,6 +3,7 @@
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "browse/SimilarTitles.h"
+#include "history/HistoryRows.h"
 #include "history/WatchMarks.h"
 
 #include <QDateTime>
@@ -39,6 +40,7 @@ void DetailModel::open(const QString& type, const QString& id) {
     haveMeta_ = false;
     seasonChosen_ = false;
     season_ = -1;
+    chosenPage_ = -1;
     loading_ = true;
     error_.clear();
     similar_.clear();
@@ -111,6 +113,13 @@ void DetailModel::loadSimilar() {
 void DetailModel::showSeason(int season) {
     seasonChosen_ = true;
     season_ = season;
+    // A new season starts on its own first page, or the one in progress.
+    chosenPage_ = -1;
+    rebuild();
+}
+
+void DetailModel::showEpisodePage(int page) {
+    chosenPage_ = std::max(0, page);
     rebuild();
 }
 
@@ -244,6 +253,10 @@ void DetailModel::rebuild() {
     inLibrary_ = false;
     playLabel_.clear();
     playProgress_ = 0.0;
+    playTimeLeft_.clear();
+    episodesNote_.clear();
+    episodePages_.clear();
+    episodePage_ = 0;
     targetVideoId_.clear();
     if (!haveMeta_) {
         emit changed();
@@ -300,7 +313,36 @@ void DetailModel::rebuild() {
     std::ranges::stable_sort(inSeason, [](const QJsonObject& a, const QJsonObject& b) {
         return numberOf(a, u"episode"_s).value_or(0) < numberOf(b, u"episode"_s).value_or(0);
     });
+    // A long season is shown a page at a time, opening on the page with the
+    // episode in progress.
+    QJsonArray seasonVideos;
     for (const QJsonObject& video : inSeason) {
+        seasonVideos.append(video);
+    }
+    const QList<core::EpisodePage> pages = core::episodePages(seasonVideos);
+    const int pageCount = static_cast<int>(pages.size());
+    episodePage_ = chosenPage_ >= 0
+                       ? std::min(chosenPage_, std::max(0, pageCount - 1))
+                       : core::pageContaining(pages, resume ? resume->videoId : QString());
+    if (pageCount > 1) {
+        for (const core::EpisodePage& page : pages) {
+            episodePages_.append(page.label);
+        }
+    }
+    const int count = static_cast<int>(inSeason.size());
+    QStringList note{count == 1 ? tr("1 episode") : tr("%1 episodes").arg(count)};
+    if (!inSeason.isEmpty()) {
+        if (const QString year = core::airYear(text(inSeason.first(), u"released"_s));
+            !year.isEmpty()) {
+            note.append(year);
+        }
+    }
+    episodesNote_ = note.join(u" · "_s);
+    const QString runtimeText = text(meta_, u"runtime"_s);
+    const QJsonArray shownVideos =
+        pages.isEmpty() ? QJsonArray() : pages.value(episodePage_).episodes;
+    for (const QJsonValue& shownValue : shownVideos) {
+        const QJsonObject video = shownValue.toObject();
         const QString videoId = text(video, u"id"_s);
         std::optional<core::WatchState> state;
         for (const core::WatchState& candidate : data_.watchStates.all()) {
@@ -326,6 +368,17 @@ void DetailModel::rebuild() {
                  ? state->positionSec / state->durationSec
                  : 0.0},
             {u"current"_s, resume.has_value() && resume->videoId == videoId},
+            // The thumbnail's bar: full once watched, as the Tauri row draws it.
+            {u"fraction"_s, !state.has_value() || state->durationSec <= 0
+                                ? 0.0
+                                : (state->watched ? 1.0
+                                                  : std::min(1.0, state->positionSec /
+                                                                      state->durationSec))},
+            {u"airDate"_s, core::formatAirDate(text(video, u"released"_s))},
+            // Time left while under way, else the title's runtime.
+            {u"length"_s, state.has_value() && state->durationSec > 0 && !state->watched
+                              ? core::formatTimeLeft(state->positionSec, state->durationSec)
+                              : runtimeText},
         });
     }
 
@@ -345,6 +398,9 @@ void DetailModel::rebuild() {
     playProgress_ = resume.has_value() && resume->durationSec > 0
                         ? std::min(1.0, resume->positionSec / resume->durationSec)
                         : 0.0;
+    if (resume.has_value() && resume->durationSec > 0) {
+        playTimeLeft_ = core::formatTimeLeft(resume->positionSec, resume->durationSec);
+    }
 
     const int numberedSeasons =
         static_cast<int>(std::ranges::count_if(seasonSet, [](int s) { return s != 0; }));
