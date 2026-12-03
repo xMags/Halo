@@ -329,6 +329,26 @@ Window {
         }
     }
 
+    Connections {
+        target: root.navigator
+
+        // A poster's menu: open it, and keep it in the library or not.
+        function onTitleMenuRequested(meta, x, y, keyboard) {
+            const saved = root.library.contains(meta)
+            contextMenu.openAt(x, y, [
+                {
+                    label: qsTr("Open details"),
+                    icon: "info",
+                    action: () => root.navigator.push({ name: "detail", type: meta.type, id: meta.id })
+                },
+                { separator: true },
+                saved
+                    ? { label: qsTr("Remove from library"), icon: "unfavorite", danger: true, action: () => root.library.toggle(meta) }
+                    : { label: qsTr("Add to library"), icon: "star", action: () => root.library.toggle(meta) }
+            ], keyboard)
+        }
+    }
+
     ContextMenu {
         id: contextMenu
 

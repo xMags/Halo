@@ -420,6 +420,10 @@ Item {
                             metaLine: qsTr("IN LIBRARY")
                             poster: modelData.poster || ""
                             onClicked: root.open(modelData)
+                            onContextMenuRequested: (x, y, keyboard) => {
+                                const at = mapToItem(null, x, y)
+                                root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                            }
                         }
                     }
                 }
@@ -449,6 +453,10 @@ Item {
                         metaLine: modelData.releaseInfo || ""
                         poster: modelData.poster || ""
                         onClicked: root.open(modelData)
+                        onContextMenuRequested: (x, y, keyboard) => {
+                            const at = mapToItem(null, x, y)
+                            root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                        }
                     }
                 }
             }
