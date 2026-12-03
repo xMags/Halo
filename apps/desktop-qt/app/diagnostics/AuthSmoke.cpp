@@ -244,6 +244,40 @@ void AuthSmoke::poll() {
         }
         return;
     }
+    if (phase_ == u"addons"_s) {
+        if (!session_.showApp() || pages_.settings == nullptr || !pages_.settings->isAdmin() ||
+            !pages_.data->addons.loaded()) {
+            return;
+        }
+        SettingsModel& settings = *pages_.settings;
+        const auto globals = [&settings] {
+            QVariantList list;
+            for (const QVariant& entry : settings.addons()) {
+                if (entry.toMap().value(u"global"_s).toBool() &&
+                    !entry.toMap().value(u"url"_s).toString().isEmpty()) {
+                    list.append(entry);
+                }
+            }
+            return list;
+        };
+        if (browseStep_ == 0) {
+            const QVariantList before = globals();
+            if (before.isEmpty()) {
+                finish(false, u"no add-on installed for everyone"_s);
+                return;
+            }
+            baseline_ = static_cast<int>(before.size());
+            installedUrl_ = before.last().toMap().value(u"url"_s).toString();
+            browseStep_ = 1;
+            settings.removeAddon(installedUrl_, true);
+        } else if (browseStep_ == 1 && globals().size() == baseline_ - 1) {
+            browseStep_ = 2;
+            settings.addAddon(installedUrl_, true);
+        } else if (browseStep_ == 2 && globals().size() == baseline_) {
+            finish(true, u"an add-on for everyone was removed and installed again"_s);
+        }
+        return;
+    }
     if (phase_ == u"settings"_s) {
         if (!session_.showApp() || pages_.settings == nullptr || !pages_.settings->ready()) {
             return;

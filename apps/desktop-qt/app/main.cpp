@@ -362,7 +362,7 @@ int main(int argc, char* argv[]) {
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);
     halo::app::PersonModel personModel(appData);
-    halo::app::SettingsModel settingsModel(appData, prefs, downloadEngine, settings);
+    halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
     halo::app::PlaybackSession playback(appData, player);
     halo::app::PlayerTracks tracks(appData, player);
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,

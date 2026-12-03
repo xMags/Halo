@@ -1,5 +1,6 @@
 #pragma once
 
+#include "auth/AppSession.h"
 #include "downloads/DownloadEngine.h"
 #include "models/AppData.h"
 #include "sync/LocalPrefs.h"
@@ -46,14 +47,17 @@ class SettingsModel : public QObject {
     /// Every add-on that applies to the account: `{id, name, url, version,
     /// description, hidden, global}`; global ones belong to the admin.
     Q_PROPERTY(QVariantList addons READ addons NOTIFY addonsChanged FINAL)
+    /// The admin of this server may install add-ons for everyone.
+    Q_PROPERTY(bool isAdmin READ isAdmin NOTIFY changed FINAL)
     Q_PROPERTY(QString downloadFolder READ downloadFolder NOTIFY downloadFolderChanged FINAL)
     Q_PROPERTY(QString version READ version CONSTANT FINAL)
     Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed FINAL)
 
 public:
     /// `data`, `prefs`, `engine` and `settings` outlive this.
-    SettingsModel(AppData& data, core::LocalPrefs& prefs, core::downloads::DownloadEngine& engine,
-                  QSettings& settings, QObject* parent = nullptr);
+    SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
+                  core::downloads::DownloadEngine& engine, QSettings& settings,
+                  QObject* parent = nullptr);
 
     [[nodiscard]] bool ready() const;
     [[nodiscard]] QString audioLanguage() const;
@@ -70,6 +74,7 @@ public:
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
     [[nodiscard]] QVariantList languages() const;
     [[nodiscard]] QVariantList addons() const;
+    [[nodiscard]] bool isAdmin() const;
     [[nodiscard]] QString downloadFolder() const { return engine_.downloadRoot(); }
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString serverUrl() const;
@@ -91,8 +96,8 @@ public:
     /// Adds an add-on by its manifest address, at the end of the account's
     /// own list as the server has it now (another device may have changed it).
     /// The answer comes through `actionFinished`.
-    Q_INVOKABLE void addAddon(const QString& url);
-    Q_INVOKABLE void removeAddon(const QString& url);
+    Q_INVOKABLE void addAddon(const QString& url, bool forEveryone = false);
+    Q_INVOKABLE void removeAddon(const QString& url, bool forEveryone = false);
     Q_INVOKABLE void setCatalogsHidden(const QString& addonId, bool hidden, bool global);
     Q_INVOKABLE void openDownloadFolder() const;
     /// New downloads go to this folder; the ones already saved stay where
@@ -110,9 +115,12 @@ private:
     void saveSynced(const QJsonObject& patch);
     /// Reads the add-on list again, then applies `edit` to the account's own URLs.
     void editOwnList(const std::function<QStringList(const QStringList&)>& edit);
+    /// The same for the add-ons installed for everyone; admins only.
+    void editGlobalList(const std::function<QStringList(const QStringList&)>& edit);
     [[nodiscard]] QStringList ownUrls() const;
 
     AppData& data_;
+    AppSession& session_;
     core::LocalPrefs& prefs_;
     core::downloads::DownloadEngine& engine_;
     QSettings& settings_;

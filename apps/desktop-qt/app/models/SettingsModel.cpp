@@ -39,10 +39,16 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
 
 }  // namespace
 
-SettingsModel::SettingsModel(AppData& data, core::LocalPrefs& prefs,
+SettingsModel::SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
                              core::downloads::DownloadEngine& engine, QSettings& settings,
                              QObject* parent)
-    : QObject(parent), data_(data), prefs_(prefs), engine_(engine), settings_(settings) {
+    : QObject(parent),
+      data_(data),
+      session_(session),
+      prefs_(prefs),
+      engine_(engine),
+      settings_(settings) {
+    connect(&session_, &AppSession::accountChanged, this, &SettingsModel::changed);
     connect(&data_.settings, &core::SyncedSettings::changed, this, &SettingsModel::changed);
     connect(&data_.settings, &core::SyncedSettings::loadedChanged, this, &SettingsModel::changed);
     connect(&data_.addons, &core::AddonRepository::changed, this, &SettingsModel::addonsChanged);
@@ -111,6 +117,10 @@ void SettingsModel::setAudioLanguage(const QString& code) {
 
 void SettingsModel::setSubtitleLanguage(const QString& code) {
     saveSynced({{kSubtitleKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
+}
+
+bool SettingsModel::isAdmin() const {
+    return session_.me().has_value() && session_.me()->isAdmin;
 }
 
 QString SettingsModel::catalogLanguage() const {
@@ -221,7 +231,35 @@ void SettingsModel::editOwnList(const std::function<QStringList(const QStringLis
     });
 }
 
-void SettingsModel::addAddon(const QString& url) {
+void SettingsModel::editGlobalList(const std::function<QStringList(const QStringList&)>& edit) {
+    if (!isAdmin()) {
+        emit actionFinished(u"addons"_s, tr("Only the server's admin can change these."));
+        return;
+    }
+    data_.addons.refresh([this, edit](core::Result<std::monostate> read) {
+        if (!read.has_value()) {
+            emit actionFinished(u"addons"_s, errorText(read.error()));
+            return;
+        }
+        QStringList current;
+        for (const core::AddonEntry& entry : data_.addons.addons().global) {
+            if (entry.transportUrl.has_value()) {
+                current.append(*entry.transportUrl);
+            }
+        }
+        const QStringList next = edit(current);
+        if (next == current) {
+            emit actionFinished(u"addons"_s, QString());
+            return;
+        }
+        data_.addons.setGlobal(next, [this](core::Result<std::monostate> saved) {
+            emit actionFinished(u"addons"_s,
+                                saved.has_value() ? QString() : errorText(saved.error()));
+        });
+    });
+}
+
+void SettingsModel::addAddon(const QString& url, bool forEveryone) {
     const QString trimmed = url.trimmed();
     const QUrl parsed(trimmed);
     if (!parsed.isValid() || (parsed.scheme() != u"https"_s && parsed.scheme() != u"http"_s) ||
@@ -230,21 +268,31 @@ void SettingsModel::addAddon(const QString& url) {
                             tr("Paste the add-on's address (it ends in manifest.json)."));
         return;
     }
-    editOwnList([trimmed](const QStringList& current) {
+    const auto add = [trimmed](const QStringList& current) {
         QStringList next = current;
         if (!next.contains(trimmed)) {
             next.append(trimmed);
         }
         return next;
-    });
+    };
+    if (forEveryone) {
+        editGlobalList(add);
+    } else {
+        editOwnList(add);
+    }
 }
 
-void SettingsModel::removeAddon(const QString& url) {
-    editOwnList([url](const QStringList& current) {
+void SettingsModel::removeAddon(const QString& url, bool forEveryone) {
+    const auto remove = [url](const QStringList& current) {
         QStringList next = current;
         next.removeAll(url);
         return next;
-    });
+    };
+    if (forEveryone) {
+        editGlobalList(remove);
+    } else {
+        editOwnList(remove);
+    }
 }
 
 void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool global) {

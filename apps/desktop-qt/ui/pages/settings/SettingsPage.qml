@@ -367,18 +367,18 @@ Item {
                                 checked: !addonRow.modelData.hidden
                                 ToolTip.visible: hovered
                                 ToolTip.text: qsTr("Show this add-on's catalogs on Home")
-                                enabled: !addonRow.modelData.global
+                                enabled: !addonRow.modelData.global || root.model.isAdmin
                                 onToggled: root.model.setCatalogsHidden(addonRow.modelData.id, !checked, addonRow.modelData.global)
                             }
 
                             // Removing an add-on is destructive: red, with a trash can.
                             IconButton {
-                                visible: !addonRow.modelData.global
+                                visible: !addonRow.modelData.global || root.model.isAdmin
                                 controlSize: 32
                                 danger: true
                                 iconName: "delete"
                                 Accessible.name: qsTr("Remove add-on")
-                                onClicked: root.model.removeAddon(addonRow.modelData.url)
+                                onClicked: root.model.removeAddon(addonRow.modelData.url, addonRow.modelData.global)
                             }
                         }
                     }
@@ -399,6 +399,15 @@ Item {
                             onAccepted: addButton.clicked()
                         }
 
+                        Toggle {
+                            id: forEveryone
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.model.isAdmin
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Install for every user")
+                        }
+
                         Button {
                             id: addButton
 
@@ -407,7 +416,7 @@ Item {
                             enabled: addonUrl.text.trim().length > 0
                             onClicked: {
                                 root.addonError = ""
-                                root.model.addAddon(addonUrl.text)
+                                root.model.addAddon(addonUrl.text, forEveryone.visible && forEveryone.checked)
                                 addonUrl.text = ""
                             }
                         }
