@@ -1,0 +1,106 @@
+#pragma once
+
+#include "browse/HomeRows.h"
+#include "models/AppData.h"
+
+#include <QAbstractListModel>
+#include <QHash>
+#include <QSet>
+#include <QTimer>
+#include <QVariantList>
+#include <QtQml/qqmlregistration.h>
+
+namespace halo::app {
+
+/// What Home draws: the featured carousel and one row per shelf (continue
+/// watching, recently watched, the library, then a row per catalog). The rows
+/// are rebuilt from the account's data whenever it changes, using the shared
+/// rules in `core/browse/HomeRows`. GUI thread only.
+class HomeModel : public QAbstractListModel {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the application")
+
+    Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY filterChanged FINAL)
+    /// Up to five titles for the carousel (objects with the preview's fields).
+    Q_PROPERTY(QVariantList featured READ featured NOTIFY featuredChanged FINAL)
+    /// True while the carousel's pick could still change as catalogs arrive.
+    Q_PROPERTY(bool featuredSettled READ featuredSettled NOTIFY featuredChanged FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
+    /// Why Home has nothing to show, or empty.
+    Q_PROPERTY(QString note READ note NOTIFY loadingChanged FINAL)
+
+public:
+    enum Role {
+        KindRole = Qt::UserRole + 1,
+        TitleRole,
+        SourceRole,
+        ItemsRole,
+        PendingRole,
+        AllRole,
+        MoreRole
+    };
+    Q_ENUM(Role)
+    /// 0 all, 1 movies, 2 series: the order of the segmented control.
+    enum Filter { All, Movies, Series };
+    Q_ENUM(Filter)
+
+    static constexpr int kMaxShelves = 16;
+    static constexpr int kShelfLimit = 30;
+    static constexpr int kFeaturedCount = 5;
+
+    HomeModel(AppData& data, QObject* parent = nullptr);
+
+    [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
+    [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
+    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
+
+    [[nodiscard]] int filter() const noexcept { return filter_; }
+    void setFilter(int filter);
+    [[nodiscard]] QVariantList featured() const { return featured_; }
+    [[nodiscard]] bool featuredSettled() const noexcept { return featuredSettled_; }
+    [[nodiscard]] bool loading() const noexcept { return loading_; }
+    [[nodiscard]] QString note() const { return note_; }
+
+    /// Asks again for what failed or aged out; called when Home is shown.
+    Q_INVOKABLE void refresh();
+
+signals:
+    void filterChanged();
+    void featuredChanged();
+    void loadingChanged();
+
+private:
+    struct Row {
+        QString kind;
+        QString title;
+        QString source;
+        QVariantList items;
+        bool pending = false;
+        /// Every title the filter keeps, for "See all".
+        QVariantList all;
+        /// Where more pages come from, for a catalog that takes `skip`.
+        QVariantMap more;
+    };
+
+    void scheduleRebuild();
+    void rebuild();
+    [[nodiscard]] core::HomeFilter homeFilter() const;
+    [[nodiscard]] core::NextEpisodeLookup lookupFor(const core::ContinueNextRequest& request);
+    void askForNext(const core::ContinueNextRequest& request);
+
+    AppData& data_;
+    int filter_ = All;
+    QList<Row> rows_;
+    QVariantList featured_;
+    bool featuredSettled_ = false;
+    bool loading_ = true;
+    QString note_;
+    QTimer rebuildTimer_;
+    /// Successors already asked about: a failed ask stays unknown and is
+    /// asked again on the next visit.
+    QHash<QString, core::NextEpisodeLookup> nextEpisodes_;
+    QSet<QString> asking_;
+};
+
+}  // namespace halo::app

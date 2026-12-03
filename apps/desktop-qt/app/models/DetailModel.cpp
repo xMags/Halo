@@ -1,0 +1,268 @@
+#include "models/DetailModel.h"
+
+#include "browse/DetailFacts.h"
+#include "browse/HomeRows.h"
+
+#include <QDateTime>
+#include <QJsonArray>
+
+#include <algorithm>
+#include <set>
+
+namespace halo::app {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+QString text(const QJsonObject& object, const QString& key) {
+    return object.value(key).isString() ? object.value(key).toString() : QString();
+}
+
+std::optional<int> numberOf(const QJsonObject& object, const QString& key) {
+    return object.value(key).isDouble() ? std::optional(object.value(key).toInt()) : std::nullopt;
+}
+
+}  // namespace
+
+DetailModel::DetailModel(AppData& data, QObject* parent) : QObject(parent), data_(data) {
+    connect(&data_.library, &core::LibraryRepository::changed, this, &DetailModel::rebuild);
+    connect(&data_.watchStates, &core::WatchStateRepository::changed, this, &DetailModel::rebuild);
+}
+
+void DetailModel::open(const QString& type, const QString& id) {
+    type_ = type;
+    id_ = id;
+    meta_ = {};
+    haveMeta_ = false;
+    seasonChosen_ = false;
+    season_ = -1;
+    loading_ = true;
+    error_.clear();
+    const quint64 generation = ++generation_;
+    rebuild();
+    data_.metas.get(type, id, [this, generation](core::Result<QJsonObject> answer) {
+        if (generation != generation_) {
+            return;
+        }
+        loading_ = false;
+        if (!answer) {
+            error_ = answer.error().message;
+        } else {
+            meta_ = answer->value(u"meta"_s).toObject();
+            haveMeta_ = !meta_.isEmpty();
+            if (!haveMeta_) {
+                error_ = tr("not found");
+            }
+        }
+        rebuild();
+    });
+}
+
+void DetailModel::showSeason(int season) {
+    seasonChosen_ = true;
+    season_ = season;
+    rebuild();
+}
+
+void DetailModel::toggleLibrary() {
+    if (!haveMeta_) {
+        return;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString itemId = core::LibraryRepository::itemId(type_, id_);
+    if (data_.library.contains(itemId)) {
+        data_.library.remove(itemId, now);
+    } else {
+        data_.library.upsert({core::LibraryRepository::itemFromMeta(meta_, now)});
+    }
+}
+
+QVariantMap DetailModel::sheetSubject(const QString& videoId) const {
+    const QString target = videoId.isEmpty() ? targetVideoId_ : videoId;
+    QVariantMap subject{{u"type"_s, type_},
+                        {u"videoId"_s, target},
+                        {u"itemId"_s, core::LibraryRepository::itemId(type_, id_)},
+                        {u"metaId"_s, id_},
+                        {u"title"_s, text(meta_, u"name"_s)},
+                        {u"showName"_s, text(meta_, u"name"_s)}};
+    for (const QJsonValue& value : meta_.value(u"videos"_s).toArray()) {
+        const QJsonObject video = value.toObject();
+        if (text(video, u"id"_s) != target) {
+            continue;
+        }
+        const QString name =
+            !text(video, u"title"_s).isEmpty() ? text(video, u"title"_s) : text(video, u"name"_s);
+        if (!name.isEmpty()) {
+            subject.insert(u"title"_s, name);
+        }
+        if (const auto tag =
+                core::episodeTag(numberOf(video, u"season"_s), numberOf(video, u"episode"_s))) {
+            subject.insert(u"episodeLabel"_s, *tag);
+        }
+    }
+    if (const QString poster = text(meta_, u"poster"_s); !poster.isEmpty()) {
+        subject.insert(u"poster"_s, poster);
+    }
+    if (const auto minutes = core::runtimeMinutes(text(meta_, u"runtime"_s))) {
+        subject.insert(u"runtimeMinutes"_s, *minutes);
+    }
+    return subject;
+}
+
+void DetailModel::rebuild() {
+    title_.clear();
+    seasons_.clear();
+    episodes_.clear();
+    credits_.clear();
+    about_.clear();
+    inLibrary_ = false;
+    playLabel_.clear();
+    playProgress_ = 0.0;
+    targetVideoId_.clear();
+    if (!haveMeta_) {
+        emit changed();
+        return;
+    }
+    const QString itemId = core::LibraryRepository::itemId(type_, id_);
+    inLibrary_ = data_.library.contains(itemId);
+
+    const QJsonArray videos = meta_.value(u"videos"_s).toArray();
+    std::set<int, std::function<bool(int, int)>> seasonSet(
+        [](int a, int b) { return a == 0 ? false : (b == 0 ? true : a < b); });
+    QHash<QString, QJsonObject> byId;
+    for (const QJsonValue& value : videos) {
+        const QJsonObject video = value.toObject();
+        seasonSet.insert(numberOf(video, u"season"_s).value_or(0));
+        byId.insert(text(video, u"id"_s), video);
+    }
+    for (const int season : seasonSet) {
+        seasons_.append(season);
+    }
+    const bool isSeries = !videos.isEmpty();
+
+    // The episode the viewer is actually partway through: what Resume
+    // targets and which row the list highlights.
+    std::optional<core::WatchState> resume;
+    std::optional<core::WatchState> latest;
+    for (const core::WatchState& state : data_.watchStates.all()) {
+        if (state.itemId != itemId) {
+            continue;
+        }
+        const bool listed = byId.isEmpty() || byId.contains(state.videoId);
+        if (!state.watched && state.durationSec > 0 && listed &&
+            (!resume.has_value() || state.updatedAt > resume->updatedAt)) {
+            resume = state;
+        }
+        if (byId.contains(state.videoId) && !state.removedAt.has_value() &&
+            (state.watched || state.positionSec > 0) &&
+            (!latest.has_value() || state.updatedAt > latest->updatedAt)) {
+            latest = state;
+        }
+    }
+    // Open on the season of the most recently watched episode, not season 1.
+    if (!seasonChosen_) {
+        season_ = latest.has_value()
+                      ? numberOf(byId.value(latest->videoId), u"season"_s).value_or(0)
+                      : (seasonSet.empty() ? 0 : *seasonSet.begin());
+    }
+    QList<QJsonObject> inSeason;
+    for (const QJsonValue& value : videos) {
+        if (numberOf(value.toObject(), u"season"_s).value_or(0) == season_) {
+            inSeason.append(value.toObject());
+        }
+    }
+    std::ranges::stable_sort(inSeason, [](const QJsonObject& a, const QJsonObject& b) {
+        return numberOf(a, u"episode"_s).value_or(0) < numberOf(b, u"episode"_s).value_or(0);
+    });
+    for (const QJsonObject& video : inSeason) {
+        const QString videoId = text(video, u"id"_s);
+        std::optional<core::WatchState> state;
+        for (const core::WatchState& candidate : data_.watchStates.all()) {
+            if (candidate.itemId == itemId && candidate.videoId == videoId) {
+                state = candidate;
+            }
+        }
+        const QString name =
+            !text(video, u"title"_s).isEmpty() ? text(video, u"title"_s) : text(video, u"name"_s);
+        episodes_.append(QVariantMap{
+            {u"id"_s, videoId},
+            {u"number"_s, numberOf(video, u"episode"_s).value_or(0)},
+            {u"title"_s, name},
+            {u"tag"_s, core::episodeTag(numberOf(video, u"season"_s), numberOf(video, u"episode"_s))
+                           .value_or(QString())},
+            {u"thumbnail"_s, text(video, u"thumbnail"_s)},
+            {u"overview"_s, text(video, u"overview"_s)},
+            {u"released"_s,
+             core::formatReleaseDate(text(video, u"released"_s)).value_or(QString())},
+            {u"watched"_s, state.has_value() && core::isFinishedWatchState(*state)},
+            {u"progress"_s,
+             state.has_value() && state->durationSec > 0 && !core::isFinishedWatchState(*state)
+                 ? state->positionSec / state->durationSec
+                 : 0.0},
+            {u"current"_s, resume.has_value() && resume->videoId == videoId},
+        });
+    }
+
+    // The main button: resume what is under way, else the season's first
+    // episode, else the film itself.
+    QJsonObject targetVideo;
+    if (resume.has_value() && byId.contains(resume->videoId)) {
+        targetVideo = byId.value(resume->videoId);
+    } else if (isSeries && !inSeason.isEmpty()) {
+        targetVideo = inSeason.first();
+    }
+    targetVideoId_ = targetVideo.isEmpty() ? core::movieVideoId(meta_) : text(targetVideo, u"id"_s);
+    const auto tag = targetVideo.isEmpty() ? std::nullopt
+                                           : core::episodeTag(numberOf(targetVideo, u"season"_s),
+                                                              numberOf(targetVideo, u"episode"_s));
+    playLabel_ = (resume.has_value() ? tr("Resume") : tr("Play")) + (tag ? u' ' + *tag : QString());
+    playProgress_ = resume.has_value() && resume->durationSec > 0
+                        ? std::min(1.0, resume->positionSec / resume->durationSec)
+                        : 0.0;
+
+    const int numberedSeasons =
+        static_cast<int>(std::ranges::count_if(seasonSet, [](int s) { return s != 0; }));
+    QStringList facts;
+    if (const QString year = text(meta_, u"releaseInfo"_s); !year.isEmpty()) {
+        facts.append(year);
+    }
+    if (numberedSeasons > 0) {
+        facts.append(numberedSeasons == 1 ? tr("1 season") : tr("%1 seasons").arg(numberedSeasons));
+    } else if (const auto runtime = core::formatRuntime(text(meta_, u"runtime"_s))) {
+        facts.append(*runtime);
+    }
+    QStringList genres;
+    for (const QJsonValue& genre : meta_.value(u"genres"_s).toArray()) {
+        genres.append(genre.toString());
+    }
+    if (!genres.isEmpty()) {
+        facts.append(genres.mid(0, 3).join(u", "_s));
+    }
+    title_ = {
+        {u"name"_s, text(meta_, u"name"_s)},
+        {u"logo"_s, text(meta_, u"logo"_s)},
+        {u"background"_s, !text(meta_, u"background"_s).isEmpty() ? text(meta_, u"background"_s)
+                                                                  : text(meta_, u"poster"_s)},
+        {u"poster"_s, text(meta_, u"poster"_s)},
+        {u"description"_s, text(meta_, u"description"_s)},
+        {u"facts"_s, facts},
+        {u"ageRating"_s, text(meta_, u"ageRating"_s)},
+        {u"imdbRating"_s, text(meta_, u"imdbRating"_s)},
+        {u"trailer"_s, core::trailerUrl(meta_).value_or(QString())},
+        {u"isSeries"_s, isSeries},
+        {u"type"_s, type_},
+        {u"id"_s, id_}};
+    for (const core::Credit& credit : core::creditsOf(meta_)) {
+        credits_.append(QVariantMap{{u"name"_s, credit.name},
+                                    {u"role"_s, credit.role.value_or(QString())},
+                                    {u"photo"_s, credit.photo.value_or(QString())},
+                                    {u"tmdbId"_s, credit.tmdbId.value_or(0)}});
+    }
+    for (const auto& [label, value] : core::aboutRows(meta_)) {
+        about_.append(QVariantMap{{u"label"_s, label}, {u"value"_s, value}});
+    }
+    emit changed();
+}
+
+}  // namespace halo::app

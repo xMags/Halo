@@ -1,0 +1,84 @@
+#pragma once
+
+#include "models/AppData.h"
+#include "sync/LocalPrefs.h"
+
+#include <QJsonObject>
+#include <QObject>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+namespace halo::app {
+
+/// The sources sheet's data: every stream the account's add-ons offer for one
+/// video, ranked for this device by the shared rule, filtered by picture tier
+/// and sorted. Streams are asked for with this device's line speed, screen
+/// height and the title's runtime, and ranked again here from the same facts,
+/// so the order never depends on the server version. GUI thread only.
+class SourcesModel : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the application")
+
+    Q_PROPERTY(bool loading READ loading NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap subject READ subject NOTIFY changed FINAL)
+    /// What the list shows: the sources that pass the filter, in the chosen order.
+    Q_PROPERTY(QVariantList entries READ entries NOTIFY changed FINAL)
+    /// How many sources each filter would show: all, 4K, Full HD, HD.
+    Q_PROPERTY(QVariantList filterCounts READ filterCounts NOTIFY changed FINAL)
+    Q_PROPERTY(QString summary READ summary NOTIFY changed FINAL)
+    Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY changed FINAL)
+    Q_PROPERTY(int sort READ sort WRITE setSort NOTIFY changed FINAL)
+    Q_PROPERTY(QStringList sortNames READ sortNames CONSTANT FINAL)
+
+public:
+    SourcesModel(AppData& data, core::LocalPrefs& prefs, QObject* parent = nullptr);
+
+    [[nodiscard]] bool loading() const noexcept { return loading_; }
+    [[nodiscard]] QVariantMap subject() const { return subject_; }
+    [[nodiscard]] QVariantList entries() const { return shown_; }
+    [[nodiscard]] QVariantList filterCounts() const { return counts_; }
+    [[nodiscard]] QString summary() const { return summary_; }
+    [[nodiscard]] int filter() const noexcept { return filter_; }
+    [[nodiscard]] int sort() const noexcept { return sort_; }
+    [[nodiscard]] QStringList sortNames() const;
+
+    void setFilter(int filter);
+    void setSort(int sort);
+
+    /// Asks every add-on for the subject's video (`type`, `videoId`,
+    /// `runtimeMinutes`, ...) and lists what comes back.
+    Q_INVOKABLE void load(const QVariantMap& subject);
+    Q_INVOKABLE void clear();
+
+signals:
+    void changed();
+
+private:
+    struct Entry {
+        QVariantMap fields;
+        int tier = 3;
+        int speed = 2;
+        qint64 sizeBytes = 0;
+        int rank = 0;
+    };
+
+    void present();
+
+    AppData& data_;
+    core::LocalPrefs& prefs_;
+    bool loading_ = false;
+    QVariantMap subject_;
+    QList<Entry> entries_;
+    QVariantList shown_;
+    QVariantList counts_;
+    QString summary_;
+    int filter_ = 0;
+    int sort_ = 0;
+    int answered_ = 0;
+    int failed_ = 0;
+    quint64 generation_ = 0;
+};
+
+}  // namespace halo::app
