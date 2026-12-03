@@ -12,6 +12,7 @@ build/
 
 # local-only documentation and notes; never committed
 /docs/
+/AGENTS.md
 
 # local-only sign-in add-ons the apps bundle when present; never committed
 /local/
