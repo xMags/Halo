@@ -44,6 +44,10 @@ halo_add_library(halo_core
         search/SearchInput.h
         search/SearchBoard.cpp
         search/SearchBoard.h
+        magnets/MagnetPolicy.cpp
+        magnets/MagnetPolicy.h
+        magnets/MagnetReaders.cpp
+        magnets/MagnetReaders.h
         history/WatchMarks.cpp
         history/WatchMarks.h
         history/HistoryRows.cpp
