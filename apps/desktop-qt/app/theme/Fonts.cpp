@@ -40,6 +40,15 @@ FontFamilies loadFontFamilies() {
     FontFamilies families;
 
     const QString mono = addBundledFont(QStringLiteral(":/halo/fonts/JetBrainsMono-Regular.ttf"));
+    // The real heavier faces, made from the variable font the Tauri app
+    // bundles, so a bold kicker is drawn and never synthesized. They join the
+    // Regular face's family; their own names are not needed.
+    for (const QLatin1StringView weight :
+         {QLatin1StringView("Medium"), QLatin1StringView("SemiBold"), QLatin1StringView("Bold"),
+          QLatin1StringView("ExtraBold")}) {
+        static_cast<void>(
+            addBundledFont(QStringLiteral(":/halo/fonts/JetBrainsMono-%1.ttf").arg(weight)));
+    }
     families.mono =
         mono.isEmpty() ? QFontDatabase::systemFont(QFontDatabase::FixedFont).family() : mono;
 
