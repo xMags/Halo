@@ -1,0 +1,277 @@
+#include "icons/IconImageProvider.h"
+
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QSignalSpy>
+#include <QTest>
+
+#include <memory>
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+// The sizes and rules of the shared controls and components, held to the
+// values of the Tauri client's style sheets (`apps/desktop/src/styles/`).
+class MetricsTest : public QObject {
+    Q_OBJECT
+
+private:
+    /// Builds the object the QML `body` describes, with the modules imported.
+    std::unique_ptr<QObject> create(const QByteArray& body) {
+        QQmlComponent component(&engine_);
+        component.setData("import QtQuick\nimport Halo.App\nimport Halo.Ui\n" + body, QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        if (!object) {
+            qWarning().noquote() << component.errorString();
+        }
+        return object;
+    }
+
+    QQmlEngine engine_;
+
+private slots:
+    void initTestCase() {
+        // The engine owns its image providers.
+        engine_.addImageProvider(
+            QString::fromLatin1(halo::app::IconImageProvider::kProviderId),
+            new halo::app::IconImageProvider);  // NOLINT(cppcoreguidelines-owning-memory)
+    }
+
+    void implicitSizes_data() {
+        QTest::addColumn<QByteArray>("qml");
+        QTest::addColumn<int>("width");
+        QTest::addColumn<int>("height");
+
+        // -1: the width follows the content and is not checked here.
+        QTest::newRow("button") << QByteArray("Button { text: 'A' }") << -1 << 32;
+        QTest::newRow("button 28")
+            << QByteArray("Button { text: 'A'; controlHeight: 28 }") << -1 << 28;
+        QTest::newRow("button 36")
+            << QByteArray("Button { text: 'A'; controlHeight: 36 }") << -1 << 36;
+        QTest::newRow("icon button") << QByteArray("IconButton { iconName: 'more' }") << 32 << 32;
+        QTest::newRow("icon button 28")
+            << QByteArray("IconButton { iconName: 'more'; controlSize: 28 }") << 28 << 28;
+        QTest::newRow("toggle") << QByteArray("Toggle {}") << 44 << 20;
+        QTest::newRow("slider") << QByteArray("Slider {}") << 200 << 32;
+        QTest::newRow("text field") << QByteArray("TextField {}") << 200 << 32;
+        QTest::newRow("text field 36")
+            << QByteArray("TextField { controlHeight: 36 }") << 200 << 36;
+        QTest::newRow("search box") << QByteArray("SearchBox {}") << 300 << 32;
+        QTest::newRow("search box large") << QByteArray("SearchBox { large: true }") << 480 << 36;
+        QTest::newRow("combo box") << QByteArray("ComboBox { labels: ['A', 'B'] }") << 148 << 32;
+        QTest::newRow("menu item") << QByteArray("MenuItem { text: 'A' }") << -1 << 34;
+        QTest::newRow("progress bar") << QByteArray("ProgressBar {}") << 200 << 3;
+        QTest::newRow("progress ring") << QByteArray("ProgressRing {}") << 32 << 32;
+        QTest::newRow("spinner") << QByteArray("Spinner {}") << 12 << 12;
+        QTest::newRow("medal") << QByteArray("QualityMedal { plate: '4K' }") << 96 << 30;
+        QTest::newRow("medal small")
+            << QByteArray("QualityMedal { plate: '4K'; size: QualityMedal.Size.Small }") << 78
+            << 22;
+        QTest::newRow("medal large")
+            << QByteArray("QualityMedal { plate: '4K'; size: QualityMedal.Size.Large }") << 112
+            << 36;
+        // A 2:3 poster, then 8 + 20 for the title and 3 + 16 for the meta line.
+        QTest::newRow("poster card")
+            << QByteArray("PosterCard { title: 'A'; width: 132 }") << 132 << 198 + 47;
+        QTest::newRow("poster skeleton")
+            << QByteArray("PosterCardSkeleton { width: 148 }") << 132 << 222 + 47;
+        QTest::newRow("section header") << QByteArray("SectionHeader { title: 'A' }") << -1 << 60;
+    }
+
+    void implicitSizes() {
+        QFETCH(QByteArray, qml);
+        QFETCH(int, width);
+        QFETCH(int, height);
+
+        const std::unique_ptr<QObject> object = create(qml);
+        QVERIFY(object);
+        if (width >= 0) {
+            QCOMPARE(object->property("implicitWidth").toInt(), width);
+        }
+        QCOMPARE(object->property("implicitHeight").toInt(), height);
+    }
+
+    void buttonPaddingFollowsItsHeight() {
+        const std::unique_ptr<QObject> standard = create("Button { text: 'A' }");
+        const std::unique_ptr<QObject> small = create("Button { text: 'A'; controlHeight: 28 }");
+        const std::unique_ptr<QObject> subtle =
+            create("Button { text: 'A'; kind: Button.Kind.Subtle }");
+        QVERIFY(standard && small && subtle);
+        QCOMPARE(standard->property("leftPadding").toInt(), 16);
+        QCOMPARE(small->property("leftPadding").toInt(), 11);
+        QCOMPARE(subtle->property("leftPadding").toInt(), 10);
+    }
+
+    void breakpointsStepWithTheColumnWidth_data() {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<int>("poster");
+        QTest::addColumn<int>("continueCard");
+        QTest::addColumn<int>("gutter");
+        QTest::addColumn<int>("hero");
+        QTest::addColumn<int>("heroTitle");
+
+        QTest::newRow("narrow") << 900 << 132 << 268 << 24 << 304 << 36;
+        QTest::newRow("just under medium") << 1099 << 132 << 268 << 24 << 304 << 36;
+        QTest::newRow("medium") << 1100 << 148 << 300 << 30 << 360 << 40;
+        QTest::newRow("just under wide") << 1499 << 148 << 300 << 30 << 360 << 40;
+        QTest::newRow("wide") << 1500 << 168 << 336 << 36 << 420 << 46;
+    }
+
+    void breakpointsStepWithTheColumnWidth() {
+        QFETCH(int, width);
+        const std::unique_ptr<QObject> breakpoints = create("Breakpoints {}");
+        QVERIFY(breakpoints);
+        breakpoints->setProperty("width", width);
+        QTEST(breakpoints->property("posterWidth").toInt(), "poster");
+        QTEST(breakpoints->property("continueWidth").toInt(), "continueCard");
+        QTEST(breakpoints->property("gutter").toInt(), "gutter");
+        QTEST(breakpoints->property("heroHeight").toInt(), "hero");
+        QTEST(breakpoints->property("heroTitleSize").toInt(), "heroTitle");
+    }
+
+    void gridColumnsShareTheWholeRow_data() {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<int>("minimum");
+        QTest::addColumn<int>("gap");
+        QTest::addColumn<int>("columns");
+        QTest::addColumn<int>("itemWidth");
+
+        QTest::newRow("six with gaps") << 1152 << 148 << 22 << 6 << 173;
+        QTest::newRow("exact fit") << 6 * 132 + 5 * 4 << 132 << 4 << 6 << 132;
+        QTest::newRow("one pixel short of a column") << 6 * 132 + 5 * 4 - 1 << 132 << 4 << 5 << 159;
+        QTest::newRow("no gap") << 1000 << 320 << 0 << 3 << 333;
+        QTest::newRow("narrower than one cell") << 100 << 132 << 22 << 1 << 100;
+    }
+
+    void gridColumnsShareTheWholeRow() {
+        QFETCH(int, width);
+        QFETCH(int, minimum);
+        QFETCH(int, gap);
+
+        const std::unique_ptr<QObject> grid =
+            create("FillGrid { minimumCellWidth: 1; itemHeight: 10; delegate: Item {} }");
+        QVERIFY(grid);
+        grid->setProperty("minimumCellWidth", minimum);
+        grid->setProperty("columnGap", gap);
+        grid->setProperty("width", width);
+        QTEST(grid->property("columns").toInt(), "columns");
+        QTEST(grid->property("itemWidth").toInt(), "itemWidth");
+        // The cells and the gaps between them never run past the row.
+        const int columns = grid->property("columns").toInt();
+        QVERIFY(columns * grid->property("itemWidth").toInt() + (columns - 1) * gap <= width);
+    }
+
+    void contextMenuStaysInsideTheWindow_data() {
+        QTest::addColumn<int>("anchor");
+        QTest::addColumn<int>("extent");
+        QTest::addColumn<int>("available");
+        QTest::addColumn<int>("placed");
+
+        QTest::newRow("fits after the pointer") << 100 << 200 << 1000 << 100;
+        QTest::newRow("just fits") << 792 << 200 << 1000 << 792;
+        QTest::newRow("flips to the other side") << 900 << 200 << 1000 << 700;
+        QTest::newRow("fits on neither side") << 100 << 200 << 250 << 42;
+        QTest::newRow("larger than the window") << 50 << 400 << 300 << 8;
+    }
+
+    void contextMenuStaysInsideTheWindow() {
+        QFETCH(int, anchor);
+        QFETCH(int, extent);
+        QFETCH(int, available);
+
+        const std::unique_ptr<QObject> menu = create("ContextMenu {}");
+        QVERIFY(menu);
+        QVariant placed;
+        QVERIFY(QMetaObject::invokeMethod(menu.get(), "placeOnAxis", Q_RETURN_ARG(QVariant, placed),
+                                          Q_ARG(QVariant, anchor), Q_ARG(QVariant, extent),
+                                          Q_ARG(QVariant, available)));
+        QTEST(placed.toInt(), "placed");
+    }
+
+    void contextMenuDropsStraySeparators() {
+        const std::unique_ptr<QObject> menu = create(R"(ContextMenu {
+            function count(list) { return tidy(list).length }
+            readonly property int both: count([{ separator: true }, { label: 'A' },
+                { separator: true }, { separator: true }, { label: 'B' }, { separator: true }])
+            readonly property int none: count([{ separator: true }, { separator: true }])
+        })");
+        QVERIFY(menu);
+        // A, one separator, B.
+        QCOMPARE(menu->property("both").toInt(), 3);
+        QCOMPARE(menu->property("none").toInt(), 0);
+    }
+
+    void dialogsWaitTheirTurn() {
+        const std::unique_ptr<QObject> host = create(R"(DialogHost {
+            width: 800
+            height: 600
+            property var answers: []
+            function ask(title) {
+                show({ title: title, body: '', primary: 'Yes', close: 'No' },
+                     confirmed => { answers = answers.concat([title + ':' + confirmed]) })
+            }
+        })");
+        QVERIFY(host);
+        QVERIFY(!host->property("active").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "ask", Q_ARG(QVariant, u"first"_s)));
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "ask", Q_ARG(QVariant, u"second"_s)));
+        QVERIFY(host->property("active").toBool());
+        QCOMPARE(host->property("current").toMap().value(u"options"_s).toMap().value(u"title"_s),
+                 QVariant(u"first"_s));
+
+        // Answering twice counts once: the second press lands on a closing
+        // dialog.
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "finish", Q_ARG(QVariant, true)));
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "finish", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(host->property("answers").toStringList(), QStringList{u"first:true"_s});
+        QVERIFY(host->property("active").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "finish", Q_ARG(QVariant, false)));
+        QTRY_COMPARE(host->property("answers").toStringList(),
+                     (QStringList{u"first:true"_s, u"second:false"_s}));
+        QVERIFY(!host->property("active").toBool());
+    }
+
+    void dismissAnswersEveryDialogWithFalse() {
+        const std::unique_ptr<QObject> host = create(R"(DialogHost {
+            property int refused: 0
+            function ask() {
+                show({ title: 'T', body: '', close: 'Close' },
+                     confirmed => { if (!confirmed) refused += 1 })
+            }
+        })");
+        QVERIFY(host);
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "ask"));
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "ask"));
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "dismiss"));
+        QCOMPARE(host->property("refused").toInt(), 2);
+        QVERIFY(!host->property("active").toBool());
+    }
+
+    void artFallsBackSourceByAddress() {
+        const std::unique_ptr<QObject> art = create("ArtImage { width: 100; height: 150 }");
+        QVERIFY(art);
+        QCOMPARE(art->property("current").toString(), QString());
+
+        art->setProperty("fallback", u"https://example.org/b.jpg"_s);
+        QCOMPARE(art->property("current").toString(), u"https://example.org/b.jpg"_s);
+
+        // A TMDB original is asked for at card size.
+        art->setProperty("source", u"https://image.tmdb.org/t/p/original/a.jpg"_s);
+        QCOMPARE(art->property("current").toString(), u"https://image.tmdb.org/t/p/w500/a.jpg"_s);
+
+        // One failure moves on to the fallback, two to the placeholder; a
+        // new picture starts again from its own address.
+        art->setProperty("failures", 1);
+        QCOMPARE(art->property("current").toString(), u"https://example.org/b.jpg"_s);
+        art->setProperty("failures", 2);
+        QCOMPARE(art->property("current").toString(), QString());
+        art->setProperty("source", u"https://example.org/c.jpg"_s);
+        QCOMPARE(art->property("failures").toInt(), 0);
+        QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
+    }
+};
+
+QTEST_MAIN(MetricsTest)
+#include "tst_metrics.moc"

@@ -2,7 +2,7 @@
 
 #include <QTest>
 
-using namespace Qt::Literals::StringLiterals;
+using Qt::Literals::StringLiterals::operator""_s;
 
 class ArtworkUrlTest : public QObject {
     Q_OBJECT
