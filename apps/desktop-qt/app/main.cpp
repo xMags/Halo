@@ -23,6 +23,7 @@
 #include "models/PlaybackSession.h"
 #include "models/PlayerTracks.h"
 #include "models/PresenceBridge.h"
+#include "models/ScreenAwake.h"
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
@@ -30,6 +31,7 @@
 #include "navigation/Navigator.h"
 #include "net/NetworkTransport.h"
 #include "process/ProcessHardening.h"
+#include "process/SleepInhibitor.h"
 #include "protect/DataProtectorFactory.h"
 #include "secrets/SecretStore.h"
 #include "sync/LocalPrefs.h"
@@ -367,6 +369,8 @@ int main(int argc, char* argv[]) {
     halo::app::SourcesModel sourcesModel(appData, prefs);
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
+    const auto sleepInhibitor = halo::platform::createSleepInhibitor();
+    halo::app::ScreenAwake screenAwake(playback, player, *sleepInhibitor);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;
