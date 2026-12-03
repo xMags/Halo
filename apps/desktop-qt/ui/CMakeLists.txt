@@ -51,6 +51,7 @@ qt_add_qml_module(halo_ui
         controls/ToolTip.qml
         pages/gallery/Gallery.qml
         pages/gallery/GallerySection.qml
+        pages/catalog/CatalogPage.qml
         pages/detail/DetailPage.qml
         pages/home/ContinueCard.qml
         pages/home/FeaturedHero.qml

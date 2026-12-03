@@ -2,6 +2,7 @@
 
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
+#include "data/CatalogPager.h"
 #include "data/DetailModel.h"
 #include "data/HomeModel.h"
 #include "data/SourcesModel.h"
@@ -25,11 +26,7 @@ constexpr int kTimeoutMilliseconds = 15000;
 
 AuthSmoke::AuthSmoke(QString phase, AppSession& session, SignInController& signIn, Pages pages,
                      QObject* parent)
-    : QObject(parent),
-      phase_(std::move(phase)),
-      session_(session),
-      signIn_(signIn),
-      pages_(pages) {
+    : QObject(parent), phase_(std::move(phase)), session_(session), signIn_(signIn), pages_(pages) {
     ticker_.setInterval(kTickMilliseconds);
     connect(&ticker_, &QTimer::timeout, this, &AuthSmoke::poll);
     ticker_.start();
@@ -81,9 +78,32 @@ void AuthSmoke::poll() {
                 finish(false, u"no sources: %1"_s.arg(pages_.sources->summary()));
                 return;
             }
+            // "See all" of the first catalog row opens a grid of all its titles.
+            QVariantMap screen;
+            for (int row = 0; row < pages_.home->rowCount(); ++row) {
+                const QModelIndex index = pages_.home->index(row);
+                if (pages_.home->data(index, app::HomeModel::KindRole).toString() != u"catalog"_s ||
+                    pages_.home->data(index, app::HomeModel::AllRole).toList().isEmpty()) {
+                    continue;
+                }
+                QVariantList items;
+                for (const QVariant& item :
+                     pages_.home->data(index, app::HomeModel::AllRole).toList()) {
+                    items.append(QVariantMap{{u"meta"_s, item}});
+                }
+                screen = {{u"items"_s, items},
+                          {u"more"_s, pages_.home->data(index, app::HomeModel::MoreRole)}};
+                break;
+            }
+            pages_.pager->start(screen);
+            if (pages_.pager->items().isEmpty()) {
+                finish(false, u"the See all grid is empty"_s);
+                return;
+            }
             finish(true, u"%1 home rows, \"%2\", %3"_s.arg(pages_.home->rowCount())
-                             .arg(pages_.detail->title().value(u"name"_s).toString(),
-                                  pages_.sources->summary()));
+                                 .arg(pages_.detail->title().value(u"name"_s).toString(),
+                                      pages_.sources->summary()) +
+                             u", a grid of %1"_s.arg(pages_.pager->items().size()));
         }
         return;
     }
