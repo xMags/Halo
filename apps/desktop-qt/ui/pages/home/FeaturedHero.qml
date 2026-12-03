@@ -66,6 +66,8 @@ Item {
     }
 
     Column {
+        // Over the art, which is dark in both themes.
+        HaloTheme.scheme: HaloTheme.Dark
         visible: root.current !== null
         anchors.left: parent.left
         anchors.leftMargin: root.gutter

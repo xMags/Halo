@@ -102,6 +102,8 @@ Item {
                 Column {
                     id: body
 
+                    // Over the art, which is dark in both themes.
+                    HaloTheme.scheme: HaloTheme.Dark
                     anchors.left: parent.left
                     anchors.leftMargin: root.gutter
                     anchors.bottom: parent.bottom

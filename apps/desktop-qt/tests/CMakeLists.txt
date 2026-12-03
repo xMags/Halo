@@ -65,6 +65,10 @@ halo_add_test(tst_core_detail_facts
     SOURCES core/tst_detail_facts.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_source_presentation
+    SOURCES core/tst_source_presentation.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)

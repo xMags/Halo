@@ -1,0 +1,244 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Halo.App
+import Halo.Ui
+
+// The sources sheet: a panel beside the page listing every source the
+// add-ons offer for one video, ranked for this device. The first card in the
+// recommended order is the pick. Choosing a source hands its stream on
+// (`sourceChosen`); the player takes it from there.
+Item {
+    id: root
+
+    required property SourcesModel model
+    required property Navigator navigator
+
+    signal sourceChosen(var source, var subject)
+
+    readonly property bool shown: navigator.sheetOpen
+
+    visible: opacity > 0
+    opacity: shown ? 1 : 0
+    enabled: shown
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: 150
+        }
+    }
+
+    onShownChanged: {
+        if (shown)
+            model.load(navigator.sheet)
+        else
+            model.clear()
+    }
+
+    Keys.onEscapePressed: navigator.closeSheet()
+
+    // The scrim: a click outside closes the sheet.
+    Rectangle {
+        anchors.fill: parent
+        color: "#66000000"
+
+        TapHandler {
+            onTapped: root.navigator.closeSheet()
+        }
+    }
+
+    Rectangle {
+        id: panel
+
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        width: Math.min(480, parent.width)
+        color: HaloTheme.palette.sheetSurface
+        border.width: 1
+        border.color: HaloTheme.palette.cardStroke
+
+        // Swallows clicks so the scrim does not see them.
+        TapHandler {}
+
+        Column {
+            id: head
+
+            x: 24
+            y: 20
+            width: parent.width - 48
+            spacing: 6
+
+            Item {
+                width: parent.width
+                height: 28
+
+                Kicker {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("SOURCES")
+                }
+
+                IconButton {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    controlSize: 28
+                    iconName: "close"
+                    Accessible.name: qsTr("Close")
+                    onClicked: root.navigator.closeSheet()
+                }
+            }
+
+            Label {
+                width: parent.width
+                elide: Text.ElideRight
+                text: root.model.subject.title || ""
+                font.family: HaloTheme.displayFamily
+                font.pixelSize: 24
+                font.weight: Font.Bold
+            }
+
+            MonoLabel {
+                visible: text.length > 0
+                text: [root.model.subject.episodeLabel || "", root.model.subject.showName !== root.model.subject.title ? (root.model.subject.showName || "") : ""]
+                      .filter(t => t.length > 0).join("  ·  ")
+            }
+
+            MonoLabel {
+                text: root.model.summary
+            }
+
+            Item {
+                width: 1
+                height: 4
+            }
+
+            Segmented {
+                labels: [qsTr("All"), qsTr("4K"), qsTr("Full HD"), qsTr("HD")]
+                counts: root.model.filterCounts.map(n => String(n))
+                currentIndex: root.model.filter
+                onActivated: index => root.model.filter = index
+            }
+
+            ComboBox {
+                labels: root.model.sortNames
+                currentIndex: root.model.sort
+                onActivated: index => root.model.sort = index
+            }
+        }
+
+        Spinner {
+            anchors.centerIn: parent
+            visible: root.model.loading
+            size: 28
+        }
+
+        Label {
+            anchors.centerIn: parent
+            visible: !root.model.loading && root.model.entries.length === 0
+            text: root.model.subject.title === undefined ? "" : qsTr("No sources for this one.")
+            color: HaloTheme.palette.textSecondary
+        }
+
+        ListView {
+            id: list
+
+            anchors.top: head.bottom
+            anchors.topMargin: 14
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            clip: true
+            spacing: 10
+            model: root.model.entries
+
+            delegate: Rectangle {
+                id: card
+
+                required property var modelData
+
+                width: list.width
+                height: cardColumn.height + 24
+                radius: 10
+                color: hover.hovered ? HaloTheme.palette.subtleHover : HaloTheme.palette.cardFill
+                border.width: 1
+                border.color: modelData.best ? HaloTheme.palette.accent : HaloTheme.palette.cardStroke
+
+                HoverHandler {
+                    id: hover
+                }
+
+                TapHandler {
+                    onTapped: root.sourceChosen(card.modelData, root.model.subject)
+                }
+
+                Column {
+                    id: cardColumn
+
+                    x: 14
+                    y: 12
+                    width: parent.width - 28
+                    spacing: 6
+
+                    Row {
+                        spacing: 10
+
+                        QualityMedal {
+                            anchors.verticalCenter: parent.verticalCenter
+                            plate: card.modelData.plate
+                            tag: card.modelData.tag
+                            finish: card.modelData.finish
+                            size: QualityMedal.Size.Small
+                        }
+
+                        MonoLabel {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: card.modelData.meta
+                        }
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: card.modelData.best
+                            text: qsTr("BEST FOR THIS DEVICE")
+                            font.pixelSize: 10
+                            font.weight: Font.Bold
+                            color: HaloTheme.palette.accent
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        elide: Text.ElideMiddle
+                        text: card.modelData.file
+                        font.family: HaloTheme.monoFamily
+                        font.pixelSize: 12
+                    }
+
+                    Row {
+                        spacing: 8
+
+                        Label {
+                            text: card.modelData.status
+                            font.pixelSize: 12
+                            color: card.modelData.instant ? HaloTheme.palette.success : HaloTheme.palette.textSecondary
+                        }
+
+                        Label {
+                            text: "· " + card.modelData.provider
+                            font.pixelSize: 12
+                            color: HaloTheme.palette.textSecondary
+                        }
+                    }
+
+                    Label {
+                        visible: card.modelData.warning.length > 0
+                        text: card.modelData.warning
+                        font.pixelSize: 12
+                        color: HaloTheme.palette.caution
+                    }
+                }
+            }
+        }
+    }
+}
