@@ -67,6 +67,3 @@ theme's colour.
 | `unfavorite` | `ic_fluent_star_off_20_regular` |
 | `video` | `ic_fluent_video_20_regular` |
 | `warning` | `ic_fluent_warning_20_regular` |
-| `windowMaximize` | `ic_fluent_maximize_20_regular` |
-| `windowMinimize` | `ic_fluent_subtract_20_regular` |
-| `windowRestore` | `ic_fluent_square_multiple_20_regular` |
