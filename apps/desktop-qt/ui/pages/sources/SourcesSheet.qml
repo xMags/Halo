@@ -15,6 +15,7 @@ Item {
     required property Navigator navigator
 
     signal sourceChosen(var source, var subject)
+    signal saveRequested(var source, var subject)
 
     readonly property bool shown: navigator.sheetOpen
 
@@ -195,6 +196,16 @@ Item {
                         MonoLabel {
                             anchors.verticalCenter: parent.verticalCenter
                             text: card.modelData.meta
+                        }
+
+                        IconButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            controlSize: 24
+                            iconSize: 14
+                            quiet: true
+                            iconName: "downloads"
+                            Accessible.name: qsTr("Download")
+                            onClicked: root.saveRequested(card.modelData, root.model.subject)
                         }
 
                         Label {

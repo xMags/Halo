@@ -92,6 +92,16 @@ public:
     /// forgets it on this device, and drops the client.
     void signOut();
 
+    /// The signed-in person's id on the server, once known (it names their
+    /// downloads); empty before.
+    [[nodiscard]] const QString& accountId() const noexcept { return accountId_; }
+    void setAccountId(const QString& id) {
+        if (accountId_ != id) {
+            accountId_ = id;
+            emit accountIdChanged();
+        }
+    }
+
     /// The opaque partition of this session's downloads; empty until one
     /// has been derived.
     [[nodiscard]] QString downloadOwner() const;
@@ -99,6 +109,8 @@ public:
 
 signals:
     void stateChanged();
+    /// The signed-in person's id became known (or was forgotten).
+    void accountIdChanged();
     /// The session ended on the server's say (not the person's): the
     /// provider refused the refresh, or there was no way to refresh.
     void sessionEnded();
@@ -125,6 +137,7 @@ private:
     State state_ = State::Starting;
     Kind kind_ = Kind::None;
     QString addonMode_;
+    QString accountId_;
     std::unique_ptr<HaloClient> client_;
 };
 

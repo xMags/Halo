@@ -1,0 +1,214 @@
+#include "models/DownloadsModel.h"
+
+#include "browse/DetailFacts.h"
+
+#include <QCryptographicHash>
+#include <QJsonObject>
+
+namespace halo::app {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+using namespace core::downloads;
+
+std::optional<QString> optionalText(const QVariantMap& map, const QString& key) {
+    const QString value = map.value(key).toString();
+    return value.isEmpty() ? std::nullopt : std::optional(value);
+}
+
+}  // namespace
+
+DownloadsModel::DownloadsModel(DownloadEngine& engine, AppData& data, QObject* parent)
+    : QAbstractListModel(parent), engine_(engine), data_(data) {
+    connect(&engine_, &DownloadEngine::changed, this, [this] { reload(); });
+    connect(&engine_, &DownloadEngine::removed, this, [this] { reload(); });
+    connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
+    connect(&data_.session(), &core::SessionManager::accountIdChanged, this, [this] { reload(); });
+    reload();
+}
+
+QString DownloadsModel::accountKey() const {
+    // The account is the server and the person on it; without a signed-in
+    // account there is none, and nothing can be saved.
+    if (data_.session().state() != core::SessionManager::State::SignedIn) {
+        return {};
+    }
+    const QString account = data_.session().accountId();
+    if (account.isEmpty()) {
+        return {};
+    }
+    return QString::fromLatin1(
+        QCryptographicHash::hash((data_.session().serverUrl() + u':' + account).toUtf8(),
+                                 QCryptographicHash::Sha256)
+            .toHex());
+}
+
+int DownloadsModel::rowCount(const QModelIndex& parent) const {
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
+}
+
+QHash<int, QByteArray> DownloadsModel::roleNames() const {
+    return {{JobIdRole, "jobId"},      {TitleRole, "title"},   {SubtitleRole, "subtitle"},
+            {PosterRole, "poster"},    {StatusRole, "status"}, {ProgressRole, "progress"},
+            {SizeRole, "size"},        {SpeedRole, "speed"},   {FailureRole, "failure"},
+            {VideoIdRole, "videoId"},  {ItemIdRole, "itemId"}, {CanPlayRole, "canPlay"},
+            {CanRetryRole, "canRetry"}};
+}
+
+QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() >= rows_.size()) {
+        return {};
+    }
+    const Record& record = rows_.at(index.row());
+    switch (role) {
+    case JobIdRole:
+        return record.jobId;
+    case TitleRole:
+        return record.media.showName.value_or(record.media.title);
+    case SubtitleRole: {
+        const QString tag = record.media.episodeLabel.value_or(QString());
+        return record.media.showName.has_value()
+                   ? (tag.isEmpty() ? record.media.title : tag + u"  ·  "_s + record.media.title)
+                   : QString();
+    }
+    case PosterRole:
+        return record.media.poster.value_or(QString());
+    case StatusRole:
+        return statusName(record.status);
+    case ProgressRole:
+        return record.totalBytes > 0 ? static_cast<double>(record.downloadedBytes) /
+                                           static_cast<double>(record.totalBytes)
+                                     : 0.0;
+    case SizeRole:
+        return static_cast<double>(record.totalBytes);
+    case SpeedRole:
+        return static_cast<double>(record.bytesPerSecond);
+    case FailureRole:
+        return record.failure.has_value() ? failureMessage(*record.failure) : QString();
+    case VideoIdRole:
+        return record.media.videoId;
+    case ItemIdRole:
+        return record.media.itemId;
+    case CanPlayRole:
+        return record.status == Status::Done;
+    case CanRetryRole:
+        return record.status == Status::Failed &&
+               !(record.failure.has_value() && requiresNewSource(*record.failure));
+    default:
+        break;
+    }
+    return {};
+}
+
+void DownloadsModel::reload() {
+    const QString key = accountKey();
+    beginResetModel();
+    rows_ = key.isEmpty() ? QList<Record>() : engine_.list(key);
+    endResetModel();
+    emit countChanged();
+    int active = 0;
+    for (const Record& record : rows_) {
+        active += record.status == Status::Queued || record.status == Status::Downloading ? 1 : 0;
+    }
+    if (active != active_) {
+        active_ = active;
+        emit activeChanged();
+    }
+}
+
+QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& source, bool replace) {
+    const QString key = accountKey();
+    if (key.isEmpty()) {
+        return tr("Sign in before downloading.");
+    }
+    const QJsonObject stream = QJsonObject::fromVariantMap(source.value(u"stream"_s).toMap());
+    const QJsonObject hints = stream.value(u"behaviorHints"_s).toObject();
+    StartRequest request;
+    request.media.videoId = subject.value(u"videoId"_s).toString();
+    request.media.itemId = subject.value(u"itemId"_s).toString();
+    request.media.mediaType = subject.value(u"type"_s).toString();
+    request.media.metaId = optionalText(subject, u"metaId"_s);
+    request.media.title = subject.value(u"title"_s).toString();
+    request.media.showName = subject.value(u"showName"_s).toString() != request.media.title
+                                 ? optionalText(subject, u"showName"_s)
+                                 : std::nullopt;
+    request.media.episodeLabel = optionalText(subject, u"episodeLabel"_s);
+    request.media.poster = optionalText(subject, u"poster"_s);
+    request.media.filename = hints.value(u"filename"_s).isString()
+                                 ? std::optional(hints.value(u"filename"_s).toString())
+                                 : std::nullopt;
+    if (hints.value(u"videoSize"_s).isDouble() && hints.value(u"videoSize"_s).toDouble() > 0) {
+        request.media.videoSize = static_cast<quint64>(hints.value(u"videoSize"_s).toDouble());
+    }
+    request.media.streamName = optionalText(source, u"file"_s);
+    request.source.url = source.value(u"url"_s).toString();
+    // Headers the add-on says the file needs.
+    const QJsonObject headers =
+        hints.value(u"proxyHeaders"_s).toObject().value(u"request"_s).toObject();
+    for (auto it = headers.begin(); it != headers.end(); ++it) {
+        if (it.value().isString()) {
+            request.source.headers.insert(it.key(), it.value().toString());
+        }
+    }
+    request.replaceExisting = replace;
+    const StartOutcome outcome = engine_.start(std::move(request), key);
+    reload();
+    if (std::holds_alternative<Started>(outcome)) {
+        return {};
+    }
+    if (std::holds_alternative<AlreadyExists>(outcome)) {
+        return u"exists"_s;
+    }
+    if (std::holds_alternative<ReplacementRequired>(outcome)) {
+        return u"replace"_s;
+    }
+    return std::get<StartError>(outcome).message;
+}
+
+void DownloadsModel::pause(const QString& jobId) {
+    engine_.pause(jobId);
+}
+
+void DownloadsModel::resume(const QString& jobId) {
+    engine_.resume(jobId);
+}
+
+void DownloadsModel::remove(const QString& jobId) {
+    engine_.remove(jobId);
+}
+
+QString DownloadsModel::fileOf(const QString& jobId) const {
+    return engine_.playableFile(jobId).value_or(QString());
+}
+
+QVariantMap DownloadsModel::subjectOf(const QString& jobId) const {
+    const auto record = engine_.find(jobId);
+    if (!record) {
+        return {};
+    }
+    QVariantMap subject{{u"type"_s, record->media.mediaType},
+                        {u"videoId"_s, record->media.videoId},
+                        {u"itemId"_s, record->media.itemId},
+                        {u"metaId"_s, record->media.metaId.value_or(QString())},
+                        {u"title"_s, record->media.title},
+                        {u"showName"_s, record->media.showName.value_or(record->media.title)}};
+    if (record->media.episodeLabel) {
+        subject.insert(u"episodeLabel"_s, *record->media.episodeLabel);
+    }
+    if (record->media.poster) {
+        subject.insert(u"poster"_s, *record->media.poster);
+    }
+    return subject;
+}
+
+bool DownloadsModel::saved(const QString& videoId) const {
+    for (const Record& record : rows_) {
+        if (record.media.videoId == videoId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace halo::app

@@ -201,6 +201,7 @@ void SessionManager::endSession() {
     }
     kind_ = Kind::None;
     addonMode_.clear();
+    accountId_.clear();
     client_.reset();
     state_ = State::SignedOut;
     emit stateChanged();
@@ -229,6 +230,7 @@ void SessionManager::signOut() {
     }
     kind_ = Kind::None;
     addonMode_.clear();
+    accountId_.clear();
     client_.reset();
     state_ = State::SignedOut;
     emit stateChanged();
