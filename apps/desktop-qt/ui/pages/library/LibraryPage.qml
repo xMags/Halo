@@ -90,7 +90,11 @@ Item {
 
             width: grid.itemWidth
             title: modelData.name || ""
-            metaLine: modelData.type === "series" ? qsTr("SERIES") : qsTr("MOVIE")
+            // The kind as the badge; the year and rating under the name.
+            badge: (modelData.type || "").toUpperCase()
+            metaLine: [modelData.releaseInfo || "",
+                       parseFloat(modelData.imdbRating || "") > 0 ? "★ " + modelData.imdbRating.trim() : ""]
+                      .filter(part => part.length > 0).join(" · ")
             poster: modelData.poster || ""
             onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
             onContextMenuRequested: (x, y, keyboard) => {
