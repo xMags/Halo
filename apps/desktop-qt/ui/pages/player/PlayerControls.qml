@@ -21,6 +21,11 @@ Item {
     readonly property var speedValues: [0.5, 0.75, 1, 1.25, 1.5, 2]
     /// Keeps the controls shown (a check run's picture of them).
     property bool pinned: false
+    /// There is a sources sheet to go back to (not with `--player`).
+    property bool canGoBack: true
+
+    /// Asks to leave the player for the sources.
+    signal backRequested()
     readonly property bool controlsShown: pinned || player.paused || hideTimer.running || bar.pressed
                                           || menuOpen
     property bool menuOpen: false
@@ -66,43 +71,14 @@ Item {
         onActivated: root.windowFrame.fullscreen = false
     }
 
-    // The source could not be played: say so, and the way back is the arrow.
-    Rectangle {
+    // The source could not be played: say so, and offer the sources again.
+    PlayerAlertCard {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 80, 560)
-        height: errorColumn.height + 40
-        radius: 10
-        color: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.86)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.14)
         visible: root.player.playbackError.length > 0
-    }
-
-    Column {
-        id: errorColumn
-
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 80, 560) - 48
-        spacing: 4
-        visible: root.player.playbackError.length > 0
-
-        Label {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
-            color: "#ffffff"
-            text: qsTr("This source could not be played")
-        }
-
-        Label {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            font.pixelSize: 14
-            color: Qt.rgba(1, 1, 1, 0.6)
-            text: qsTr("%1. Go back and try another source.").arg(root.player.playbackError)
-        }
+        title: qsTr("Playback stopped")
+        text: root.player.playbackError
+        canChooseAnother: root.canGoBack
+        onChooseAnotherRequested: root.backRequested()
     }
 
     Spinner {
