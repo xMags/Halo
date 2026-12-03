@@ -21,6 +21,9 @@ Item {
     /// What the round buttons' glass frosts, and the scroll that moves them.
     property Item backdrop: null
     property var tracking: null
+    /// How the logo is drawn (HeroLogoJudge): `pending`, `original`,
+    /// `inked` or `name`.
+    property string logoTreatment: "original"
     /// The main button, for the compact bar to watch.
     readonly property alias playButton: play
 
@@ -57,12 +60,17 @@ Item {
             anchors.bottom: parent.bottom
             width: Math.min(560, inner.width - (watch.visible ? watch.width + 40 : 0))
 
-            // The logo art when the add-on has one, else the name.
+            // The logo art when the add-on has one, else the name. On the
+            // light page a light logo is drawn in the page's ink, and a light
+            // picture gives way to the name; nothing shows while it is judged.
             Item {
                 id: titleArt
 
+                readonly property bool pending: root.logoTreatment === "pending"
+                readonly property bool drawn: logo.shown && !pending && root.logoTreatment !== "name"
+
                 width: parent.width
-                height: logo.shown ? logo.height : name.implicitHeight
+                height: drawn ? logo.height : (pending ? 0 : name.implicitHeight)
                 transform: Translate { id: liftTitle }
 
                 Image {
@@ -85,7 +93,7 @@ Item {
                 MultiEffect {
                     width: logo.width
                     height: logo.height
-                    visible: logo.shown
+                    visible: titleArt.drawn && root.logoTreatment !== "inked"
                     source: logo
                     shadowEnabled: root.colors.shadowTitle
                     shadowColor: Qt.rgba(0, 0, 0, 0.5)
@@ -95,11 +103,43 @@ Item {
                     blurMax: 24
                 }
 
+                // The logo's shape in the page's ink.
+                Rectangle {
+                    id: ink
+
+                    width: logo.width
+                    height: logo.height
+                    visible: false
+                    layer.enabled: true
+                    color: root.colors.ink
+                }
+
+                MultiEffect {
+                    width: logo.width
+                    height: logo.height
+                    visible: titleArt.drawn && root.logoTreatment === "inked"
+                    source: ink
+                    maskEnabled: true
+                    maskSource: logoMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1
+                }
+
+                ShaderEffectSource {
+                    id: logoMask
+
+                    width: logo.width
+                    height: logo.height
+                    visible: false
+                    sourceItem: logo
+                    hideSource: false
+                }
+
                 Text {
                     id: name
 
                     width: parent.width
-                    visible: !logo.shown
+                    visible: !titleArt.drawn && !titleArt.pending
                     text: root.title.name || ""
                     wrapMode: Text.Wrap
                     color: root.colors.ink

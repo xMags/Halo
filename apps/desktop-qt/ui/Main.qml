@@ -29,6 +29,7 @@ Window {
     required property PersonModel person
     required property AppVolume appVolume
     required property ScrubPreview scrubPreview
+    required property HeroLogoJudge heroLogo
     required property SettingsModel settingsModel
     /// Shows the player alone, over a file given on the command line, instead
     /// of the app (`--player`, for video checks).
@@ -259,6 +260,7 @@ Window {
                 visible: root.navigator.screen.name === "detail"
                 model: root.detail
                 availability: root.availability
+                heroLogo: root.heroLogo
                 navigator: root.navigator
                 contextMenu: contextMenu
                 breakpoints: appShell.breakpoints

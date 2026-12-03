@@ -13,6 +13,7 @@ Item {
 
     required property DetailModel model
     required property SourcesModel availability
+    required property HeroLogoJudge heroLogo
     required property Navigator navigator
     required property ContextMenu contextMenu
     required property Breakpoints breakpoints
@@ -57,6 +58,13 @@ Item {
         }
     }
 
+    // How the logo is drawn depends on the theme: judged again on either change.
+    readonly property string logoUrl: title.logo || ""
+    onLogoUrlChanged: judgeLogo()
+    function judgeLogo() {
+        heroLogo.judge(logoUrl, colors.light)
+    }
+
     function openSheet(videoId) {
         navigator.openSheet(model.sheetSubject(videoId))
     }
@@ -66,6 +74,7 @@ Item {
 
         // A QtObject cannot find the theme itself: it reads the page's.
         light: !root.HaloTheme.dark
+        onLightChanged: root.judgeLogo()
     }
 
     // Everything under the compact bar and the back button, which frost it.
@@ -106,6 +115,7 @@ Item {
                     model: root.model
                     availability: root.availability
                     gutter: root.gutter
+                    logoTreatment: root.heroLogo.treatment
                     backdrop: backdrop
                     tracking: scroller.contentY
                     onOpenSources: root.openSheet("")
@@ -211,6 +221,7 @@ Item {
         colors: colors
         model: root.model
         gutter: root.gutter
+        logoTreatment: root.heroLogo.treatment
         backdrop: stage
         // Only above the fold counts: a button below a short view is not
         // "scrolled past".

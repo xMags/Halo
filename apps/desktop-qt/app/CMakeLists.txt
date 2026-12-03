@@ -7,6 +7,8 @@ qt_add_qml_module(halo_app
         art/Artwork.h
         art/CachedNetworkFactory.cpp
         art/CachedNetworkFactory.h
+        art/HeroLogoJudge.cpp
+        art/HeroLogoJudge.h
         models/AppData.cpp
         models/DownloadsModel.cpp
         models/DownloadsModel.h
