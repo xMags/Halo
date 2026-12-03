@@ -7,6 +7,8 @@ qt_add_qml_module(halo_app
         art/Artwork.h
         data/AppData.cpp
         data/AppData.h
+        data/DetailModel.cpp
+        data/DetailModel.h
         data/HomeModel.cpp
         data/HomeModel.h
         auth/AppSession.cpp

@@ -16,6 +16,7 @@ Window {
     required property AppSession session
     required property SignInController signIn
     required property HomeModel home
+    required property DetailModel detail
     /// Shows the Stage 0 video prototype instead of the app.
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
@@ -93,15 +94,34 @@ Window {
 
             HomePage {
                 anchors.fill: parent
-                visible: root.navigator.section === "home"
+                visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail"
                 model: root.home
                 navigator: root.navigator
                 breakpoints: appShell.breakpoints
             }
 
+            DetailPage {
+                id: detailPage
+
+                anchors.fill: parent
+                visible: root.navigator.screen.name === "detail"
+                model: root.detail
+                navigator: root.navigator
+                breakpoints: appShell.breakpoints
+
+                Connections {
+                    target: root.navigator
+                    function onScreenChanged() {
+                        const screen = root.navigator.screen
+                        if (screen.name === "detail")
+                            root.detail.open(screen.type, screen.id)
+                    }
+                }
+            }
+
             SignedInNote {
                 anchors.fill: parent
-                visible: root.navigator.section !== "home"
+                visible: root.navigator.section !== "home" && root.navigator.screen.name !== "detail"
                 session: root.session
             }
         }
