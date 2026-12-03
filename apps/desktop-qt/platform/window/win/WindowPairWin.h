@@ -37,6 +37,7 @@ public:
 
     void startMove() override;
     void startResize(int edges) override;
+    void showSystemMenu() override;
     void minimize() override;
     void toggleMaximized() override;
     void toggleFullscreen() override;

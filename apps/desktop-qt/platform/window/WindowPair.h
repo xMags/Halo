@@ -65,6 +65,10 @@ public:
     /// interface window. `edges` is a combination of `Qt::Edge` values.
     Q_INVOKABLE virtual void startMove() = 0;
     Q_INVOKABLE virtual void startResize(int edges) = 0;
+    /// Opens the system menu (Restore, Move, Size, Minimize, Close) at the
+    /// pointer, for a right click on the app's own title bar. Nothing where
+    /// the system draws the title bar itself.
+    Q_INVOKABLE virtual void showSystemMenu() {}
     Q_INVOKABLE virtual void minimize() = 0;
     Q_INVOKABLE virtual void toggleMaximized() = 0;
     Q_INVOKABLE virtual void toggleFullscreen() = 0;
