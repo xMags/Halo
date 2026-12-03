@@ -1,12 +1,19 @@
 # Halo Preview (Qt)
 
 Qt 6 / QML / C++ desktop client, being built to replace the Tauri client in
-`apps/desktop`. Today it has the video foundation, the theme, the shared
-controls and components, the shell, the API client with the three ways of
-signing in (OIDC, local accounts, sign-in add-ons), the shared rules and the
-sign-in page. A run signs in and then shows the shell with a note naming the
-account; the screens come with the later stages. It is signed-in only: there
-is no "without an account" mode.
+`apps/desktop`. It is signed-in only: there is no "without an account" mode.
+
+What works today: the video foundation (two windows, mpv with HDR passthrough
+on Windows), the theme and shared controls, the shell, the API client with the
+three ways of signing in (OIDC, local accounts, sign-in add-ons), Home, title
+pages, "See all", the sources sheet, the player (controls, audio and subtitle
+tracks, subtitles from the add-ons matched by the file's hash), Downloads
+(a C++ engine with range resume and a sealed request vault, offline playback),
+Library, History, Search (the reveal-once results board, library matches,
+recent searches, pasted links and ids) and Settings (account, theme,
+playback, add-ons, download folder). Not there yet: people, magnets, next
+episode autoplay, the subtitle style, Discord presence and the other items in
+`docs/halo-qt-plan.md` (kept out of git) under "not done".
 
 ## How video is shown
 
@@ -31,11 +38,14 @@ include what it does not link.
 
 | Path | Target | May use | What |
 | --- | --- | --- | --- |
-| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/` and `subtitles/` (the rules shared with `packages/core`), `sync/` (preferences, synced settings, repositories, the watch outbox), `art/` |
+| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/`, `subtitles/`, `search/`, `browse/` and `history/` (the rules shared with `packages/core` and the Tauri app, held to the vectors in `packages/core/test/vectors`), `sync/` (preferences, synced settings, repositories, the watch outbox), `downloads/` (naming, redirect and containment rules, the engine), `diagnostics/` (`CrashLog`), `art/` |
 | `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer`. `layout/`: video placement rules |
 | `platform/window/` | `halo_window` | QtCore, QtGui | `WindowPair` and its Windows and generic implementations |
-| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `models/` (what the pages read), `diagnostics/` (self-tests), `main.cpp` |
-| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery, the sign-in page and, later, the app's pages) |
+| `platform/protect/` | `halo_platform_protect` | QtCore | Sealing small secrets for this user (DPAPI on Windows); the download request vault uses it |
+| `platform/instance/` | `halo_platform_instance` | QtCore, QtNetwork | One Halo Preview per session (a named mutex or lock file) and the local-socket hand-over a second launch uses to bring the first forward |
+| `platform/process/` | `halo_platform_process` | QtCore | Refusing other programs' hook DLLs (the first thing `main` does) and recording unhandled exceptions to `crash.log` |
+| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `models/` (what the pages read: home, detail, sources, playback, tracks, downloads, library, history, search, settings), `diagnostics/` (self-tests), `main.cpp` |
+| `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery, sign-in, home, detail, catalog, sources, player, downloads, library, history, search, settings) |
 | `tests/` | `tst_*` | Qt Test | One folder per library |
 | `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` (pinned fetch) |
 | `third_party/mpv/include` | | | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
@@ -169,3 +179,34 @@ session to bring the app up by itself, `signout` signs out, `none` expects no
 saved session. Each prints one `SMOKE` line and exits 0 when it held. The
 session goes through the real credential store, so `signout` leaves the
 machine as it was found.
+
+## More smoke phases
+
+With the fixture server running (`dev:fixtures`, add `--media <file>` for the
+ones that play), each phase is one launch and prints one `SMOKE` line:
+
+| Phase | What it does |
+| --- | --- |
+| `browse` | Home rows, a title page, its sources, a "See all" grid |
+| `play` | Plays the first source, chooses an add-on subtitle, stops, reads the saved position back from the server |
+| `download` | Saves a source, waits for it, plays the saved file, deletes it (set `HALO_DOWNLOADS` to a scratch folder) |
+| `library` | Adds a title to the library, finds it, removes it; plays one into the history, finds it, forgets it |
+| `search` | Searches for a known title, then reads a magnet and a web link as cards |
+| `settings` | Turns a synced setting off, reads it back from the server, restores it |
+
+`--open <section>` (or `<type:id>`) and `--search <text>` open a page for
+`--snapshot`. Two real launches check the single-instance rule: the second
+ends at once and the first comes forward.
+
+## Install and package
+
+`cmake --install build/windows-msvc-release --prefix <folder>` makes a runnable
+folder (`bin/` with the executable, libmpv, Qt, the C++ runtime, `plugins/`,
+`qml/` and the subtitle `fonts/`) that needs no Qt on the PATH. Use the cmake
+Visual Studio ships when none is on the PATH.
+
+`scripts/package.ps1` runs the checks, installs to `build/package/stage` and
+builds the all-users installer (NSIS, taken from `NSIS_DIR` or from
+`%LOCALAPPDATA%/tauri/NSIS`). `scripts/package.sh` builds the `.deb` with
+`cpack` (`dpkg -i` installs it; it depends on the distribution's Qt 6 and
+`libmpv2`). Under WSL set `HALO_MPV_SOFTWARE_GL=1` when there is no GPU.
