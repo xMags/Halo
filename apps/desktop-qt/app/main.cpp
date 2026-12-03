@@ -123,6 +123,10 @@ int main(int argc, char* argv[]) {
     // has to embed into a window id. Wayland allows neither; X11 does.
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "xcb");
+        // mpv probes Wayland contexts first when it sees the variable, and
+        // when one is turned down (a software renderer) its fall-back to X11
+        // asserts. The window it embeds into is an X11 one.
+        qunsetenv("WAYLAND_DISPLAY");
     }
 #endif
     // The interface window is see-through wherever the video should show.
