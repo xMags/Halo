@@ -3,6 +3,8 @@
 #include "auth/ServerAddress.h"
 #include "auth/SessionManager.h"
 #include "auth/SignInController.h"
+#include "data/AppData.h"
+#include "data/HomeModel.h"
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/SelfTest.h"
 #include "icons/IconImageProvider.h"
@@ -231,6 +233,8 @@ int main(int argc, char* argv[]) {
     halo::core::SessionManager sessions(
         {serverUrl.value_or(QString()), transport, secrets, &opener, {}});
     halo::app::AppSession appSession(sessions);
+    halo::app::AppData appData(sessions, settings);
+    halo::app::HomeModel homeModel(appData);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
 
     QQmlApplicationEngine engine;
@@ -245,6 +249,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("navigator"), QVariant::fromValue(&navigator)},
         {QStringLiteral("session"), QVariant::fromValue(&appSession)},
         {QStringLiteral("signIn"), QVariant::fromValue(&signIn)},
+        {QStringLiteral("home"), QVariant::fromValue(&homeModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
     });
