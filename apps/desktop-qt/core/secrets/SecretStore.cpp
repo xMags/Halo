@@ -18,10 +18,14 @@ void deliver(Reply<T> reply, Result<T> result) {
 }
 
 /// The credential service itself is missing or refuses to work, as opposed
-/// to this one entry being absent: reasons to stop trying it.
+/// to this one entry being absent: reasons to stop trying it for the rest of
+/// the run. A desktop without a keyring answers with `OtherError` (the
+/// Secret Service's D-Bus name is not there), so that counts too; the cost
+/// of a wrong guess is a session kept in memory only, which `persistent`
+/// reports.
 bool serviceUnavailable(QKeychain::Error error) {
     return error == QKeychain::NoBackendAvailable || error == QKeychain::NotImplemented ||
-           error == QKeychain::AccessDenied;
+           error == QKeychain::AccessDenied || error == QKeychain::OtherError;
 }
 
 Error storageError(const QKeychain::Job& job) {

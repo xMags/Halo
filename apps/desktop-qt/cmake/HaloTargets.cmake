@@ -5,7 +5,11 @@ function(halo_apply_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /WX)
     else()
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        # -Wmaybe-uninitialized is off: GCC 15 reports it falsely when a
+        # std::expected holding a struct is moved through std::optional or
+        # std::function (the "uninitialised" members are set at declaration).
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror
+                                                 -Wno-maybe-uninitialized)
     endif()
 endfunction()
 
