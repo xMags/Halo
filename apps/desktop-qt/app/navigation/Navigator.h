@@ -68,10 +68,16 @@ public:
     Q_INVOKABLE void reset();
     Q_INVOKABLE void openSheet(const QVariantMap& subject);
     Q_INVOKABLE void closeSheet();
+    /// A poster asked for its menu at (x, y) in the window; whoever draws
+    /// the menu answers `titleMenuRequested`.
+    Q_INVOKABLE void showTitleMenu(const QVariantMap& meta, qreal x, qreal y, bool keyboard) {
+        emit titleMenuRequested(meta, x, y, keyboard);
+    }
 
 signals:
     void screenChanged();
     void sheetChanged();
+    void titleMenuRequested(const QVariantMap& meta, qreal x, qreal y, bool keyboard);
 
 private:
     void setStack(QList<QVariantMap> stack);

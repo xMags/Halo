@@ -2,6 +2,7 @@
 
 #include "browse/HomeRows.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -59,6 +60,23 @@ void LibraryModel::setSort(int sort) {
 void LibraryModel::refresh() {
     data_.library.refresh();
     data_.watchStates.refresh();
+}
+
+bool LibraryModel::contains(const QVariantMap& meta) const {
+    return data_.library.contains(core::LibraryRepository::itemId(meta.value(u"type"_s).toString(),
+                                                                  meta.value(u"id"_s).toString()));
+}
+
+void LibraryModel::toggle(const QVariantMap& meta) {
+    const QString itemId = core::LibraryRepository::itemId(meta.value(u"type"_s).toString(),
+                                                           meta.value(u"id"_s).toString());
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (data_.library.contains(itemId)) {
+        data_.library.remove(itemId, now);
+        return;
+    }
+    data_.library.upsert(
+        {core::LibraryRepository::itemFromMeta(QJsonObject::fromVariantMap(meta), now)});
 }
 
 void LibraryModel::scheduleRebuild() {

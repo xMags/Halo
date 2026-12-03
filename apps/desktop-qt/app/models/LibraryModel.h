@@ -47,6 +47,10 @@ public:
 
     /// Asks the server again; called when the page is shown.
     Q_INVOKABLE void refresh();
+    /// Whether a title is saved, and saving or removing it from a preview
+    /// (`type`, `id`, `name`, `poster`), as a poster's menu does.
+    Q_INVOKABLE bool contains(const QVariantMap& meta) const;
+    Q_INVOKABLE void toggle(const QVariantMap& meta);
 
 signals:
     void filterChanged();

@@ -138,6 +138,10 @@ Item {
                                 metaLine: modelData.metaLine || ""
                                 poster: modelData.poster || ""
                                 onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                                onContextMenuRequested: (x, y, keyboard) => {
+                                    const at = mapToItem(null, x, y)
+                                    root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                                }
                             }
                         }
 
