@@ -405,6 +405,29 @@ Item {
                 }
             }
 
+            // More like this.
+            Shelf {
+                x: root.gutter
+                width: parent.width - root.gutter * 2
+                visible: root.model.similar.length > 0
+                title: qsTr("More like this")
+                source: root.model.similarGenre
+
+                Repeater {
+                    model: root.model.similar
+
+                    PosterCard {
+                        required property var modelData
+
+                        width: root.breakpoints.posterWidth
+                        title: modelData.name || ""
+                        metaLine: modelData.releaseInfo || ""
+                        poster: modelData.poster || ""
+                        onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                    }
+                }
+            }
+
             // About.
             Column {
                 x: root.gutter

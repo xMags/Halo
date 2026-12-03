@@ -46,6 +46,8 @@ halo_add_library(halo_core
         search/SearchBoard.h
         history/HistoryRows.cpp
         history/HistoryRows.h
+        browse/SimilarTitles.cpp
+        browse/SimilarTitles.h
         browse/DetailFacts.cpp
         browse/DetailFacts.h
         browse/HomeRows.cpp

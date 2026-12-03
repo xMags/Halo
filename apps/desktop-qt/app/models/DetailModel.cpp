@@ -2,6 +2,7 @@
 
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
+#include "browse/SimilarTitles.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -39,6 +40,13 @@ void DetailModel::open(const QString& type, const QString& id) {
     season_ = -1;
     loading_ = true;
     error_.clear();
+    similar_.clear();
+    similarGenre_.clear();
+    if (similarCall_) {
+        similarCall_->cancel();
+        similarCall_.reset();
+    }
+    emit similarChanged();
     const quint64 generation = ++generation_;
     rebuild();
     data_.metas.get(type, id, [this, generation](core::Result<QJsonObject> answer) {
@@ -56,7 +64,47 @@ void DetailModel::open(const QString& type, const QString& id) {
             }
         }
         rebuild();
+        loadSimilar();
     });
+}
+
+void DetailModel::loadSimilar() {
+    core::HaloClient* const client = data_.client();
+    QStringList genres;
+    for (const QJsonValue& genre : meta_.value(u"genres"_s).toArray()) {
+        genres.append(genre.toString());
+    }
+    if (client == nullptr || !haveMeta_ || genres.isEmpty()) {
+        return;
+    }
+    const auto source = core::pickGenreCatalog(data_.addons.effective(), type_, genres);
+    if (!source.has_value()) {
+        return;
+    }
+    const quint64 generation = generation_;
+    similarCall_ = client->getCatalog(
+        source->addonId, type_, source->catalogId, {{u"genre"_s, source->genre}},
+        [this, generation, genre = source->genre](core::Result<QJsonObject> answer) {
+            if (generation != generation_ || !answer.has_value()) {
+                return;
+            }
+            // A shelf never draws a title twice, nor the page's own title.
+            QSet<QString> seen{type_ + u':' + id_};
+            QVariantList titles;
+            for (const QJsonValue& value : answer->value(u"metas"_s).toArray()) {
+                const QJsonObject meta = value.toObject();
+                const QString key =
+                    meta.value(u"type"_s).toString() + u':' + meta.value(u"id"_s).toString();
+                if (seen.contains(key) || titles.size() >= kSimilarLimit) {
+                    continue;
+                }
+                seen.insert(key);
+                titles.append(meta.toVariantMap());
+            }
+            similar_ = titles;
+            similarGenre_ = titles.isEmpty() ? QString() : genre;
+            emit similarChanged();
+        });
 }
 
 void DetailModel::showSeason(int season) {
