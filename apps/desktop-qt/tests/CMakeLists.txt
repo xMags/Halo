@@ -145,6 +145,10 @@ halo_add_test(tst_core_download_import
     SOURCES core/tst_download_import.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_request_headers
+    SOURCES core/tst_request_headers.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_download_service
     SOURCES core/tst_download_service.cpp
     DEPENDS halo_core)

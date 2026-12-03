@@ -158,8 +158,12 @@ void AuthSmoke::poll() {
             if (addon == 0) {
                 return;
             }
-            browseStep_ = 21;
+            browseStep_ = 20;
             pages_.tracks->selectSubtitle(addon);
+            // A seek well ahead of where it is: the position must jump there.
+            pages_.player->seekAbsolute(5.0);
+        } else if (browseStep_ == 20 && pages_.player->position() >= 4.9) {
+            browseStep_ = 21;
         } else if (browseStep_ == 21) {
             bool shown = false;
             for (const QVariant& entry : pages_.tracks->subtitles()) {
@@ -167,7 +171,8 @@ void AuthSmoke::poll() {
                         (entry.toMap().value(u"selected"_s).toBool() &&
                          entry.toMap().value(u"id"_s).toInt() >= app::PlayerTracks::kExternalBase);
             }
-            if (!shown) {
+            // Long enough that the resume point is worth keeping.
+            if (!shown || pages_.player->position() < 6.0) {
                 return;
             }
             browseStep_ = 3;
@@ -180,12 +185,27 @@ void AuthSmoke::poll() {
                 [this](core::Result<std::monostate>) { browseStep_ = 5; });
         } else if (browseStep_ == 5) {
             const auto saved = pages_.data->watchStates.forVideo(u"tt0133093"_s);
-            if (saved.has_value() && saved->positionSec >= 1.0) {
-                finish(true, u"played to %1 s with an add-on subtitle on, the server holds %2 s"_s
-                                 .arg(playedTo_)
-                                 .arg(saved->positionSec));
-            } else {
+            if (!saved.has_value() || saved->positionSec < 1.0) {
                 finish(false, u"the server did not get the position"_s);
+                return;
+            }
+            savedAt_ = saved->positionSec;
+            // Leave and come back: the same video starts where it was left.
+            browseStep_ = 6;
+            pages_.playback->start(pages_.sources->subject(),
+                                   pages_.sources->entries().first().toMap());
+        } else if (browseStep_ == 6 && pages_.player->position() > 0.5) {
+            if (pages_.player->position() >= savedAt_ - 1.0) {
+                pages_.playback->stop();
+                finish(true,
+                       u"played to %1 s with an add-on subtitle on, the server holds %2 s, "
+                       "and reopening it resumed at %3 s"_s.arg(playedTo_)
+                           .arg(savedAt_)
+                           .arg(pages_.player->position()));
+            } else {
+                finish(false, u"reopening started at %1 s, not where it was left (%2 s)"_s
+                                  .arg(pages_.player->position())
+                                  .arg(savedAt_));
             }
         }
         return;

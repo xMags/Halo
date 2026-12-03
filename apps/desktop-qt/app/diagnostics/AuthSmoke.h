@@ -95,6 +95,7 @@ private:
     Pages pages_;
     int browseStep_ = 0;
     double playedTo_ = 0.0;
+    double savedAt_ = 0.0;
     QString savedNote_;
     QString jobId_;
     int baseline_ = 0;

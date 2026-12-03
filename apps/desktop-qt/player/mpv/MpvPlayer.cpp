@@ -161,8 +161,25 @@ void MpvPlayer::drainEvents() {
             applyProperty(*static_cast<const mpv_event_property*>(event->data));
             break;
         case MPV_EVENT_FILE_LOADED:
+            if (!playbackError_.isEmpty()) {
+                playbackError_.clear();
+                emit playbackErrorChanged();
+            }
             emit fileLoaded();
             break;
+        case MPV_EVENT_END_FILE: {
+            // Only a file that failed says why; a stop, a replace or the end
+            // of the file are not errors.
+            const auto* end = static_cast<const mpv_event_end_file*>(event->data);
+            if (end != nullptr && end->reason == MPV_END_FILE_REASON_ERROR) {
+                playbackError_ = QString::fromUtf8(lib.errorString(end->error));
+                if (playbackError_.isEmpty()) {
+                    playbackError_ = QStringLiteral("unknown error");
+                }
+                emit playbackErrorChanged();
+            }
+            break;
+        }
         case MPV_EVENT_COMMAND_REPLY:
             emit commandFinished(event->reply_userdata, event->error);
             break;
@@ -264,7 +281,20 @@ quint64 MpvPlayer::commandAsync(const QStringList& arguments) {
     return status >= 0 ? id : 0;
 }
 
-void MpvPlayer::loadFile(const QString& target) {
+void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) {
+    // Replaced for every file: the mpv handle is shared. Each line is appended
+    // as one item, which takes the value as it is (setting the whole list would
+    // split a value at its commas). The commands run in order.
+    if (!playbackError_.isEmpty()) {
+        playbackError_.clear();
+        emit playbackErrorChanged();
+    }
+    static_cast<void>(setPropertyString("http-header-fields", ""));
+    for (const QString& line : headerLines) {
+        static_cast<void>(
+            commandAsync({QStringLiteral("change-list"), QStringLiteral("http-header-fields"),
+                          QStringLiteral("append"), line}));
+    }
     static_cast<void>(
         commandAsync({QStringLiteral("loadfile"), target, QStringLiteral("replace")}));
 }

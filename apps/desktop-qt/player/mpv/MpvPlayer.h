@@ -36,6 +36,8 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
     /// The picture is cropped to fill the window instead of showing its bars (`panscan`).
     Q_PROPERTY(bool fill READ fill WRITE setFill NOTIFY fillChanged)
+    /// Why the file could not be played (mpv's words), empty while it plays or loads.
+    Q_PROPERTY(QString playbackError READ playbackError NOTIFY playbackErrorChanged)
     Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
 
@@ -55,6 +57,7 @@ public:
     [[nodiscard]] double volume() const noexcept { return volume_; }
     [[nodiscard]] bool muted() const noexcept { return muted_; }
     [[nodiscard]] bool fill() const noexcept { return fill_; }
+    [[nodiscard]] QString playbackError() const { return playbackError_; }
     [[nodiscard]] double speed() const noexcept { return speed_; }
     [[nodiscard]] QString hwdec() const { return hwdec_; }
 
@@ -64,7 +67,9 @@ public:
     void setFill(bool fill);
     void setSpeed(double factor);
 
-    Q_INVOKABLE void loadFile(const QString& target);
+    /// `headerLines` are the `Name: value` request headers this stream needs;
+    /// they replace the last stream's, so one host never gets another's.
+    Q_INVOKABLE void loadFile(const QString& target, const QStringList& headerLines = {});
     /// Unloads the file, leaving the player idle.
     Q_INVOKABLE void stop();
     Q_INVOKABLE void togglePause();
@@ -93,6 +98,7 @@ signals:
     void volumeChanged();
     void mutedChanged();
     void fillChanged();
+    void playbackErrorChanged();
     void speedChanged();
     void hwdecChanged();
     void fileLoaded();
@@ -118,6 +124,7 @@ private:
     double volume_ = 100.0;
     bool muted_ = false;
     bool fill_ = false;
+    QString playbackError_;
     double speed_ = 1.0;
     QString hwdec_;
 };
