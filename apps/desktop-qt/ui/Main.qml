@@ -60,6 +60,19 @@ Window {
             windowFrame.fullscreen = false
     }
 
+    // Puts text on the clipboard through a hidden field, the one way plain QML can.
+    function copyToClipboard(text) {
+        clipboardField.text = text
+        clipboardField.selectAll()
+        clipboardField.copy()
+    }
+
+    TextEdit {
+        id: clipboardField
+
+        visible: false
+    }
+
     // Saves a source's video on this device. Another saved source of the
     // same video is replaced only when the person says so.
     function saveSource(source, subject, replace) {
@@ -230,6 +243,7 @@ Window {
                 model: root.sources
                 navigator: root.navigator
                 onSaveRequested: (source, subject) => root.saveSource(source, subject, false)
+                onCopyRequested: text => root.copyToClipboard(text)
                 onSourceChosen: (source, subject) => {
                     root.playback.start(subject, source)
                     root.navigator.closeSheet()

@@ -2,6 +2,8 @@
 
 #include <QTest>
 
+#include <cmath>
+
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
 
@@ -65,6 +67,39 @@ private slots:
         QCOMPARE(metaLine({}), QString());
         QCOMPARE(bitrateWarning(SourceFit::OverBudget), u"May buffer on this connection"_s);
         QVERIFY(bitrateWarning(SourceFit::ExceedsScreen).isEmpty());
+    }
+
+    void detailsListOnlyWhatIsKnownAndMeasureAgainstTheLine() {
+        StreamInfo info;
+        info.quality = Quality::P1080;
+        info.codec = u"HEVC 10-BIT"_s;
+        info.audio = u"DDP 5.1"_s;
+        info.cached = true;
+        const SourceDetails details = detailsFor(info, {}, u"Alpha"_s, 7.15, 70.0);
+        // No HDR, no audio languages: left out, never spelled out as missing.
+        const QList<DetailRow> want{{u"Picture"_s, u"1920 × 1080 · H.265 10-bit"_s},
+                                    {u"Sound"_s, u"Surround 5.1"_s},
+                                    {u"Subtitles"_s, u"None"_s}};
+        QCOMPARE(details.rows, want);
+        QCOMPARE(details.cacheLabel, u"Cached"_s);
+        QVERIFY(details.cacheGood);
+        QVERIFY(details.bandwidth.has_value());
+        QCOMPARE(details.bandwidth->label, u"7 Mbps"_s);
+        QCOMPARE(details.bandwidth->note, u"10% of your 70 Mbps line"_s);
+        QVERIFY(std::abs(details.bandwidth->fraction - 0.1) < 0.01);
+    }
+
+    void detailsMeasureNothingWithoutASizeAndSayNothingOfAnUnreportedCache() {
+        StreamInfo info;
+        info.quality = Quality::P2160;
+        info.dynamicRange = u"DV"_s;
+        info.codec = u"HEVC"_s;
+        const SourceDetails details = detailsFor(info, {u"eng"_s, u"ger"_s}, {}, 0.0, 0.0);
+        QCOMPARE(details.rows.first().value, u"3840 × 2160 · Dolby Vision · H.265"_s);
+        QCOMPARE(details.rows.last().value, u"English, German"_s);
+        QVERIFY(!details.bandwidth.has_value());
+        QCOMPARE(details.cacheLabel, QString());
+        QCOMPARE(details.provider, u"An addon"_s);
     }
 
     void anAddonNameThatLooksLikeALinkOrAKeyIsHidden() {
