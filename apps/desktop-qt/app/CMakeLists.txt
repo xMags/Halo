@@ -8,6 +8,8 @@ qt_add_qml_module(halo_app
         art/AreaScale.h
         art/Artwork.h
         art/ArtworkImageProvider.cpp
+        art/DeadLinks.cpp
+        art/DeadLinks.h
         art/ArtworkImageProvider.h
         art/CachedNetworkFactory.cpp
         art/CachedNetworkFactory.h

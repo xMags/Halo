@@ -1,11 +1,19 @@
 #include "art/AreaScale.h"
 #include "art/ArtworkImageProvider.h"
+#include "art/DeadLinks.h"
 
 #include <QBuffer>
+#include <QFile>
+#include <QQuickImageResponse>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QUrl>
 
 #include <QImage>
 #include <QRect>
 #include <QTest>
+
+#include <memory>
 
 namespace {
 
@@ -92,6 +100,48 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    void deadLinksAreRememberedUpToTheirCapacity() {
+        halo::app::DeadLinks dead;
+        QVERIFY(!dead.contains(QStringLiteral("https://a.test/1.jpg")));
+        dead.add(QStringLiteral("https://a.test/1.jpg"));
+        QVERIFY(dead.contains(QStringLiteral("https://a.test/1.jpg")));
+        QVERIFY(!dead.contains(QStringLiteral("https://a.test/2.jpg")));
+        for (qsizetype i = 0; i < halo::app::DeadLinks::kCapacity + 10; ++i) {
+            dead.add(QStringLiteral("https://b.test/%1.jpg").arg(i));
+        }
+        // Full: later links are not kept, earlier ones still are.
+        QVERIFY(dead.contains(QStringLiteral("https://a.test/1.jpg")));
+        QVERIFY(!dead.contains(
+            QStringLiteral("https://b.test/%1.jpg").arg(halo::app::DeadLinks::kCapacity + 5)));
+    }
+
+    void aLinkThatIsNotAPictureFailsAtOnceTheNextTime() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("not-a-picture.jpg"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("<html>gone</html>");
+        file.close();
+        halo::app::ArtworkImageProvider provider(dir.filePath(QStringLiteral("cache")));
+        const QString id = QStringLiteral("10x10/") +
+                           QString::fromLatin1(QUrl::toPercentEncoding(QUrl::fromLocalFile(path).toString()));
+        const auto ask = [&provider, &id] {
+            std::unique_ptr<QQuickImageResponse> response(provider.requestImageResponse(id, {}));
+            QSignalSpy finished(response.get(), &QQuickImageResponse::finished);
+            if (!finished.wait(3000)) {
+                return QStringLiteral("no answer");
+            }
+            return response->errorString();
+        };
+        // The first time the bytes are read and refused as a picture...
+        const QString first = ask();
+        QVERIFY(!first.isEmpty());
+        QVERIFY(first != QStringLiteral("not a picture address"));
+        // ...the second time the link is known dead and nothing is read.
+        QCOMPARE(ask(), QStringLiteral("not a picture address"));
+    }
+
     void coverCropCutsTheLongerSideAroundTheCentre() {
         // A 300x450 poster into a 2:3 frame: all of it.
         QCOMPARE(halo::app::coverCrop(QSize(300, 450), QSize(210, 315)), QRect(0, 0, 300, 450));
@@ -112,5 +162,5 @@ private slots:
 
 }  // namespace
 
-QTEST_APPLESS_MAIN(AreaScaleTest)
+QTEST_GUILESS_MAIN(AreaScaleTest)
 #include "tst_area_scale.moc"
