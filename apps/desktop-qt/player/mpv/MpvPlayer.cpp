@@ -16,26 +16,10 @@ namespace {
 // Options fixed before the instance starts. mpv is a video surface here: the
 // app draws every control itself, so mpv's own OSD, key bindings and console
 // are off.
-constexpr auto kHostWindowOptions = std::to_array<MpvHandle::Option>({
-    // mpv's own GPU output into the host window.
-    {"vo", "gpu-next"},
-#if defined(Q_OS_WIN)
-    {"gpu-api", "d3d11"},
-#endif
-    // Switch the output to the video's own colour space (HDR10 on an HDR
-    // display) instead of converting everything to SDR.
-    {"target-colorspace-hint", "yes"},
-    // Paint the host window black from the start, before any file is loaded.
-    {"force-window", "yes"},
-});
-
-// The render API: the video item asks for every frame and says which colour
-// space to draw for.
-constexpr auto kRenderApiOptions = std::to_array<MpvHandle::Option>({
-    {"vo", "libmpv"},
-});
-
 constexpr auto kStartupOptions = std::to_array<MpvHandle::Option>({
+    // The render API: the video item asks for every frame and says which
+    // colour space to draw for.
+    {"vo", "libmpv"},
     {"hwdec", "auto-safe"},
     {"keep-open", "yes"},
     {"idle", "yes"},
@@ -83,8 +67,7 @@ QByteArray subtitleFontsDir() {
 
 }  // namespace
 
-MpvPlayer::MpvPlayer(Output output, quintptr hostWindowId, QObject* parent)
-    : QObject(parent), output_(output) {
+MpvPlayer::MpvPlayer(QObject* parent) : QObject(parent) {
     const auto api = MpvApi::shared();
     if (!api) {
         errorText_ = MpvApi::loadError();
@@ -92,17 +75,10 @@ MpvPlayer::MpvPlayer(Output output, quintptr hostWindowId, QObject* parent)
     }
 
     // The byte arrays below stay alive until `create` has copied the options.
-    const QByteArray windowId = QByteArray::number(static_cast<qulonglong>(hostWindowId));
     const QByteArray fontsDir = subtitleFontsDir();
     const QByteArray logFile = qgetenv("HALO_MPV_LOG");
 
     std::vector<MpvHandle::Option> options(kStartupOptions.begin(), kStartupOptions.end());
-    if (output == Output::HostWindow) {
-        options.insert(options.end(), kHostWindowOptions.begin(), kHostWindowOptions.end());
-        options.emplace_back("wid", windowId.constData());
-    } else {
-        options.insert(options.end(), kRenderApiOptions.begin(), kRenderApiOptions.end());
-    }
     if (!fontsDir.isEmpty()) {
         options.emplace_back("sub-fonts-dir", fontsDir.constData());
     }

@@ -2,7 +2,7 @@
 
 #include "mpv/MpvPlayer.h"
 #include "render/VideoSurface.h"
-#include "window/WindowPair.h"
+#include "window/AppWindow.h"
 
 #include <QtQml/qqmlregistration.h>
 
@@ -26,10 +26,10 @@ struct VideoSurfaceForeign {
     QML_NAMED_ELEMENT(VideoSurface)
 };
 
-struct WindowPairForeign {
+struct AppWindowForeign {
     Q_GADGET
-    QML_FOREIGN(halo::platform::WindowPair)
-    QML_NAMED_ELEMENT(WindowPair)
+    QML_FOREIGN(halo::platform::AppWindow)
+    QML_NAMED_ELEMENT(AppWindow)
     QML_UNCREATABLE("Created by the application")
 };
 

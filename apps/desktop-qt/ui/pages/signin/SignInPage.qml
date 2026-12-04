@@ -12,7 +12,7 @@ Item {
     id: root
 
     required property SignInController controller
-    required property WindowPair windowFrame
+    required property AppWindow windowFrame
     required property bool titleBarShown
 
     // Dark whatever the theme.

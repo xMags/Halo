@@ -10,7 +10,7 @@ Item {
     id: root
 
     required property Navigator navigator
-    required property WindowPair windowFrame
+    required property AppWindow windowFrame
     /// Whether the app draws the title bar (it does not in fullscreen, or
     /// where the system draws one).
     property bool titleBarShown: true
