@@ -1,6 +1,6 @@
 # All QML. No C++ lives here: types come from Halo.App.
 file(GLOB _halo_icon_files RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
-    icons/fluent/*.svg icons/player/*.svg)
+    icons/fluent/*.svg icons/halo/*.svg icons/player/*.svg)
 
 qt_add_library(halo_ui STATIC)
 qt_add_qml_module(halo_ui
@@ -24,7 +24,6 @@ qt_add_qml_module(halo_ui
         components/RoundedClip.qml
         components/ScrollRow.qml
         components/SectionHeader.qml
-        components/MenuGlyph.qml
         components/PixelGlyph.qml
         components/Shelf.qml
         components/SmoothWheel.qml

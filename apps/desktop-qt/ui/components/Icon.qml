@@ -70,8 +70,10 @@ Item {
 
     Image {
         // Drawn at its design size, 20 device pixels, on the grid; or at the
-        // box's own size.
-        readonly property real side: root.onDesignGrid ? 20 / root.deviceRatio : root.size
+        // box's own size in whole device pixels (the halo set's 2-unit
+        // strokes need that: 19.2 px is exactly 24 device pixels at 125%).
+        readonly property real side: root.onDesignGrid ? 20 / root.deviceRatio
+                                                       : Math.round(root.size * root.deviceRatio) / root.deviceRatio
 
         anchors.centerIn: parent
         width: side
