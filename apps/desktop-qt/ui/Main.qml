@@ -181,6 +181,7 @@ Window {
 
     // The Downloads page, for the check action that asks it.
     property DownloadsPage checkDownloads: null
+    property HistoryPage checkHistory: null
 
     // Everything the window shows, in one item: while `hdrComposite` holds it
     // is drawn into a layer that the HDR compositor turns into the picture.
@@ -505,12 +506,17 @@ Window {
                 }
 
                 HistoryPage {
+                    id: historyPage
+
+                    Component.onCompleted: root.checkHistory = historyPage
                     anchors.fill: parent
                     visible: root.navigator.section === "history" && root.navigator.screen.name === "history"
                     model: root.history
                     navigator: root.navigator
                     breakpoints: appShell.breakpoints
                     dialogs: dialogs
+                    library: root.library
+                    contextMenu: contextMenu
                     onVisibleChanged: if (visible) root.history.refresh()
                 }
 
@@ -659,6 +665,13 @@ Window {
                     break
                 case "continue-menu":
                     root.navigator.showTitleMenu({ type: "series", id: "tt0903747", name: "Breaking Bad", continueItemId: "series:tt0903747" }, 420, 320, false)
+                    break
+                case "history-menu":
+                    root.navigator.setRoot("history")
+                    Qt.callLater(() => {
+                        const entry = root.history.groups[0].entries[0]
+                        root.checkHistory.showMenu(entry, 640, 300, false)
+                    })
                     break
                 case "continue-remove":
                     root.removeFromContinue("series:tt0903747", "Breaking Bad")

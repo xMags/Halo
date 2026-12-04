@@ -7,8 +7,9 @@ import Halo.Ui
 // Everything played, newest first, one row per video, as a timeline: each
 // section (Today, Yesterday, Earlier this week, then a month) has its heading
 // on the left and its videos as the rows of one card on the right. A row's
-// buttons replace its time under the pointer. Clear history waits in the
-// header's menu; a removal forgets the video's progress on every device.
+// buttons replace its time under the pointer, and its right-click menu also
+// opens the title's page and keeps it in the library. Clear history waits in
+// the header's menu; a removal forgets the video's progress on every device.
 Item {
     id: root
 
@@ -16,6 +17,8 @@ Item {
     required property Navigator navigator
     required property Breakpoints breakpoints
     required property var dialogs
+    required property LibraryModel library
+    required property ContextMenu contextMenu
 
     readonly property real gutter: breakpoints.gutter
     // The header and the list share one column, capped at 1100 and centred
@@ -42,6 +45,36 @@ Item {
 
     function play(entry) {
         navigator.openSheet({ type: entry.type, videoId: entry.videoId, itemId: entry.itemId, metaId: entry.metaId, title: entry.name })
+    }
+
+    // A row's menu, at (x, y) in the window.
+    function showMenu(entry, x, y, keyboard) {
+        // The library keeps titles, not videos: the row's show or film.
+        const title = { type: entry.type, id: entry.metaId, name: entry.name, poster: entry.poster }
+        const saved = library.contains(title)
+        contextMenu.openAt(x, y, [
+            {
+                label: entry.finished ? qsTr("Play again") : qsTr("Resume"),
+                icon: "play",
+                action: () => root.play(entry)
+            },
+            {
+                label: qsTr("Open details"),
+                icon: "info",
+                action: () => root.navigator.push({ name: "detail", type: entry.type, id: entry.metaId })
+            },
+            { separator: true },
+            saved
+                ? { label: qsTr("Remove from library"), icon: "unfavorite", danger: true, action: () => root.library.toggle(title) }
+                : { label: qsTr("Add to library"), icon: "star", action: () => root.library.toggle(title) },
+            { separator: true },
+            {
+                label: qsTr("Remove from history"),
+                icon: "delete",
+                danger: true,
+                action: () => root.model.remove(entry.videoId)
+            }
+        ], keyboard)
     }
 
     Connections {
@@ -244,9 +277,19 @@ Item {
 
                                 anchors.fill: parent
                                 activeFocusOnTab: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 Accessible.role: Accessible.Button
                                 Accessible.name: entryRow.modelData.name + (entryRow.modelData.finished ? qsTr(": open details") : qsTr(": resume"))
-                                onClicked: {
+                                Keys.onMenuPressed: {
+                                    const at = entryRow.mapToItem(null, 62, entryRow.height)
+                                    root.showMenu(entryRow.modelData, at.x, at.y, true)
+                                }
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) {
+                                        const at = entryRow.mapToItem(null, mouse.x, mouse.y)
+                                        root.showMenu(entryRow.modelData, at.x, at.y, false)
+                                        return
+                                    }
                                     if (entryRow.modelData.finished)
                                         root.navigator.push({ name: "detail", type: entryRow.modelData.type, id: entryRow.modelData.metaId })
                                     else
