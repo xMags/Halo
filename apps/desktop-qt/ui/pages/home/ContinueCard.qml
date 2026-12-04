@@ -1,14 +1,13 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// A continue-watching card (`.cw-card`, shelves.css): the episode's still
-// (else the title's backdrop, else its poster) in a 16:9 frame with the tag
-// at the top left, the time left at the bottom right and the progress along
-// the bottom, then the name and the tag beneath. It lifts under the pointer,
-// as a poster card does.
+// A continue-watching card: the episode's still (else the title's backdrop,
+// else its poster) in a 16:9 frame on a soft shadow, the progress as a thin
+// line along its foot, then the name and one quiet line: the episode, if
+// any, and the time left. It grows a little under the pointer, as Home's
+// poster cards do.
 T.AbstractButton {
     id: control
 
@@ -35,114 +34,70 @@ T.AbstractButton {
                                                              eventPoint.position.y, false)
     }
 
-    // A chip on the art: mono capitals on a dark plate.
-    component Chip: Rectangle {
-        property alias text: chipText.text
-
-        width: chipText.implicitWidth + 12
-        height: chipText.implicitHeight + 6
-        radius: 3
-        color: "#b0000000"
-
-        AppText {
-            id: chipText
-
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            color: "#ffffff"
-            font.family: HaloTheme.monoFamily
-            font.pixelSize: 12
-            font.bold: true
-        }
+    /// `S2 E4` for an episode; nothing for a film.
+    readonly property string episode: {
+        const match = /^S(\d+)E(\d+)$/.exec(item.tag || "")
+        return match ? qsTr("S%1 E%2").arg(parseInt(match[1], 10)).arg(parseInt(match[2], 10)) : ""
+    }
+    /// `18 min left`, `1 h 4 min left`, or `Up next` for the next episode.
+    readonly property string timeLeft: {
+        if (item.promoted)
+            return qsTr("Up next")
+        const seconds = item.durationSec - item.positionSec
+        if (!(seconds > 0))
+            return ""
+        const minutes = Math.max(1, Math.round(seconds / 60))
+        const hours = Math.floor(minutes / 60)
+        return hours > 0 ? qsTr("%1 h %2 min left").arg(hours).arg(minutes % 60)
+                         : qsTr("%1 min left").arg(minutes)
     }
 
     contentItem: Item {
-        // The whole card lifts 2 px under the pointer.
-        transform: Translate {
-            y: control.hovered ? -2 : 0
-
-            Behavior on y {
-                NumberAnimation {
-                    duration: 120
-                    easing.type: Easing.OutQuad
-                }
-            }
-        }
-
-        // The hovered card's shadow, kept inside the card's sides so a
-        // strip's clipped edges do not cut it.
-        Rectangle {
-            x: 6
-            y: 8
-            width: parent.width - 12
-            height: control.artHeight - 8
-            radius: 8
-            color: HaloTheme.palette.cardHoverShadow
-            opacity: control.hovered ? 1 : 0
-            layer.enabled: control.hovered
-            layer.effect: MultiEffect {
-                autoPaddingEnabled: true
-                blurEnabled: true
-                blur: 1
-                blurMax: 16
-            }
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 120
-                }
-            }
-        }
-
-        ArtImage {
-            id: art
+        Item {
+            id: figure
 
             width: parent.width
             height: control.artHeight
-            source: control.item.still || ""
-            fallback: control.item.poster || ""
-            label: qsTr("EPISODE STILL")
+            scale: control.hovered ? 1.04 : 1
 
-            Rectangle {
-                anchors.bottom: parent.bottom
+            Behavior on scale {
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.2, 0.8, 0.2, 1, 1, 1]
+                }
+            }
+
+            CardShadow {
+                anchors.fill: parent
+            }
+
+            ArtImage {
                 width: parent.width
+                height: control.artHeight
+                radius: 10
+                source: control.item.still || ""
+                fallback: control.item.poster || ""
+                placeholder: control.item.type === "series" ? "series" : "movie"
+            }
+
+            // The progress: a thin line along the foot, inside the corners.
+            Rectangle {
+                x: 10
+                y: parent.height - 3 - 6
+                width: parent.width - 20
                 height: 3
-                color: Qt.rgba(0, 0, 0, 0.451)
+                radius: 1.5
+                visible: control.progress > 0
+                color: Qt.rgba(1, 1, 1, 0.35)
 
                 Rectangle {
                     width: parent.width * control.progress
                     height: parent.height
+                    radius: 1.5
                     color: HaloTheme.palette.accent
                 }
             }
-        }
-
-        Rectangle {
-            anchors.fill: art
-            radius: 8
-            color: "transparent"
-            border.width: PixelAlign.pixels(1)
-            PixelAlign.enabled: true
-            border.color: control.hovered ? HaloTheme.palette.cardHoverStroke
-                                          : HaloTheme.palette.cardStroke
-
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: 120
-                }
-            }
-        }
-
-        Chip {
-            x: 8
-            y: 8
-            text: control.item.tag || ""
-        }
-
-        Chip {
-            x: art.width - width - 8
-            y: control.artHeight - height - 8
-            text: control.item.left || ""
         }
 
         Label {
@@ -153,21 +108,28 @@ T.AbstractButton {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             text: control.item.name
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
         }
 
-        MonoLabel {
+        AppText {
             x: 1
             y: control.artHeight + 8 + 20 + 3
             width: parent.width - 2
             height: 16
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
-            text: control.item.tag || ""
+            text: [control.episode, control.timeLeft].filter(part => part.length > 0).join(" · ")
+            textFormat: Text.PlainText
+            color: HaloTheme.palette.textTertiary
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 13
+            font.features: { "tnum": 1 }
         }
 
         FocusRing {
-            anchors.fill: art
-            controlRadius: 8
+            anchors.fill: figure
+            controlRadius: 10
             visible: control.visualFocus
         }
     }

@@ -1,10 +1,12 @@
 import QtQuick
+import Halo.App
 import Halo.Ui
 
 // A horizontal shelf: a header, then a strip of cards that scrolls
-// sideways. The chevrons are always drawn, so the header does not jitter as
-// a catalog resolves; the one pointing at an end already in view is
-// disabled. The page's own vertical scrolling is left alone.
+// sideways. The chevrons keep their place in the header but show only
+// while the pointer is on the shelf (or one of them has the focus); the one
+// pointing at an end already in view is disabled. The page's own vertical
+// scrolling is left alone.
 //
 // A whole number of cards fills the strip exactly, so none is ever cut at
 // its edge: `minimumCardWidth` is the layout step's card width, and the
@@ -20,7 +22,7 @@ Item {
     id: root
 
     required property string title
-    /// The mono line beside the title: the owning add-on, or a count.
+    /// The quiet line beside the title, such as the owning add-on.
     property string source: ""
     property alias model: strip.model
     property alias delegate: strip.delegate
@@ -46,7 +48,12 @@ Item {
     property alias action: actionSlot.data
 
     /// Gap between cards.
-    readonly property real gap: 14
+    readonly property real gap: 20
+    /// Room around the strip's cards that is drawn but not laid out: a card
+    /// grows into it under the pointer, its shadow spreads into it. Narrower
+    /// than the gap, so no card beyond either end shows in it.
+    readonly property real room: 12
+    readonly property bool chevronsShown: shelfHover.hovered || previous.activeFocus || next.activeFocus
     /// Sub-pixel slack: a strip scrolled to its end can stop a little short.
     readonly property real edgeSlack: 1
     readonly property bool atStart: strip.contentX - strip.originX <= edgeSlack
@@ -66,7 +73,11 @@ Item {
         glide.restart()
     }
 
-    implicitHeight: head.height + 12 + cardHeight + 4
+    implicitHeight: head.height + 14 + cardHeight + 4
+
+    HoverHandler {
+        id: shelfHover
+    }
 
     Item {
         id: head
@@ -85,15 +96,19 @@ Item {
             font.weight: Font.DemiBold
         }
 
-        MonoLabel {
+        AppText {
             id: sourceLabel
 
             anchors.left: titleLabel.right
             anchors.leftMargin: 10
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 2
+            anchors.bottomMargin: 3
             visible: root.source.length > 0
             text: root.source
+            textFormat: Text.PlainText
+            color: HaloTheme.palette.textTertiary
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 13
         }
 
         Row {
@@ -111,43 +126,62 @@ Item {
             }
 
             IconButton {
+                id: previous
+
                 controlSize: 28
                 iconSize: 14
                 iconName: "chevronLeft"
                 quiet: true
                 enabled: !root.atStart
-                opacity: enabled ? 1 : 0.4
+                opacity: root.chevronsShown ? (enabled ? 1 : 0.4) : 0
                 Accessible.name: qsTr("Scroll left")
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 160
+                    }
+                }
                 onClicked: root.page(-1)
             }
 
             IconButton {
+                id: next
+
                 controlSize: 28
                 iconSize: 14
                 iconName: "chevronRight"
                 quiet: true
                 enabled: !root.atEnd
-                opacity: enabled ? 1 : 0.4
+                opacity: root.chevronsShown ? (enabled ? 1 : 0.4) : 0
                 Accessible.name: qsTr("Scroll right")
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 160
+                    }
+                }
                 onClicked: root.page(1)
             }
         }
     }
 
-    // 4 px taller than the cards at the top: the band they lift into when
-    // hovered, pulled up so it does not widen the gap under the header.
+    // The strip with `room` around it on every side: the band its cards
+    // grow and cast their shadows into, pulled out so it does not change
+    // the layout.
     Item {
-        y: head.height + 12 - 4
-        width: parent.width
-        height: root.cardHeight + 8
+        x: -root.room
+        y: head.height + 14 - root.room
+        width: parent.width + root.room * 2
+        height: root.cardHeight + root.room * 2
         clip: true
 
         ListView {
             id: strip
 
-            y: 4
-            width: parent.width
-            height: parent.height - 4
+            x: root.room
+            y: root.room
+            width: parent.width - root.room * 2
+            height: root.cardHeight
             orientation: ListView.Horizontal
             spacing: root.gap
             boundsBehavior: Flickable.StopAtBounds

@@ -11,6 +11,7 @@ qt_add_qml_module(halo_ui
         Main.qml
         components/ArtImage.qml
         components/Breakpoints.qml
+        components/CardShadow.qml
         components/EdgeFade.qml
         components/FillGrid.qml
         components/Glass.qml
@@ -104,6 +105,7 @@ qt_add_qml_module(halo_ui
         shell/WindowButtons.qml
     RESOURCES
         ${_halo_icon_files}
+        assets/card-shadow.png
         assets/stripe-dark.png
         assets/stripe-light.png
 )

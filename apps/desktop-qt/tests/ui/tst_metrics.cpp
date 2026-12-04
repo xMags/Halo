@@ -110,11 +110,11 @@ private slots:
         QTest::addColumn<int>("hero");
         QTest::addColumn<int>("heroTitle");
 
-        QTest::newRow("narrow") << 900 << 132 << 268 << 24 << 304 << 36;
-        QTest::newRow("just under medium") << 1099 << 132 << 268 << 24 << 304 << 36;
-        QTest::newRow("medium") << 1100 << 148 << 300 << 30 << 360 << 40;
-        QTest::newRow("just under wide") << 1499 << 148 << 300 << 30 << 360 << 40;
-        QTest::newRow("wide") << 1500 << 168 << 336 << 36 << 420 << 46;
+        QTest::newRow("narrow") << 900 << 132 << 268 << 24 << 344 << 36;
+        QTest::newRow("just under medium") << 1099 << 132 << 268 << 24 << 344 << 36;
+        QTest::newRow("medium") << 1100 << 148 << 300 << 30 << 400 << 40;
+        QTest::newRow("just under wide") << 1499 << 148 << 300 << 30 << 400 << 40;
+        QTest::newRow("wide") << 1500 << 168 << 336 << 36 << 470 << 46;
     }
 
     void breakpointsStepWithTheColumnWidth() {

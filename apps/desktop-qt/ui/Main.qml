@@ -31,6 +31,7 @@ Window {
     required property AppVolume appVolume
     required property ScrubPreview scrubPreview
     required property HeroLogoJudge heroLogo
+    required property HeroLogoJudge homeHeroLogo
     required property SettingsModel settingsModel
     /// Shows the player alone, over a file given on the command line, instead
     /// of the app (`--player`, for video checks).
@@ -354,8 +355,7 @@ Window {
                     library: root.library
                     navigator: root.navigator
                     breakpoints: appShell.breakpoints
-                    onSearchBoxLeaving: (x, y, width) => searchPage.glideFrom(x, y, width)
-                    onSearchRequested: searchPage.focusBox()
+                    heroLogo: root.homeHeroLogo
                 }
 
                 CatalogPage {

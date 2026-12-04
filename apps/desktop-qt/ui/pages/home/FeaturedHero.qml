@@ -20,6 +20,9 @@ Item {
     required property real heroHeight
     required property real titleSize
     required property LibraryModel library
+    /// How the current title's logo is drawn for the theme: `pending`,
+    /// `original`, `inked` or `name` (`HeroLogoJudge`).
+    required property HeroLogoJudge heroLogo
 
     readonly property int dwell: 6000
     property int index: 0
@@ -42,8 +45,21 @@ Item {
     onTitlesChanged: {
         index = 0
         autoAdvance = true
+        judgeLogo()
     }
     onCurrentChanged: if (current) bodyRise.restart()
+
+    // Judged again whenever the logo or the theme changes.
+    readonly property string logoUrl: current ? current.logo || "" : ""
+    readonly property bool lightTheme: !root.HaloTheme.dark
+    onLogoUrlChanged: judgeLogo()
+    onLightThemeChanged: judgeLogo()
+    Component.onCompleted: judgeLogo()
+    function judgeLogo() {
+        // Every slide's logo, so each is judged before its turn comes.
+        heroLogo.prepare(titles.map(title => title.logo || ""), lightTheme)
+        heroLogo.judge(logoUrl, lightTheme)
+    }
 
     HoverHandler {
         id: hover
@@ -178,17 +194,24 @@ Item {
                 text: qsTr("FEATURED")
             }
 
-            // The logo on the dark theme; the light theme's scrim is pale, so
-            // it shows the name there.
+            // The title's logo, drawn as Halo Desktop's hero draws it: as
+            // drawn, with its shadow, on the dark theme. On the light theme
+            // a dark logo is drawn as is without the shadow (it would only
+            // smudge on the pale side), a light one in the name's ink, and
+            // a light picture or one that could not be judged gives way to
+            // the name. Nothing shows while it is judged. The hidden items
+            // here take no room in the column.
             Image {
                 id: logo
 
-                readonly property bool shown: status === Image.Ready && root.HaloTheme.dark
+                readonly property string treatment: root.heroLogo.treatment
+                readonly property bool pending: treatment === "pending"
+                readonly property bool drawn: status === Image.Ready && !pending && treatment !== "name"
                 readonly property real fit: Math.min(Math.min(380, body.width) / Math.max(1, implicitWidth),
                                                      root.titleSize * 2.4 / Math.max(1, implicitHeight))
 
                 width: implicitWidth * fit
-                height: shown ? implicitHeight * fit : 0
+                height: implicitHeight * fit
                 visible: false
                 source: root.current ? root.current.logo || "" : ""
                 asynchronous: true
@@ -198,18 +221,50 @@ Item {
             MultiEffect {
                 width: logo.width
                 height: logo.height
-                visible: logo.shown
+                visible: logo.drawn && logo.treatment !== "inked"
                 source: logo
-                shadowEnabled: true
+                shadowEnabled: root.HaloTheme.dark
                 shadowColor: Qt.rgba(0, 0, 0, 0.5)
                 shadowVerticalOffset: 4
                 shadowBlur: 1
                 blurMax: 24
             }
 
+            // The logo's shape in the name's ink.
+            Rectangle {
+                id: ink
+
+                width: logo.width
+                height: logo.height
+                visible: false
+                layer.enabled: true
+                color: HaloTheme.palette.textPrimary
+            }
+
+            ShaderEffectSource {
+                id: logoMask
+
+                width: logo.width
+                height: logo.height
+                visible: false
+                sourceItem: logo
+                hideSource: false
+            }
+
+            MultiEffect {
+                width: logo.width
+                height: logo.height
+                visible: logo.drawn && logo.treatment === "inked"
+                source: ink
+                maskEnabled: true
+                maskSource: logoMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+
             AppText {
                 width: parent.width
-                visible: !logo.shown
+                visible: !logo.drawn && !logo.pending
                 text: root.current ? root.current.name : ""
                 wrapMode: Text.Wrap
                 maximumLineCount: 2

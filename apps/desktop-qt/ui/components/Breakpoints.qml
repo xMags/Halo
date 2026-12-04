@@ -19,6 +19,6 @@ QtObject {
     readonly property int continueWidth: [268, 300, 336][step]
     /// The page's side gutter.
     readonly property int gutter: [24, 30, 36][step]
-    readonly property int heroHeight: [304, 360, 420][step]
+    readonly property int heroHeight: [344, 400, 470][step]
     readonly property int heroTitleSize: [36, 40, 46][step]
 }
