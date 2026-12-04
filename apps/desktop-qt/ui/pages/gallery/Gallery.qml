@@ -318,7 +318,7 @@ Item {
                 width: parent.width
                 title: "Popular movies"
                 source: "CINEMETA"
-                cardWidth: root.breakpoints.posterWidth
+                minimumCardWidth: root.breakpoints.posterWidth
                 cardHeight: Math.round(cardWidth * 1.5) + 47
                 // The sample titles, then two skeletons (the second badged).
                 model: root.sampleTitles.length + 2
