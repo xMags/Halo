@@ -36,7 +36,7 @@ private slots:
         QCOMPARE(medalFor(Quality::P480, std::nullopt),
                  (Medal{u"480p"_s, std::nullopt, MedalFinish::Plain}));
         QCOMPARE(medalFor(std::nullopt, std::nullopt),
-                 (Medal{u"—"_s, std::nullopt, MedalFinish::Plain}));
+                 (Medal{u"Other"_s, std::nullopt, MedalFinish::Plain}));
     }
 
     void statusFollowsWhatTheAddonSaid() {
