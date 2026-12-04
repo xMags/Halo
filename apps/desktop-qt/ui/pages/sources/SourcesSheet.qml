@@ -40,7 +40,20 @@ Item {
     property string expandedKey: ""
     property bool pickExpanded: false
 
-    visible: shown || panel.x < width
+    /// How far the panel is out: 0 closed, 1 open. The slide animates this,
+    /// not the panel's position, so a window resize moves the panel at once
+    /// instead of sliding a closed panel across the newly uncovered edge.
+    property real reveal: shown ? 1 : 0
+
+    Behavior on reveal {
+        NumberAnimation {
+            duration: 240
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.215, 0.61, 0.355, 1, 1, 1]
+        }
+    }
+
+    visible: shown || reveal > 0
     enabled: shown
 
     onShownChanged: {
@@ -404,18 +417,10 @@ Item {
         id: panel
 
         y: 0
-        x: root.shown ? root.width - width : root.width
+        x: root.width - width * root.reveal
         width: Math.min(640, root.width)
         height: root.height
         color: HaloTheme.palette.window
-
-        Behavior on x {
-            NumberAnimation {
-                duration: 240
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.215, 0.61, 0.355, 1, 1, 1]
-            }
-        }
 
         Rectangle {
             width: 1
