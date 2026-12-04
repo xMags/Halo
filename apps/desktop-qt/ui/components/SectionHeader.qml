@@ -11,9 +11,11 @@ import Halo.Ui
 //
 // A page with tabs scrolls its title away: it passes how far its content has
 // scrolled (`scrolled`), the title rides up with it, and the tab row stops at
-// the top and stays there. Such a page starts its scrolling view at
-// `pinnedHeight`, with `collapseRange` of empty room at the top of its
-// content, and puts this header above the view, so the two move together.
+// the top and stays there, on a strip of tinted glass that frosts the content
+// passing under it. Such a page starts its scrolling view at its top, with
+// this header's full height of empty room at the top of its content, puts
+// this header above the view, so the two move together, and names the view
+// as the glass's `backdrop`.
 Item {
     id: root
 
@@ -29,6 +31,8 @@ Item {
     readonly property bool hasTabs: tabs.length > 0
     /// How far the page's content has scrolled from its top.
     property real scrolled: 0
+    /// The scrolling view under the pinned tab row, which its glass frosts.
+    property Item backdrop: null
     /// How far the title rides up before the tab row stops: the tab row
     /// then sits 12 from the top. None without tabs.
     readonly property real collapseRange: hasTabs ? 24 + 36 + 6 - 12 : 0
@@ -44,6 +48,43 @@ Item {
     implicitHeight: 24 + 36 + (hasTabs ? 6 + 36 : 0) + 12
     // Nothing of the title shows above the page.
     clip: collapsed > 0
+
+    // The pinned tab row's glass: in as the content reaches it.
+    Item {
+        id: strip
+
+        width: root.width
+        height: root.pinnedHeight
+        visible: root.hasTabs && root.backdrop !== null && opacity > 0
+        opacity: Math.max(0, Math.min(1, (root.scrolled - root.collapseRange + 8) / 24))
+
+        Glass {
+            anchors.fill: parent
+            backdrop: root.backdrop
+            radius: 0
+            shadow: false
+            blurRadius: 24
+            // The page's own colour, its two layers over the window: the
+            // grid's gaps are see-through, and the posters under them must
+            // not show through unfrosted.
+            ground: Qt.tint(Qt.tint(HaloTheme.palette.window, HaloTheme.palette.navContentLayer),
+                            HaloTheme.palette.contentLayer)
+            fill: Qt.alpha(HaloTheme.palette.contentLayer, HaloTheme.dark ? 0.62 : 0.68)
+            edge: "transparent"
+            shine: "transparent"
+            tinted: true
+            tintStrength: HaloTheme.dark ? 0.45 : 0.3
+            tintBrightness: HaloTheme.dark ? 0.3 : 1
+        }
+
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: PixelAlign.hairline
+            PixelAlign.enabled: true
+            color: HaloTheme.palette.cardStroke
+        }
+    }
 
     Item {
         id: titleRow

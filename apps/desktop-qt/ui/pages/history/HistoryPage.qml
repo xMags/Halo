@@ -94,6 +94,7 @@ Item {
         title: qsTr("History")
         gutter: root.inset
         scrolled: list.contentY - list.originY + list.topMargin
+        backdrop: list
         tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
                qsTr("Series (%1)").arg(root.model.counts.series),
                qsTr("In progress (%1)").arg(root.model.counts.inProgress)]
@@ -170,11 +171,10 @@ Item {
         id: list
 
         anchors.top: parent.top
-        anchors.topMargin: head.pinnedHeight
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        topMargin: head.collapseRange + (failure.visible ? failure.height + 8 : 16)
+        topMargin: head.implicitHeight + (failure.visible ? failure.height + 8 : 16)
         clip: true
         spacing: 28
         model: root.model.groups
