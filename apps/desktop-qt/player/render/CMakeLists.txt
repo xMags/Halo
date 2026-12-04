@@ -10,7 +10,7 @@ else()
 endif()
 
 halo_add_library(halo_video
-    QT Quick GuiPrivate
+    QT Quick
     DEPENDS halo_player
     INCLUDE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.."
     SOURCES
@@ -22,6 +22,6 @@ halo_add_library(halo_video
         ${_halo_video_backend}
 )
 if(WIN32)
-    target_link_libraries(halo_video PRIVATE d3d11)
+    target_link_libraries(halo_video PRIVATE Qt6::GuiPrivate d3d11)
 endif()
 qt_extract_metatypes(halo_video)

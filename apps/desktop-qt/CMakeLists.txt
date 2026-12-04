@@ -6,11 +6,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# GuiPrivate: the video item wraps mpv's texture with QRhi and reads the
-# swapchain's HDR format, both Qt private API. Used knowingly, pinned to the
-# Qt version this is built with, and kept inside player/render.
-set(QT_NO_PRIVATE_MODULE_WARNING ON)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui GuiPrivate Qml Quick QuickControls2 Svg Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick QuickControls2 Svg Test)
+# Windows: the video item wraps mpv's Direct3D 11 texture with QRhi and reads
+# the swapchain's HDR format, both Qt private API (GuiPrivate). Used knowingly,
+# pinned to the Qt version this is built with, and kept inside player/render.
+# Linux's OpenGL path needs only public API.
+if(WIN32)
+    set(QT_NO_PRIVATE_MODULE_WARNING ON)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+endif()
 qt_standard_project_setup(REQUIRES 6.8)
 
 # A libmpv shared library to copy beside the executable after the build
