@@ -355,6 +355,19 @@ const QString& HaloClient::baseUrl() const noexcept {
     return shared_->baseUrl;
 }
 
+Call HaloClient::getHealth(Reply<bool> reply) {
+    return fetch<bool>(
+        shared_, "GET", u"/health"_s, {}, std::nullopt,
+        [](const HttpResponse& response) -> Result<bool> {
+            auto object = objectOf(response);
+            if (!object) {
+                return std::unexpected(std::move(object.error()));
+            }
+            return object->value(u"ok"_s).toBool(false);
+        },
+        std::move(reply));
+}
+
 Call HaloClient::getAuthConfig(Reply<AuthConfig> reply) {
     return fetch<AuthConfig>(
         shared_, "GET", u"/auth/config"_s, {}, std::nullopt,

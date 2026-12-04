@@ -18,8 +18,22 @@ Item {
     required property Navigator navigator
     required property Breakpoints breakpoints
     required property var dialogs
+    /// The account's profile picture (a file on this PC), or empty.
+    property string accountPicture: ""
 
     readonly property real gutter: breakpoints.gutter
+
+    // The server's status is checked afresh each time the page opens, and
+    // once the account is in if the page was already open.
+    onVisibleChanged: if (visible) model.probeServer()
+    Connections {
+        target: root.session
+
+        function onAccountChanged() {
+            if (root.visible)
+                root.model.probeServer()
+        }
+    }
 
     function languageIndex(code) {
         const list = model.languages
@@ -352,12 +366,22 @@ Item {
                             font.weight: Font.DemiBold
                             textFormat: Text.PlainText
                         }
+
+                        // The profile picture over the initials, at its own
+                        // pixels, once it has arrived.
+                        ArtImage {
+                            anchors.fill: parent
+                            radius: 32
+                            visible: root.accountPicture.length > 0 && loaded
+                            source: root.accountPicture
+                            placeholder: "person"
+                        }
                     }
 
                     Column {
                         x: avatar.x + avatar.width + 18
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - x - 16
+                        width: serverPill.x - x - 16
                         spacing: 4
 
                         AppText {
@@ -376,13 +400,40 @@ Item {
                             elide: Text.ElideRight
                             text: root.session.accountLabel
                         }
+                    }
 
-                        Label {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: root.model.serverUrl
+                    // Whether the server answers, and how fast: checked each
+                    // time the page opens. Said in words, not colour alone.
+                    Rectangle {
+                        id: serverPill
+
+                        readonly property string health: root.model.serverState
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: health.length > 0
+                        width: pillText.implicitWidth + 22
+                        height: 28
+                        radius: 14
+                        color: health === "connected" ? HaloTheme.palette.successTint
+                             : health === "unreachable" ? HaloTheme.palette.criticalTint
+                             : HaloTheme.palette.subtleHover
+
+                        AppText {
+                            id: pillText
+
+                            anchors.centerIn: parent
+                            text: serverPill.health === "connected"
+                                  ? qsTr("CONNECTED · %1 MS").arg(root.model.serverLatency)
+                                  : serverPill.health === "unreachable" ? qsTr("UNREACHABLE") : qsTr("CHECKING…")
+                            color: serverPill.health === "connected" ? HaloTheme.palette.success
+                                 : serverPill.health === "unreachable" ? HaloTheme.palette.critical
+                                 : HaloTheme.palette.textTertiary
+                            font.family: HaloTheme.monoFamily
                             font.pixelSize: 12
-                            color: HaloTheme.palette.textTertiary
+                            font.bold: true
+                            textFormat: Text.PlainText
                         }
                     }
                 }

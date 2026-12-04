@@ -216,6 +216,10 @@ halo_add_test(tst_app_area_scale
     SOURCES app/tst_area_scale.cpp
     DEPENDS halo_app)
 
+halo_add_test(tst_app_account_picture
+    SOURCES app/tst_account_picture.cpp
+    DEPENDS halo_app)
+
 halo_add_test(tst_app_navigator
     SOURCES app/tst_navigator.cpp
     DEPENDS halo_app)

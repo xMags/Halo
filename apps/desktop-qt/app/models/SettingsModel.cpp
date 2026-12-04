@@ -7,11 +7,14 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
+#include <memory>
 
 namespace halo::app {
 
@@ -137,6 +140,48 @@ void SettingsModel::setAudioLanguage(const QString& code) {
 
 void SettingsModel::setSubtitleLanguage(const QString& code) {
     saveSynced({{kSubtitleKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
+}
+
+void SettingsModel::probeServer() {
+    const quint64 probe = ++probe_;
+    const auto settle = [this](const QString& state, int latency) {
+        if (serverState_ == state && serverLatency_ == latency) {
+            return;
+        }
+        serverState_ = state;
+        serverLatency_ = latency;
+        emit serverStateChanged();
+    };
+    core::HaloClient* const client = data_.client();
+    if (client == nullptr) {
+        settle({}, 0);
+        return;
+    }
+    // A server already known to be up stays "connected" while asked again.
+    if (serverState_ != u"connected"_s) {
+        settle(u"checking"_s, 0);
+    }
+    auto started = std::make_shared<QElapsedTimer>();
+    started->start();
+    static_cast<void>(client->getHealth([this, probe, started, settle](core::Result<bool> healthy) {
+        if (probe != probe_) {
+            return;
+        }
+        // Answered: a later timeout for this probe finds it moved on.
+        ++probe_;
+        if (healthy && *healthy) {
+            settle(u"connected"_s, static_cast<int>(std::max<qint64>(1, started->elapsed())));
+        } else {
+            settle(u"unreachable"_s, 0);
+        }
+    }));
+    QTimer::singleShot(kHealthTimeoutMilliseconds, this, [this, probe, settle] {
+        if (probe != probe_) {
+            return;
+        }
+        ++probe_;
+        settle(u"unreachable"_s, 0);
+    });
 }
 
 bool SettingsModel::isAdmin() const {

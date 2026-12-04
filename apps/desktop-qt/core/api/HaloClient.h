@@ -68,6 +68,9 @@ public:
 
     [[nodiscard]] const QString& baseUrl() const noexcept;
 
+    /// Whether the server says it is healthy (`GET /health`, `{ok: true}`).
+    Call getHealth(Reply<bool> reply);
+
     // Account.
     Call getAuthConfig(Reply<AuthConfig> reply);
     Call getMe(Reply<Me> reply);

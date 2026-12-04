@@ -1,6 +1,7 @@
 #include "art/ArtworkImageProvider.h"
 #include "art/CachedNetworkFactory.h"
 #include "art/HeroLogoJudge.h"
+#include "auth/AccountPicture.h"
 #include "auth/AppSession.h"
 #include "auth/DesktopUrlOpener.h"
 #include "auth/ServerAddress.h"
@@ -441,6 +442,10 @@ int main(int argc, char* argv[]) {
     halo::app::SearchModel searchModel(appData, settings);
     halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
+    // The account's profile picture, kept on this PC between launches.
+    halo::app::AccountPicture accountPicture(
+        appSession, QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+                        QStringLiteral("/account-picture"));
     halo::app::PlaybackSession playback(appData, player);
     halo::core::SubtitleMemory subtitleMemory(settings);
     halo::app::PlayerTracks tracks(appData, player, subtitleMemory, prefs);
@@ -515,6 +520,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("homeHeroLogo"), QVariant::fromValue(&homeHeroLogo)},
         {QStringLiteral("nextEpisode"), QVariant::fromValue(&nextEpisode)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
+        {QStringLiteral("accountPicture"), QVariant::fromValue(&accountPicture)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
