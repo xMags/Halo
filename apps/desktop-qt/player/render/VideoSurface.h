@@ -67,12 +67,19 @@ protected:
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
     void releaseResources() override;
+    void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
     /// From the render thread: records a failure on the GUI thread.
     void reportError(const QString& message);
     /// From the render thread: publishes what the output is.
     void reportOutput(const VideoOutput& output);
+    /// Tells mpv the refresh rate of the display the window is on: through
+    /// the render API mpv cannot measure it, and its frame timing needs it.
+    void followScreen();
+
+    QMetaObject::Connection screenConnection_;
+    QMetaObject::Connection rateConnection_;
 
     QPointer<mpv::MpvPlayer> player_;
     std::shared_ptr<RepaintRelay> relay_;

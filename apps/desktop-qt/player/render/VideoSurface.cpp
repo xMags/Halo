@@ -8,6 +8,7 @@
 #include <QMetaObject>
 #include <QQuickWindow>
 #include <QRunnable>
+#include <QScreen>
 #include <QSGSimpleTextureNode>
 #include <QSGTextureProvider>
 
@@ -90,6 +91,35 @@ QSGTextureProvider* VideoSurface::textureProvider() const {
     return provider_;
 }
 
+void VideoSurface::itemChange(ItemChange change, const ItemChangeData& value) {
+    QQuickItem::itemChange(change, value);
+    if (change != ItemSceneChange) {
+        return;
+    }
+    disconnect(screenConnection_);
+    if (value.window != nullptr) {
+        screenConnection_ =
+            connect(value.window, &QWindow::screenChanged, this, &VideoSurface::followScreen);
+    }
+    followScreen();
+}
+
+void VideoSurface::followScreen() {
+    disconnect(rateConnection_);
+    QQuickWindow* const target = window();
+    QScreen* const screen = target != nullptr ? target->screen() : nullptr;
+    if (screen == nullptr || player_ == nullptr) {
+        return;
+    }
+    rateConnection_ =
+        connect(screen, &QScreen::refreshRateChanged, this, &VideoSurface::followScreen);
+    const double rate = screen->refreshRate();
+    if (rate > 1.0) {
+        static_cast<void>(player_->setPropertyString("override-display-fps",
+                                                     QByteArray::number(rate, 'f', 3)));
+    }
+}
+
 void VideoSurface::releaseResources() {
     if (provider_ == nullptr) {
         return;
@@ -113,6 +143,7 @@ void VideoSurface::setPlayer(mpv::MpvPlayer* player) {
     }
     player_ = player;
     emit playerChanged();
+    followScreen();
     update();
 }
 

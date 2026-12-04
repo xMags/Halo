@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QMetaObject>
+#include <QStandardPaths>
 
 #include <array>
 #include <cstdint>
@@ -76,11 +77,23 @@ MpvPlayer::MpvPlayer(QObject* parent) : QObject(parent) {
 
     // The byte arrays below stay alive until `create` has copied the options.
     const QByteArray fontsDir = subtitleFontsDir();
+    // Compiled shaders, kept between runs: the first frame of a new video
+    // format otherwise compiles them inside the render call (about 100 ms
+    // measured), which stalls the scene long enough for mpv to drop frames.
+    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QByteArray shaderCache =
+        cacheRoot.isEmpty()
+            ? QByteArray()
+            : QDir::toNativeSeparators(cacheRoot + QStringLiteral("/mpv-shaders")).toUtf8();
     const QByteArray logFile = qgetenv("HALO_MPV_LOG");
 
     std::vector<MpvHandle::Option> options(kStartupOptions.begin(), kStartupOptions.end());
     if (!fontsDir.isEmpty()) {
         options.emplace_back("sub-fonts-dir", fontsDir.constData());
+    }
+    if (!shaderCache.isEmpty() && QDir().mkpath(QString::fromUtf8(shaderCache))) {
+        options.emplace_back("gpu-shader-cache", "yes");
+        options.emplace_back("gpu-shader-cache-dir", shaderCache.constData());
     }
     // Diagnostics only: HALO_MPV_SOFTWARE_GL=1 lets mpv draw on a software
     // renderer, which it refuses by default; it is how a machine with no GPU
