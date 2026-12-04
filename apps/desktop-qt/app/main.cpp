@@ -456,6 +456,9 @@ int main(int argc, char* argv[]) {
                      [&player, &prefs] { prefs.setFillPicture(player.fill()); });
     halo::app::ScrubPreview scrubPreview(halo::mpv::MpvApi::shared());
     halo::app::HeroLogoJudge heroLogo;
+    // Home's carousel judges its own logos: the title page's answer must not
+    // follow the carousel as it turns.
+    halo::app::HeroLogoJudge homeHeroLogo;
     QObject::connect(
         &playback, &halo::app::PlaybackSession::started, &scrubPreview,
         [&scrubPreview](const QString&, const QString&, const QString& url, const QString&,
@@ -503,6 +506,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("appVolume"), QVariant::fromValue(&appVolume)},
         {QStringLiteral("scrubPreview"), QVariant::fromValue(&scrubPreview)},
         {QStringLiteral("heroLogo"), QVariant::fromValue(&heroLogo)},
+        {QStringLiteral("homeHeroLogo"), QVariant::fromValue(&homeHeroLogo)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},

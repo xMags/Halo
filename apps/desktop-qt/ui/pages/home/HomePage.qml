@@ -1,13 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// Home: the carousel, then a shelf per source of titles (continue watching,
-// recently watched, the library, then every catalog), under a header with
-// a search box and the kind filter.
+// Home: the carousel, then a shelf per source of titles (continue
+// watching, recently watched, the library, then every catalog). No header:
+// the rail already says where you are and holds Search.
 Item {
     id: root
 
@@ -16,12 +15,8 @@ Item {
     required property SearchModel search
     required property LibraryModel library
 
-    /// The search box is about to hand over to Search: where it was, in window
-    /// coordinates, so the Search field can glide from there.
-    signal searchBoxLeaving(real x, real y, real width)
-    /// Search was asked for from the header: it opens with its field focused.
-    signal searchRequested()
     required property Breakpoints breakpoints
+    required property HeroLogoJudge heroLogo
 
     readonly property real gutter: breakpoints.gutter
 
@@ -42,72 +37,8 @@ Item {
             id: page
 
             width: scroller.width
-            spacing: 28
-
-            SectionHeader {
-                width: parent.width
-                title: qsTr("Home")
-                gutter: root.gutter
-
-                // Looks like a search box, but is a button: it opens Search,
-                // whose field takes the caret, and glides into that field.
-                T.AbstractButton {
-                    id: searchButton
-
-                    width: 300
-                    height: 32
-                    focusPolicy: Qt.TabFocus
-                    Accessible.name: qsTr("Search")
-                    onClicked: {
-                        const origin = mapToItem(null, 0, 0)
-                        root.searchBoxLeaving(origin.x, origin.y, width)
-                        root.navigator.setRoot("search")
-                        root.searchRequested()
-                    }
-
-                    background: Rectangle {
-                        radius: 6
-                        color: searchButton.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill
-                        border.width: PixelAlign.pixels(1)
-                        PixelAlign.enabled: true
-                        border.color: HaloTheme.palette.controlStroke
-
-                        FocusRing {
-                            controlRadius: 6
-                            visible: searchButton.visualFocus
-                        }
-                    }
-
-                    contentItem: Item {
-                        AppText {
-                            x: 11
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 11 - 8 - 14 - 10
-                            elide: Text.ElideRight
-                            text: qsTr("Search movies and series")
-                            color: HaloTheme.palette.textTertiary
-                            font.family: HaloTheme.sansFamily
-                            font.pixelSize: 15
-                            textFormat: Text.PlainText
-                        }
-
-                        Icon {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "search"
-                            size: 14
-                            color: HaloTheme.palette.textSecondary
-                        }
-                    }
-                }
-
-                Segmented {
-                    labels: [qsTr("All"), qsTr("Movies"), qsTr("Series")]
-                    currentIndex: root.model.filter
-                    onActivated: index => root.model.filter = index
-                }
-            }
+            topPadding: root.gutter
+            spacing: 36
 
             Label {
                 x: root.gutter
@@ -133,6 +64,7 @@ Item {
                 heroHeight: root.breakpoints.heroHeight
                 titleSize: root.breakpoints.heroTitleSize
                 library: root.library
+                heroLogo: root.heroLogo
                 onDetailsRequested: title => root.navigator.push({ name: "detail", type: title.type, id: title.id })
                 // A series, or a film its card cannot play, opens its page.
                 onPlayRequested: title => {
@@ -186,7 +118,9 @@ Item {
                         x: root.gutter
                         width: parent.width - root.gutter * 2
                         title: row.title
-                        source: row.source
+                        // The title says enough; the add-on and count lines
+                        // stay off Home.
+                        source: ""
                         minimumCardWidth: row.continues ? root.breakpoints.continueWidth : root.breakpoints.posterWidth
                         // The cards' own heights (`PosterCard`, `ContinueCard`):
                         // their art, then the 47 px caption.
@@ -226,6 +160,8 @@ Item {
                                 title: modelData.name || ""
                                 metaLine: modelData.metaLine || ""
                                 poster: modelData.poster || ""
+                                look: PosterCard.Look.Raised
+                                placeholder: modelData.type === "series" ? "series" : "movie"
                                 onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
                                 onContextMenuRequested: (x, y, keyboard) => {
                                     const at = mapToItem(null, x, y)

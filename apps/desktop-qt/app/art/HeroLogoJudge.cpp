@@ -58,6 +58,31 @@ void HeroLogoJudge::judge(const QString& url, bool lightTheme) {
         return;
     }
     setTreatment(u"pending"_s);
+    fetch(url);
+}
+
+void HeroLogoJudge::prepare(const QStringList& urls, bool lightTheme) {
+    // The dark theme draws every logo as it is: nothing to judge.
+    if (!lightTheme) {
+        return;
+    }
+    for (const QString& url : urls) {
+        if (url.isEmpty() || judged_.contains(url)) {
+            continue;
+        }
+        if (!core::isHeroLogoUrl(url)) {
+            remember(url, std::nullopt);
+            continue;
+        }
+        fetch(url);
+    }
+}
+
+void HeroLogoJudge::fetch(const QString& url) {
+    if (inFlight_.contains(url)) {
+        return;
+    }
+    inFlight_.insert(url);
     QNetworkRequest request{QUrl(url)};
     request.setTransferTimeout(kFetchTimeoutMilliseconds);
     QNetworkReply* const reply = network_.get(request);
@@ -73,6 +98,7 @@ void HeroLogoJudge::judge(const QString& url, bool lightTheme) {
         if (!self) {
             return;
         }
+        self->inFlight_.remove(url);
         std::optional<Judged> judged;
         // Picture bytes are untrusted: they must decode, within bounds.
         if (reply->error() == QNetworkReply::NoError) {

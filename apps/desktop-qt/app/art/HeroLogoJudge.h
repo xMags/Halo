@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
@@ -32,6 +33,9 @@ public:
 
     /// Judges `url` for the page's theme; the answer arrives as `treatment`.
     Q_INVOKABLE void judge(const QString& url, bool lightTheme);
+    /// Judges logos that will be asked for soon, such as a carousel's, so
+    /// their answers are ready when they are; `treatment` is left alone.
+    Q_INVOKABLE void prepare(const QStringList& urls, bool lightTheme);
 
 signals:
     void changed();
@@ -42,6 +46,9 @@ private:
         std::optional<double> coverage;
     };
 
+    /// Fetches and judges `url` once; the answer is remembered, and settles
+    /// `treatment` if `url` is still the current logo.
+    void fetch(const QString& url);
     void settle(const QString& url, const std::optional<Judged>& judged);
     void setTreatment(const QString& treatment);
     void remember(const QString& url, const std::optional<Judged>& judged);
@@ -54,6 +61,8 @@ private:
     QHash<QString, std::optional<Judged>> judged_;
     /// Oldest first, for letting the oldest go.
     QStringList order_;
+    /// Logos being fetched, so one asked for twice is fetched once.
+    QSet<QString> inFlight_;
 };
 
 }  // namespace halo::app
