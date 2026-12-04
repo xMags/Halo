@@ -38,6 +38,10 @@ Item {
     /// it under the pointer and casts its shadow into it. Narrower than the
     /// gaps, so no card beyond the edge shows in it.
     property real room: 12
+    /// Empty room above the first row, scrolled away with it.
+    property real topSpace: 0
+    /// How far the cells have scrolled from the top.
+    readonly property real scrolled: view.contentY - view.originY + view.topMargin
 
     SmoothWheel {
         flickable: view
@@ -60,7 +64,7 @@ Item {
             x: root.room
             width: root.columns * cellWidth
             height: parent.height
-            topMargin: root.room
+            topMargin: root.room + root.topSpace
             bottomMargin: root.room
             cellWidth: root.itemWidth + root.columnGap
             cellHeight: root.itemHeight + root.rowGap

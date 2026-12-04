@@ -8,6 +8,12 @@ import Halo.Ui
 // with the page's own controls at its right. A page without tabs keeps its
 // controls on the title's row. A page reached from another page sets
 // `showBack`.
+//
+// A page with tabs scrolls its title away: it passes how far its content has
+// scrolled (`scrolled`), the title rides up with it, and the tab row stops at
+// the top and stays there. Such a page starts its scrolling view at
+// `pinnedHeight`, with `collapseRange` of empty room at the top of its
+// content, and puts this header above the view, so the two move together.
 Item {
     id: root
 
@@ -21,6 +27,14 @@ Item {
     default property alias controls: right.data
 
     readonly property bool hasTabs: tabs.length > 0
+    /// How far the page's content has scrolled from its top.
+    property real scrolled: 0
+    /// How far the title rides up before the tab row stops: the tab row
+    /// then sits 12 from the top. None without tabs.
+    readonly property real collapseRange: hasTabs ? 24 + 36 + 6 - 12 : 0
+    readonly property real collapsed: Math.max(0, Math.min(scrolled, collapseRange))
+    /// The header's height once its title has gone.
+    readonly property real pinnedHeight: implicitHeight - collapseRange
     /// Room the tabs leave for the controls beside them.
     readonly property real controlsWidth: width - 2 * gutter - (hasTabs ? tabBar.implicitWidth + 16 : 0)
 
@@ -28,12 +42,16 @@ Item {
     signal tabActivated(int index)
 
     implicitHeight: 24 + 36 + (hasTabs ? 6 + 36 : 0) + 12
+    // Nothing of the title shows above the page.
+    clip: collapsed > 0
 
     Item {
         id: titleRow
 
         x: root.gutter
-        y: 24
+        y: 24 - root.collapsed
+        // Gone by the time the tab row stops.
+        opacity: root.collapseRange > 0 ? 1 - root.collapsed / root.collapseRange : 1
         width: root.width - 2 * root.gutter
         height: 36
 
@@ -71,7 +89,7 @@ Item {
         id: tabRow
 
         x: root.gutter
-        y: titleRow.y + titleRow.height + 6
+        y: 24 + 36 + 6 - root.collapsed
         width: root.width - 2 * root.gutter
         height: 36
         visible: root.hasTabs

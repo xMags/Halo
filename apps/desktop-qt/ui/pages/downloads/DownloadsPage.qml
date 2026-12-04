@@ -273,9 +273,12 @@ Item {
     SectionHeader {
         id: head
 
+        // Above the list, which scrolls up under its tab row.
+        z: 1
         width: parent.width
         title: qsTr("Downloads")
         gutter: root.breakpoints.gutter
+        scrolled: scroll.contentY
         tabs: {
             const counts = root.model.filterCounts
             return [qsTr("All (%1)").arg(counts[0] || 0), qsTr("Active (%1)").arg(counts[1] || 0),
@@ -327,8 +330,8 @@ Item {
     Flickable {
         id: scroll
 
-        anchors.top: head.bottom
-        anchors.topMargin: 4
+        anchors.top: parent.top
+        anchors.topMargin: head.pinnedHeight + 4
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -342,7 +345,7 @@ Item {
 
             x: root.breakpoints.gutter
             width: scroll.width - 2 * root.breakpoints.gutter
-            topPadding: 12
+            topPadding: 12 + head.collapseRange
             bottomPadding: 40
             spacing: 4
 
