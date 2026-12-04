@@ -65,6 +65,12 @@ HomeModel::HomeModel(AppData& data, QObject* parent) : QAbstractListModel(parent
     rebuildTimer_.setSingleShot(true);
     rebuildTimer_.setInterval(0);
     connect(&rebuildTimer_, &QTimer::timeout, this, &HomeModel::rebuild);
+    localWait_.setSingleShot(true);
+    localWait_.setInterval(kLocalWaitMilliseconds);
+    connect(&localWait_, &QTimer::timeout, this, [this] {
+        waitedForLocal_ = true;
+        scheduleRebuild();
+    });
     const auto watch = [this](const auto* source, auto signal) {
         connect(source, signal, this, &HomeModel::scheduleRebuild);
     };
@@ -168,10 +174,16 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
     stillsAsked_.insert(key);
     data_.metas.get(type, metaId, [this, key, videoId](core::Result<QJsonObject> answer) {
         if (!answer) {
-            // Asked again on the next visit.
+            // Asked again on the next visit; the card settles on its poster
+            // meanwhile rather than waiting.
             stillsAsked_.remove(key);
+            if (!stillsFailed_.contains(key)) {
+                stillsFailed_.insert(key);
+                scheduleRebuild();
+            }
             return;
         }
+        stillsFailed_.remove(key);
         // `GET /meta` answers `{ meta: { ... } }`.
         const QJsonObject meta = answer->value(u"meta"_s).toObject();
         QString still;
@@ -221,7 +233,96 @@ void HomeModel::askForNext(const core::ContinueNextRequest& request) {
         }));
 }
 
+namespace {
+
+/// What matches a row across rebuilds; `occurrence` tells apart rows that
+/// would otherwise share it.
+QString rowKey(const QString& kind, const QString& title, const QString& source, int occurrence) {
+    return kind + u'' + title + u'' + source + u'' + QString::number(occurrence);
+}
+
+}  // namespace
+
+void HomeModel::publish(QList<Row> rows) {
+    const auto keysOf = [](const QList<Row>& list) {
+        QStringList keys;
+        QHash<QString, int> seen;
+        keys.reserve(list.size());
+        for (const Row& row : list) {
+            const QString base = row.kind + u'' + row.title + u'' + row.source;
+            keys.append(rowKey(row.kind, row.title, row.source, seen[base]++));
+        }
+        return keys;
+    };
+    const QStringList wanted = keysOf(rows);
+    QStringList current = keysOf(rows_);
+
+    // Rows that are gone, from the end so the indexes ahead stay valid.
+    const QSet<QString> wantedSet(wanted.cbegin(), wanted.cend());
+    for (qsizetype i = current.size() - 1; i >= 0; --i) {
+        if (!wantedSet.contains(current.at(i))) {
+            beginRemoveRows({}, static_cast<int>(i), static_cast<int>(i));
+            rows_.removeAt(i);
+            current.removeAt(i);
+            endRemoveRows();
+        }
+    }
+
+    for (qsizetype i = 0; i < wanted.size(); ++i) {
+        const qsizetype at = current.indexOf(wanted.at(i), i);
+        if (at < 0) {
+            beginInsertRows({}, static_cast<int>(i), static_cast<int>(i));
+            rows_.insert(i, rows.at(i));
+            current.insert(i, wanted.at(i));
+            endInsertRows();
+            continue;
+        }
+        if (at != i) {
+            beginMoveRows({}, static_cast<int>(at), static_cast<int>(at), {}, static_cast<int>(i));
+            rows_.move(at, i);
+            current.move(at, i);
+            endMoveRows();
+        }
+        // Only what changed is announced, so a shelf whose titles are the
+        // same keeps its cards.
+        Row& row = rows_[i];
+        const Row& next = rows.at(i);
+        QList<int> roles;
+        if (row.items != next.items) {
+            roles.append(ItemsRole);
+        }
+        if (row.pending != next.pending) {
+            roles.append(PendingRole);
+        }
+        if (row.all != next.all) {
+            roles.append(AllRole);
+        }
+        if (row.more != next.more) {
+            roles.append(MoreRole);
+        }
+        if (roles.isEmpty()) {
+            continue;
+        }
+        row = next;
+        const QModelIndex index = this->index(static_cast<int>(i));
+        emit dataChanged(index, index, roles);
+    }
+}
+
 void HomeModel::rebuild() {
+    // Until the account's history and library are in, Home shows its
+    // skeleton only: shelves built before them would be pushed down when
+    // "Continue watching" and the rest arrive above.
+    if ((!data_.watchStates.loaded() || !data_.library.loaded()) && !waitedForLocal_) {
+        if (!localWait_.isActive()) {
+            localWait_.start();
+        }
+        if (!loading_) {
+            loading_ = true;
+            emit loadingChanged();
+        }
+        return;
+    }
     const QList<core::WatchState>& states = data_.watchStates.all();
     const QList<core::LibraryItem>& library = data_.library.all();
     const core::HomeFilter filter = homeFilter();
@@ -246,9 +347,13 @@ void HomeModel::rebuild() {
         for (const core::ContinueCard& card : shelf.cards) {
             QVariantMap item = cardOf(card);
             const QString key = stillKey(card.type, card.metaId, card.videoId);
+            // Whether the card's picture is decided: until it is, the card
+            // waits rather than showing the poster and then the still.
             if (const auto still = stills_.constFind(key); still != stills_.constEnd()) {
                 item.insert(u"still"_s, *still);
+                item.insert(u"stillKnown"_s, true);
             } else {
+                item.insert(u"stillKnown"_s, stillsFailed_.contains(key));
                 askForStill(card.type, card.metaId, card.videoId);
             }
             row.items.append(item);
@@ -363,12 +468,15 @@ void HomeModel::rebuild() {
     }
     const bool settled = allAnswered || allBackdrops;
 
-    beginResetModel();
-    rows_ = std::move(rows);
-    endResetModel();
-    featured_ = settled ? featured : QVariantList();
-    featuredSettled_ = settled;
-    emit featuredChanged();
+    publish(std::move(rows));
+    // The carousel hears only of a real change: the same titles again would
+    // replay its entrance.
+    QVariantList shown = settled ? featured : QVariantList();
+    if (shown != featured_ || settled != featuredSettled_) {
+        featured_ = std::move(shown);
+        featuredSettled_ = settled;
+        emit featuredChanged();
+    }
 
     const bool nowLoading = !data_.addons.loaded() || anyPending;
     QString note;

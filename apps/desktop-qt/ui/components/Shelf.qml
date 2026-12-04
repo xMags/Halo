@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Window
 import Halo.App
@@ -19,6 +21,14 @@ import Halo.Ui
 // cards in view (and a few beside them) exist: a catalog can hold a hundred
 // titles, and every card alive holds its decoded poster and its layers.
 // `action` items sit before the chevrons.
+//
+// Until it is `revealed`, the strip shows skeleton cards of the cards' own
+// shape (`skeletonAspect`) instead: while its titles are `pending`, then
+// until the cards in view report their art settled (`noteSettled`), or
+// `revealWait` has passed. The real cards then replace the skeleton in one
+// fade, so pictures never pop in one by one. `canReveal` holds the reveal
+// back, so a page can reveal its shelves in order; `released` says the next
+// one may go.
 Item {
     id: root
 
@@ -50,6 +60,78 @@ Item {
     /// How far the strip is scrolled, to keep while its cards are released.
     property alias contentX: strip.contentX
     property alias action: actionSlot.data
+
+    /// The titles are not in yet: skeletons only.
+    property bool pending: false
+    /// The art's height over its width (1.5 for posters, 9/16 for stills),
+    /// and its corner radius, for the skeleton cards.
+    property real skeletonAspect: 1.5
+    property real skeletonRadius: 10
+    /// Whether this shelf may reveal yet (the one above it has).
+    property bool canReveal: true
+    /// The longest the cards wait for their art, in milliseconds.
+    property int revealWait: 1500
+    /// The real cards show; latched, so later loading never hides them again.
+    property bool revealed: false
+    /// The next shelf may reveal: this one has, or has held it back long
+    /// enough (a slow add-on must not keep the rest of the page waiting).
+    readonly property bool released: revealed || gateTimer.expired
+
+    /// Whole cards in view, and how many of them must settle.
+    readonly property int perPage: Math.max(1, Math.floor((strip.width + gap) / (cardWidth + gap) + 1e-6))
+    readonly property int needed: Math.min(strip.count, perPage)
+    // Indexes whose art has settled; `settledVersion` makes the count re-read it.
+    property var settledIndexes: ({})
+    property int settledVersion: 0
+    readonly property int settledInView: {
+        void settledVersion
+        let count = 0
+        for (let i = 0; i < needed; ++i) {
+            if (settledIndexes[i] === true)
+                ++count
+        }
+        return count
+    }
+    readonly property bool ready: !pending && (settledInView >= needed || waitTimer.expired)
+    readonly property bool shouldReveal: !revealed && canReveal && ready
+
+    /// A card at `index` has its art in (or settled on its placeholder).
+    function noteSettled(index) {
+        if (settledIndexes[index] === true)
+            return
+        settledIndexes[index] = true
+        ++settledVersion
+    }
+
+    onShouldRevealChanged: if (shouldReveal) revealDelay.restart()
+
+    // A beat after the shelf above, so the page fills from the top down.
+    Timer {
+        id: revealDelay
+
+        interval: 90
+        onTriggered: root.revealed = true
+    }
+
+    Timer {
+        id: waitTimer
+
+        property bool expired: false
+
+        interval: root.revealWait
+        running: !root.pending && !root.revealed
+        onTriggered: expired = true
+    }
+
+    Timer {
+        id: gateTimer
+
+        property bool expired: false
+
+        interval: root.revealWait
+        running: root.canReveal && !root.revealed
+        onTriggered: expired = true
+    }
 
     /// Gap between cards.
     readonly property real gap: 20
@@ -179,8 +261,66 @@ Item {
         height: root.cardHeight + root.room * 2
         clip: true
 
+        // Skeleton cards in the cards' own shape, until the shelf reveals.
+        Row {
+            x: root.room
+            y: root.room
+            spacing: root.gap
+            visible: opacity > 0
+            opacity: root.revealed ? 0 : 1
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Repeater {
+                model: root.perPage
+
+                Item {
+                    readonly property real artHeight: Math.round(root.cardWidth * root.skeletonAspect)
+
+                    width: root.cardWidth
+                    height: root.cardHeight
+
+                    Skeleton {
+                        width: parent.width
+                        height: parent.artHeight
+                        radius: root.skeletonRadius
+                    }
+
+                    // Where the title and the line under it go.
+                    Skeleton {
+                        x: 1
+                        y: parent.artHeight + 8 + 4
+                        width: parent.width * 0.62
+                        height: 12
+                    }
+
+                    Skeleton {
+                        x: 1
+                        y: parent.artHeight + 8 + 20 + 3 + 3
+                        width: parent.width * 0.36
+                        height: 10
+                    }
+                }
+            }
+        }
+
         ListView {
             id: strip
+
+            opacity: root.revealed ? 1 : 0
+            // Hidden cards take no clicks.
+            enabled: root.revealed
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             x: root.room
             y: root.room

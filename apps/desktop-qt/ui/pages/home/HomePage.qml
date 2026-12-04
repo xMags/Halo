@@ -20,6 +20,24 @@ Item {
     required property HeroLogoJudge heroLogo
 
     readonly property real gutter: breakpoints.gutter
+    /// The page fills from the top down: the carousel, then each shelf in
+    /// turn once the one above it has revealed (or held things up long
+    /// enough). Shelves at or past this index wait.
+    property int releasedRows: 0
+    /// The carousel is in, or there is none, or it has held the shelves back
+    /// long enough.
+    readonly property bool heroReleased: hero.ready || heroGate.expired
+                                         || (!root.model.loading && root.model.featured.length === 0)
+
+    Timer {
+        id: heroGate
+
+        property bool expired: false
+
+        interval: 1500
+        running: !hero.ready
+        onTriggered: expired = true
+    }
 
     SmoothWheel {
         flickable: scroller
@@ -50,32 +68,56 @@ Item {
                 color: HaloTheme.palette.textSecondary
             }
 
-            Skeleton {
-                x: 0
+            // The carousel and its skeleton share one place: the skeleton
+            // until the first slide's picture and logo are in, then the
+            // carousel fades in over it.
+            Item {
                 width: parent.width
                 height: root.breakpoints.heroHeight
-                visible: root.model.loading && root.model.featured.length === 0
-            }
+                visible: root.model.featured.length > 0 || (root.model.loading && !root.heroReleased)
 
-            FeaturedHero {
-                width: parent.width
-                visible: root.model.featured.length > 0
-                titles: root.model.featured
-                gutter: root.gutter
-                heroHeight: root.breakpoints.heroHeight
-                titleSize: root.breakpoints.heroTitleSize
-                library: root.library
-                heroLogo: root.heroLogo
-                onDetailsRequested: title => root.navigator.push({ name: "detail", type: title.type, id: title.id })
-                // A series, or a film its card cannot play, opens its page.
-                onPlayRequested: title => {
-                    const subject = root.model.playSubject(title)
-                    if (subject.videoId === undefined)
-                        root.navigator.push({ name: "detail", type: title.type, id: title.id })
-                    else
-                        root.navigator.openSheet(subject)
+                HeroSkeleton {
+                    anchors.fill: parent
+                    gutter: root.gutter
+                    visible: opacity > 0
+                    opacity: hero.ready ? 0 : 1
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 320
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                 }
-                onMenuRequested: (title, x, y) => root.navigator.showTitleMenu(title, x, y, false)
+
+                FeaturedHero {
+                    id: hero
+
+                    width: parent.width
+                    opacity: ready ? 1 : 0
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 320
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    titles: root.model.featured
+                    gutter: root.gutter
+                    heroHeight: root.breakpoints.heroHeight
+                    titleSize: root.breakpoints.heroTitleSize
+                    library: root.library
+                    heroLogo: root.heroLogo
+                    onDetailsRequested: title => root.navigator.push({ name: "detail", type: title.type, id: title.id })
+                    // A series, or a film its card cannot play, opens its page.
+                    onPlayRequested: title => {
+                        const subject = root.model.playSubject(title)
+                        if (subject.videoId === undefined)
+                            root.navigator.push({ name: "detail", type: title.type, id: title.id })
+                        else
+                            root.navigator.openSheet(subject)
+                    }
+                    onMenuRequested: (title, x, y) => root.navigator.showTitleMenu(title, x, y, false)
+                }
             }
 
             Repeater {
@@ -91,6 +133,7 @@ Item {
                     required property bool pending
                     required property var all
                     required property var more
+                    required property int index
 
                     // Continue-watching cards; while pending, the row shows poster skeletons.
                     readonly property bool continues: kind === "continue" && !pending
@@ -122,6 +165,10 @@ Item {
                         // The title says enough; the add-on and count lines
                         // stay off Home.
                         source: ""
+                        pending: row.pending
+                        skeletonAspect: row.kind === "continue" ? 9 / 16 : 1.5
+                        canReveal: root.heroReleased && root.releasedRows >= row.index
+                        onReleasedChanged: if (released) root.releasedRows = Math.max(root.releasedRows, row.index + 1)
                         minimumCardWidth: row.continues ? root.breakpoints.continueWidth : root.breakpoints.posterWidth
                         // The cards' own heights (`PosterCard`, `ContinueCard`):
                         // their art, then the 47 px caption.
@@ -129,7 +176,7 @@ Item {
                             const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
                             return Math.round(cardWidth * (row.continues ? 9 / 16 : 1.5) * ratio) / ratio + 47
                         }
-                        model: row.near ? (row.pending ? 6 : row.items) : 0
+                        model: row.near && !row.pending ? row.items : 0
                         delegate: row.continues ? continueCard : posterCard
                         action: LinkButton {
                             visible: !row.pending
@@ -159,8 +206,13 @@ Item {
 
                             PosterCard {
                                 required property var modelData
+                                required property int index
 
                                 width: shelf.cardWidth
+                                onArtSettledChanged: if (artSettled) shelf.noteSettled(index)
+                                // The shelf fades its cards in together the first time.
+                                artFadeIn: shelf.revealed
+                                Component.onCompleted: if (artSettled) shelf.noteSettled(index)
                                 title: modelData.name || ""
                                 metaLine: modelData.metaLine || ""
                                 poster: modelData.poster || ""
@@ -182,6 +234,12 @@ Item {
 
                             ContinueCard {
                                 required property var modelData
+                                required property int index
+
+                                onArtSettledChanged: if (artSettled) shelf.noteSettled(index)
+                                // The shelf fades its cards in together the first time.
+                                artFadeIn: shelf.revealed
+                                Component.onCompleted: if (artSettled) shelf.noteSettled(index)
 
                                 item: modelData
                                 cardWidth: shelf.cardWidth
