@@ -7,8 +7,8 @@ import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// Downloads (`Downloads.tsx`, downloads.css), on the page's own palette: the
-// title, the filters with their counts and the bulk actions; a status card
+// Downloads (`Downloads.tsx`, downloads.css), its ink from the page's own
+// palette over the app's background: the title, the filters with their counts and the bulk actions; a status card
 // that opens on the last minute's speed and the storage they take; what
 // failed, what is downloading (each opening on its facts), what waits, and
 // a grid of what is ready to watch. The first visit explains how to save.
@@ -269,11 +269,6 @@ Item {
     }
 
     // ── Header ──
-
-    Rectangle {
-        anchors.fill: parent
-        color: colors.bg
-    }
 
     SectionHeader {
         id: head
