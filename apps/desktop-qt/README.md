@@ -29,6 +29,20 @@ borders) but hands the caption area to the app, which draws its own 32 px
 title bar (`platform/window/`, `AppWindow`). On Linux the system title bar
 stays.
 
+**HDR** (Windows): the app asks Qt Quick for an HDR10 swapchain
+(`QSG_RHI_HDR=hdr10`); Qt keeps SDR where the display has HDR off. On an
+HDR10 window mpv writes PQ in BT.2020 for the display to tone-map
+(`target-trc=pq`, `target-prim=bt.2020`, `hdr-reference-white` at Windows' SDR
+white; never `target-peak`, which scaled every level down), into a 10-bit
+texture. The whole scene, popups included (the overlay is moved into it), is
+drawn into one layer, and the HDR compositor (`ui/shaders/hdr_compositor.frag`)
+blends it with the video in linear light and encodes PQ once, with the UI at
+the SDR white level. Measured on an HDR display through desktop duplication:
+patches encoded at 100, 203, 400 and 1000 nits arrive at 103, 205, 409 and 1026
+nits, and the UI's white at the 120-nit SDR white. The swapchain's format is
+fixed when the window first shows: a window that opens on an SDR display stays
+SDR when moved to an HDR one until the next start.
+
 ## Layout
 
 Each folder is one library with its own include root, so a library cannot
@@ -225,7 +239,9 @@ watching memory). `--size WxH` sets the window's client size (the window
 adds the 38 px caption area; `1600x900` with
 `QT_ENABLE_HIGHDPI_SCALING=0` gives the 1600x938 the Tauri app is compared at).
 Check runs open past the right edge of the desktop, below every other
-window, so they do not cover what you are doing; only `--selftest` moves the
+window, so they do not cover what you are doing (`HALO_CHECK_ON_SCREEN=1`
+opens them on the desktop instead: a window on no display renders no video, so
+a picture with the video in it, or an HDR swapchain, needs it); only `--selftest` moves the
 window on screen. They are activated once as they open and hand the
 keyboard focus straight back (a window Qt never saw active crashed inside
 Qt's Windows platform while shutting down after video played in it). Two real launches check the single-instance rule: the second

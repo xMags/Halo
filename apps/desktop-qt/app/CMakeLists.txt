@@ -54,6 +54,8 @@ qt_add_qml_module(halo_app
         diagnostics/AuthSmoke.h
         diagnostics/SelfTest.cpp
         diagnostics/SelfTest.h
+        diagnostics/WindowPicture.cpp
+        diagnostics/WindowPicture.h
         icons/IconImageProvider.cpp
         icons/IconImageProvider.h
         navigation/Navigator.cpp

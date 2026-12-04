@@ -52,13 +52,20 @@ Window {
     // the item that owns them, are themed too.
     HaloTheme.context: root.theme
 
-    // Shown and placed by the window pair, never by itself.
+    // Shown and placed by the app window (AppWindow), never by itself.
     visible: false
     // Opaque: the window is the only one, and pages paint over it.
     color: "black"
     title: "Halo Preview"
 
-    Component.onCompleted: pageReady = true
+    Component.onCompleted: {
+        pageReady = true
+        if (Qt.platform.os !== "windows")
+            return
+        // Popups draw in the window's overlay; inside the scene they reach
+        // the screen through the HDR compositor like everything else.
+        T.Overlay.overlay.parent = hdrScene
+    }
 
     // Playing: the video shows through this page, with its controls over it.
     readonly property bool playing: !playerMode && !gallery && session.showApp
@@ -120,452 +127,495 @@ Window {
     // any file loads; it takes no room while nothing plays.
     readonly property bool videoShown: (root.playerMode || root.playing) && !root.gallery
 
-    Rectangle {
-        anchors.fill: parent
-        visible: root.videoShown
-        color: "black"
-    }
+    // While the window may show HDR10, the whole scene reaches the screen
+    // through the HDR compositor below (until the first frame says the
+    // window is SDR): everything is drawn into one layer, popups included,
+    // and the compositor blends it with the video in linear light and
+    // encodes it for the display. Windows only; elsewhere the output is SDR.
+    readonly property bool hdrComposite: Qt.platform.os === "windows"
+                                         && (!videoSurface.outputKnown || videoSurface.hdr)
 
-    VideoSurface {
-        objectName: "videoSurface"
+    Component {
+        id: hdrCompositor
 
-        // Clear of the title bar while windowed.
-        readonly property real clearance: root.windowFrame.drawsTitleBar && !root.windowFrame.fullscreen
-                                    ? root.titleBarHeight : 0
+        ShaderEffect {
+            readonly property real windowWidth: Math.max(1, root.width)
+            readonly property real windowHeight: Math.max(1, root.height)
+            property var video: videoSurface
+            property real sdrWhite: videoSurface.sdrWhiteNits
+            property real hdr: videoSurface.hdr ? 1 : 0
+            property vector4d videoRect: Qt.vector4d(videoSurface.x / windowWidth, videoSurface.y / windowHeight,
+                                                     videoSurface.width / windowWidth,
+                                                     videoSurface.height / windowHeight)
 
-        x: 0
-        y: clearance
-        width: root.videoShown ? parent.width : 0
-        height: root.videoShown ? parent.height - clearance : 0
-        player: root.player
-    }
-
-    // The video player: opened with `--player` for a file alone, or by
-    // choosing a source once signed in.
-    Item {
-        anchors.fill: parent
-        visible: (root.playerMode || root.playing) && !root.gallery
-        enabled: visible
-        // Dark in both themes, as the player is.
-        HaloTheme.scheme: HaloTheme.Dark
-
-        // The link answered with a clip that says the file is not ready: it was
-        // not played. Try again asks the link once more.
-        PlayerAlertCard {
-            anchors.centerIn: parent
-            visible: root.playing && root.playback.notReady.title !== undefined
-            title: root.playback.notReady.title || ""
-            text: root.playback.notReady.text || ""
-            canRetry: root.playback.notReady.canRetry === true
-            onRetryRequested: root.playback.retry()
-            onChooseAnotherRequested: root.closePlayer()
-        }
-
-        PlayerControls {
-            id: playerControls
-
-            anchors.fill: parent
-            visible: root.playing || root.playerMode
-            pinned: root.checkAction === "controls"
-            canGoBack: !root.playerMode
-            onBackRequested: root.closePlayer()
-            player: root.player
-            tracks: root.tracks
-            appVolume: root.appVolume
-            scrubPreview: root.scrubPreview
-            windowFrame: root.windowFrame
-        }
-
-        // The way back, and what is playing; it fades with the controls.
-        Row {
-            visible: root.playing && opacity > 0
-            x: 24
-            y: root.titleBarHeight + 18
-            spacing: 14
-            opacity: playerControls.controlsShown ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 180
-                }
-            }
-
-            T.AbstractButton {
-                id: playerBack
-
-                anchors.verticalCenter: parent.verticalCenter
-                width: 34
-                height: 34
-                Accessible.name: qsTr("Back")
-                onClicked: root.closePlayer()
-
-                background: Rectangle {
-                    radius: 4
-                    color: playerBack.hovered ? Qt.rgba(40 / 255, 40 / 255, 46 / 255, 0.7)
-                                              : Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
-                }
-
-                contentItem: Item {
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "back"
-                        size: 16
-                        color: "#ffffff"
-                    }
-                }
-            }
-
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
-
-                Text {
-                    text: root.playback.title
-                    color: "#ffffff"
-                    font.family: HaloTheme.sansFamily
-                    font.pixelSize: 20
-                    font.weight: Font.DemiBold
-                    textFormat: Text.PlainText
-                }
-
-                Text {
-                    visible: text.length > 0
-                    text: root.playback.subtitle
-                    color: Qt.rgba(1, 1, 1, 0.78)
-                    font.family: HaloTheme.sansFamily
-                    font.pixelSize: 14
-                    textFormat: Text.PlainText
-                }
-            }
-        }
-
-        Shortcut {
-            sequence: "Backspace"
-            enabled: root.playing
-            onActivated: root.closePlayer()
-        }
-
-        // Escape peels one layer: fullscreen first (the player's own shortcut),
-        // then the player itself.
-        Shortcut {
-            sequence: "Escape"
-            enabled: root.playing && !root.windowFrame.fullscreen
-            onActivated: root.closePlayer()
-        }
-
-        // Opaque: mpv keeps the picture clear of the bar with its top margin.
-        Rectangle {
-            width: parent.width
-            height: root.titleBarHeight
-            visible: root.titleBarShown
-            color: HaloTheme.palette.window
-
-            TitleBar {
-                anchors.fill: parent
-                windowFrame: root.windowFrame
-            }
-        }
-    }
-
-    // The sign-in page, until there is an account to show the app to.
-    SignInPage {
-        anchors.fill: parent
-        visible: !root.playerMode && !root.gallery && !root.session.showApp
-        controller: root.signIn
-        windowFrame: root.windowFrame
-        titleBarShown: root.titleBarShown
-    }
-
-    // The signed-in app. Its pages come with the stages that build them; for
-    // now it is the shell around a note saying who is signed in.
-    Loader {
-        anchors.fill: parent
-        active: !root.playerMode && !root.gallery && root.session.showApp
-        visible: !root.playing
-        sourceComponent: Shell {
-            id: appShell
-
-            navigator: root.navigator
-            windowFrame: root.windowFrame
-            titleBarShown: root.titleBarShown
-            navOpen: root.settingsModel.navPaneOpen
-            onNavToggleRequested: root.settingsModel.setNavPaneOpen(!root.settingsModel.navPaneOpen)
-            nav.activeTransfers: root.downloads.active
-            nav.accountName: root.session.accountName
-            nav.accountRole: root.session.accountLabel
-
-            HomePage {
-                anchors.fill: parent
-                visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
-                model: root.home
-                search: root.search
-                library: root.library
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-                onSearchBoxLeaving: (x, y, width) => searchPage.glideFrom(x, y, width)
-                onSearchRequested: searchPage.focusBox()
-            }
-
-            CatalogPage {
-                anchors.fill: parent
-                visible: root.navigator.screen.name === "catalog"
-                pager: root.catalogPager
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-            }
-
-            DetailPage {
-                id: detailPage
-
-                anchors.fill: parent
-                visible: root.navigator.screen.name === "detail"
-                model: root.detail
-                availability: root.availability
-                heroLogo: root.heroLogo
-                navigator: root.navigator
-                contextMenu: contextMenu
-                breakpoints: appShell.breakpoints
-
-                Connections {
-                    target: root.navigator
-                    function onScreenChanged() {
-                        const screen = root.navigator.screen
-                        if (screen.name === "detail")
-                            root.detail.open(screen.type, screen.id)
-                    }
-                }
-            }
-
-            SourcesSheet {
-                anchors.fill: parent
-                z: 5
-                model: root.sources
-                navigator: root.navigator
-                onSaveRequested: (source, subject) => root.saveSource(source, subject, false)
-                downloads: root.downloads
-                onCopyRequested: text => root.copyToClipboard(text)
-                onPlaySavedRequested: jobId => {
-                    root.playback.start(root.downloads.subjectOf(jobId),
-                                        { url: root.downloads.fileOf(jobId), subtitle: root.downloads.subtitleOf(jobId) })
-                    root.navigator.closeSheet()
-                    root.navigator.push({ name: "player" })
-                }
-                onSourceChosen: (source, subject) => {
-                    root.playback.start(subject, source)
-                    root.navigator.closeSheet()
-                    root.navigator.push({ name: "player" })
-                }
-            }
-
-            DownloadsPage {
-                id: downloadsPage
-
-                Component.onCompleted: root.checkDownloads = downloadsPage
-                anchors.fill: parent
-                visible: root.navigator.section === "downloads" && root.navigator.screen.name === "downloads"
-                model: root.downloads
-                playback: root.playback
-                navigator: root.navigator
-                dialogs: dialogs
-                contextMenu: contextMenu
-                settings: root.settingsModel
-                breakpoints: appShell.breakpoints
-            }
-
-            SearchPage {
-                id: searchPage
-
-                anchors.fill: parent
-                visible: root.navigator.section === "search" && root.navigator.screen.name === "search"
-                model: root.search
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-
-                Connections {
-                    target: root.search
-
-                    function onOpenTitle(type, id) {
-                        root.navigator.push({ name: "detail", type: type, id: id })
-                    }
-
-                    function onPlayLink(url, title) {
-                        root.playback.start({ type: "movie", title: title, videoId: "", itemId: "" }, { url: url })
-                        root.navigator.push({ name: "player" })
-                    }
-                }
-
-                // Ctrl+K from any browse page lands here with the box focused.
-                Shortcut {
-                    sequence: "Ctrl+K"
-                    enabled: root.session.showApp && !root.playing
-                    onActivated: {
-                        root.navigator.setRoot("search")
-                        searchPage.focusBox()
-                    }
-                }
-            }
-
-            SettingsPage {
-                anchors.fill: parent
-                visible: root.navigator.section === "settings" && root.navigator.screen.name === "settings"
-                model: root.settingsModel
-                session: root.session
-                theme: root.theme
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-                dialogs: dialogs
-            }
-
-            PersonPage {
-                anchors.fill: parent
-                visible: root.navigator.screen.name === "person"
-                model: root.person
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-            }
-
-            LibraryPage {
-                anchors.fill: parent
-                visible: root.navigator.section === "library" && root.navigator.screen.name === "library"
-                model: root.library
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-                onVisibleChanged: if (visible) root.library.refresh()
-            }
-
-            HistoryPage {
-                anchors.fill: parent
-                visible: root.navigator.section === "history" && root.navigator.screen.name === "history"
-                model: root.history
-                navigator: root.navigator
-                breakpoints: appShell.breakpoints
-                dialogs: dialogs
-                onVisibleChanged: if (visible) root.history.refresh()
-            }
-
-            SignedInNote {
-                anchors.fill: parent
-                visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "settings" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
-                session: root.session
-            }
-        }
-    }
-
-    Loader {
-        objectName: "shellLoader"
-        anchors.fill: parent
-        active: root.gallery
-        sourceComponent: Shell {
-            id: galleryShell
-
-            objectName: "shell"
-            navigator: root.navigator
-            onNavToggleRequested: galleryShell.navOpen = !galleryShell.navOpen
-            windowFrame: root.windowFrame
-            titleBarShown: root.titleBarShown
-
-            Gallery {
-                anchors.fill: parent
-                navigator: root.navigator
-                dialogs: dialogs
-                contextMenu: contextMenu
-            }
-        }
-    }
-
-    Connections {
-        target: root.navigator
-
-        // A poster's menu: open it, and keep it in the library or not.
-        function onTitleMenuRequested(meta, x, y, keyboard) {
-            const saved = root.library.contains(meta)
-            contextMenu.openAt(x, y, [
-                {
-                    label: qsTr("Open details"),
-                    icon: "info",
-                    action: () => root.navigator.push({ name: "detail", type: meta.type, id: meta.id })
-                },
-                { separator: true },
-                saved
-                    ? { label: qsTr("Remove from library"), icon: "unfavorite", danger: true, action: () => root.library.toggle(meta) }
-                    : { label: qsTr("Add to library"), icon: "star", action: () => root.library.toggle(meta) }
-            ], keyboard)
-        }
-    }
-
-    // `--check soak`: tours the pages over and over, for watching memory.
-    Timer {
-        id: soak
-
-        readonly property var steps: [
-            { root: "home" },
-            { title: { type: "movie", id: "tt0133093" } },
-            { title: { type: "movie", id: "tt1375666" } },
-            { title: { type: "series", id: "tt0903747" } },
-            { root: "library" },
-            { title: { type: "movie", id: "tt0111161" } },
-            { title: { type: "series", id: "tt0944947" } },
-            { root: "history" },
-            { root: "search" },
-            { title: { type: "movie", id: "tt0468569" } },
-            { root: "downloads" },
-            { root: "settings" }
-        ]
-        property int step: 0
-
-        interval: 1200
-        repeat: true
-        running: root.checkAction === "soak" && root.session.showApp
-        onTriggered: {
-            const next = steps[step % steps.length]
-            step += 1
-            if (next.root !== undefined) {
-                root.navigator.setRoot(next.root)
-                return
-            }
-            root.navigator.setRoot("home")
-            root.navigator.push({ name: "detail", type: next.title.type, id: next.title.id })
-        }
-    }
-
-    // Runs the check action once the first page has settled.
-    Timer {
-        interval: 2500
-        running: root.checkAction.length > 0 && root.session.showApp
-        onTriggered: {
-            switch (root.checkAction) {
-            case "delete-all":
-                root.navigator.setRoot("downloads")
-                Qt.callLater(() => root.checkDownloads.deleteAll())
-                break
-            case "title-menu":
-                root.navigator.showTitleMenu({ type: "movie", id: "tt0133093", name: "The Matrix" }, 420, 320, false)
-                break
-            case "sheet-filter-hd":
-                root.sources.filter = 3
-                break
-            }
+            fragmentShader: "qrc:/qt/qml/Halo/Ui/shaders/hdr_compositor.frag.qsb"
         }
     }
 
     // The Downloads page, for the check action that asks it.
     property DownloadsPage checkDownloads: null
 
-    ContextMenu {
-        id: contextMenu
+    // Everything the window shows, in one item: while `hdrComposite` holds it
+    // is drawn into a layer that the HDR compositor turns into the picture.
+    // (Not the window's content item: a layer's effect is drawn by the
+    // layered item's parent, which the content item does not have.)
+    Item {
+        id: hdrScene
 
-        objectName: "contextMenu"
-    }
-
-    // Under the title bar, so the window buttons work while a dialog is open.
-    DialogHost {
-        id: dialogs
-
-        objectName: "dialogs"
         anchors.fill: parent
-        anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
-        z: 50
+        layer.enabled: root.hdrComposite
+        layer.effect: hdrCompositor
+
+        Rectangle {
+            anchors.fill: parent
+            // Under the compositor the video's surroundings are black already.
+            visible: root.videoShown && !root.hdrComposite
+            color: "black"
+        }
+
+        VideoSurface {
+            id: videoSurface
+
+            objectName: "videoSurface"
+            // Drawn by the HDR compositor instead, while it runs.
+            opacity: root.hdrComposite ? 0 : 1
+
+            // Clear of the title bar while windowed.
+            readonly property real clearance: root.windowFrame.drawsTitleBar && !root.windowFrame.fullscreen
+                                        ? root.titleBarHeight : 0
+
+            x: 0
+            y: clearance
+            width: root.videoShown ? parent.width : 0
+            height: root.videoShown ? parent.height - clearance : 0
+            player: root.player
+        }
+
+        // The video player: opened with `--player` for a file alone, or by
+        // choosing a source once signed in.
+        Item {
+            anchors.fill: parent
+            visible: (root.playerMode || root.playing) && !root.gallery
+            enabled: visible
+            // Dark in both themes, as the player is.
+            HaloTheme.scheme: HaloTheme.Dark
+
+            // The link answered with a clip that says the file is not ready: it was
+            // not played. Try again asks the link once more.
+            PlayerAlertCard {
+                anchors.centerIn: parent
+                visible: root.playing && root.playback.notReady.title !== undefined
+                title: root.playback.notReady.title || ""
+                text: root.playback.notReady.text || ""
+                canRetry: root.playback.notReady.canRetry === true
+                onRetryRequested: root.playback.retry()
+                onChooseAnotherRequested: root.closePlayer()
+            }
+
+            PlayerControls {
+                id: playerControls
+
+                anchors.fill: parent
+                visible: root.playing || root.playerMode
+                pinned: root.checkAction === "controls"
+                canGoBack: !root.playerMode
+                onBackRequested: root.closePlayer()
+                player: root.player
+                tracks: root.tracks
+                appVolume: root.appVolume
+                scrubPreview: root.scrubPreview
+                windowFrame: root.windowFrame
+            }
+
+            // The way back, and what is playing; it fades with the controls.
+            Row {
+                visible: root.playing && opacity > 0
+                x: 24
+                y: root.titleBarHeight + 18
+                spacing: 14
+                opacity: playerControls.controlsShown ? 1 : 0
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 180
+                    }
+                }
+
+                T.AbstractButton {
+                    id: playerBack
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 34
+                    height: 34
+                    Accessible.name: qsTr("Back")
+                    onClicked: root.closePlayer()
+
+                    background: Rectangle {
+                        radius: 4
+                        color: playerBack.hovered ? Qt.rgba(40 / 255, 40 / 255, 46 / 255, 0.7)
+                                                  : Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.12)
+                    }
+
+                    contentItem: Item {
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "back"
+                            size: 16
+                            color: "#ffffff"
+                        }
+                    }
+                }
+
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 3
+
+                    Text {
+                        text: root.playback.title
+                        color: "#ffffff"
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 20
+                        font.weight: Font.DemiBold
+                        textFormat: Text.PlainText
+                    }
+
+                    Text {
+                        visible: text.length > 0
+                        text: root.playback.subtitle
+                        color: Qt.rgba(1, 1, 1, 0.78)
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 14
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+
+            Shortcut {
+                sequence: "Backspace"
+                enabled: root.playing
+                onActivated: root.closePlayer()
+            }
+
+            // Escape peels one layer: fullscreen first (the player's own shortcut),
+            // then the player itself.
+            Shortcut {
+                sequence: "Escape"
+                enabled: root.playing && !root.windowFrame.fullscreen
+                onActivated: root.closePlayer()
+            }
+
+            // Opaque: mpv keeps the picture clear of the bar with its top margin.
+            Rectangle {
+                width: parent.width
+                height: root.titleBarHeight
+                visible: root.titleBarShown
+                color: HaloTheme.palette.window
+
+                TitleBar {
+                    anchors.fill: parent
+                    windowFrame: root.windowFrame
+                }
+            }
+        }
+
+        // The sign-in page, until there is an account to show the app to.
+        SignInPage {
+            anchors.fill: parent
+            visible: !root.playerMode && !root.gallery && !root.session.showApp
+            controller: root.signIn
+            windowFrame: root.windowFrame
+            titleBarShown: root.titleBarShown
+        }
+
+        // The signed-in app. Its pages come with the stages that build them; for
+        // now it is the shell around a note saying who is signed in.
+        Loader {
+            anchors.fill: parent
+            active: !root.playerMode && !root.gallery && root.session.showApp
+            visible: !root.playing
+            sourceComponent: Shell {
+                id: appShell
+
+                navigator: root.navigator
+                windowFrame: root.windowFrame
+                titleBarShown: root.titleBarShown
+                navOpen: root.settingsModel.navPaneOpen
+                onNavToggleRequested: root.settingsModel.setNavPaneOpen(!root.settingsModel.navPaneOpen)
+                nav.activeTransfers: root.downloads.active
+                nav.accountName: root.session.accountName
+                nav.accountRole: root.session.accountLabel
+
+                HomePage {
+                    anchors.fill: parent
+                    visible: root.navigator.section === "home" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
+                    model: root.home
+                    search: root.search
+                    library: root.library
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                    onSearchBoxLeaving: (x, y, width) => searchPage.glideFrom(x, y, width)
+                    onSearchRequested: searchPage.focusBox()
+                }
+
+                CatalogPage {
+                    anchors.fill: parent
+                    visible: root.navigator.screen.name === "catalog"
+                    pager: root.catalogPager
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                }
+
+                DetailPage {
+                    id: detailPage
+
+                    anchors.fill: parent
+                    visible: root.navigator.screen.name === "detail"
+                    model: root.detail
+                    availability: root.availability
+                    heroLogo: root.heroLogo
+                    navigator: root.navigator
+                    contextMenu: contextMenu
+                    breakpoints: appShell.breakpoints
+
+                    Connections {
+                        target: root.navigator
+                        function onScreenChanged() {
+                            const screen = root.navigator.screen
+                            if (screen.name === "detail")
+                                root.detail.open(screen.type, screen.id)
+                        }
+                    }
+                }
+
+                SourcesSheet {
+                    anchors.fill: parent
+                    z: 5
+                    model: root.sources
+                    navigator: root.navigator
+                    onSaveRequested: (source, subject) => root.saveSource(source, subject, false)
+                    downloads: root.downloads
+                    onCopyRequested: text => root.copyToClipboard(text)
+                    onPlaySavedRequested: jobId => {
+                        root.playback.start(root.downloads.subjectOf(jobId),
+                                            { url: root.downloads.fileOf(jobId), subtitle: root.downloads.subtitleOf(jobId) })
+                        root.navigator.closeSheet()
+                        root.navigator.push({ name: "player" })
+                    }
+                    onSourceChosen: (source, subject) => {
+                        root.playback.start(subject, source)
+                        root.navigator.closeSheet()
+                        root.navigator.push({ name: "player" })
+                    }
+                }
+
+                DownloadsPage {
+                    id: downloadsPage
+
+                    Component.onCompleted: root.checkDownloads = downloadsPage
+                    anchors.fill: parent
+                    visible: root.navigator.section === "downloads" && root.navigator.screen.name === "downloads"
+                    model: root.downloads
+                    playback: root.playback
+                    navigator: root.navigator
+                    dialogs: dialogs
+                    contextMenu: contextMenu
+                    settings: root.settingsModel
+                    breakpoints: appShell.breakpoints
+                }
+
+                SearchPage {
+                    id: searchPage
+
+                    anchors.fill: parent
+                    visible: root.navigator.section === "search" && root.navigator.screen.name === "search"
+                    model: root.search
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+
+                    Connections {
+                        target: root.search
+
+                        function onOpenTitle(type, id) {
+                            root.navigator.push({ name: "detail", type: type, id: id })
+                        }
+
+                        function onPlayLink(url, title) {
+                            root.playback.start({ type: "movie", title: title, videoId: "", itemId: "" }, { url: url })
+                            root.navigator.push({ name: "player" })
+                        }
+                    }
+
+                    // Ctrl+K from any browse page lands here with the box focused.
+                    Shortcut {
+                        sequence: "Ctrl+K"
+                        enabled: root.session.showApp && !root.playing
+                        onActivated: {
+                            root.navigator.setRoot("search")
+                            searchPage.focusBox()
+                        }
+                    }
+                }
+
+                SettingsPage {
+                    anchors.fill: parent
+                    visible: root.navigator.section === "settings" && root.navigator.screen.name === "settings"
+                    model: root.settingsModel
+                    session: root.session
+                    theme: root.theme
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                    dialogs: dialogs
+                }
+
+                PersonPage {
+                    anchors.fill: parent
+                    visible: root.navigator.screen.name === "person"
+                    model: root.person
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                }
+
+                LibraryPage {
+                    anchors.fill: parent
+                    visible: root.navigator.section === "library" && root.navigator.screen.name === "library"
+                    model: root.library
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                    onVisibleChanged: if (visible) root.library.refresh()
+                }
+
+                HistoryPage {
+                    anchors.fill: parent
+                    visible: root.navigator.section === "history" && root.navigator.screen.name === "history"
+                    model: root.history
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                    dialogs: dialogs
+                    onVisibleChanged: if (visible) root.history.refresh()
+                }
+
+                SignedInNote {
+                    anchors.fill: parent
+                    visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "settings" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
+                    session: root.session
+                }
+            }
+        }
+
+        Loader {
+            objectName: "shellLoader"
+            anchors.fill: parent
+            active: root.gallery
+            sourceComponent: Shell {
+                id: galleryShell
+
+                objectName: "shell"
+                navigator: root.navigator
+                onNavToggleRequested: galleryShell.navOpen = !galleryShell.navOpen
+                windowFrame: root.windowFrame
+                titleBarShown: root.titleBarShown
+
+                Gallery {
+                    anchors.fill: parent
+                    navigator: root.navigator
+                    dialogs: dialogs
+                    contextMenu: contextMenu
+                }
+            }
+        }
+
+        Connections {
+            target: root.navigator
+
+            // A poster's menu: open it, and keep it in the library or not.
+            function onTitleMenuRequested(meta, x, y, keyboard) {
+                const saved = root.library.contains(meta)
+                contextMenu.openAt(x, y, [
+                    {
+                        label: qsTr("Open details"),
+                        icon: "info",
+                        action: () => root.navigator.push({ name: "detail", type: meta.type, id: meta.id })
+                    },
+                    { separator: true },
+                    saved
+                        ? { label: qsTr("Remove from library"), icon: "unfavorite", danger: true, action: () => root.library.toggle(meta) }
+                        : { label: qsTr("Add to library"), icon: "star", action: () => root.library.toggle(meta) }
+                ], keyboard)
+            }
+        }
+
+        // `--check soak`: tours the pages over and over, for watching memory.
+        Timer {
+            id: soak
+
+            readonly property var steps: [
+                { root: "home" },
+                { title: { type: "movie", id: "tt0133093" } },
+                { title: { type: "movie", id: "tt1375666" } },
+                { title: { type: "series", id: "tt0903747" } },
+                { root: "library" },
+                { title: { type: "movie", id: "tt0111161" } },
+                { title: { type: "series", id: "tt0944947" } },
+                { root: "history" },
+                { root: "search" },
+                { title: { type: "movie", id: "tt0468569" } },
+                { root: "downloads" },
+                { root: "settings" }
+            ]
+            property int step: 0
+
+            interval: 1200
+            repeat: true
+            running: root.checkAction === "soak" && root.session.showApp
+            onTriggered: {
+                const next = steps[step % steps.length]
+                step += 1
+                if (next.root !== undefined) {
+                    root.navigator.setRoot(next.root)
+                    return
+                }
+                root.navigator.setRoot("home")
+                root.navigator.push({ name: "detail", type: next.title.type, id: next.title.id })
+            }
+        }
+
+        // Runs the check action once the first page has settled.
+        Timer {
+            interval: 2500
+            running: root.checkAction.length > 0 && root.session.showApp
+            onTriggered: {
+                switch (root.checkAction) {
+                case "delete-all":
+                    root.navigator.setRoot("downloads")
+                    Qt.callLater(() => root.checkDownloads.deleteAll())
+                    break
+                case "title-menu":
+                    root.navigator.showTitleMenu({ type: "movie", id: "tt0133093", name: "The Matrix" }, 420, 320, false)
+                    break
+                case "sheet-filter-hd":
+                    root.sources.filter = 3
+                    break
+                }
+            }
+        }
+
+
+        ContextMenu {
+            id: contextMenu
+
+            objectName: "contextMenu"
+        }
+
+        // Under the title bar, so the window buttons work while a dialog is open.
+        DialogHost {
+            id: dialogs
+
+            objectName: "dialogs"
+            anchors.fill: parent
+            anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
+            z: 50
+        }
     }
 }

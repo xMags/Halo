@@ -82,10 +82,53 @@ D3D11VideoRenderer::~D3D11VideoRenderer() {
     }
 }
 
+void D3D11VideoRenderer::setPropertyAsync(const char* name, const QByteArray& value) {
+    // Never a blocking client call here: on the render thread one can
+    // deadlock with an mpv core that waits for this thread. mpv copies the
+    // value before returning; replies with id 0 are ignored.
+    const char* data = value.constData();
+    handle_->api().setPropertyAsync(handle_->get(), 0, name, MPV_FORMAT_STRING, &data);
+}
+
+void D3D11VideoRenderer::followOutput() {
+    // Private API (see CMakeLists.txt): the swapchain says its format and the
+    // display's HDR levels.
+    auto* const swapChain = static_cast<QRhiSwapChain*>(window_.rendererInterface()->getResource(
+        &window_, QSGRendererInterface::RhiSwapchainResource));
+    VideoOutput now;
+    if (swapChain != nullptr && swapChain->format() == QRhiSwapChain::HDR10) {
+        now.hdr = true;
+        const QRhiSwapChainHdrInfo info = swapChain->hdrInfo();
+        if (info.sdrWhiteLevel > 0) {
+            now.sdrWhiteNits = info.sdrWhiteLevel;
+        }
+    }
+    if (outputKnown_ && now == output_) {
+        return;
+    }
+    outputKnown_ = true;
+    output_ = now;
+    // HDR10: PQ in BT.2020 for the display to tone-map, with SDR content at
+    // the desktop's SDR white. Never `target-peak`: with PQ output it scaled
+    // every level down (measured: about 5.9 times at a 409-nit peak).
+    // Otherwise mpv's own SDR output, tone-mapping HDR files itself.
+    const QByteArray automatic = QByteArrayLiteral("auto");
+    setPropertyAsync("target-prim", now.hdr ? QByteArrayLiteral("bt.2020") : automatic);
+    setPropertyAsync("target-trc", now.hdr ? QByteArrayLiteral("pq") : automatic);
+    setPropertyAsync("hdr-reference-white",
+                     now.hdr ? QByteArray::number(now.sdrWhiteNits, 'f', 0) : automatic);
+    qCInfo(lcVideo).noquote() << (now.hdr ? QStringLiteral("video output: HDR10, SDR white %1 nits")
+                                                .arg(now.sdrWhiteNits)
+                                          : QStringLiteral("video output: SDR"));
+    // The texture's format follows the output.
+    texture_.Reset();
+}
+
 QSGTexture* D3D11VideoRenderer::prepare(QSize pixelSize) {
     if (!error_.isEmpty() || render_ == nullptr) {
         return nullptr;
     }
+    followOutput();
     const QSize size = pixelSize.expandedTo(QSize(1, 1));
     if (!texture_ || size != size_) {
         if (!createTexture(size)) {
@@ -102,7 +145,8 @@ bool D3D11VideoRenderer::createTexture(QSize pixelSize) {
     description.Height = static_cast<UINT>(pixelSize.height());
     description.MipLevels = 1;
     description.ArraySize = 1;
-    description.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    // 10 bits for PQ: 8 would band visibly across the HDR range.
+    description.Format = output_.hdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
     description.SampleDesc.Count = 1;
     description.Usage = D3D11_USAGE_DEFAULT;
     description.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
@@ -120,7 +164,9 @@ bool D3D11VideoRenderer::createTexture(QSize pixelSize) {
     auto* const rhi = static_cast<QRhi*>(
         window_.rendererInterface()->getResource(&window_, QSGRendererInterface::RhiResource));
     std::unique_ptr<QRhiTexture> wrapped(
-        rhi != nullptr ? rhi->newTexture(QRhiTexture::RGBA8, pixelSize) : nullptr);
+        rhi != nullptr ? rhi->newTexture(output_.hdr ? QRhiTexture::RGB10A2 : QRhiTexture::RGBA8,
+                                         pixelSize)
+                       : nullptr);
     if (!wrapped ||
         !wrapped->createFrom({static_cast<quint64>(reinterpret_cast<quintptr>(created.Get())), 0})) {
         error_ = QStringLiteral("Qt Quick could not use the video texture");

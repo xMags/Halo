@@ -104,3 +104,11 @@ qt_add_qml_module(halo_ui
         assets/stripe-light.png
 )
 target_link_libraries(halo_ui PRIVATE halo_appplugin)
+
+# The HDR compositor (Main.qml): only Windows shows HDR, and only there is
+# Qt's shader compiler a build requirement.
+if(WIN32)
+    qt_add_shaders(halo_ui "halo_ui_shaders"
+        PREFIX "/qt/qml/Halo/Ui"
+        FILES shaders/hdr_compositor.frag)
+endif()

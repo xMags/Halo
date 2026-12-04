@@ -2,6 +2,7 @@
 
 #include "mpv/MpvPlayer.h"
 #include "theme/ThemeContext.h"
+#include "diagnostics/WindowPicture.h"
 #include "window/AppWindow.h"
 
 #include <QCoreApplication>
@@ -198,7 +199,7 @@ void SelfTest::addFrameSteps() {
                 if (stepClock_.elapsed() < kControlsFadeMilliseconds) {
                     return Outcome::Waiting;
                 }
-                const QImage frame = interfaceWindow_.grabWindow();
+                const QImage frame = windowPicture(interfaceWindow_);
                 if (frame.isNull() || !frame.save(outputPath(QStringLiteral("window.png")))) {
                     detail_ = QStringLiteral("the window could not be captured");
                     return Outcome::Failed;
@@ -517,7 +518,7 @@ void SelfTest::addGalleryOverlayShot(bool dark, const QString& overlay) {
                 if (stepClock_.elapsed() < 700) {
                     return Outcome::Waiting;
                 }
-                const QImage shot = interfaceWindow_.grabWindow();
+                const QImage shot = windowPicture(interfaceWindow_);
                 showOverlay(QString());
                 if (shot.isNull() || !shot.save(outputPath(name + QStringLiteral(".png")))) {
                     detail_ = QStringLiteral("could not save the picture");
@@ -595,7 +596,7 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
                     const double top = page * pageHeight;
                     flick->setProperty("contentY",
                                        std::max(0.0, std::min(top, contentHeight - pageHeight)));
-                    const QImage shot = interfaceWindow_.grabWindow();
+                    const QImage shot = windowPicture(interfaceWindow_);
                     if (shot.isNull() ||
                         !shot.save(outputPath(QStringLiteral("%1-p%2.png").arg(name).arg(page)))) {
                         detail_ = QStringLiteral("could not save page %1").arg(page);

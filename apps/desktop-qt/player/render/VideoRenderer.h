@@ -16,6 +16,18 @@ namespace halo::video {
 
 class RepaintRelay;
 
+/// What the window's output can show, and so what mpv is asked to draw.
+struct VideoOutput {
+    /// The swapchain is HDR10 (PQ, BT.2020): mpv writes PQ for the display,
+    /// and everything else must be encoded to match (see `VideoSurface::hdr`).
+    bool hdr = false;
+    /// Windows' SDR white level for this display, in nits: where SDR content
+    /// (the UI, SDR video) belongs on an HDR display.
+    double sdrWhiteNits = 80.0;
+
+    bool operator==(const VideoOutput&) const = default;
+};
+
 /// Draws mpv's frames into a texture for one window's scene graph, through
 /// the graphics API that window renders with.
 ///
@@ -42,6 +54,9 @@ public:
     virtual void frameSwapped() = 0;
 
     [[nodiscard]] virtual QString error() const = 0;
+
+    /// What the last `prepare` found the window's output to be.
+    [[nodiscard]] virtual VideoOutput output() const = 0;
 };
 
 /// A renderer for `window`'s graphics API, or null when there is none for it

@@ -8,6 +8,7 @@
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/CrashLog.h"
 #include "diagnostics/SelfTest.h"
+#include "diagnostics/WindowPicture.h"
 #include "downloads/DefaultFolder.h"
 #include "downloads/DownloadService.h"
 #include "icons/IconImageProvider.h"
@@ -50,6 +51,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
@@ -151,6 +153,17 @@ int main(int argc, char* argv[]) {
     if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) {
         qputenv("QSG_RENDER_LOOP", "basic");
     }
+#if defined(Q_OS_WIN)
+    // The video item draws through mpv's Direct3D 11 render API on Qt
+    // Quick's own device, and asks for an HDR10 swapchain: on a display with
+    // Windows HDR on, video reaches it as HDR and the HDR compositor in
+    // Main.qml encodes the rest of the scene to match; elsewhere Qt keeps an
+    // SDR swapchain by itself.
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+    if (!qEnvironmentVariableIsSet("QSG_RHI_HDR")) {
+        qputenv("QSG_RHI_HDR", "hdr10");
+    }
+#endif
 #if defined(Q_OS_LINUX)
     // The interface window has to sit exactly over the video window, and mpv
     // has to embed into a window id. Wayland allows neither; X11 does.
@@ -524,8 +537,11 @@ int main(int argc, char* argv[]) {
     // can never start invisible.
     // Check runs open past the edge of the desktop without taking focus, so
     // they never cover what the person is doing. The self-test is the
-    // exception: it moves and resizes the window on the desktop.
-    const bool offScreen = scripted && !parser.isSet(selfTest);
+    // exception: it moves and resizes the window on the desktop. So is
+    // HALO_CHECK_ON_SCREEN=1, for a check of what a display shows (an HDR
+    // display gives an HDR swapchain only to a window that opens on it).
+    const bool offScreen = scripted && !parser.isSet(selfTest) &&
+                           qEnvironmentVariableIntValue("HALO_CHECK_ON_SCREEN") == 0;
     bool revealed = false;
     const auto reveal = [&revealed, &appWindow, offScreen] {
         if (std::exchange(revealed, true)) {
@@ -620,7 +636,8 @@ int main(int argc, char* argv[]) {
     }
     if (parser.isSet(snapshot)) {
         QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {
-            const bool saved = interfaceWindow->grabWindow().save(parser.value(snapshot));
+            const bool saved = halo::diagnostics::windowPicture(*interfaceWindow)
+                                   .save(parser.value(snapshot));
             QCoreApplication::exit(saved ? 0 : 1);
         });
     }
