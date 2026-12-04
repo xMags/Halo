@@ -89,7 +89,7 @@ Item {
         id: pageTitle
 
         // Where and how every page's title sits (`SectionHeader`).
-        x: root.gutter
+        x: root.inset
         y: 24
         height: 36
         verticalAlignment: Text.AlignVCenter
@@ -129,6 +129,10 @@ Item {
         return active
     }
     readonly property bool railShown: width >= 900
+    /// The page holds a capped column, the section list and the sections
+    /// beside it, centred on a wide window; the title starts with it.
+    readonly property real inset: railShown ? Math.max(gutter, (width - (240 + 24 + 760)) / 2)
+                                            : Math.max(gutter, (width - 760) / 2)
 
     Column {
         id: rail
@@ -136,7 +140,7 @@ Item {
         anchors.top: pageTitle.bottom
         anchors.topMargin: 20
         anchors.left: parent.left
-        anchors.leftMargin: root.gutter
+        anchors.leftMargin: root.inset
         width: 240
         spacing: 3
         visible: root.railShown
@@ -230,7 +234,7 @@ Item {
         Column {
             id: sections
 
-            x: root.railShown ? 24 : root.gutter
+            x: root.railShown ? 24 : root.inset
             width: Math.min(parent.width - (root.railShown ? 24 : 0) - 2 * root.gutter, 760)
             spacing: 36
 
