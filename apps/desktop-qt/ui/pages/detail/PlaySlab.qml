@@ -55,7 +55,7 @@ T.AbstractButton {
                 color: root.colors.inkInverse
             }
 
-            Text {
+            AppText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 color: root.colors.inkInverse

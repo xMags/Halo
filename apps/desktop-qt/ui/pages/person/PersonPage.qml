@@ -87,7 +87,7 @@ Item {
                             color: back.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
                         }
 
-                        Text {
+                        AppText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Back")
                             color: back.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textSecondary
@@ -139,7 +139,7 @@ Item {
                         border.width: 1
                         border.color: HaloTheme.palette.cardStroke
 
-                        Text {
+                        AppText {
                             anchors.centerIn: parent
                             text: root.initials(root.model.name)
                             color: HaloTheme.palette.accent
@@ -164,7 +164,7 @@ Item {
                         width: head.width - (head.narrow ? 48 : 80 + 200 + 48)
                         spacing: 12
 
-                        Text {
+                        AppText {
                             visible: text.length > 0
                             text: root.model.department
                             color: HaloTheme.palette.textTertiary
@@ -173,7 +173,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        AppText {
                             width: parent.width
                             wrapMode: Text.WrapAnywhere
                             text: root.model.name
@@ -187,7 +187,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        AppText {
                             id: bio
 
                             width: Math.min(parent.width, 980)
@@ -205,7 +205,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        AppText {
                             visible: bio.truncated || root.bioOpen
                             text: root.bioOpen ? qsTr("Show less") : qsTr("Read more")
                             color: HaloTheme.palette.textPrimary
@@ -249,7 +249,7 @@ Item {
                     border.width: 1
                     border.color: HaloTheme.palette.cautionStroke
 
-                    Text {
+                    AppText {
                         id: partialText
 
                         x: 12
@@ -277,7 +277,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 8
 
-                            Text {
+                            AppText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Films and series")
                                 color: HaloTheme.palette.textPrimary
@@ -287,7 +287,7 @@ Item {
                                 textFormat: Text.PlainText
                             }
 
-                            Text {
+                            AppText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.verticalCenterOffset: 2
                                 text: String(root.model.credits.length)
@@ -333,7 +333,7 @@ Item {
                                         }
                                     }
 
-                                    contentItem: Text {
+                                    contentItem: AppText {
                                         id: chipText
 
                                         horizontalAlignment: Text.AlignHCenter
@@ -384,7 +384,7 @@ Item {
                     }
                 }
 
-                Text {
+                AppText {
                     visible: !root.model.loading && root.model.error.length === 0 && root.model.credits.length === 0
                              && root.model.name.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -402,7 +402,7 @@ Item {
                     topPadding: 56
                     spacing: 10
 
-                    Text {
+                    AppText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: root.model.error
                         color: HaloTheme.palette.textTertiary

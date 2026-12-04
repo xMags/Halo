@@ -207,7 +207,7 @@ Item {
                 blurMax: 24
             }
 
-            Text {
+            AppText {
                 width: parent.width
                 visible: !logo.shown
                 text: root.current ? root.current.name : ""
@@ -230,7 +230,7 @@ Item {
                 spacing: 10
                 visible: root.rating > 0 || year.length > 0
 
-                Text {
+                AppText {
                     id: rating
 
                     visible: root.rating > 0
@@ -241,7 +241,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     visible: root.rating > 0 && parent.year.length > 0
                     text: "·"
                     color: HaloTheme.palette.textQuaternary
@@ -249,7 +249,7 @@ Item {
                     font.pixelSize: 15
                 }
 
-                Text {
+                AppText {
                     visible: text.length > 0
                     text: parent.year
                     color: HaloTheme.palette.textSecondary
@@ -259,7 +259,7 @@ Item {
                 }
             }
 
-            Text {
+            AppText {
                 width: Math.min(parent.width, 520)
                 visible: text.length > 0
                 text: root.current ? root.current.description || "" : ""

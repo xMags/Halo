@@ -111,7 +111,7 @@ T.AbstractButton {
             radius: 3
             color: "#b0000000"
 
-            Text {
+            AppText {
                 id: badgeText
 
                 anchors.centerIn: parent

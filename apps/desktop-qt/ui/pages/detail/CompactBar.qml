@@ -113,7 +113,7 @@ Item {
             maskSpreadAtMin: 1
         }
 
-        Text {
+        AppText {
             x: root.gutter + 38 + 16
             anchors.verticalCenter: parent.verticalCenter
             width: timeLeft.x - x - 16
@@ -127,7 +127,7 @@ Item {
             textFormat: Text.PlainText
         }
 
-        Text {
+        AppText {
             id: timeLeft
 
             anchors.right: play.left

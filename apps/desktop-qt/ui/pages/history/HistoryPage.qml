@@ -59,7 +59,7 @@ Item {
         spacing: 6
         bottomPadding: 4
 
-        Text {
+        AppText {
             text: qsTr("History")
             color: HaloTheme.palette.textPrimary
             font.family: HaloTheme.displayFamily
@@ -179,7 +179,7 @@ Item {
                 width: 160
                 spacing: 2
 
-                Text {
+                AppText {
                     width: parent.width
                     elide: Text.ElideRight
                     text: section.modelData.label
@@ -192,7 +192,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     text: section.modelData.count
                     color: HaloTheme.palette.textTertiary
                     font.family: HaloTheme.sansFamily
@@ -310,7 +310,7 @@ Item {
                                         border.width: 1
                                         border.color: HaloTheme.palette.controlStroke
 
-                                        Text {
+                                        AppText {
                                             id: tagText
 
                                             anchors.centerIn: parent

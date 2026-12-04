@@ -107,7 +107,7 @@ Glass {
                                 NumberAnimation { duration: 150 }
                             }
 
-                            Text {
+                            AppText {
                                 id: ratingText
 
                                 anchors.centerIn: parent
@@ -121,7 +121,7 @@ Glass {
                         }
                     }
 
-                    Text {
+                    AppText {
                         id: nameText
 
                         y: 232
@@ -138,7 +138,7 @@ Glass {
                         }
                     }
 
-                    Text {
+                    AppText {
                         id: yearText
 
                         y: nameText.y + nameText.implicitHeight + 3

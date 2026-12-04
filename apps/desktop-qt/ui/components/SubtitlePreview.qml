@@ -29,7 +29,7 @@ Rectangle {
     border.color: HaloTheme.palette.cardStroke
     clip: true
 
-    component Caption: Text {
+    component Caption: AppText {
         required property real pixels
         required property string fontFamily
         required property string line

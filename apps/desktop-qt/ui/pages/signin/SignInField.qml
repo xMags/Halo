@@ -63,7 +63,7 @@ Column {
             selectByMouse: true
             onAccepted: root.accepted()
 
-            Text {
+            AppText {
                 anchors.fill: parent
                 verticalAlignment: Text.AlignVCenter
                 visible: input.text.length === 0 && input.preeditText.length === 0

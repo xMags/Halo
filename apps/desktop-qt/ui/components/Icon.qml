@@ -52,6 +52,10 @@ Item {
         color: root.color
         font.family: HaloTheme.iconFamily
         font.pixelSize: root.size
+        font.hintingPreference: Font.PreferVerticalHinting
+        // Line glyphs: hinted ClearType keeps their one-pixel strokes solid
+        // at every size, where outlines would soften them.
+        renderType: Text.NativeRendering
         textFormat: Text.PlainText
     }
 

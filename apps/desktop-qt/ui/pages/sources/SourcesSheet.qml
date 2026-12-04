@@ -107,7 +107,7 @@ Item {
                    : (parent.kind === "caching" ? HaloTheme.palette.caution : HaloTheme.palette.textQuaternary)
         }
 
-        Text {
+        AppText {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.label
             color: parent.kind === "instant" ? HaloTheme.palette.success
@@ -118,7 +118,7 @@ Item {
         }
     }
 
-    component MetaLine: Text {
+    component MetaLine: AppText {
         color: HaloTheme.palette.textTertiary
         font.family: HaloTheme.monoFamily
         font.pixelSize: 12
@@ -200,7 +200,7 @@ Item {
                            : (sheetButton.solid ? HaloTheme.palette.window : HaloTheme.palette.textPrimary)
                 }
 
-                Text {
+                AppText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: sheetButton.text
                     color: sheetButton.accent ? HaloTheme.palette.onAccent
@@ -225,7 +225,7 @@ Item {
 
         spacing: 12
 
-        Text {
+        AppText {
             width: parent.width
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 2
@@ -250,7 +250,7 @@ Item {
                 color: HaloTheme.palette.caution
             }
 
-            Text {
+            AppText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: details.source.warning || ""
                 color: HaloTheme.palette.caution
@@ -302,7 +302,7 @@ Item {
                             width: parent.width - 24
                             spacing: 4
 
-                            Text {
+                            AppText {
                                 text: factCell.modelData.label.toUpperCase()
                                 color: HaloTheme.palette.textQuaternary
                                 font.family: HaloTheme.monoFamily
@@ -311,7 +311,7 @@ Item {
                                 textFormat: Text.PlainText
                             }
 
-                            Text {
+                            AppText {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 text: factCell.modelData.value
@@ -337,7 +337,7 @@ Item {
                 width: parent.width
                 height: 18
 
-                Text {
+                AppText {
                     text: details.facts.bandwidth || ""
                     color: HaloTheme.palette.textPrimary
                     font.family: HaloTheme.monoFamily
@@ -346,7 +346,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     anchors.right: parent.right
                     text: details.facts.bandwidthNote || ""
                     color: HaloTheme.palette.textTertiary
@@ -396,7 +396,7 @@ Item {
                     color: copyButton.hovered ? HaloTheme.palette.controlFill : "transparent"
                 }
 
-                contentItem: Text {
+                contentItem: AppText {
                     id: copyText
 
                     horizontalAlignment: Text.AlignHCenter
@@ -445,7 +445,7 @@ Item {
                 y: 24
                 width: parent.width - 32 - 32 - 32 - 16
 
-                Text {
+                AppText {
                     width: parent.width
                     bottomPadding: 4
                     visible: text.length > 0
@@ -459,7 +459,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     width: parent.width
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
@@ -475,7 +475,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     width: parent.width
                     topPadding: 5
                     elide: Text.ElideRight
@@ -563,7 +563,7 @@ Item {
                                 label: qsTr("Saved on this device")
                             }
 
-                            Text {
+                            AppText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "·  " + qsTr("Plays offline")
                                 color: HaloTheme.palette.textTertiary
@@ -683,7 +683,7 @@ Item {
                                         anchors.centerIn: parent
                                         spacing: 7
 
-                                        Text {
+                                        AppText {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: pill.modelData
                                             color: pill.on ? HaloTheme.palette.accent : HaloTheme.palette.textTertiary
@@ -692,7 +692,7 @@ Item {
                                             textFormat: Text.PlainText
                                         }
 
-                                        Text {
+                                        AppText {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: String(root.model.filterCounts[pill.index] || 0)
                                             color: HaloTheme.palette.textQuaternary
@@ -762,7 +762,7 @@ Item {
                     topPadding: 4
                     spacing: 6
 
-                    Text {
+                    AppText {
                         bottomPadding: 12
                         text: qsTr("Asking your add-ons…")
                         color: HaloTheme.palette.textTertiary
@@ -848,7 +848,7 @@ Item {
                         }
                     }
 
-                    Text {
+                    AppText {
                         width: parent.width
                         topPadding: 16
                         horizontalAlignment: Text.AlignHCenter
@@ -860,7 +860,7 @@ Item {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    AppText {
                         width: parent.width
                         topPadding: 7
                         horizontalAlignment: Text.AlignHCenter
@@ -928,7 +928,7 @@ Item {
                                     label: pickCard.pick.status || ""
                                 }
 
-                                Text {
+                                AppText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "·  " + qsTr("Best pick")
                                     color: HaloTheme.palette.textTertiary
@@ -1043,7 +1043,7 @@ Item {
                             Item {
                                 height: 26 + 20 + 10
 
-                                Text {
+                                AppText {
                                     y: 26
                                     width: parent.width - 40
                                     elide: Text.ElideRight
@@ -1055,7 +1055,7 @@ Item {
                                     textFormat: Text.PlainText
                                 }
 
-                                Text {
+                                AppText {
                                     anchors.right: parent.right
                                     y: 28
                                     text: String(item.modelData.count)
@@ -1108,7 +1108,7 @@ Item {
                                     }
                                 }
 
-                                contentItem: Text {
+                                contentItem: AppText {
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                     topPadding: 2

@@ -75,6 +75,7 @@ Row {
             color: button.stroke
             font.family: root.glyphFamily
             font.pixelSize: 10
+            font.hintingPreference: Font.PreferVerticalHinting
             // Hinted like the system's own buttons; a scaled outline blurs
             // lines one pixel thin.
             renderType: Text.NativeRendering

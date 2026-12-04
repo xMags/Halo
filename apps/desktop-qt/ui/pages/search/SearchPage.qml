@@ -79,7 +79,7 @@ Item {
 
         spacing: 8
 
-        Text {
+        AppText {
             id: heading
 
             color: HaloTheme.palette.textPrimary
@@ -89,7 +89,7 @@ Item {
             textFormat: Text.PlainText
         }
 
-        Text {
+        AppText {
             anchors.baseline: heading.baseline
             visible: text.length > 0
             text: parent.count
@@ -170,7 +170,7 @@ Item {
             height: 6
         }
 
-        Text {
+        AppText {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: text.length > 0
             text: emptyState.title
@@ -181,7 +181,7 @@ Item {
             textFormat: Text.PlainText
         }
 
-        Text {
+        AppText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: emptyState.text
             color: HaloTheme.palette.textTertiary
@@ -239,7 +239,7 @@ Item {
                     color: slotButton.accent ? HaloTheme.palette.onAccent : HaloTheme.palette.textPrimary
                 }
 
-                Text {
+                AppText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: slotButton.text
                     color: slotButton.accent ? HaloTheme.palette.onAccent
@@ -262,7 +262,7 @@ Item {
         border.width: 1
         border.color: HaloTheme.palette.controlStroke
 
-        Text {
+        AppText {
             id: keyText
 
             anchors.centerIn: parent
@@ -379,7 +379,7 @@ Item {
                             text = ""
                         }
 
-                        Text {
+                        AppText {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             visible: input.text.length === 0
@@ -495,7 +495,7 @@ Item {
                                         color: HaloTheme.palette.textTertiary
                                     }
 
-                                    Text {
+                                    AppText {
                                         x: 22 + 14 + 14
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width - x - 22
@@ -555,7 +555,7 @@ Item {
                                 }
                             }
 
-                            contentItem: Text {
+                            contentItem: AppText {
                                 id: chipText
 
                                 horizontalAlignment: Text.AlignHCenter
@@ -591,7 +591,7 @@ Item {
                         size: 12
                     }
 
-                    Text {
+                    AppText {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, 720)
                         elide: Text.ElideRight
@@ -617,7 +617,7 @@ Item {
                     visible: root.idle && root.model.recent.length > 0
                     spacing: 10
 
-                    Text {
+                    AppText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: qsTr("Recent")
                         color: HaloTheme.palette.textTertiary
@@ -641,7 +641,7 @@ Item {
                             border.width: 1
                             border.color: HaloTheme.palette.cardStroke
 
-                            Text {
+                            AppText {
                                 id: pillText
 
                                 x: 12
@@ -693,7 +693,7 @@ Item {
                         }
                     }
 
-                    Text {
+                    AppText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: qsTr("Clear")
                         color: HaloTheme.palette.critical
@@ -724,7 +724,7 @@ Item {
                     bottomPadding: 40
                     spacing: 24
 
-                    Text {
+                    AppText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("You can search anything…")
                         color: HaloTheme.palette.textTertiary
@@ -786,7 +786,7 @@ Item {
                                         border.width: 1.5
                                         border.color: HaloTheme.palette.textTertiary
 
-                                        Text {
+                                        AppText {
                                             id: imdbWord
 
                                             anchors.centerIn: parent
@@ -801,7 +801,7 @@ Item {
                                     }
                                 }
 
-                                Text {
+                                AppText {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
@@ -895,7 +895,7 @@ Item {
                         width: parent.width - x - 28
                         spacing: 8
 
-                        Text {
+                        AppText {
                             text: root.kickers[pastedCard.pasted.kind] || ""
                             color: HaloTheme.palette.textTertiary
                             font.family: HaloTheme.monoFamily
@@ -904,7 +904,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        AppText {
                             width: parent.width
                             wrapMode: Text.WrapAnywhere
                             maximumLineCount: 2
@@ -920,7 +920,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        AppText {
                             width: Math.min(parent.width, 500)
                             visible: text.length > 0
                             wrapMode: Text.WrapAnywhere
@@ -1063,7 +1063,7 @@ Item {
                             width: parent.width - x - 28
                             spacing: 8
 
-                            Text {
+                            AppText {
                                 text: qsTr("TOP MATCH")
                                 color: HaloTheme.palette.textTertiary
                                 font.family: HaloTheme.monoFamily
@@ -1072,7 +1072,7 @@ Item {
                                 textFormat: Text.PlainText
                             }
 
-                            Text {
+                            AppText {
                                 width: parent.width
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 2
@@ -1091,7 +1091,7 @@ Item {
                             Row {
                                 spacing: 10
 
-                                Text {
+                                AppText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: topText.rating > 0
                                     text: "★ " + (root.model.topMatch.imdbRating || "").trim()
@@ -1101,7 +1101,7 @@ Item {
                                     textFormat: Text.PlainText
                                 }
 
-                                Text {
+                                AppText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.model.topMatch.type === "series" ? "SERIES" : "MOVIE"
                                     color: HaloTheme.palette.textSecondary
@@ -1111,7 +1111,7 @@ Item {
                                     textFormat: Text.PlainText
                                 }
 
-                                Text {
+                                AppText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: text.length > 0
                                     text: root.model.topMatch.releaseInfo || ""
@@ -1122,7 +1122,7 @@ Item {
                                 }
                             }
 
-                            Text {
+                            AppText {
                                 width: Math.min(parent.width, 500)
                                 visible: text.length > 0
                                 wrapMode: Text.Wrap

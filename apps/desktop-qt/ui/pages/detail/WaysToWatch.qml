@@ -34,7 +34,7 @@ Glass {
         y: 20
         width: parent.width - 44
 
-        Text {
+        AppText {
             bottomPadding: 4
             text: qsTr("Ways to watch")
             color: root.colors.ink72
@@ -54,7 +54,7 @@ Glass {
                 size: 14
             }
 
-            Text {
+            AppText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Asking your add-ons…")
                 color: root.colors.ink55
@@ -150,7 +150,7 @@ Glass {
                         }
                     }
 
-                    Text {
+                    AppText {
                         x: track.x + track.width + 12
                         width: 74
                         y: 4 + (36 - height) / 2
@@ -183,7 +183,7 @@ Glass {
             }
         }
 
-        Text {
+        AppText {
             visible: !root.availability.loading && root.total === 0 && root.availability.failedNames.length === 0
             topPadding: 12
             width: parent.width
@@ -198,7 +198,7 @@ Glass {
         Repeater {
             model: root.availability.failedNames
 
-            Text {
+            AppText {
                 required property string modelData
 
                 topPadding: 12
@@ -224,7 +224,7 @@ Glass {
                 color: root.colors.glassLine
             }
 
-            Text {
+            AppText {
                 id: subtitles
 
                 y: 29
@@ -235,7 +235,7 @@ Glass {
                 textFormat: Text.PlainText
             }
 
-            Text {
+            AppText {
                 y: 29
                 anchors.right: parent.right
                 text: root.subtitleLanguages === 1 ? qsTr("1 language") : qsTr("%1 languages").arg(root.subtitleLanguages)
@@ -282,7 +282,7 @@ Glass {
                 }
             }
 
-            contentItem: Text {
+            contentItem: AppText {
                 text: browseButton.text
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter

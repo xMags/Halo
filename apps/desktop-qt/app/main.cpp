@@ -168,6 +168,12 @@ int main(int argc, char* argv[]) {
     // embeds into no window.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 #endif
+    // Text, text fields and editors are drawn by the system's rasteriser
+    // (ClearType on Windows), hinted to the pixel grid, unless they ask for
+    // outlines (AppText.qml does for large and heavy text). Qt's default,
+    // distance fields, reads soft at a fractional scale such as 125%. Before
+    // any window or text item exists.
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo Preview"));

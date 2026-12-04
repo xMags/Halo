@@ -265,7 +265,7 @@ Column {
                         }
                     }
 
-                    Text {
+                    AppText {
                         anchors.centerIn: parent
                         text: (root.controller.accountName || "H").charAt(0).toUpperCase()
                         color: "#00131d"
@@ -287,7 +287,7 @@ Column {
                         color: "#ffffff"
                     }
 
-                    Text {
+                    AppText {
                         text: root.controller.accountLabel
                         textFormat: Text.PlainText
                         color: root.accent
@@ -436,7 +436,7 @@ Column {
         radius: 8
         color: "#4d000000"
 
-        Text {
+        AppText {
             id: detailText
 
             x: 12

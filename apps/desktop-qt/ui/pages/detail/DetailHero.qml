@@ -135,7 +135,7 @@ Item {
                     hideSource: false
                 }
 
-                Text {
+                AppText {
                     id: name
 
                     width: parent.width
@@ -174,7 +174,7 @@ Item {
 
                         height: 22
 
-                        Text {
+                        AppText {
                             visible: fact.index > 0
                             anchors.verticalCenter: parent.verticalCenter
                             leftPadding: 9
@@ -185,7 +185,7 @@ Item {
                             font.pixelSize: 14
                         }
 
-                        Text {
+                        AppText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: fact.modelData
                             color: root.colors.ink74
@@ -201,7 +201,7 @@ Item {
                     visible: (root.title.ageRating || "").length > 0
                     height: 22
 
-                    Text {
+                    AppText {
                         anchors.verticalCenter: parent.verticalCenter
                         leftPadding: 9
                         rightPadding: 9
@@ -220,7 +220,7 @@ Item {
                         border.width: 1
                         border.color: root.colors.certStroke
 
-                        Text {
+                        AppText {
                             id: cert
 
                             anchors.centerIn: parent
@@ -238,7 +238,7 @@ Item {
                     height: 22
                     spacing: 6
 
-                    Text {
+                    AppText {
                         anchors.verticalCenter: parent.verticalCenter
                         leftPadding: 9
                         rightPadding: 3
@@ -255,7 +255,7 @@ Item {
                         radius: 3
                         color: "#f5c518"
 
-                        Text {
+                        AppText {
                             id: imdbMark
 
                             anchors.centerIn: parent
@@ -268,7 +268,7 @@ Item {
                         }
                     }
 
-                    Text {
+                    AppText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.title.imdbRating || ""
                         color: root.colors.ink74
@@ -280,7 +280,7 @@ Item {
                 }
             }
 
-            Text {
+            AppText {
                 id: synopsis
 
                 width: parent.width
@@ -376,7 +376,7 @@ Item {
                     }
                 }
 
-                Text {
+                AppText {
                     visible: root.model.playTimeLeft.length > 0
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 8
@@ -387,7 +387,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     visible: root.model.playTimeLeft.length > 0 && root.best !== undefined
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 8
@@ -407,7 +407,7 @@ Item {
                     finish: root.best ? root.best.finish : "plain"
                 }
 
-                Text {
+                AppText {
                     id: sourcesLink
 
                     visible: root.best !== undefined

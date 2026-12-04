@@ -102,7 +102,7 @@ Item {
                 radius: 4
                 color: "#b3000000"
 
-                Text {
+                AppText {
                     id: chip
 
                     anchors.centerIn: parent
