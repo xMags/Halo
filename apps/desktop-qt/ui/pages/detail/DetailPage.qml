@@ -65,6 +65,14 @@ Item {
     // How the logo is drawn depends on the theme: judged again on either change.
     readonly property string logoUrl: title.logo || ""
     onLogoUrlChanged: judgeLogo()
+    /// Whether the hero's main button has scrolled up under the top bar's
+    /// room. The scroll and the hero's height, which move the button, are
+    /// passed so a binding over this follows them.
+    function playButtonPassed(contentY: real, heroHeight: real): bool {
+        const button = hero.playButton
+        return button.mapToItem(root, 0, button.height).y < 64
+    }
+
     function judgeLogo() {
         heroLogo.judge(logoUrl, colors.light)
     }
@@ -236,11 +244,7 @@ Item {
         backdrop: stage
         // Only above the fold counts: a button below a short view is not
         // "scrolled past".
-        shown: {
-            void scroller.contentY
-            const button = hero.playButton
-            return scroller.visible && button.mapToItem(root, 0, button.height).y < 64
-        }
+        shown: scroller.visible && root.playButtonPassed(scroller.contentY, hero.height)
         onOpenSources: root.openSheet("")
     }
 

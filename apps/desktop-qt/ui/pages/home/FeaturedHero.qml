@@ -30,12 +30,16 @@ Item {
     /// Moves on by itself until a pip is chosen.
     property bool autoAdvance: true
     readonly property var current: titles.length > 0 ? titles[Math.min(index, titles.length - 1)] : null
-    readonly property bool inLibrary: {
-        // Read again whenever the library changes.
-        void library.items
-        return current !== null && library.contains(current)
-    }
+    // The library's items are passed in so the binding reads them, and is
+    // read again whenever the library changes.
+    readonly property bool inLibrary: root.saved(current, library.items)
     readonly property real rating: current ? parseFloat(current.imdbRating || "") : NaN
+
+    /// Whether `title` is in the library, whose current `items` are passed
+    /// so a binding over this follows the library.
+    function saved(title: var, items: var): bool {
+        return title !== null && root.library.contains(title)
+    }
 
     signal detailsRequested(var title)
     signal playRequested(var title)

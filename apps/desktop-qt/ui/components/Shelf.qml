@@ -81,20 +81,24 @@ Item {
     /// Whole cards in view, and how many of them must settle.
     readonly property int perPage: Math.max(1, Math.floor((strip.width + gap) / (cardWidth + gap) + 1e-6))
     readonly property int needed: Math.min(strip.count, perPage)
-    // Indexes whose art has settled; `settledVersion` makes the count re-read it.
+    // Indexes whose art has settled; `settledVersion` is passed to the count
+    // so it is read again when one more settles.
     property var settledIndexes: ({})
     property int settledVersion: 0
-    readonly property int settledInView: {
-        void settledVersion
-        let count = 0
-        for (let i = 0; i < needed; ++i) {
-            if (settledIndexes[i] === true)
-                ++count
-        }
-        return count
-    }
+    readonly property int settledInView: root.countSettled(needed, settledVersion)
     readonly property bool ready: !pending && (settledInView >= needed || waitTimer.expired)
     readonly property bool shouldReveal: !revealed && canReveal && ready
+
+    /// How many of the first `count` cards have settled. `version` is what
+    /// makes a binding over this follow `settledIndexes`.
+    function countSettled(count: int, version: int): int {
+        let settled = 0
+        for (let i = 0; i < count; ++i) {
+            if (root.settledIndexes[i] === true)
+                ++settled
+        }
+        return settled
+    }
 
     /// A card at `index` has its art in (or settled on its placeholder).
     function noteSettled(index) {
