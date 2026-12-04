@@ -244,7 +244,7 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption checkAction(
         QStringLiteral("check"),
         QStringLiteral("Show a state no other check run reaches, for a --snapshot: delete-all, "
-                       "title-menu, controls or sheet-filter-hd."),
+                       "title-menu, controls, sheet-filter-hd, or soak (tours the pages over and over)."),
         QStringLiteral("action"));
     const QCommandLineOption windowSize(
         QStringLiteral("size"),
