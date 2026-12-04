@@ -58,8 +58,15 @@ class SettingsModel : public QObject {
     Q_PROPERTY(QString downloadFolder READ downloadFolder NOTIFY downloadFolderChanged FINAL)
     Q_PROPERTY(QString version READ version CONSTANT FINAL)
     Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed FINAL)
+    /// The server's status from the last `probeServer()`: `checking`,
+    /// `connected` or `unreachable`; empty without an account.
+    Q_PROPERTY(QString serverState READ serverState NOTIFY serverStateChanged FINAL)
+    /// How long the server took to answer, in ms, once `connected`.
+    Q_PROPERTY(int serverLatency READ serverLatency NOTIFY serverStateChanged FINAL)
 
 public:
+    static constexpr int kHealthTimeoutMilliseconds = 6000;
+
     /// `data`, `prefs`, `engine` and `settings` outlive this.
     SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
                   core::downloads::DownloadService& engine, QSettings& settings,
@@ -85,6 +92,13 @@ public:
     [[nodiscard]] QString downloadFolder() const { return engine_.downloadRoot(); }
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString serverUrl() const;
+    [[nodiscard]] QString serverState() const { return serverState_; }
+    [[nodiscard]] int serverLatency() const noexcept { return serverLatency_; }
+
+    /// Asks the server whether it is up, and times the answer. One already
+    /// connected stays so while it is asked again. Gives up after
+    /// `kHealthTimeoutMilliseconds`.
+    Q_INVOKABLE void probeServer();
 
     /// An empty code clears the preference.
     Q_INVOKABLE void setAudioLanguage(const QString& code);
@@ -115,6 +129,7 @@ public:
 signals:
     void changed();
     void addonsChanged();
+    void serverStateChanged();
     void downloadFolderChanged();
     /// A change was refused or failed; the message says why. Empty on success.
     void actionFinished(const QString& what, const QString& error);
@@ -132,6 +147,10 @@ private:
     core::LocalPrefs& prefs_;
     core::downloads::DownloadService& engine_;
     QSettings& settings_;
+    QString serverState_;
+    int serverLatency_ = 0;
+    /// Bumped by every probe, so only the newest one's answer counts.
+    quint64 probe_ = 0;
 };
 
 }  // namespace halo::app

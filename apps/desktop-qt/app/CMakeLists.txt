@@ -50,6 +50,8 @@ qt_add_qml_module(halo_app
         models/PlaybackSession.h
         models/HomeModel.cpp
         models/HomeModel.h
+        auth/AccountPicture.cpp
+        auth/AccountPicture.h
         auth/AppSession.cpp
         auth/AppSession.h
         auth/DesktopUrlOpener.h

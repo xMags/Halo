@@ -35,6 +35,7 @@ Window {
     required property HeroLogoJudge homeHeroLogo
     required property NextEpisode nextEpisode
     required property SettingsModel settingsModel
+    required property AccountPicture accountPicture
     /// Shows the player alone, over a file given on the command line, instead
     /// of the app (`--player`, for video checks).
     property bool playerMode: false
@@ -332,6 +333,7 @@ Window {
                 nav.activeTransfers: root.downloads.active
                 nav.accountName: root.session.accountName
                 nav.accountRole: root.session.accountLabel
+                nav.accountPicture: root.accountPicture.url.toString()
 
                 HomePage {
                     anchors.fill: parent
@@ -455,6 +457,7 @@ Window {
                     visible: root.navigator.section === "settings" && root.navigator.screen.name === "settings"
                     model: root.settingsModel
                     session: root.session
+                    accountPicture: root.accountPicture.url.toString()
                     theme: root.theme
                     navigator: root.navigator
                     breakpoints: appShell.breakpoints
