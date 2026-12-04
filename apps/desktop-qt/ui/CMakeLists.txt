@@ -98,6 +98,7 @@ qt_add_qml_module(halo_ui
         pages/signin/SignInSteps.qml
         shell/Glow.qml
         shell/NavRail.qml
+        shell/railMotion.js
         shell/Shell.qml
         shell/TitleBar.qml
         shell/WindowButtons.qml

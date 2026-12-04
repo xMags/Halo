@@ -47,7 +47,6 @@ class HaloTheme : public QQuickAttachedPropertyPropagator {
     /// Room kept for the window buttons at the end of the title bar.
     Q_PROPERTY(int captionSlotWidth MEMBER kCaptionSlotWidth CONSTANT FINAL)
     Q_PROPERTY(int navWidth MEMBER kNavWidth CONSTANT FINAL)
-    Q_PROPERTY(int navCompactWidth MEMBER kNavCompactWidth CONSTANT FINAL)
     /// Content-column widths at which poster, card, gutter and hero sizes
     /// step up.
     Q_PROPERTY(int breakpointMedium MEMBER kBreakpointMedium CONSTANT FINAL)
@@ -64,8 +63,7 @@ public:
 
     static constexpr int kTitleBarHeight = 32;
     static constexpr int kCaptionSlotWidth = 138;
-    static constexpr int kNavWidth = 224;
-    static constexpr int kNavCompactWidth = 80;
+    static constexpr int kNavWidth = 80;
     static constexpr int kBreakpointMedium = 1100;
     static constexpr int kBreakpointWide = 1500;
     static constexpr int kSettingsPageWidth = 1016;

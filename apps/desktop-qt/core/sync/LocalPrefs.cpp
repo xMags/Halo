@@ -89,7 +89,6 @@ LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
     measuredLineMbps_ = ok ? finiteLine(line) : 0.0;
     discordPresence_ = flag(u"discordPresence"_s, true);
     fillPicture_ = flag(u"fillPicture"_s, false);
-    navPaneOpen_ = flag(u"navPaneOpen"_s, false);
     windowSize_ = windowSizeFrom(settings_.value(u"windowSize"_s).toString());
     settings_.endGroup();
 }
@@ -137,9 +136,6 @@ void LocalPrefs::setDiscordPresence(bool value) {
 }
 void LocalPrefs::setFillPicture(bool value) {
     assign(fillPicture_, value, "fillPicture");
-}
-void LocalPrefs::setNavPaneOpen(bool value) {
-    assign(navPaneOpen_, value, "navPaneOpen");
 }
 void LocalPrefs::setWindowSize(QSize value) {
     assign(windowSize_, usableWindowSize(value), "windowSize");

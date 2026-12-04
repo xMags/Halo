@@ -504,7 +504,7 @@ void SelfTest::addGallerySteps() {
         }
     }
     for (const bool dark : {true, false}) {
-        for (const char* const overlay : {"menu", "context", "combo", "dialog", "compact"}) {
+        for (const char* const overlay : {"menu", "context", "combo", "dialog"}) {
             addGalleryOverlayShot(dark, QString::fromLatin1(overlay));
         }
     }
@@ -514,10 +514,6 @@ void SelfTest::addGalleryOverlayShot(bool dark, const QString& overlay) {
     const QString name = QStringLiteral("gallery-%1-%2")
                              .arg(dark ? QStringLiteral("dark") : QStringLiteral("light"), overlay);
     const auto showOverlay = [this](const QString& which) {
-        // The closed navigation pane is the shell's state, not the page's.
-        if (QObject* const shell = interfaceWindow_.findChild<QObject*>(QStringLiteral("shell"))) {
-            shell->setProperty("navOpen", which != QLatin1StringView("compact"));
-        }
         QObject* const gallery = interfaceWindow_.findChild<QObject*>(QStringLiteral("gallery"));
         return gallery != nullptr &&
                QMetaObject::invokeMethod(gallery, "showOverlay", Q_ARG(QVariant, which));
