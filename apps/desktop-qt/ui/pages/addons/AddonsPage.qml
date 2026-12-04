@@ -16,9 +16,10 @@ Item {
     required property SettingsModel model
     required property Breakpoints breakpoints
 
-    // One column at the gutter, as every page has, capped on a wide window.
-    readonly property real gutter: breakpoints.gutter
-    readonly property real columnWidth: Math.min(width - 2 * gutter, 860)
+    // One column, capped and centred on a wide window; the header's title
+    // starts where it does.
+    readonly property real gutter: Math.max(breakpoints.gutter, (width - 860) / 2)
+    readonly property real columnWidth: width - 2 * gutter
     property string addonError: ""
 
     Connections {

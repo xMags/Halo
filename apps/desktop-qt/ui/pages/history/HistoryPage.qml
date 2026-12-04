@@ -18,11 +18,11 @@ Item {
     required property var dialogs
 
     readonly property real gutter: breakpoints.gutter
-    // The list starts at the gutter, under the header, as every page does,
-    // and is capped at 1100 wide, so a wide window does not strand a row's
-    // time far from its title.
-    readonly property real inset: gutter
-    readonly property real listWidth: Math.min(width - 2 * gutter, 1100)
+    // The header and the list share one column, capped at 1100 and centred
+    // past it, so a wide window does not strand a row's time far from its
+    // title.
+    readonly property real inset: Math.max(gutter, (width - 1100) / 2)
+    readonly property real listWidth: width - 2 * inset
 
     function askClear() {
         const count = model.total()
@@ -57,7 +57,7 @@ Item {
 
         width: parent.width
         title: qsTr("History")
-        gutter: root.gutter
+        gutter: root.inset
         tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
                qsTr("Series (%1)").arg(root.model.counts.series),
                qsTr("In progress (%1)").arg(root.model.counts.inProgress)]
