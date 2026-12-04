@@ -171,9 +171,6 @@ int main(int argc, char* argv[]) {
         qunsetenv("WAYLAND_DISPLAY");
     }
 #endif
-    // The interface window is see-through wherever the video should show.
-    QQuickWindow::setDefaultAlphaBuffer(true);
-
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo Preview"));
