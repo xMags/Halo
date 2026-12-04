@@ -58,6 +58,10 @@ qt_add_qml_module(halo_app
         diagnostics/WindowPicture.h
         icons/IconImageProvider.cpp
         icons/IconImageProvider.h
+        layout/PixelAlign.cpp
+        layout/PixelAlign.h
+        layout/PixelSnap.cpp
+        layout/PixelSnap.h
         navigation/Navigator.cpp
         navigation/Navigator.h
         qml/ForeignTypes.h
@@ -90,6 +94,7 @@ target_include_directories(halo_app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/models
     ${CMAKE_CURRENT_SOURCE_DIR}/auth
     ${CMAKE_CURRENT_SOURCE_DIR}/art
+    ${CMAKE_CURRENT_SOURCE_DIR}/layout
     ${CMAKE_CURRENT_SOURCE_DIR}/navigation
     ${CMAKE_CURRENT_SOURCE_DIR}/qml
     ${CMAKE_CURRENT_SOURCE_DIR}/theme)

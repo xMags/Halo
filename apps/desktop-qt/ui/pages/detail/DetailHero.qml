@@ -217,7 +217,8 @@ Item {
                         height: cert.implicitHeight + 2
                         radius: 4
                         color: "transparent"
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: root.colors.certStroke
 
                         AppText {
@@ -422,7 +423,8 @@ Item {
                     Rectangle {
                         anchors.top: parent.bottom
                         width: parent.width
-                        height: 1
+                        height: PixelAlign.hairline
+                        PixelAlign.enabled: true
                         color: root.colors.linkLine
                     }
 

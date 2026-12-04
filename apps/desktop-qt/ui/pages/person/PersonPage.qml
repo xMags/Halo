@@ -119,7 +119,8 @@ Item {
                 height: narrow ? headColumn.height + 48 : Math.max(300, headText.height) + 72
                 radius: 16
                 color: HaloTheme.palette.cardFill
-                border.width: 1
+                border.width: PixelAlign.pixels(1)
+                PixelAlign.enabled: true
                 border.color: HaloTheme.palette.cardStroke
 
                 Grid {
@@ -136,7 +137,8 @@ Item {
                         height: 300
                         radius: 6
                         color: HaloTheme.palette.accentTint
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: HaloTheme.palette.cardStroke
 
                         AppText {
@@ -246,7 +248,8 @@ Item {
                     height: partialText.implicitHeight + 16
                     radius: 6
                     color: HaloTheme.palette.cautionTint
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: HaloTheme.palette.cautionStroke
 
                     AppText {

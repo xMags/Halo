@@ -1,4 +1,5 @@
 import QtQuick
+import Halo.App
 
 // A filled, stroked, rounded box whose fill stops at the inside of its
 // stroke, so a translucent stroke blends with what is behind the box and not
@@ -23,7 +24,8 @@ Item {
         radius: root.radius
         color: "transparent"
         border.color: root.stroke
-        border.width: root.strokeWidth
+        border.width: PixelAlign.pixels(root.strokeWidth)
+        PixelAlign.enabled: true
         visible: root.stroke.a > 0
     }
 }

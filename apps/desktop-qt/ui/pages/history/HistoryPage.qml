@@ -211,7 +211,8 @@ Item {
                 height: rows.height + 2
                 radius: 8
                 color: HaloTheme.palette.cardFill
-                border.width: 1
+                border.width: PixelAlign.pixels(1)
+                PixelAlign.enabled: true
                 border.color: HaloTheme.palette.cardStroke
                 clip: true
 
@@ -246,7 +247,8 @@ Item {
                                 visible: entryRow.index > 0
                                 x: 62
                                 width: parent.width - 62
-                                height: 1
+                                height: PixelAlign.hairline
+                                PixelAlign.enabled: true
                                 color: HaloTheme.palette.cardStroke
                             }
 
@@ -307,7 +309,8 @@ Item {
                                         height: 20
                                         radius: 4
                                         color: HaloTheme.palette.controlFill
-                                        border.width: 1
+                                        border.width: PixelAlign.pixels(1)
+                                        PixelAlign.enabled: true
                                         border.color: HaloTheme.palette.controlStroke
 
                                         AppText {

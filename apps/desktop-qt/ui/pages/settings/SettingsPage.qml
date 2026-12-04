@@ -267,7 +267,8 @@ Item {
                     anchors.fill: parent
                     radius: 6
                     color: HaloTheme.palette.cardFill
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: HaloTheme.palette.cardStroke
                 }
 
@@ -330,7 +331,8 @@ Item {
                     height: 96
                     radius: 6
                     color: HaloTheme.palette.cardFill
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: HaloTheme.palette.cardStroke
 
                     Rectangle {
@@ -412,7 +414,8 @@ Item {
                     height: themeColumn.height + 28
                     radius: 6
                     color: HaloTheme.palette.cardFill
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: HaloTheme.palette.cardStroke
 
                     Column {
@@ -478,7 +481,8 @@ Item {
 
                                         radius: 4
                                         color: dark ? "#202020" : "#f3f3f3"
-                                        border.width: 1
+                                        border.width: PixelAlign.pixels(1)
+                                        PixelAlign.enabled: true
                                         border.color: dark ? "#3a3a3a" : "#d6d6d6"
                                         clip: true
 
@@ -523,7 +527,8 @@ Item {
                                         radius: 6
                                         color: tile.chosen ? HaloTheme.palette.accentTint
                                                            : (tile.hovered ? HaloTheme.palette.subtleHover : HaloTheme.palette.controlFill)
-                                        border.width: tile.chosen ? 2 : 1
+                                        border.width: PixelAlign.pixels(tile.chosen ? 2 : 1)
+                                        PixelAlign.enabled: true
                                         border.color: tile.chosen ? HaloTheme.palette.accent : HaloTheme.palette.controlStroke
 
                                         FocusRing {

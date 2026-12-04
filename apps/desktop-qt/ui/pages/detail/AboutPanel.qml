@@ -98,7 +98,8 @@ Glass {
                         visible: !aboutRow.last
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        height: 1
+                        height: PixelAlign.hairline
+                        PixelAlign.enabled: true
                         color: root.colors.glassLine
                     }
                 }

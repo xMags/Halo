@@ -215,7 +215,8 @@ Item {
             color: slotButton.accent ? HaloTheme.palette.accentFill
                                      : (slotButton.danger ? "transparent"
                                                           : (slotButton.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill))
-            border.width: slotButton.accent ? 0 : 1
+            border.width: PixelAlign.pixels(slotButton.accent ? 0 : 1)
+            PixelAlign.enabled: true
             border.color: slotButton.danger ? HaloTheme.palette.critical : HaloTheme.palette.controlStroke
 
             FocusRing {
@@ -259,7 +260,8 @@ Item {
         height: keyText.implicitHeight + 2
         radius: 4
         color: "transparent"
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: HaloTheme.palette.controlStroke
 
         AppText {
@@ -327,7 +329,8 @@ Item {
                         radius: 28
                         color: input.activeFocus ? HaloTheme.palette.textFieldActiveFill
                                                  : (fieldHover.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill)
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: input.activeFocus ? HaloTheme.palette.cardHoverStroke : HaloTheme.palette.controlStroke
                     }
 
@@ -459,7 +462,8 @@ Item {
                             anchors.fill: parent
                             radius: 20
                             color: HaloTheme.palette.flyoutSurface
-                            border.width: 1
+                            border.width: PixelAlign.pixels(1)
+                            PixelAlign.enabled: true
                             border.color: HaloTheme.palette.cardStroke
                         }
 
@@ -638,7 +642,8 @@ Item {
                             width: Math.min(260, pillText.implicitWidth + 12 + 4 + 20 + 5)
                             radius: 15
                             color: "transparent"
-                            border.width: 1
+                            border.width: PixelAlign.pixels(1)
+                            PixelAlign.enabled: true
                             border.color: HaloTheme.palette.cardStroke
 
                             AppText {
@@ -783,7 +788,8 @@ Item {
                                         height: imdbWord.implicitHeight + 2
                                         radius: 4
                                         color: "transparent"
-                                        border.width: 1.5
+                                        border.width: PixelAlign.pixels(1.5)
+                                        PixelAlign.enabled: true
                                         border.color: HaloTheme.palette.textTertiary
 
                                         AppText {
@@ -829,7 +835,8 @@ Item {
                     height: Math.max(176, pastedText.implicitHeight + 44)
                     radius: 16
                     color: HaloTheme.palette.cardFill
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: pastedHover.hovered && openable ? HaloTheme.palette.textQuaternary : HaloTheme.palette.cardStroke
 
                     HoverHandler {
@@ -1005,7 +1012,8 @@ Item {
                         height: visible ? Math.max(176, topText.implicitHeight + 44) : 0
                         radius: 16
                         color: HaloTheme.palette.cardFill
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: topHover.hovered ? HaloTheme.palette.textQuaternary : HaloTheme.palette.cardStroke
 
                         Behavior on border.color {
@@ -1048,7 +1056,8 @@ Item {
                                 anchors.fill: parent
                                 radius: 6
                                 color: "transparent"
-                                border.width: 1
+                                border.width: PixelAlign.pixels(1)
+                                PixelAlign.enabled: true
                                 border.color: HaloTheme.palette.cardStroke
                             }
                         }

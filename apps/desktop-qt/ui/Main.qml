@@ -254,7 +254,8 @@ Window {
                         radius: 4
                         color: playerBack.hovered ? Qt.rgba(40 / 255, 40 / 255, 46 / 255, 0.7)
                                                   : Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: Qt.rgba(1, 1, 1, 0.12)
                     }
 

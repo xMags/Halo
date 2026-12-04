@@ -68,7 +68,8 @@ Item {
                     background: Rectangle {
                         radius: 6
                         color: searchButton.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: HaloTheme.palette.controlStroke
 
                         FocusRing {

@@ -148,7 +148,8 @@ Item {
     component CardBox: Rectangle {
         radius: 8
         color: HaloTheme.palette.cardFill
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: HaloTheme.palette.cardStroke
     }
 
@@ -245,7 +246,8 @@ Item {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
-            height: 1
+            height: PixelAlign.hairline
+            PixelAlign.enabled: true
             color: colors.faint
             opacity: 0.6
         }
@@ -455,7 +457,8 @@ Item {
 
                         Rectangle {
                             width: parent.width
-                            height: 1
+                            height: PixelAlign.hairline
+                            PixelAlign.enabled: true
                             color: HaloTheme.palette.cardStroke
                         }
 
@@ -836,7 +839,8 @@ Item {
 
                                 Rectangle {
                                     width: parent.width
-                                    height: 1
+                                    height: PixelAlign.hairline
+                                    PixelAlign.enabled: true
                                     color: HaloTheme.palette.cardStroke
                                 }
 
@@ -944,7 +948,8 @@ Item {
 
                             Rectangle {
                                 width: parent.width
-                                height: 1
+                                height: PixelAlign.hairline
+                                PixelAlign.enabled: true
                                 color: HaloTheme.palette.cardStroke
                             }
 
@@ -1115,7 +1120,8 @@ Item {
                                     height: readyCard.artHeight
                                     radius: 12
                                     color: "transparent"
-                                    border.width: 1
+                                    border.width: PixelAlign.pixels(1)
+                                    PixelAlign.enabled: true
                                     border.color: readyCard.hovered ? colors.cardHoverStroke : colors.border
 
                                     Behavior on border.color {
@@ -1134,7 +1140,8 @@ Item {
                                     radius: 14
                                     visible: readyCard.visualFocus
                                     color: "transparent"
-                                    border.width: 2
+                                    border.width: PixelAlign.pixels(2)
+                                    PixelAlign.enabled: true
                                     border.color: colors.accentLight
                                 }
 
@@ -1334,7 +1341,8 @@ Item {
                                 height: 22
                                 radius: 11
                                 color: "transparent"
-                                border.width: 1
+                                border.width: PixelAlign.pixels(1)
+                                PixelAlign.enabled: true
                                 border.color: colors.ink
 
                                 AppText {

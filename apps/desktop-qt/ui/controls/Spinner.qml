@@ -15,7 +15,8 @@ Item {
         anchors.fill: parent
         radius: width / 2
         color: "transparent"
-        border.width: 1.5
+        border.width: PixelAlign.pixels(1.5)
+        PixelAlign.enabled: true
         border.color: HaloTheme.palette.cardStroke
     }
 

@@ -238,7 +238,8 @@ Item {
                     y: -height - 14
                     radius: 8
                     color: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.86)
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: Qt.rgba(1, 1, 1, 0.14)
 
                     Image {

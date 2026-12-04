@@ -32,7 +32,8 @@ T.AbstractButton {
     background: Rectangle {
         radius: 12
         color: root.hovered ? root.colors.hover : (root.episode.current ? root.colors.current : "transparent")
-        border.width: root.episode.current ? 1 : 0
+        border.width: PixelAlign.pixels(root.episode.current ? 1 : 0)
+        PixelAlign.enabled: true
         border.color: root.colors.glassEdge
 
         Behavior on color {
@@ -45,7 +46,8 @@ T.AbstractButton {
             radius: 17
             visible: root.visualFocus
             color: "transparent"
-            border.width: 2
+            border.width: PixelAlign.pixels(2)
+            PixelAlign.enabled: true
             border.color: root.colors.focus
         }
     }
