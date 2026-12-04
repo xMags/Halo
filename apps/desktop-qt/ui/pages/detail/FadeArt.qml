@@ -69,12 +69,20 @@ Item {
         Image {
             id: picture
 
+            /// A picture of `source` is on screen.
+            property bool shown: false
+
             anchors.fill: parent
             source: root.source.length > 0 ? Artwork.cardUrl(root.source) : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize.width: Math.max(1, Math.ceil(root.width * 2))
-            opacity: status === Image.Ready ? 1 : 0
+            // A new size decodes again; the old picture stays up meanwhile,
+            // and the fade runs only for a new picture.
+            retainWhileLoading: true
+            onSourceChanged: shown = false
+            onStatusChanged: if (status === Image.Ready) shown = true
+            opacity: shown ? 1 : 0
             scale: root.zoom
 
             Behavior on opacity {

@@ -22,8 +22,9 @@ Item {
     property real radius: 8
     /// The picture's scale inside its frame, for a hover zoom (1.04).
     property real zoom: 1
-    /// Whether the picture has arrived.
-    readonly property bool loaded: picture.status === Image.Ready
+    /// Whether the picture has arrived. It stays true while a resized copy
+    /// decodes, since the last one is still shown.
+    readonly property bool loaded: picture.shown
 
     readonly property list<string> sources: [source, fallback].filter(url => url.length > 0)
     // Failures count against the sources they happened to: one item often
@@ -99,8 +100,14 @@ Item {
         Image {
             id: picture
 
+            /// A picture of `source` is on screen.
+            property bool shown: false
+
             anchors.fill: parent
             source: root.current
+            // A new size (the window crossing a breakpoint) decodes again;
+            // the old picture stays up until the new one is ready.
+            retainWhileLoading: true
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             scale: root.zoom
@@ -112,7 +119,10 @@ Item {
             // Decoded no larger than twice the frame, which covers any
             // screen scale without holding a full-size original.
             sourceSize.width: Math.max(1, Math.ceil(root.width * 2))
+            onSourceChanged: shown = false
             onStatusChanged: {
+                if (status === Image.Ready)
+                    shown = true
                 if (status === Image.Error)
                     root.failures += 1
             }
