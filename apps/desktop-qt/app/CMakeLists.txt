@@ -69,6 +69,8 @@ qt_add_qml_module(halo_app
         theme/Palette.h
         theme/ThemeContext.cpp
         theme/ThemeContext.h
+        window/InitialWindowSize.cpp
+        window/InitialWindowSize.h
 )
 qt_add_resources(halo_app "halo_fonts"
     PREFIX "/halo/fonts"

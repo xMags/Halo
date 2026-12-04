@@ -6,6 +6,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSize>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -183,6 +184,27 @@ private slots:
         QVERIFY(prefs.navPaneOpen());
         QVERIFY(!prefs.hardwareDecoding());
         QCOMPARE(prefs.measuredLineMbps(), 250.5);
+        QVERIFY(prefs.windowSize().isEmpty());
+    }
+
+    void prefsKeepAUsableWindowSizeOnly() {
+        QSettings settings = makeSettings(u"window.ini"_s);
+        {
+            LocalPrefs prefs(settings);
+            prefs.setWindowSize({1500, 900});
+            QCOMPARE(prefs.windowSize(), QSize(1500, 900));
+            // Too small on one side: nothing is kept.
+            prefs.setWindowSize({1500, 100});
+            QVERIFY(prefs.windowSize().isEmpty());
+            prefs.setWindowSize({1400, 850});
+        }
+        settings.sync();
+        QSettings reopened = makeSettings(u"window.ini"_s);
+        QCOMPARE(LocalPrefs(reopened).windowSize(), QSize(1400, 850));
+        reopened.setValue(u"prefs/windowSize"_s, u"wide"_s);
+        QVERIFY(LocalPrefs(reopened).windowSize().isEmpty());
+        reopened.setValue(u"prefs/windowSize"_s, u"99999x900"_s);
+        QVERIFY(LocalPrefs(reopened).windowSize().isEmpty());
     }
 
     void aLineReadingIsKeptWithinBounds() {

@@ -44,6 +44,7 @@
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
 #include "window/AppWindow.h"
+#include "window/InitialWindowSize.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -53,6 +54,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyleHints>
@@ -72,8 +74,8 @@ constexpr auto kDefaultMedia = "av://lavfi:testsrc2=size=1280x720:rate=30";
 constexpr int kSecretsQuitWaitMilliseconds = 2000;
 constexpr QSize kInitialSize{1280, 720};
 
-/// The window's first client size: `WxH` when a check run names one and it
-/// is sensible, the usual size otherwise.
+/// A check run's first client size: `WxH` when it names one and it is
+/// sensible, the fixed check size otherwise.
 QSize initialSizeFrom(const QString& text) {
     constexpr int kSmallest = 320;
     constexpr int kLargest = 8192;
@@ -300,10 +302,24 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, profileName, profileName);
+    halo::core::LocalPrefs prefs(settings);
+
+    // Check runs open at the size they name, or the fixed check size; the
+    // person's own runs at the size they last resized the window to, or the
+    // default, either fitted to the screen.
+    const QScreen* const screen = QGuiApplication::primaryScreen();
+    const QSize startSize =
+        parser.isSet(windowSize) || scripted
+            ? initialSizeFrom(parser.value(windowSize))
+            : halo::app::initialWindowSize(prefs.windowSize(), screen != nullptr
+                                                                   ? screen->availableSize()
+                                                                   : QSize());
+
     // Order matters for teardown: the engine (the window, and with its scene
     // the video item's mpv render context) goes before mpv itself.
     const std::unique_ptr<halo::platform::AppWindow> appWindow = halo::platform::createAppWindow(
-        QGuiApplication::applicationDisplayName(), initialSizeFrom(parser.value(windowSize)));
+        QGuiApplication::applicationDisplayName(), startSize);
     halo::mpv::MpvPlayer player;
     // Check runs play test pictures and tones: they start muted, so running
     // them never makes a sound. A normal launch keeps its own volume.
@@ -332,12 +348,9 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, profileName, profileName);
-
     // The theme: the person's last choice (dark until they make one), unless
     // this run names one. Later changes are kept for the next start.
     using ThemeChoice = halo::app::ThemeContext::Choice;
-    halo::core::LocalPrefs prefs(settings);
     halo::app::ThemeContext theme(*QGuiApplication::styleHints(), halo::app::loadFontFamilies());
     const QString themeName = parser.value(themeChoice);
     if (themeName == QLatin1StringView("light")) {
@@ -503,6 +516,26 @@ int main(int argc, char* argv[]) {
     }
 
     appWindow->attach(*interfaceWindow);
+    // A size the person chose is kept for the next start: a plain window
+    // (neither maximized, fullscreen nor minimized) that is no longer the size
+    // it opened at. One they never resized saves nothing, so the default
+    // stays the default.
+    if (!scripted) {
+        // Attaching lays the client area over the caption, which made it
+        // that much taller than chosen; set the whole of it to the size, so
+        // the size kept below opens as the same size next time.
+        interfaceWindow->resize(startSize);
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, interfaceWindow,
+                         [interfaceWindow, startSize, &prefs] {
+                             if (interfaceWindow->windowStates() != Qt::WindowNoState) {
+                                 return;
+                             }
+                             const QSize size = interfaceWindow->size();
+                             if (size != startSize) {
+                                 prefs.setWindowSize(size);
+                             }
+                         });
+    }
     if (parser.isSet(systemMenuCheck)) {
         QTimer::singleShot(parser.value(systemMenuCheck).toInt(), appWindow.get(),
                            [&appWindow] { appWindow->showSystemMenu(); });

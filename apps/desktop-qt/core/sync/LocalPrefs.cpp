@@ -1,5 +1,8 @@
 #include "sync/LocalPrefs.h"
 
+#include <QString>
+#include <QStringList>
+
 #include <cmath>
 
 namespace halo::core {
@@ -39,6 +42,27 @@ double finiteLine(double value) {
     return std::min(value, LocalPrefs::kMaxLineMbps);
 }
 
+/// `size` when both sides are in range, else empty.
+QSize usableWindowSize(QSize size) {
+    const auto inRange = [](int side) {
+        return side >= LocalPrefs::kMinWindowSide && side <= LocalPrefs::kMaxWindowSide;
+    };
+    return inRange(size.width()) && inRange(size.height()) ? size : QSize();
+}
+
+/// "WxH", as the store keeps it.
+QSize windowSizeFrom(const QString& text) {
+    const QStringList parts = text.split(u'x');
+    if (parts.size() != 2) {
+        return {};
+    }
+    bool widthOk = false;
+    bool heightOk = false;
+    const int width = parts[0].toInt(&widthOk);
+    const int height = parts[1].toInt(&heightOk);
+    return widthOk && heightOk ? usableWindowSize({width, height}) : QSize();
+}
+
 }  // namespace
 
 LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
@@ -66,6 +90,7 @@ LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
     discordPresence_ = flag(u"discordPresence"_s, true);
     fillPicture_ = flag(u"fillPicture"_s, false);
     navPaneOpen_ = flag(u"navPaneOpen"_s, false);
+    windowSize_ = windowSizeFrom(settings_.value(u"windowSize"_s).toString());
     settings_.endGroup();
 }
 
@@ -79,6 +104,12 @@ void LocalPrefs::assign(T& field, T value, const char* key) {
     settings_.beginGroup(QString::fromLatin1(kGroup));
     if constexpr (std::is_same_v<T, ThemeChoice>) {
         settings_.setValue(name, themeName(value));
+    } else if constexpr (std::is_same_v<T, QSize>) {
+        if (value.isEmpty()) {
+            settings_.remove(name);
+        } else {
+            settings_.setValue(name, u"%1x%2"_s.arg(value.width()).arg(value.height()));
+        }
     } else {
         settings_.setValue(name, value);
     }
@@ -109,6 +140,9 @@ void LocalPrefs::setFillPicture(bool value) {
 }
 void LocalPrefs::setNavPaneOpen(bool value) {
     assign(navPaneOpen_, value, "navPaneOpen");
+}
+void LocalPrefs::setWindowSize(QSize value) {
+    assign(windowSize_, usableWindowSize(value), "windowSize");
 }
 
 }  // namespace halo::core
