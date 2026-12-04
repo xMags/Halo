@@ -287,6 +287,13 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        // A click on empty space takes the focus off the field, as a click
+        // outside a text box does on Windows, and so closes its suggestions.
+        // Buttons, cards and the field take their own clicks first.
+        TapHandler {
+            onTapped: root.forceActiveFocus()
+        }
+
         Column {
             id: page
 
@@ -436,6 +443,9 @@ Item {
                         height: suggestionColumn.height + 12
                         visible: input.activeFocus && !dismissed && !root.hasPasted
                                  && input.text.trim().length > 0 && root.model.suggestions.length > 0
+
+                        // Its own padding is part of it, not empty page.
+                        TapHandler {}
 
                         RectangularShadow {
                             anchors.fill: parent
