@@ -75,7 +75,9 @@ private slots:
             << QByteArray("PosterCard { title: 'A'; width: 132 }") << 132 << 198 + 47;
         QTest::newRow("poster skeleton")
             << QByteArray("PosterCardSkeleton { width: 148 }") << 132 << 222 + 47;
-        QTest::newRow("section header") << QByteArray("SectionHeader { title: 'A' }") << -1 << 60;
+        QTest::newRow("section header") << QByteArray("SectionHeader { title: 'A' }") << -1 << 72;
+        QTest::newRow("section header with tabs")
+            << QByteArray("SectionHeader { title: 'A'; tabs: ['All (1)'] }") << -1 << 114;
     }
 
     void implicitSizes() {

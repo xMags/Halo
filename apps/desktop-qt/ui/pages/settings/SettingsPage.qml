@@ -88,12 +88,15 @@ Item {
     AppText {
         id: pageTitle
 
+        // Where and how every page's title sits (`SectionHeader`).
         x: root.gutter
-        y: head.height + 8
+        y: 24
+        height: 36
+        verticalAlignment: Text.AlignVCenter
         text: qsTr("Settings")
         color: HaloTheme.palette.textPrimary
         font.family: HaloTheme.displayFamily
-        font.pixelSize: 30
+        font.pixelSize: 28
         font.weight: Font.DemiBold
         font.letterSpacing: -0.3
         textFormat: Text.PlainText
