@@ -33,6 +33,11 @@ T.AbstractButton {
     property int look: PosterCard.Look.Flat
 
     readonly property bool raised: look === PosterCard.Look.Raised
+    /// The poster is in, or settled on the placeholder: what a shelf waits
+    /// for before it shows its cards.
+    readonly property bool artSettled: art.settled
+    /// The poster fades in as it arrives (`ArtImage.fadeIn`).
+    property bool artFadeIn: true
     readonly property real artRadius: raised ? 10 : 8
 
     /// A right click, or the menu key: where the menu belongs, in this
@@ -122,6 +127,7 @@ T.AbstractButton {
                 height: control.artHeight
                 source: control.poster
                 fallback: control.posterFallback
+                fadeIn: control.artFadeIn
                 label: control.title
                 placeholder: control.placeholder
                 radius: control.artRadius

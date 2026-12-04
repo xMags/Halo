@@ -27,6 +27,18 @@ Item {
     readonly property bool pending: treatment === "pending"
     /// The logo has a size and is drawn: the caller shows no name.
     readonly property bool drawn: probe.status === Image.Ready && !pending && treatment !== "name"
+    /// How it will look is decided and in: the drawn logo has arrived at its
+    /// own pixels, or the caller is to show the name (no logo, one that
+    /// failed, or the `name` treatment). Until then the caller shows neither,
+    /// so the name never stands in for a logo that is still on its way.
+    readonly property bool settled: {
+        if (pending)
+            return false
+        if (treatment === "name" || source.length === 0 || probe.status === Image.Error)
+            return true
+        return probe.status === Image.Ready
+                && (picture.status === Image.Ready || picture.status === Image.Error)
+    }
 
     /// Drawn by `shaders/inked_picture.frag` where shaders are built (Windows);
     /// elsewhere the ink is masked through a layer.

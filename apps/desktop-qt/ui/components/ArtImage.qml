@@ -36,6 +36,22 @@ Item {
     /// Whether the picture has arrived. It stays true while a resized copy
     /// decodes, since the last one is still shown.
     readonly property bool loaded: picture.shown
+    /// The picture is not decided yet (a continue card still waiting for its
+    /// episode's still): a skeleton shows, and nothing is fetched.
+    property bool waiting: false
+    /// The picture fades in as it arrives. A shelf that fades its cards in
+    /// as a whole turns this off until then, so a picture arriving just
+    /// before the reveal is not still half faded when it shows.
+    property bool fadeIn: true
+    /// Fetching: a skeleton shows in place of the placeholder.
+    readonly property bool loading: !waiting && !loaded && current.length > 0
+    /// Done either way: the picture is in, or there is none to show and the
+    /// placeholder stays. What a shelf waits for before it reveals its cards.
+    readonly property bool settled: built && !waiting && (loaded || current.length === 0) && width > 0
+    // Set once every binding has its value: while the item is being built,
+    // `current` passes through empty, which would read as settled.
+    property bool built: false
+    Component.onCompleted: built = true
 
     readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     /// The frame in device pixels: what the picture is fetched for, and cut
@@ -61,7 +77,7 @@ Item {
     // picture, not from where the last one gave up.
     property int failures: 0
     // Nothing is asked for before the frame has a size to ask for.
-    readonly property string current: width > 0 && failures < sources.length ? sources[failures] : ""
+    readonly property string current: width > 0 && !waiting && failures < sources.length ? sources[failures] : ""
 
     onSourcesChanged: failures = 0
 
@@ -131,11 +147,35 @@ Item {
             lineHeightMode: Text.FixedHeight
         }
 
+        // While the picture is on its way (or not yet decided): a pulsing
+        // block, so a card never shows its "no picture" glyph first.
+        Rectangle {
+            anchors.fill: parent
+            visible: opacity > 0
+            opacity: root.waiting || root.loading ? 1 : 0
+            color: HaloTheme.palette.placeholderArtStart
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 180
+                }
+            }
+
+            Skeleton {
+                anchors.fill: parent
+                radius: 0
+            }
+        }
+
         Image {
             id: picture
 
-            /// A picture of `source` is on screen.
-            property bool shown: false
+            /// The link whose picture last arrived, at whatever size.
+            property string readyLink: ""
+            /// A picture of the current link is on screen. A resized copy
+            /// keeps it true (the last one stays up meanwhile), so a resize
+            /// never fades the picture out.
+            readonly property bool shown: readyLink.length > 0 && readyLink === root.current
 
             // With exact corners, only the texture the shader below draws.
             visible: !root.exactCorners
@@ -151,6 +191,15 @@ Item {
             asynchronous: true
             smooth: root.scaled || root.zoom !== 1
             scale: root.zoom
+            // Fades in over the skeleton rather than popping.
+            opacity: shown ? 1 : 0
+            Behavior on opacity {
+                enabled: root.fadeIn
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.OutCubic
+                }
+            }
             Behavior on scale {
                 NumberAnimation {
                     duration: 250
@@ -159,10 +208,9 @@ Item {
             // Cut and averaged to the frame's device pixels by the provider
             // (the size rides in the address), so nothing is scaled again on
             // the way to the screen.
-            onSourceChanged: shown = false
             onStatusChanged: {
                 if (status === Image.Ready)
-                    shown = true
+                    readyLink = root.current
                 if (status === Image.Error)
                     root.failures += 1
             }
@@ -174,6 +222,7 @@ Item {
     ShaderEffect {
         anchors.fill: parent
         visible: root.exactCorners && picture.shown
+        opacity: picture.opacity
         // On whole device pixels, as the frame below is.
         PixelAlign.enabled: true
 

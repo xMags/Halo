@@ -15,6 +15,12 @@ T.AbstractButton {
     required property var item
     property real cardWidth: 300
 
+    /// The picture is in, or settled on the placeholder: what the shelf
+    /// waits for before it shows its cards.
+    readonly property bool artSettled: art.settled
+    /// The still fades in as it arrives (`ArtImage.fadeIn`).
+    property bool artFadeIn: true
+
     /// A right click, or the menu key: where the menu belongs, in this card.
     signal contextMenuRequested(real x, real y, bool keyboard)
 
@@ -75,11 +81,17 @@ T.AbstractButton {
             }
 
             ArtImage {
+                id: art
+
                 width: parent.width
                 height: control.artHeight
                 radius: 10
                 // Filtered while the card grows under the pointer.
                 scaled: figure.scale !== 1
+                // Nothing is shown until the episode's still is known, so the
+                // card never shows the poster first and then swaps it.
+                waiting: control.item.stillKnown === false
+                fadeIn: control.artFadeIn
                 source: control.item.still || ""
                 fallback: control.item.poster || ""
                 placeholder: control.item.type === "series" ? "series" : "movie"

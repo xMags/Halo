@@ -50,6 +50,15 @@ Item {
     readonly property int deviceHeight: Math.max(1, Math.round(frame.height * pixelRatio))
     /// The current title's backdrop link.
     readonly property string wanted: current ? current.background || current.poster || "" : ""
+    /// The current slide is in: its backdrop (if it has one) is in front and
+    /// its logo has settled. Its text waits for this, then rises in.
+    readonly property bool slideReady: current !== null && logo.settled
+                                       && (wanted.length === 0 || (front.link === wanted && front.shown))
+    readonly property BackdropSlot front: frontIsA ? slotA : slotB
+    /// The current slide's text has risen: its time on screen has begun.
+    readonly property bool slideShown: current !== null && risenFor === current.id
+    /// The first slide has been ready: the carousel can be shown. Latched.
+    property bool ready: false
     /// Which of the two slots is in front. A new backdrop loads in the other
     /// one, behind, and the two crossfade once it is ready, so the last
     /// picture stays up meanwhile.
@@ -58,12 +67,40 @@ Item {
     implicitHeight: heroHeight
     height: heroHeight
     onWantedChanged: placeBackdrop()
+    // Home hands the same titles over again each time it refreshes (a
+    // continue card's still arriving, say); only a different set starts the
+    // carousel over.
+    property string titleIds: ""
     onTitlesChanged: {
+        const ids = titles.map(title => title.id || "").join(",")
+        if (ids === titleIds)
+            return
+        titleIds = ids
         index = 0
         autoAdvance = true
         judgeLogo()
     }
-    onCurrentChanged: if (current) bodyRise.restart()
+    // A new slide's text hides until the slide is in, then rises in with it.
+    // The slide whose text has risen, so the same slide never rises twice.
+    property string risenFor: ""
+    onCurrentChanged: {
+        if (current && current.id === risenFor)
+            return
+        bodyRise.stop()
+        body.opacity = 0
+        Qt.callLater(riseIfReady)
+    }
+    onSlideReadyChanged: Qt.callLater(riseIfReady)
+    // Called late: when `current` changes, the logo's and backdrop's links
+    // that follow from it may not have been read again yet, and the slide
+    // would look ready with the last slide's (or no slide's) values.
+    function riseIfReady() {
+        if (!slideReady || current.id === risenFor)
+            return
+        ready = true
+        risenFor = current.id
+        bodyRise.restart()
+    }
 
     // Judged again whenever the logo or the theme changes.
     readonly property string logoUrl: current ? current.logo || "" : ""
@@ -71,6 +108,7 @@ Item {
     onLogoUrlChanged: judgeLogo()
     onLightThemeChanged: judgeLogo()
     Component.onCompleted: {
+        titleIds = titles.map(title => title.id || "").join(",")
         judgeLogo()
         placeBackdrop()
     }
@@ -290,6 +328,8 @@ Item {
             width: Math.min(580, frame.width - 80)
             spacing: 10
             visible: root.current !== null
+            // Hidden until its slide is in; `bodyRise` brings it in.
+            opacity: 0
             transform: Translate {
                 id: bodyLift
             }
@@ -320,7 +360,7 @@ Item {
 
             AppText {
                 width: parent.width
-                visible: !logo.drawn && !logo.pending
+                visible: logo.settled && !logo.drawn
                 text: root.current ? root.current.name : ""
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
@@ -468,7 +508,8 @@ Item {
                         from: 0
                         to: 1
                         duration: root.dwell
-                        running: pip.active && root.autoAdvance && root.titles.length > 1
+                        // A slide's time starts once it is in, not while it loads.
+                        running: pip.active && root.autoAdvance && root.titles.length > 1 && root.slideShown
                         paused: running && hover.hovered
                         onFinished: root.index = (root.index + 1) % root.titles.length
                     }

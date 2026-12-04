@@ -48,6 +48,8 @@ public:
     static constexpr int kMaxShelves = 16;
     static constexpr int kShelfLimit = 30;
     static constexpr int kFeaturedCount = 5;
+    /// The longest Home waits for history and library before building shelves.
+    static constexpr int kLocalWaitMilliseconds = 2500;
 
     HomeModel(AppData& data, QObject* parent = nullptr);
 
@@ -89,6 +91,12 @@ private:
 
     void scheduleRebuild();
     void rebuild();
+    /// Makes `rows` the model's rows by the smallest change: rows are matched
+    /// by kind, title and source, kept in place and updated role by role,
+    /// moved, inserted or removed. Home rebuilds many times while it loads (a
+    /// catalog answering, a still arriving), and resetting the model each
+    /// time would recreate every shelf and card on the page.
+    void publish(QList<Row> rows);
     [[nodiscard]] core::HomeFilter homeFilter() const;
     [[nodiscard]] core::NextEpisodeLookup lookupFor(const core::ContinueNextRequest& request);
     void askForNext(const core::ContinueNextRequest& request);
@@ -103,6 +111,10 @@ private:
     bool loading_ = true;
     QString note_;
     QTimer rebuildTimer_;
+    /// How long Home waits for history and library before building shelves
+    /// without them (they failed to load, or the server is slow).
+    QTimer localWait_;
+    bool waitedForLocal_ = false;
     /// Successors already asked about: a failed ask stays unknown and is
     /// asked again on the next visit.
     QHash<QString, core::NextEpisodeLookup> nextEpisodes_;
@@ -111,6 +123,9 @@ private:
     /// backdrop), by `type:metaId:videoId`, once its meta has been read.
     QHash<QString, QString> stills_;
     QSet<QString> stillsAsked_;
+    /// Stills whose last request failed: their cards show the poster for now,
+    /// and the still is asked for again on the next rebuild.
+    QSet<QString> stillsFailed_;
 };
 
 }  // namespace halo::app
