@@ -40,8 +40,8 @@ struct Medal {
 [[nodiscard]] QualityTier tierOf(const std::optional<Quality>& quality);
 [[nodiscard]] QString tierLabel(QualityTier tier);
 
-/// A quality as a medal: the resolution on the plate, the dynamic range or
-/// else the tier as its tag, and the tier's metal.
+/// A quality as a medal: the resolution on the plate (`Other` when it is not
+/// known), the dynamic range or else the tier as its tag, and the tier's metal.
 [[nodiscard]] Medal medalFor(const std::optional<Quality>& quality,
                              const std::optional<QString>& dynamicRange);
 [[nodiscard]] QString finishName(MedalFinish finish);

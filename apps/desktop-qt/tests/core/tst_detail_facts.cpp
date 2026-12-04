@@ -37,7 +37,7 @@ private slots:
             {u"4K"_s, u"UHD"_s, MedalFinish::Gold},
             {u"1080p"_s, u"FHD"_s, MedalFinish::Silver},
             {u"480p"_s, std::nullopt, MedalFinish::Plain},
-            {u"—"_s, std::nullopt, MedalFinish::Plain},
+            {u"Other"_s, std::nullopt, MedalFinish::Plain},
         };
         for (qsizetype i = 0; i < summary.groups.size(); ++i) {
             QCOMPARE(summary.groups[i].label, labels[i]);

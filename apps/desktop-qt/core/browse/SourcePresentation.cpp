@@ -46,7 +46,9 @@ QString tierLabel(QualityTier tier) {
 
 Medal medalFor(const std::optional<Quality>& quality, const std::optional<QString>& dynamicRange) {
     const QualityTier tier = tierOf(quality);
-    QString plate = u"—"_s;
+    // A source whose resolution could not be read says so in words: a dash
+    // read as an empty badge.
+    QString plate = u"Other"_s;
     if (quality.has_value()) {
         plate = *quality == Quality::P2160 ? u"4K"_s : qualityName(*quality);
     }
