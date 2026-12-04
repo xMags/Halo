@@ -69,6 +69,9 @@ Item {
         id: row
 
         property bool lit: false
+        /// Whether a lit row fills its box; the section rows mark the
+        /// selected page with a halo behind the icon instead.
+        property bool boxed: true
         /// Shown as a tooltip while the pane is closed.
         property string tip: ""
 
@@ -78,7 +81,7 @@ Item {
             radius: 4
             color: {
                 const palette = HaloTheme.palette
-                if (row.lit)
+                if (row.lit && row.boxed)
                     return row.down ? palette.chartDim : palette.navSelection
                 if (row.down)
                     return palette.subtlePressed
@@ -112,6 +115,8 @@ Item {
 
         // The toggle sits over the icons, open or closed.
         PaneRow {
+            id: menuRow
+
             width: root.iconCentre * 2
             // A 48 px button with 6 px above and 2 below.
             height: 56
@@ -130,24 +135,11 @@ Item {
                     set: "halo"
                     name: "menu"
                     size: root.iconSize
+                    color: menuRow.hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textTertiary
                 }
             }
         }
 
-        AppText {
-            width: root.open ? parent.width : root.iconCentre * 2
-            height: 32
-            leftPadding: root.open ? 8 : 0
-            topPadding: 6
-            horizontalAlignment: root.open ? Text.AlignLeft : Text.AlignHCenter
-            text: qsTr("MENU")
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            color: HaloTheme.palette.textTertiary
-            font.family: HaloTheme.monoFamily
-            font.pixelSize: 12
-            font.bold: true
-        }
 
         Repeater {
             model: root.sections
@@ -157,28 +149,44 @@ Item {
 
                 required property var modelData
 
+                // Generous gaps between the icons: rows 80 px apart.
                 width: column.width
-                height: 56
+                height: 80
 
                 PaneRow {
                     id: sectionRow
 
-                    y: 4
+                    y: 12
                     width: parent.width
-                    height: 48
+                    height: 56
                     lit: root.navigator.section === slot.modelData.section
+                    boxed: false
                     tip: root.open ? "" : slot.modelData.label
                     Accessible.name: slot.modelData.label
                     onClicked: root.navigator.setRoot(slot.modelData.section)
 
+                    // Muted until pointed at, so only the selected page,
+                    // in the accent, stands out.
                     readonly property color ink: {
                         if (lit)
                             return HaloTheme.palette.accent
-                        return down ? HaloTheme.palette.textSecondary
-                                    : HaloTheme.palette.textPrimary
+                        if (down)
+                            return HaloTheme.palette.textSecondary
+                        return hovered ? HaloTheme.palette.textPrimary : HaloTheme.palette.textTertiary
                     }
 
                     contentItem: Item {
+                        // The selected page's soft halo.
+                        Rectangle {
+                            x: root.iconCentre - width / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 52
+                            height: 52
+                            radius: 26
+                            visible: sectionRow.lit
+                            color: HaloTheme.palette.accentTint
+                        }
+
                         Icon {
                             // At the same place open or closed; the
                             // selected page's icon is the filled one.
