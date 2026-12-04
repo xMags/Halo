@@ -4,7 +4,11 @@ qt_add_qml_module(halo_app
     URI Halo.App
     VERSION 1.0
     SOURCES
+        art/AreaScale.cpp
+        art/AreaScale.h
         art/Artwork.h
+        art/ArtworkImageProvider.cpp
+        art/ArtworkImageProvider.h
         art/CachedNetworkFactory.cpp
         art/CachedNetworkFactory.h
         art/HeroLogoJudge.cpp

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 
 // A grid whose columns share the whole row: as many as fit at
 // `minimumCellWidth`, stretched to fill the width, so a wide window leaves
@@ -27,7 +28,11 @@ Item {
 
     readonly property int columns: Math.max(
         1, Math.floor((width + columnGap) / (minimumCellWidth + columnGap)))
-    readonly property real itemWidth: Math.floor((width - (columns - 1) * columnGap) / columns)
+    // Whole device pixels, so every cell and its art sit on the screen's pixels.
+    readonly property real itemWidth: {
+        const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+        return Math.floor((width - (columns - 1) * columnGap) / columns * ratio) / ratio
+    }
 
     clip: true
 

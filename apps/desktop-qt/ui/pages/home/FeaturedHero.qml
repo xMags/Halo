@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -40,8 +41,23 @@ Item {
     signal playRequested(var title)
     signal menuRequested(var title, real x, real y)
 
+    /// The backdrop is drawn by its shader (Windows, where shaders are
+    /// built); elsewhere through a layer.
+    readonly property bool exact: Qt.platform.os === "windows"
+    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    /// The frame in device pixels, which each backdrop is cut and scaled to.
+    readonly property int deviceWidth: Math.max(1, Math.round(frame.width * pixelRatio))
+    readonly property int deviceHeight: Math.max(1, Math.round(frame.height * pixelRatio))
+    /// The current title's backdrop link.
+    readonly property string wanted: current ? current.background || current.poster || "" : ""
+    /// Which of the two slots is in front. A new backdrop loads in the other
+    /// one, behind, and the two crossfade once it is ready, so the last
+    /// picture stays up meanwhile.
+    property bool frontIsA: true
+
     implicitHeight: heroHeight
     height: heroHeight
+    onWantedChanged: placeBackdrop()
     onTitlesChanged: {
         index = 0
         autoAdvance = true
@@ -54,11 +70,81 @@ Item {
     readonly property bool lightTheme: !root.HaloTheme.dark
     onLogoUrlChanged: judgeLogo()
     onLightThemeChanged: judgeLogo()
-    Component.onCompleted: judgeLogo()
+    Component.onCompleted: {
+        judgeLogo()
+        placeBackdrop()
+    }
     function judgeLogo() {
         // Every slide's logo, so each is judged before its turn comes.
         heroLogo.prepare(titles.map(title => title.logo || ""), lightTheme)
         heroLogo.judge(logoUrl, lightTheme)
+    }
+
+    function placeBackdrop() {
+        const front = frontIsA ? slotA : slotB
+        const back = frontIsA ? slotB : slotA
+        if (front.link === wanted)
+            return
+        // The first picture, or none at all: straight into the front.
+        if (front.link.length === 0 || wanted.length === 0) {
+            front.link = wanted
+            return
+        }
+        back.link = wanted
+        promoteBackdrop()
+    }
+    // The slot behind comes to the front once it holds the current backdrop.
+    function promoteBackdrop() {
+        const back = frontIsA ? slotB : slotA
+        if (back.link === wanted && back.shown)
+            frontIsA = !frontIsA
+    }
+
+    // One backdrop: a hidden picture the shader draws, or, without it, a
+    // picture in the layer.
+    component BackdropSlot: Image {
+        /// The link it shows; the source asks for it at the frame's pixels.
+        property string link: ""
+        /// A picture of `link` is ready.
+        readonly property bool shown: link.length > 0 && status === Image.Ready
+
+        anchors.fill: parent
+        visible: !root.exact
+        source: link.length > 0
+                ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + "/" + encodeURIComponent(link)
+                : ""
+        // A resized frame decodes again, keeping the last picture up.
+        retainWhileLoading: true
+        asynchronous: true
+        cache: true
+        // Exactly the frame's pixels: the nearest one is the right one.
+        smooth: !root.exact
+        onShownChanged: root.promoteBackdrop()
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 400
+            }
+        }
+    }
+
+    // Every slide's backdrop, fetched ahead so each is ready by its turn.
+    Repeater {
+        model: root.titles
+
+        Image {
+            required property var modelData
+
+            visible: false
+            source: {
+                const link = modelData.background || modelData.poster || ""
+                return link.length > 0
+                        ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + "/" + encodeURIComponent(link)
+                        : ""
+            }
+            asynchronous: true
+            cache: true
+        }
     }
 
     HoverHandler {
@@ -80,48 +166,45 @@ Item {
         width: parent.width - root.gutter * 2
         height: parent.height
 
-        // The pictures, masked so their fade reveals what is really behind
-        // the hero (the shell's glows included) in both themes.
+        // The pictures under their scrim, in the rounded frame that fades
+        // out toward the bottom so what is really behind the hero (the
+        // shell's glows included) shows through in both themes. Each
+        // picture is fetched at the frame's device pixels (`image://art`)
+        // and drawn from them in one pass (`shaders/backdrop.frag`), so it
+        // is as sharp as the screen allows; elsewhere the same items are
+        // masked through a layer.
         Item {
             id: media
 
             anchors.fill: parent
             visible: false
-            layer.enabled: true
+            layer.enabled: !root.exact
 
             Rectangle {
                 anchors.fill: parent
                 color: HaloTheme.palette.placeholderArtStart
             }
 
-            Repeater {
-                model: root.titles
+            BackdropSlot {
+                id: slotA
 
-                // Plain pictures: a layered frame inside this hidden, layered
-                // item would never be drawn.
-                Image {
-                    required property var modelData
-                    required property int index
+                opacity: root.frontIsA && shown ? 1 : 0
+            }
 
-                    anchors.fill: parent
-                    source: modelData.background || modelData.poster || ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    opacity: index === root.index && status === Image.Ready ? 1 : 0
+            BackdropSlot {
+                id: slotB
 
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 400
-                        }
-                    }
-                }
+                opacity: !root.frontIsA && shown ? 1 : 0
             }
 
             // Darkest behind the text. Light keeps the art: its haze stays
             // behind the text and is gone by the middle.
             Rectangle {
+                id: scrim
+
                 anchors.fill: parent
+                // A texture for the shader to draw over the pictures.
+                layer.enabled: root.exact
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop {
@@ -144,14 +227,35 @@ Item {
             }
         }
 
-        // The rounded frame, opaque to half way, fading out by the bottom.
+        ShaderEffect {
+            anchors.fill: parent
+            visible: root.exact
+            PixelAlign.enabled: true
+
+            property variant pictureA: slotA
+            property variant pictureB: slotB
+            property variant scrim: scrim
+            property size frame: Qt.size(width, height)
+            property real radius: 8
+            property real pixelRatio: root.pixelRatio
+            property real fadeFrom: 0.5
+            property color base: HaloTheme.palette.placeholderArtStart
+            property real opacityA: slotA.opacity
+            property real opacityB: slotB.opacity
+            property real zoom: 1
+
+            fragmentShader: "qrc:/qt/qml/Halo/Ui/shaders/backdrop.frag.qsb"
+        }
+
+        // Without the shader: the rounded frame, opaque to half way, fading
+        // out by the bottom, masking the layer of pictures.
         Rectangle {
             id: mask
 
             anchors.fill: parent
             radius: 8
             visible: false
-            layer.enabled: true
+            layer.enabled: !root.exact
             gradient: Gradient {
                 GradientStop {
                     position: 0
@@ -170,6 +274,7 @@ Item {
 
         MultiEffect {
             anchors.fill: parent
+            visible: !root.exact
             source: media
             maskEnabled: true
             maskSource: mask
@@ -201,65 +306,16 @@ Item {
             // a light picture or one that could not be judged gives way to
             // the name. Nothing shows while it is judged. The hidden items
             // here take no room in the column.
-            Image {
+            TitleLogo {
                 id: logo
 
-                readonly property string treatment: root.heroLogo.treatment
-                readonly property bool pending: treatment === "pending"
-                readonly property bool drawn: status === Image.Ready && !pending && treatment !== "name"
-                readonly property real fit: Math.min(Math.min(380, body.width) / Math.max(1, implicitWidth),
-                                                     root.titleSize * 2.4 / Math.max(1, implicitHeight))
-
-                width: implicitWidth * fit
-                height: implicitHeight * fit
-                visible: false
                 source: root.current ? root.current.logo || "" : ""
-                asynchronous: true
-                mipmap: true
-            }
-
-            MultiEffect {
-                width: logo.width
-                height: logo.height
-                visible: logo.drawn && logo.treatment !== "inked"
-                source: logo
-                shadowEnabled: root.HaloTheme.dark
-                shadowColor: Qt.rgba(0, 0, 0, 0.5)
-                shadowVerticalOffset: 4
-                shadowBlur: 1
-                blurMax: 24
-            }
-
-            // The logo's shape in the name's ink.
-            Rectangle {
-                id: ink
-
-                width: logo.width
-                height: logo.height
-                visible: false
-                layer.enabled: true
-                color: HaloTheme.palette.textPrimary
-            }
-
-            ShaderEffectSource {
-                id: logoMask
-
-                width: logo.width
-                height: logo.height
-                visible: false
-                sourceItem: logo
-                hideSource: false
-            }
-
-            MultiEffect {
-                width: logo.width
-                height: logo.height
-                visible: logo.drawn && logo.treatment === "inked"
-                source: ink
-                maskEnabled: true
-                maskSource: logoMask
-                maskThresholdMin: 0.5
-                maskSpreadAtMin: 1
+                treatment: root.heroLogo.treatment
+                maxWidth: Math.min(380, body.width)
+                maxHeight: root.titleSize * 2.4
+                ink: HaloTheme.palette.textPrimary
+                shadow: root.HaloTheme.dark
+                visible: drawn
             }
 
             AppText {

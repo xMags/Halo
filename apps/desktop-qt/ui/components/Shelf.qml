@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -29,7 +30,9 @@ Item {
     /// The narrowest a card may be: the layout step's card width.
     required property real minimumCardWidth
     /// Every card's width: the strip's width shared by the whole cards that
-    /// fit at `minimumCardWidth` or wider.
+    /// fit at `minimumCardWidth` or wider, cut down to whole device pixels so
+    /// every card and its art start and end on the screen's pixels (Qt Quick
+    /// does not snap them, and art drawn between pixels reads as blur).
     readonly property real cardWidth: {
         const minimum = minimumCardWidth
         const span = strip.width
@@ -38,7 +41,8 @@ Item {
         // The tolerance keeps a strip sized to hold exactly n cards from
         // reading as n - 1 through rounding in the division.
         const count = Math.max(1, Math.floor((span + gap) / (minimum + gap) + 1e-6))
-        return (span - (count - 1) * gap) / count
+        const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+        return Math.floor((span - (count - 1) * gap) / count * ratio) / ratio
     }
     /// Every card's height: the strip keeps it while the model is empty, so
     /// a shelf whose cards are released keeps its place on the page.

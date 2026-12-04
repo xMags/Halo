@@ -27,6 +27,7 @@ qt_add_qml_module(halo_ui
         components/SectionHeader.qml
         components/PixelGlyph.qml
         components/Shelf.qml
+        components/TitleLogo.qml
         components/SmoothWheel.qml
         controls/Button.qml
         controls/ComboBox.qml
@@ -120,10 +121,13 @@ qt_add_qml_module(halo_ui
 )
 target_link_libraries(halo_ui PRIVATE halo_appplugin)
 
-# The HDR compositor (Main.qml): only Windows shows HDR, and only there is
-# Qt's shader compiler a build requirement.
+# The HDR compositor (Main.qml) and artwork drawn straight from its pixels
+# (ArtImage, FadeArt, TitleLogo, FeaturedHero, DetailBackdrop):
+# Windows only, and only there is Qt's shader compiler a build requirement;
+# elsewhere that artwork is drawn through a layer instead.
 if(WIN32)
     qt_add_shaders(halo_ui "halo_ui_shaders"
         PREFIX "/qt/qml/Halo/Ui"
-        FILES shaders/hdr_compositor.frag)
+        FILES shaders/hdr_compositor.frag shaders/rounded_picture.frag shaders/backdrop.frag
+              shaders/inked_picture.frag)
 endif()

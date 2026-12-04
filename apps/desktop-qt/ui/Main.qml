@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
@@ -164,7 +165,23 @@ Window {
     Item {
         id: hdrScene
 
-        anchors.fill: parent
+        // Qt keeps the window in whole logical pixels, so at a fractional
+        // scale the scene is drawn stretched by up to half a pixel to fill the
+        // real client area (`physicalSize`). Unnoticed on lines and text,
+        // which land on pixels anyway, it puts every picture a growing
+        // fraction of a pixel off towards the right and bottom, and pictures
+        // drawn between pixels read as blur. Sized to the real area and
+        // scaled back, the scene maps at exactly the screen's ratio again.
+        readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        readonly property size physical: root.windowFrame ? root.windowFrame.physicalSize : Qt.size(0, 0)
+        readonly property bool corrected: physical.width > 0 && physical.height > 0
+
+        width: corrected ? physical.width / pixelRatio : parent.width
+        height: corrected ? physical.height / pixelRatio : parent.height
+        transform: Scale {
+            xScale: hdrScene.corrected ? root.width * hdrScene.pixelRatio / hdrScene.physical.width : 1
+            yScale: hdrScene.corrected ? root.height * hdrScene.pixelRatio / hdrScene.physical.height : 1
+        }
         layer.enabled: root.hdrComposite
         layer.effect: hdrCompositor
 

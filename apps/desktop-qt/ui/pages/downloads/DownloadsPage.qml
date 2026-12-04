@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import QtQuick.Dialogs
 import QtQuick.Templates as T
 import Halo.App
@@ -1031,7 +1032,7 @@ Item {
                             id: readyCard
 
                             required property var modelData
-                            readonly property real artHeight: Math.round(width * 9 / 16)
+                            readonly property real artHeight: Math.round(width * 9 / 16 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
 
                             width: readySection.cardWidth
                             height: artHeight + 10 + readyText.height

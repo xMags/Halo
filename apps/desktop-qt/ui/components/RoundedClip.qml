@@ -17,6 +17,9 @@ Item {
 
         anchors.fill: parent
         layer.enabled: true
+        // Filtered only when drawn at another size, as under a hover zoom;
+        // at its own size, the nearest pixel is the exact one.
+        layer.smooth: root.smooth
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: mask

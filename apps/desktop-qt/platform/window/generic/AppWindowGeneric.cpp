@@ -23,6 +23,15 @@ void AppWindowGeneric::attach(QWindow& window) {
     window.resize(initialSize_);
     window.installEventFilter(this);
     connect(&window, &QWindow::windowStateChanged, this, &AppWindow::stateChanged);
+    // Without a native size to read: the logical size at the window's scale.
+    const auto measure = [this] {
+        if (window_) {
+            setPhysicalSize((QSizeF(window_->size()) * window_->devicePixelRatio()).toSize());
+        }
+    };
+    connect(&window, &QWindow::widthChanged, this, measure);
+    connect(&window, &QWindow::heightChanged, this, measure);
+    measure();
 }
 
 void AppWindowGeneric::show() {

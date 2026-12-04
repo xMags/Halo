@@ -15,19 +15,41 @@ private slots:
                  u"https://image.tmdb.org/t/p/w780/abc.jpg"_s);
     }
 
+    void tmdbWidthsBecomeTheSmallestThatCoversTheCard() {
+        // Too small for the card: the next size up.
+        QCOMPARE(halo::core::cardArtworkUrl(u"https://image.tmdb.org/t/p/w342/abc.jpg"_s, 400),
+                 u"https://image.tmdb.org/t/p/w500/abc.jpg"_s);
+        // Larger than needed: the smaller copy.
+        QCOMPARE(halo::core::cardArtworkUrl(u"https://image.tmdb.org/t/p/w780/abc.jpg"_s, 280),
+                 u"https://image.tmdb.org/t/p/w300/abc.jpg"_s);
+        // Wider than any: the largest there is.
+        QCOMPARE(halo::core::cardArtworkUrl(u"https://image.tmdb.org/t/p/w300/abc.jpg"_s, 2000),
+                 u"https://image.tmdb.org/t/p/w1280/abc.jpg"_s);
+    }
+
+    void metahubPostersFollowTheCard() {
+        QCOMPARE(halo::core::cardArtworkUrl(u"https://images.metahub.space/poster/small/tt1/img"_s, 384),
+                 u"https://images.metahub.space/poster/medium/tt1/img"_s);
+        QCOMPARE(halo::core::cardArtworkUrl(u"https://live.metahub.space/poster/small/tt1/img"_s, 640),
+                 u"https://live.metahub.space/poster/large/tt1/img"_s);
+        QCOMPARE(halo::core::cardArtworkUrl(u"https://images.metahub.space/poster/large/tt1/img"_s, 256),
+                 u"https://images.metahub.space/poster/small/tt1/img"_s);
+    }
+
     void otherUrlsAreLeftAlone_data() {
         QTest::addColumn<QString>("url");
-        QTest::newRow("sized tmdb") << u"https://image.tmdb.org/t/p/w342/abc.jpg"_s;
+        QTest::newRow("a tmdb size that is not a width")
+            << u"https://image.tmdb.org/t/p/w276_and_h350_face/abc.jpg"_s;
         QTest::newRow("plain http tmdb") << u"http://image.tmdb.org/t/p/original/abc.jpg"_s;
         QTest::newRow("another host") << u"https://example.org/t/p/original/abc.jpg"_s;
-        QTest::newRow("original later in the path")
-            << u"https://image.tmdb.org/t/p/w500/original/abc.jpg"_s;
+        QTest::newRow("metahub background") << u"https://images.metahub.space/background/medium/tt1/img"_s;
+        QTest::newRow("metahub logo") << u"https://images.metahub.space/logo/medium/tt1/img"_s;
         QTest::newRow("empty") << QString();
     }
 
     void otherUrlsAreLeftAlone() {
         QFETCH(QString, url);
-        QCOMPARE(halo::core::cardArtworkUrl(url), url);
+        QCOMPARE(halo::core::cardArtworkUrl(url, 400), url);
     }
 
     void metahubKnowsOnlyBareImdbIds() {

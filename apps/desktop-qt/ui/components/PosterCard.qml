@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 import QtQuick.Templates as T
 import Halo.App
@@ -38,7 +39,8 @@ T.AbstractButton {
     /// card's coordinates.
     signal contextMenuRequested(real x, real y, bool keyboard)
 
-    readonly property real artHeight: Math.round(width * 1.5)
+    // Whole device pixels, as the width is (Shelf, FillGrid).
+    readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
 
     implicitWidth: 132
     implicitHeight: artHeight + 8 + 20 + 3 + 16
@@ -123,6 +125,8 @@ T.AbstractButton {
                 label: control.title
                 placeholder: control.placeholder
                 radius: control.artRadius
+                // Filtered while the card grows under the pointer.
+                scaled: figure.scale !== 1
             }
 
             // A raised card's shadow is its edge; a flat one has a hairline.

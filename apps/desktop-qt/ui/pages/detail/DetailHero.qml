@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import Halo.App
 import Halo.Ui
 
@@ -67,72 +66,22 @@ Item {
                 id: titleArt
 
                 readonly property bool pending: root.logoTreatment === "pending"
-                readonly property bool drawn: logo.shown && !pending && root.logoTreatment !== "name"
+                readonly property bool drawn: logo.drawn
 
                 width: parent.width
                 height: drawn ? logo.height : (pending ? 0 : name.implicitHeight)
                 transform: Translate { id: liftTitle }
 
-                Image {
+                TitleLogo {
                     id: logo
 
-                    readonly property bool shown: status === Image.Ready
-                    readonly property real fit: Math.min(Math.min(440, parent.width) / Math.max(1, implicitWidth),
-                                                         120 / Math.max(1, implicitHeight))
-
-                    width: implicitWidth * fit
-                    height: implicitHeight * fit
-                    visible: false
                     source: root.title.logo || ""
-                    asynchronous: true
-                    fillMode: Image.Stretch
-                    smooth: true
-                    mipmap: true
-                }
-
-                MultiEffect {
-                    width: logo.width
-                    height: logo.height
-                    visible: titleArt.drawn && root.logoTreatment !== "inked"
-                    source: logo
-                    shadowEnabled: root.colors.shadowTitle
-                    shadowColor: Qt.rgba(0, 0, 0, 0.5)
-                    shadowVerticalOffset: 4
-                    shadowHorizontalOffset: 0
-                    shadowBlur: 1
-                    blurMax: 24
-                }
-
-                // The logo's shape in the page's ink.
-                Rectangle {
-                    id: ink
-
-                    width: logo.width
-                    height: logo.height
-                    visible: false
-                    layer.enabled: true
-                    color: root.colors.ink
-                }
-
-                MultiEffect {
-                    width: logo.width
-                    height: logo.height
-                    visible: titleArt.drawn && root.logoTreatment === "inked"
-                    source: ink
-                    maskEnabled: true
-                    maskSource: logoMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
-
-                ShaderEffectSource {
-                    id: logoMask
-
-                    width: logo.width
-                    height: logo.height
-                    visible: false
-                    sourceItem: logo
-                    hideSource: false
+                    treatment: root.logoTreatment
+                    maxWidth: Math.min(440, parent.width)
+                    maxHeight: 120
+                    ink: root.colors.ink
+                    shadow: root.colors.shadowTitle
+                    visible: titleArt.drawn
                 }
 
                 AppText {

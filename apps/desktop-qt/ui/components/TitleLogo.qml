@@ -1,0 +1,127 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Window
+import Halo.App
+
+// A title's logo art, as large as fits in `maxWidth` by `maxHeight`, drawn
+// as `treatment` says (`HeroLogoJudge`): `original` as drawn, with a soft
+// shadow under it when `shadow` is set; `inked`, its shape in `ink`; nothing
+// for `pending` and `name`, where the caller shows the name instead.
+//
+// The picture is fetched at exactly the device pixels it covers
+// (`image://art`) and drawn from them one to one, so its edges stay as crisp
+// as text beside it. Scaling it on the GPU, or drawing it through a layer,
+// would sample it between pixels at a fractional screen scale.
+Item {
+    id: root
+
+    property string source: ""
+    property string treatment: "original"
+    property real maxWidth: 380
+    property real maxHeight: 120
+    property color ink: "black"
+    property bool shadow: false
+
+    readonly property bool pending: treatment === "pending"
+    /// The logo has a size and is drawn: the caller shows no name.
+    readonly property bool drawn: probe.status === Image.Ready && !pending && treatment !== "name"
+
+    /// Drawn by `shaders/inked_picture.frag` where shaders are built (Windows);
+    /// elsewhere the ink is masked through a layer.
+    readonly property bool exactInk: Qt.platform.os === "windows"
+    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real fit: Math.min(maxWidth / Math.max(1, probe.implicitWidth),
+                                         maxHeight / Math.max(1, probe.implicitHeight))
+    readonly property int deviceWidth: Math.max(1, Math.round(probe.implicitWidth * fit * pixelRatio))
+    readonly property int deviceHeight: Math.max(1, Math.round(probe.implicitHeight * fit * pixelRatio))
+
+    implicitWidth: drawn ? deviceWidth / pixelRatio : 0
+    implicitHeight: drawn ? deviceHeight / pixelRatio : 0
+
+    // The logo as the add-on gave it: its shape for the layout, and the
+    // source of the shadow, which is soft anyway.
+    Image {
+        id: probe
+
+        width: root.width
+        height: root.height
+        visible: false
+        source: root.source
+        asynchronous: true
+        mipmap: true
+    }
+
+    MultiEffect {
+        anchors.fill: parent
+        visible: root.drawn && root.shadow && root.treatment !== "inked"
+        source: probe
+        shadowEnabled: true
+        shadowColor: Qt.rgba(0, 0, 0, 0.5)
+        shadowVerticalOffset: 4
+        shadowBlur: 1
+        blurMax: 24
+    }
+
+    // The logo at its own device pixels.
+    Image {
+        id: picture
+
+        anchors.fill: parent
+        PixelAlign.enabled: true
+        visible: root.drawn && root.treatment !== "inked" && status === Image.Ready
+        source: root.drawn ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + "/"
+                             + encodeURIComponent(root.source)
+                           : ""
+        asynchronous: true
+        retainWhileLoading: true
+        smooth: false
+    }
+
+    ShaderEffect {
+        anchors.fill: parent
+        PixelAlign.enabled: true
+        visible: root.exactInk && root.drawn && root.treatment === "inked" && picture.status === Image.Ready
+
+        property variant source: picture
+        property color ink: root.ink
+
+        fragmentShader: "qrc:/qt/qml/Halo/Ui/shaders/inked_picture.frag.qsb"
+    }
+
+    // Without the shader: the ink, masked by the logo through a layer.
+    Loader {
+        anchors.fill: parent
+        active: !root.exactInk && root.drawn && root.treatment === "inked"
+
+        sourceComponent: Item {
+            Rectangle {
+                id: inkFill
+
+                anchors.fill: parent
+                visible: false
+                layer.enabled: true
+                color: root.ink
+            }
+
+            ShaderEffectSource {
+                id: shape
+
+                anchors.fill: parent
+                visible: false
+                sourceItem: picture
+                hideSource: false
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                source: inkFill
+                maskEnabled: true
+                maskSource: shape
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+        }
+    }
+}

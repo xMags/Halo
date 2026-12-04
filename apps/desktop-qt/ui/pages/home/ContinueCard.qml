@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
@@ -17,7 +18,8 @@ T.AbstractButton {
     /// A right click, or the menu key: where the menu belongs, in this card.
     signal contextMenuRequested(real x, real y, bool keyboard)
 
-    readonly property real artHeight: Math.round(cardWidth * 9 / 16)
+    // Whole device pixels, as the width is (Shelf).
+    readonly property real artHeight: Math.round(cardWidth * 9 / 16 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
     readonly property real progress: item.promoted || item.durationSec <= 0
                                      ? 0 : Math.min(1, item.positionSec / item.durationSec)
 
@@ -76,6 +78,8 @@ T.AbstractButton {
                 width: parent.width
                 height: control.artHeight
                 radius: 10
+                // Filtered while the card grows under the pointer.
+                scaled: figure.scale !== 1
                 source: control.item.still || ""
                 fallback: control.item.poster || ""
                 placeholder: control.item.type === "series" ? "series" : "movie"
