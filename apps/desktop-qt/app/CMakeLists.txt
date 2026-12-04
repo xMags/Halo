@@ -89,7 +89,7 @@ target_include_directories(halo_app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/navigation
     ${CMAKE_CURRENT_SOURCE_DIR}/qml
     ${CMAKE_CURRENT_SOURCE_DIR}/theme)
-target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_window halo_platform_protect halo_platform_instance halo_platform_process)
+target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_video halo_window halo_platform_protect halo_platform_instance halo_platform_process)
 halo_apply_warnings(halo_app)
 
 if(WIN32)

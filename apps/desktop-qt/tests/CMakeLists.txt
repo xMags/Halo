@@ -193,6 +193,10 @@ halo_add_test(tst_keyring_protector
     SOURCES protect/tst_keyring_protector.cpp
     DEPENDS halo_platform_protect)
 
+halo_add_test(tst_repaint_relay GUI
+    SOURCES video/tst_repaint_relay.cpp
+    DEPENDS halo_video)
+
 halo_add_test(tst_window_pair GUI
     SOURCES window/tst_window_pair.cpp
     DEPENDS halo_window)

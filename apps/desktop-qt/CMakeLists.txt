@@ -6,7 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick QuickControls2 Svg Test)
+# GuiPrivate: the video item wraps mpv's texture with QRhi and reads the
+# swapchain's HDR format, both Qt private API. Used knowingly, pinned to the
+# Qt version this is built with, and kept inside player/render.
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui GuiPrivate Qml Quick QuickControls2 Svg Test)
 qt_standard_project_setup(REQUIRES 6.8)
 
 # A libmpv shared library to copy beside the executable after the build
@@ -50,6 +54,7 @@ enable_testing()
 # what each may use.
 add_subdirectory(core)
 add_subdirectory(player)
+add_subdirectory(player/render)
 add_subdirectory(platform/window)
 add_subdirectory(platform/protect)
 add_subdirectory(platform/instance)
