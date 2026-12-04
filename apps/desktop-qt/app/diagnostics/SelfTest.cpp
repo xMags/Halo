@@ -27,6 +27,8 @@ namespace {
 constexpr int kTickMilliseconds = 50;
 constexpr int kGeometrySteps = 50;
 constexpr int kGeometrySettleMilliseconds = 450;
+// How long playback runs before pacing is measured (see the frame-pacing step).
+constexpr int kPacingSettleMilliseconds = 1000;
 constexpr int kControlsFadeMilliseconds = 600;
 
 /// What ends up in the report for every run, pass or fail.
@@ -51,7 +53,6 @@ constexpr std::array kReportedProperties = {
     "decoder-frame-drop-count",
     "mistimed-frame-count",
     "vo-delayed-frame-count",
-    "video-margin-ratio-top",
     "sid",
 };
 
@@ -451,24 +452,46 @@ void SelfTest::addWindowSteps() {
 void SelfTest::addPacingStep() {
     steps_.push_back({
         .name = QStringLiteral("frame-pacing"),
-        .timeoutMilliseconds = options_.pacingSeconds * 1000 + 10000,
-        .begin = [] {},
+        .timeoutMilliseconds = options_.pacingSeconds * 1000 + kPacingSettleMilliseconds + 10000,
+        .begin = [this] { pacingBaseline_.reset(); },
         .poll =
             [this] {
+                const auto counters = [this] {
+                    return PacingCounters{numberProperty("estimated-frame-number"),
+                                          numberProperty("frame-drop-count"),
+                                          numberProperty("vo-delayed-frame-count"),
+                                          numberProperty("mistimed-frame-count")};
+                };
+                // Playback settles first: mpv's first frame waits on the
+                // first render call after the video is configured, and what
+                // it drops there is before anything is shown. Pacing is what
+                // happens after.
+                if (!pacingBaseline_) {
+                    if (stepClock_.elapsed() < kPacingSettleMilliseconds) {
+                        return Outcome::Waiting;
+                    }
+                    pacingBaseline_ = counters();
+                    stepClock_.restart();
+                    return Outcome::Waiting;
+                }
                 if (stepClock_.elapsed() < qint64{options_.pacingSeconds} * 1000) {
                     return Outcome::Waiting;
                 }
-                const double frames = numberProperty("estimated-frame-number");
-                const double dropped = numberProperty("frame-drop-count");
-                const double delayed = numberProperty("vo-delayed-frame-count");
-                const double mistimed = numberProperty("mistimed-frame-count");
+                const PacingCounters end = counters();
+                const double frames = end.frames - pacingBaseline_->frames;
+                const double dropped = end.dropped - pacingBaseline_->dropped;
+                const double delayed = end.delayed - pacingBaseline_->delayed;
+                const double mistimed = end.mistimed - pacingBaseline_->mistimed;
                 const double share = frames > 0.0 ? (dropped + delayed) / frames : 1.0;
-                detail_ = QStringLiteral("frames=%1 dropped=%2 delayed=%3 mistimed=%4 share=%5")
+                detail_ = QStringLiteral("frames=%1 dropped=%2 delayed=%3 mistimed=%4 share=%5 "
+                                         "(at start: dropped=%6 delayed=%7)")
                               .arg(frames)
                               .arg(dropped)
                               .arg(delayed)
                               .arg(mistimed)
-                              .arg(share, 0, 'f', 5);
+                              .arg(share, 0, 'f', 5)
+                              .arg(pacingBaseline_->dropped)
+                              .arg(pacingBaseline_->delayed);
                 return share < 0.001 ? Outcome::Passed : Outcome::Failed;
             },
     });

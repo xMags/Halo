@@ -8,6 +8,7 @@
 #include <QTimer>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 class QQuickWindow;
@@ -91,6 +92,14 @@ private:
 
     QQuickWindow& interfaceWindow_;
     platform::AppWindow& appWindow_;
+    /// mpv's frame counters when pacing started to count.
+    struct PacingCounters {
+        double frames = 0.0;
+        double dropped = 0.0;
+        double delayed = 0.0;
+        double mistimed = 0.0;
+    };
+    std::optional<PacingCounters> pacingBaseline_;
     mpv::MpvPlayer& player_;
     app::ThemeContext& theme_;
     Options options_;
