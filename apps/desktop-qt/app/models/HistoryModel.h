@@ -55,6 +55,13 @@ public:
     Q_INVOKABLE void refresh();
     /// Forgets one video's progress. The answer is empty or an error message.
     Q_INVOKABLE void remove(const QString& videoId);
+    /// Takes a title off Continue watching by forgetting every video of it
+    /// (`itemId`, such as `series:tt0903747`): the shelf shows a show by its
+    /// latest episode, so forgetting that one alone would bring the one
+    /// before it back.
+    Q_INVOKABLE void removeTitle(const QString& itemId);
+    /// How many videos `removeTitle(itemId)` would forget.
+    Q_INVOKABLE int titleCount(const QString& itemId) const;
     /// Forgets everything played.
     Q_INVOKABLE void clear();
     /// How many videos `clear` would forget.
