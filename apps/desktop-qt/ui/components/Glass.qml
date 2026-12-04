@@ -10,14 +10,15 @@ import QtQuick.Effects
 // QML cannot read the pixels under an item, so the glass is told which item
 // is behind it (`backdrop`, never an ancestor of the glass) and copies the
 // matching part of it. The blur stays inside the glass's own rounded shape.
-// Whatever moves the glass over the backdrop (a scroll position) goes in
-// `tracking`, so the copied part follows.
+// The copied part follows the glass wherever it moves; a transform moving it
+// (an animated `Translate`) also goes in `tracking`.
 Item {
     id: root
 
     /// The item whose pixels the glass frosts.
     property Item backdrop: null
-    /// Any value that changes when the glass moves over the backdrop.
+    /// Any value that changes when a transform moves the glass over the
+    /// backdrop. Positions, scrolls and layouts are followed without it.
     property var tracking: null
     property real radius: 18
     property color fill: Qt.rgba(22 / 255, 22 / 255, 26 / 255, 0.48)
@@ -41,12 +42,30 @@ Item {
     // Where the glass sits on the backdrop, and the part of the backdrop
     // copied: reaching past the glass by `reach`, but never past the
     // backdrop's own edges.
-    readonly property point origin: {
-        // Re-read whenever the glass may have moved over the backdrop.
-        void root.tracking
-        void root.x
-        void root.y
-        return root.backdrop ? root.mapToItem(root.backdrop, 0, 0) : Qt.point(0, 0)
+    // Where the glass and the backdrop sit, summed up their chains of
+    // parents: whatever moves an item above either (a layout, a scroll, a
+    // resize) changes this.
+    readonly property point chainOffset: {
+        let x = 0
+        let y = 0
+        for (let item = root; item; item = item.parent) {
+            x += item.x
+            y += item.y
+        }
+        for (let item = root.backdrop; item; item = item.parent) {
+            x -= item.x
+            y -= item.y
+        }
+        return Qt.point(x, y)
+    }
+    readonly property point origin: root.placeOver(root.backdrop, root.chainOffset, root.tracking)
+
+    /// The glass's place on `backdrop`. `chain` and `tracking` are what the
+    /// place depends on, passed in so the binding re-reads it when either
+    /// changes; the place itself is mapped, which also counts transforms
+    /// (an animated `Translate`, reported through `tracking`).
+    function placeOver(backdrop: Item, chain: point, tracking: var): point {
+        return backdrop ? root.mapToItem(backdrop, 0, 0) : Qt.point(0, 0)
     }
     readonly property rect area: {
         if (!root.backdrop)
