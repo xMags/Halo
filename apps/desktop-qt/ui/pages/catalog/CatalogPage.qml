@@ -66,6 +66,9 @@ Item {
             title: modelData.name || ""
             metaLine: modelData.releaseInfo || ""
             poster: modelData.poster || ""
+            // Stremio's poster for an IMDb title, when the add-on's own link
+            // is dead or mangled.
+            posterFallback: Artwork.metahubPoster(modelData.id || "")
             onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
             onContextMenuRequested: (x, y, keyboard) => {
                 const at = mapToItem(null, x, y)

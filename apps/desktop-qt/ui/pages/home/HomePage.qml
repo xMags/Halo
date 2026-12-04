@@ -164,6 +164,9 @@ Item {
                                 title: modelData.name || ""
                                 metaLine: modelData.metaLine || ""
                                 poster: modelData.poster || ""
+                                // Stremio's poster for an IMDb title, when the
+                                // add-on's own link is dead or mangled.
+                                posterFallback: Artwork.metahubPoster(modelData.id || "")
                                 look: PosterCard.Look.Raised
                                 placeholder: modelData.type === "series" ? "series" : "movie"
                                 onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })

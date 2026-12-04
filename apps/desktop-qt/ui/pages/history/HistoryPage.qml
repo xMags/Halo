@@ -280,6 +280,9 @@ Item {
                                 height: 54
                                 radius: 4
                                 source: entryRow.modelData.poster
+                                // Stremio's poster for an IMDb title, when the
+                                // saved link is dead or mangled.
+                                fallback: Artwork.metahubPoster(entryRow.modelData.metaId || "")
                                 label: ""
                             }
 
