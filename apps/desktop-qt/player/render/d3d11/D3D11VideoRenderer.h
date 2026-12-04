@@ -33,11 +33,16 @@ public:
     void render() override;
     void frameSwapped() override;
     [[nodiscard]] QString error() const override { return error_; }
+    [[nodiscard]] VideoOutput output() const override { return output_; }
 
 private:
     D3D11VideoRenderer(QQuickWindow& window, std::shared_ptr<mpv::MpvHandle> handle,
                        std::shared_ptr<RepaintRelay> relay);
     bool createTexture(QSize pixelSize);
+    /// Reads the swapchain's format and HDR levels; on a change, tells mpv
+    /// what to draw for and drops the texture so the next one matches.
+    void followOutput();
+    void setPropertyAsync(const char* name, const QByteArray& value);
 
     QQuickWindow& window_;
     std::shared_ptr<mpv::MpvHandle> handle_;
@@ -50,6 +55,8 @@ private:
     mpv_render_context* render_ = nullptr;
     QSize size_;
     QString error_;
+    VideoOutput output_;
+    bool outputKnown_ = false;
     bool pending_ = false;
     bool rendered_ = false;
 };

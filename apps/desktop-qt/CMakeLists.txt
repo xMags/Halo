@@ -10,10 +10,11 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick QuickControl
 # Windows: the video item wraps mpv's Direct3D 11 texture with QRhi and reads
 # the swapchain's HDR format, both Qt private API (GuiPrivate). Used knowingly,
 # pinned to the Qt version this is built with, and kept inside player/render.
-# Linux's OpenGL path needs only public API.
+# Linux's OpenGL path needs only public API. ShaderTools compiles the HDR
+# compositor, which only Windows uses.
 if(WIN32)
     set(QT_NO_PRIVATE_MODULE_WARNING ON)
-    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate ShaderTools)
 endif()
 qt_standard_project_setup(REQUIRES 6.8)
 

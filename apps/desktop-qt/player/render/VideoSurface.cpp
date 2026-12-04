@@ -7,7 +7,9 @@
 #include <QLoggingCategory>
 #include <QMetaObject>
 #include <QQuickWindow>
+#include <QRunnable>
 #include <QSGSimpleTextureNode>
+#include <QSGTextureProvider>
 
 namespace halo::video {
 
@@ -37,7 +39,35 @@ private:
     std::unique_ptr<VideoRenderer> renderer_;
 };
 
+/// Deletes a texture provider on the render thread, where it lives.
+class ProviderCleanup final : public QRunnable {
+public:
+    explicit ProviderCleanup(QSGTextureProvider* provider) : provider_(provider) {}
+    void run() override { delete provider_; }
+
+private:
+    QSGTextureProvider* provider_;
+};
+
 }  // namespace
+
+/// Hands the current video texture to a shader. Render thread only; the
+/// texture belongs to the renderer and is cleared here before it goes.
+class VideoTextureProvider final : public QSGTextureProvider {
+public:
+    [[nodiscard]] QSGTexture* texture() const override { return texture_; }
+
+    void setTexture(QSGTexture* texture) {
+        if (texture == texture_) {
+            return;
+        }
+        texture_ = texture;
+        emit textureChanged();
+    }
+
+private:
+    QSGTexture* texture_ = nullptr;
+};
 
 VideoSurface::VideoSurface(QQuickItem* parent)
     : QQuickItem(parent), relay_(std::make_shared<RepaintRelay>(this)) {
@@ -48,6 +78,29 @@ VideoSurface::~VideoSurface() {
     // mpv may still hold the relay through a node the render thread has not
     // deleted yet; from here on it reaches nothing.
     relay_->detach();
+    // Normally gone through releaseResources(); this covers an item that
+    // was never in a window's scene graph long enough for that.
+    delete provider_;
+}
+
+QSGTextureProvider* VideoSurface::textureProvider() const {
+    if (provider_ == nullptr) {
+        provider_ = new VideoTextureProvider;
+    }
+    return provider_;
+}
+
+void VideoSurface::releaseResources() {
+    if (provider_ == nullptr) {
+        return;
+    }
+    if (QQuickWindow* const target = window()) {
+        target->scheduleRenderJob(new ProviderCleanup(provider_),
+                                  QQuickWindow::AfterSynchronizingStage);
+    } else {
+        delete provider_;
+    }
+    provider_ = nullptr;
 }
 
 void VideoSurface::setPlayer(mpv::MpvPlayer* player) {
@@ -84,11 +137,19 @@ QSGNode* VideoSurface::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* /*
     QSGTexture* const texture = node->renderer().prepare(pixels);
     if (texture == nullptr) {
         failed_ = true;
+        if (provider_ != nullptr) {
+            provider_->setTexture(nullptr);
+        }
         reportError(node->renderer().error());
         delete node;
         return nullptr;
     }
     node->setTexture(texture);
+    static_cast<VideoTextureProvider*>(textureProvider())->setTexture(texture);
+    if (const VideoOutput output = node->renderer().output(); !reported_ || *reported_ != output) {
+        reported_ = output;
+        reportOutput(output);
+    }
     node->setRect(boundingRect());
     node->markDirty(QSGNode::DirtyMaterial);
     return node;
@@ -99,6 +160,22 @@ void VideoSurface::geometryChange(const QRectF& newGeometry, const QRectF& oldGe
     if (newGeometry.size() != oldGeometry.size()) {
         update();
     }
+}
+
+void VideoSurface::reportOutput(const VideoOutput& output) {
+    // Queued: this runs during the render thread's sync.
+    QMetaObject::invokeMethod(
+        this,
+        [this, output] {
+            if (outputKnown_ && output.hdr == hdr_ && output.sdrWhiteNits == sdrWhiteNits_) {
+                return;
+            }
+            outputKnown_ = true;
+            hdr_ = output.hdr;
+            sdrWhiteNits_ = output.sdrWhiteNits;
+            emit outputChanged();
+        },
+        Qt::QueuedConnection);
 }
 
 void VideoSurface::reportError(const QString& message) {
