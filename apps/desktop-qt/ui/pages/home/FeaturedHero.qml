@@ -185,6 +185,35 @@ Item {
         }
     }
 
+    /// Shows slide `target` (wrapping at either end) and stops the carousel
+    /// moving on by itself, as choosing a pip does.
+    function show(target) {
+        if (titles.length < 2)
+            return
+        index = (target + titles.length) % titles.length
+        autoAdvance = false
+    }
+
+    // Left and Right move between the slides while the carousel, or one of
+    // its buttons, has the keyboard focus.
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Pane
+    Accessible.name: qsTr("Featured")
+    Keys.onLeftPressed: event => {
+        if (titles.length < 2) {
+            event.accepted = false
+            return
+        }
+        show(index - 1)
+    }
+    Keys.onRightPressed: event => {
+        if (titles.length < 2) {
+            event.accepted = false
+            return
+        }
+        show(index + 1)
+    }
+
     HoverHandler {
         id: hover
     }
@@ -453,6 +482,12 @@ Item {
             }
         }
 
+        // The carousel itself has the keyboard focus (Tab, then the arrows).
+        FocusRing {
+            controlRadius: 8
+            visible: root.activeFocus
+        }
+
         // The pips, centred under the text; the active one widens into a
         // track its fill crosses over one dwell.
         Row {
@@ -521,10 +556,7 @@ Item {
                     }
 
                     TapHandler {
-                        onTapped: {
-                            root.index = pip.index
-                            root.autoAdvance = false
-                        }
+                        onTapped: root.show(pip.index)
                     }
                 }
             }
