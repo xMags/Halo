@@ -45,18 +45,14 @@ Item {
     implicitWidth: root.size
     implicitHeight: root.size
 
-    Text {
-        anchors.centerIn: parent
+    // Line glyphs: hinted ClearType on whole pixels keeps their one-pixel
+    // strokes solid, where outlines would soften them.
+    PixelGlyph {
         visible: root.codePoint !== 0
         text: root.codePoint !== 0 ? String.fromCodePoint(root.codePoint) : ""
         color: root.color
         font.family: HaloTheme.iconFamily
         font.pixelSize: root.size
-        font.hintingPreference: Font.PreferVerticalHinting
-        // Line glyphs: hinted ClearType keeps their one-pixel strokes solid
-        // at every size, where outlines would soften them.
-        renderType: Text.NativeRendering
-        textFormat: Text.PlainText
     }
 
     Image {
