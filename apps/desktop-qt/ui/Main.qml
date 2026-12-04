@@ -581,6 +581,40 @@ Window {
             }
         }
 
+        // `--check browse-soak`: browses as a person does, with new pictures
+        // every step: searches a word, opens its first three results, then
+        // the next word. For memory runs against real add-ons.
+        Timer {
+            readonly property var words: ["star", "love", "war", "night", "king", "dark", "city", "last",
+                "blue", "house", "game", "world", "time", "road", "fire", "ghost", "river", "moon",
+                "storm", "secret", "black", "summer", "dragon", "island", "queen", "wolf", "glass",
+                "silver", "winter", "garden"]
+            property int word: 0
+            property int opened: 0
+
+            interval: 2500
+            repeat: true
+            running: root.checkAction === "browse-soak" && root.session.showApp
+            onTriggered: {
+                if (opened === 0) {
+                    root.navigator.setRoot("search")
+                    root.search.submit(words[word % words.length])
+                    word += 1
+                    opened = 1
+                    return
+                }
+                const found = root.search.results
+                if (opened <= 3 && opened <= found.length) {
+                    const pick = found[opened - 1]
+                    root.navigator.setRoot("search")
+                    root.navigator.push({ name: "detail", type: pick.type, id: pick.id })
+                    opened += 1
+                    return
+                }
+                opened = 0
+            }
+        }
+
         // Runs the check action once the first page has settled.
         Timer {
             interval: 2500
