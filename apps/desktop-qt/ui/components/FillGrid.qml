@@ -34,22 +34,37 @@ Item {
         return Math.floor((width - (columns - 1) * columnGap) / columns * ratio) / ratio
     }
 
-    clip: true
+    /// Room drawn around the cells but not laid out: a raised card grows into
+    /// it under the pointer and casts its shadow into it. Narrower than the
+    /// gaps, so no card beyond the edge shows in it.
+    property real room: 12
 
     SmoothWheel {
         flickable: view
     }
 
-    GridView {
-        id: view
+    // The grid with `room` at either side and at its ends, clipped there, so
+    // the outer cards' growth and shadows are not cut at the grid's edge.
+    Item {
+        x: -root.room
+        width: root.width + 2 * root.room
+        height: root.height
+        clip: true
 
-        // Each cell carries its trailing gap, so the view is one gap wider
-        // than the row: the last column's gap falls outside, where this
-        // item clips it.
-        width: root.columns * cellWidth
-        height: parent.height
-        cellWidth: root.itemWidth + root.columnGap
-        cellHeight: root.itemHeight + root.rowGap
-        boundsBehavior: Flickable.StopAtBounds
+        GridView {
+            id: view
+
+            // Each cell carries its trailing gap, so the view is one gap wider
+            // than the row: the last column's gap falls outside the room, where
+            // the clip takes it.
+            x: root.room
+            width: root.columns * cellWidth
+            height: parent.height
+            topMargin: root.room
+            bottomMargin: root.room
+            cellWidth: root.itemWidth + root.columnGap
+            cellHeight: root.itemHeight + root.rowGap
+            boundsBehavior: Flickable.StopAtBounds
+        }
     }
 }

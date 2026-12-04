@@ -133,8 +133,7 @@ Item {
                 poster: modelData.poster || ""
                 posterFallback: (modelData.id || "").startsWith("tt") ? Artwork.metahubPoster(modelData.id) : ""
                 placeholder: modelData.type === "series" ? "series" : "movie"
-                // The kind shows while both kinds are listed.
-                badge: root.model.filter === 0 ? (modelData.type === "series" ? "SERIES" : "MOVIE") : ""
+                look: PosterCard.Look.Raised
                 onClicked: root.open(modelData)
                 onContextMenuRequested: (x, y, keyboard) => {
                     const at = mapToItem(null, x, y)
@@ -963,7 +962,7 @@ Item {
                                     metaLine: modelData.knownFor || ""
                                     poster: modelData.photo || ""
                                     placeholder: "person"
-                                    badge: "PERSON"
+                                    look: PosterCard.Look.Raised
                                     onClicked: if (modelData.tmdbId > 0) root.navigator.push({ name: "person", tmdbId: modelData.tmdbId })
                                 }
                             }
