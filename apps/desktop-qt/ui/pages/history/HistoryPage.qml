@@ -18,9 +18,11 @@ Item {
     required property var dialogs
 
     readonly property real gutter: breakpoints.gutter
-    // The header and the list share one column, capped at 1100 and centred
-    // past it, so a wide window does not strand a row's time far from its title.
-    readonly property real inset: Math.max(32, (width - 1100) / 2)
+    // The list starts at the gutter, under the header, as every page does,
+    // and is capped at 1100 wide, so a wide window does not strand a row's
+    // time far from its title.
+    readonly property real inset: gutter
+    readonly property real listWidth: Math.min(width - 2 * gutter, 1100)
 
     function askClear() {
         const count = model.total()
@@ -50,73 +52,47 @@ Item {
         }
     }
 
-    Column {
+    SectionHeader {
         id: head
 
-        x: root.inset
-        y: 28
-        width: parent.width - 2 * root.inset
-        spacing: 6
-        bottomPadding: 4
+        width: parent.width
+        title: qsTr("History")
+        gutter: root.gutter
+        tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
+               qsTr("Series (%1)").arg(root.model.counts.series),
+               qsTr("In progress (%1)").arg(root.model.counts.inProgress)]
+        currentTab: root.model.view
+        onTabActivated: index => root.model.view = index
 
-        AppText {
-            text: qsTr("History")
-            color: HaloTheme.palette.textPrimary
-            font.family: HaloTheme.displayFamily
-            font.pixelSize: 28
-            font.weight: Font.DemiBold
-            lineHeightMode: Text.FixedHeight
-            lineHeight: 36
-            textFormat: Text.PlainText
+        SearchBox {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(160, Math.min(280, head.controlsWidth - 32 - 8))
+            placeholderText: qsTr("Search history")
+            text: root.model.query
+            onTextChanged: root.model.query = text
         }
 
-        Item {
-            width: parent.width
-            height: 36
+        IconButton {
+            id: moreButton
 
-            SelectorBar {
-                id: views
+            anchors.verticalCenter: parent.verticalCenter
+            controlSize: 32
+            iconName: "more"
+            Accessible.name: qsTr("More history actions")
+            onClicked: moreMenu.open()
 
-                anchors.verticalCenter: parent.verticalCenter
-                labels: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie), qsTr("Series (%1)").arg(root.model.counts.series), qsTr("In progress (%1)").arg(root.model.counts.inProgress)]
-                currentIndex: root.model.view
-                onActivated: index => root.model.view = index
-            }
+            Menu {
+                id: moreMenu
 
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
+                y: moreButton.height + 4
+                x: moreButton.width - width
 
-                SearchBox {
-                    width: Math.max(160, Math.min(280, head.width - views.width - 12 - 36))
-                    placeholderText: qsTr("Search history")
-                    text: root.model.query
-                    onTextChanged: root.model.query = text
-                }
-
-                IconButton {
-                    id: moreButton
-
-                    controlSize: 32
-                    iconName: "more"
-                    Accessible.name: qsTr("More history actions")
-                    onClicked: moreMenu.open()
-
-                    Menu {
-                        id: moreMenu
-
-                        y: moreButton.height + 4
-                        x: moreButton.width - width
-
-                        MenuItem {
-                            iconName: "delete"
-                            text: qsTr("Clear history…")
-                            danger: true
-                            enabled: root.model.canClear
-                            onClicked: root.askClear()
-                        }
-                    }
+                MenuItem {
+                    iconName: "delete"
+                    text: qsTr("Clear history…")
+                    danger: true
+                    enabled: root.model.canClear
+                    onClicked: root.askClear()
                 }
             }
         }
@@ -207,7 +183,7 @@ Item {
                 id: card
 
                 x: root.inset + 160 + 24
-                width: parent.width - x - root.inset
+                width: root.listWidth - 160 - 24
                 height: rows.height + 2
                 radius: 8
                 color: HaloTheme.palette.cardFill

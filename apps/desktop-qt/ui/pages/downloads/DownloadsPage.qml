@@ -275,74 +275,50 @@ Item {
         color: colors.bg
     }
 
-    Column {
+    SectionHeader {
         id: head
 
-        x: 32
-        y: 28
-        width: parent.width - 64
-        spacing: 6
+        width: parent.width
+        title: qsTr("Downloads")
+        gutter: root.breakpoints.gutter
+        tabs: {
+            const counts = root.model.filterCounts
+            return [qsTr("All (%1)").arg(counts[0] || 0), qsTr("Active (%1)").arg(counts[1] || 0),
+                    qsTr("Ready (%1)").arg(counts[2] || 0), qsTr("Failed (%1)").arg(counts[3] || 0)]
+        }
+        currentTab: root.model.filter
+        onTabActivated: index => root.model.filter = index
 
-        AppText {
-            text: qsTr("Downloads")
-            color: colors.text
-            font.family: HaloTheme.displayFamily
-            font.pixelSize: 28
-            font.weight: Font.DemiBold
-            lineHeightMode: Text.FixedHeight
-            lineHeight: 36
-            textFormat: Text.PlainText
+        SubtleButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.model.active > 0 || root.model.allPaused
+            iconName: root.model.allPaused ? "play" : "pause"
+            text: root.model.allPaused ? qsTr("Resume all") : qsTr("Pause all")
+            onClicked: root.togglePauseAll()
         }
 
-        Item {
-            width: parent.width
-            height: 36
+        SubtleButton {
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "folder"
+            text: qsTr("Open folder")
+            onClicked: root.settings.openDownloadFolder()
+        }
 
-            SelectorBar {
-                anchors.verticalCenter: parent.verticalCenter
-                labels: {
-                    const counts = root.model.filterCounts
-                    return [qsTr("All (%1)").arg(counts[0] || 0), qsTr("Active (%1)").arg(counts[1] || 0),
-                            qsTr("Ready (%1)").arg(counts[2] || 0), qsTr("Failed (%1)").arg(counts[3] || 0)]
-                }
-                currentIndex: root.model.filter
-                onActivated: index => root.model.filter = index
-            }
+        SubtleButton {
+            id: moreButton
 
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-
-                SubtleButton {
-                    visible: root.model.active > 0 || root.model.allPaused
-                    iconName: root.model.allPaused ? "play" : "pause"
-                    text: root.model.allPaused ? qsTr("Resume all") : qsTr("Pause all")
-                    onClicked: root.togglePauseAll()
-                }
-
-                SubtleButton {
-                    iconName: "folder"
-                    text: qsTr("Open folder")
-                    onClicked: root.settings.openDownloadFolder()
-                }
-
-                SubtleButton {
-                    id: moreButton
-
-                    iconName: "more"
-                    Accessible.name: qsTr("More download actions")
-                    onClicked: {
-                        const at = moreButton.mapToItem(null, 0, moreButton.height + 4)
-                        root.contextMenu.openAt(at.x, at.y, [
-                            { label: qsTr("Change download folder…"), icon: "changeFolder", action: () => folderPicker.open() },
-                            { label: qsTr("Retry all failed"), icon: "retry", action: () => root.retryFailed() },
-                            { separator: true },
-                            { label: qsTr("Delete all downloads…"), icon: "delete", danger: true,
-                              action: () => root.deleteAll() }
-                        ], false)
-                    }
-                }
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "more"
+            Accessible.name: qsTr("More download actions")
+            onClicked: {
+                const at = moreButton.mapToItem(null, 0, moreButton.height + 4)
+                root.contextMenu.openAt(at.x, at.y, [
+                    { label: qsTr("Change download folder…"), icon: "changeFolder", action: () => folderPicker.open() },
+                    { label: qsTr("Retry all failed"), icon: "retry", action: () => root.retryFailed() },
+                    { separator: true },
+                    { label: qsTr("Delete all downloads…"), icon: "delete", danger: true,
+                      action: () => root.deleteAll() }
+                ], false)
             }
         }
     }
@@ -369,8 +345,8 @@ Item {
         Column {
             id: body
 
-            x: 32
-            width: scroll.width - 64
+            x: root.breakpoints.gutter
+            width: scroll.width - 2 * root.breakpoints.gutter
             topPadding: 12
             bottomPadding: 40
             spacing: 4

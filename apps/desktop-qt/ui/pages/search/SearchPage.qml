@@ -524,54 +524,19 @@ Item {
                     }
                 }
 
-                // Quiet chips: no plate at rest, a plain wash when chosen.
-                Row {
+                // The kinds, as the tabs every page uses.
+                Item {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    topPadding: 16
-                    spacing: 6
+                    width: kinds.implicitWidth
+                    height: 16 + kinds.implicitHeight
 
-                    Repeater {
-                        model: [qsTr("All"), qsTr("Movies"), qsTr("Series")]
+                    SelectorBar {
+                        id: kinds
 
-                        T.AbstractButton {
-                            id: chip
-
-                            required property string modelData
-                            required property int index
-                            readonly property bool on: root.model.filter === index
-
-                            height: 30
-                            width: chipText.implicitWidth + 28
-                            focusPolicy: Qt.TabFocus
-                            Accessible.role: Accessible.RadioButton
-                            Accessible.name: modelData
-                            Accessible.checked: on
-                            onClicked: root.model.filter = index
-
-                            background: Rectangle {
-                                radius: 15
-                                color: chip.on ? HaloTheme.palette.subtleHover
-                                               : (chip.hovered ? HaloTheme.palette.tile : "transparent")
-
-                                FocusRing {
-                                    controlRadius: 15
-                                    visible: chip.visualFocus
-                                }
-                            }
-
-                            contentItem: AppText {
-                                id: chipText
-
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: chip.modelData
-                                color: chip.on ? HaloTheme.palette.textPrimary
-                                               : (chip.hovered ? HaloTheme.palette.textSecondary : HaloTheme.palette.textTertiary)
-                                font.family: HaloTheme.sansFamily
-                                font.pixelSize: 14
-                                textFormat: Text.PlainText
-                            }
-                        }
+                        y: 16
+                        labels: [qsTr("All"), qsTr("Movies"), qsTr("Series")]
+                        currentIndex: root.model.filter
+                        onActivated: index => root.model.filter = index
                     }
                 }
             }

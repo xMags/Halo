@@ -21,33 +21,10 @@ Item {
         width: parent.width
         title: qsTr("Library")
         gutter: root.gutter
-    }
-
-    Row {
-        id: bar
-
-        anchors.top: head.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.leftMargin: root.gutter
-        anchors.rightMargin: root.gutter
-        height: 44
-        spacing: 12
-
-        Segmented {
-            anchors.verticalCenter: parent.verticalCenter
-            labels: [qsTr("All"), qsTr("Movies"), qsTr("Series")]
-            counts: [String(root.model.counts.all), String(root.model.counts.movie), String(root.model.counts.series)]
-            currentIndex: root.model.filter
-            onActivated: index => root.model.filter = index
-        }
-    }
-
-    Row {
-        anchors.verticalCenter: bar.verticalCenter
-        anchors.right: parent.right
-        anchors.rightMargin: root.gutter
-        spacing: 10
+        tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
+               qsTr("Series (%1)").arg(root.model.counts.series)]
+        currentTab: root.model.filter
+        onTabActivated: index => root.model.filter = index
 
         Label {
             anchors.verticalCenter: parent.verticalCenter
@@ -73,7 +50,7 @@ Item {
     FillGrid {
         id: grid
 
-        anchors.top: bar.bottom
+        anchors.top: head.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right

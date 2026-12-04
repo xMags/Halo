@@ -16,8 +16,9 @@ Item {
     required property SettingsModel model
     required property Breakpoints breakpoints
 
-    // One column, capped and centred on a wide window.
-    readonly property real inset: Math.max(breakpoints.gutter, (width - 860) / 2)
+    // One column at the gutter, as every page has, capped on a wide window.
+    readonly property real gutter: breakpoints.gutter
+    readonly property real columnWidth: Math.min(width - 2 * gutter, 860)
     property string addonError: ""
 
     Connections {
@@ -236,6 +237,14 @@ Item {
         }
     }
 
+    SectionHeader {
+        id: head
+
+        width: parent.width
+        title: qsTr("Add-ons")
+        gutter: root.gutter
+    }
+
     SmoothWheel {
         flickable: scroller
     }
@@ -243,7 +252,10 @@ Item {
     Flickable {
         id: scroller
 
-        anchors.fill: parent
+        anchors.top: head.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
         contentWidth: width
         contentHeight: page.height + 48
         boundsBehavior: Flickable.StopAtBounds
@@ -252,26 +264,9 @@ Item {
         Column {
             id: page
 
-            x: root.inset
-            y: 28
-            width: scroller.width - 2 * root.inset
+            x: root.gutter
+            width: root.columnWidth
             spacing: 8
-
-            AppText {
-                text: qsTr("Add-ons")
-                color: HaloTheme.palette.textPrimary
-                font.family: HaloTheme.displayFamily
-                font.pixelSize: 28
-                font.weight: Font.DemiBold
-                lineHeightMode: Text.FixedHeight
-                lineHeight: 36
-                textFormat: Text.PlainText
-            }
-
-            Item {
-                width: 1
-                height: 12
-            }
 
             AddonRow {
                 label: qsTr("Add an add-on")
