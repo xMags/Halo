@@ -182,7 +182,7 @@ Item {
                         width: parent.width - root.gutter * 2
                         title: row.title
                         source: row.source
-                        cardWidth: row.continues ? root.breakpoints.continueWidth : root.breakpoints.posterWidth
+                        minimumCardWidth: row.continues ? root.breakpoints.continueWidth : root.breakpoints.posterWidth
                         // The cards' own heights (`PosterCard`, `ContinueCard`):
                         // their art, then the 47 px caption.
                         cardHeight: (row.continues ? Math.round(cardWidth * 9 / 16) : Math.round(cardWidth * 1.5)) + 47
@@ -217,7 +217,7 @@ Item {
                             PosterCard {
                                 required property var modelData
 
-                                width: root.breakpoints.posterWidth
+                                width: shelf.cardWidth
                                 title: modelData.name || ""
                                 metaLine: modelData.metaLine || ""
                                 poster: modelData.poster || ""
@@ -236,7 +236,7 @@ Item {
                                 required property var modelData
 
                                 item: modelData
-                                cardWidth: root.breakpoints.continueWidth
+                                cardWidth: shelf.cardWidth
                                 onClicked: root.navigator.openSheet({ type: modelData.type, videoId: modelData.videoId, itemId: modelData.itemId, metaId: modelData.id, title: modelData.name })
                                 onContextMenuRequested: (x, y, keyboard) => {
                                     const at = mapToItem(null, x, y)

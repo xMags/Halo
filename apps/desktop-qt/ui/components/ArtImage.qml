@@ -118,7 +118,9 @@ Item {
             }
             // Decoded no larger than twice the frame, which covers any
             // screen scale without holding a full-size original.
-            sourceSize.width: Math.max(1, Math.ceil(root.width * 2))
+            // Rounded up to 64 px steps: shelf cards stretch with the window,
+            // and a resize should not decode every poster at every pixel.
+            sourceSize.width: Math.max(64, Math.ceil(root.width * 2 / 64) * 64)
             onSourceChanged: shown = false
             onStatusChanged: {
                 if (status === Image.Ready)
