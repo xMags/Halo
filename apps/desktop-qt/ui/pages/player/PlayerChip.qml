@@ -12,6 +12,8 @@ T.AbstractButton {
     property string kicker: ""
     property string value: ""
     property bool on: false
+    /// The video, which the chip's glass frosts; none for a plain chip.
+    property Item backdrop: null
 
     readonly property color accent: "#60cdff"
 
@@ -27,21 +29,38 @@ T.AbstractButton {
     // The value line keeps its height when empty, so every chip stands as tall.
     implicitHeight: kickerText.implicitHeight + 4 + 18 + topPadding + bottomPadding
 
-    background: Rectangle {
-        radius: 6
-        color: {
-            if (control.on)
-                return Qt.rgba(96 / 255, 205 / 255, 1, 0.18)
-            return control.hovered ? Qt.rgba(40 / 255, 40 / 255, 44 / 255, 0.6)
-                                   : Qt.rgba(20 / 255, 20 / 255, 22 / 255, 0.5)
+    background: Item {
+        // Frosted video under the chip's state colour; lit, the accent
+        // shows untinted.
+        Glass {
+            anchors.fill: parent
+            radius: 6
+            backdrop: control.backdrop
+            shadow: false
+            blurRadius: 20
+            ground: "black"
+            fill: Qt.rgba(20 / 255, 20 / 255, 22 / 255, 0.55)
+            edge: "transparent"
+            shine: Qt.rgba(1, 1, 1, 0.06)
+            tinted: !control.on
         }
-        border.width: PixelAlign.pixels(1)
-        PixelAlign.enabled: true
-        border.color: control.on ? Qt.rgba(96 / 255, 205 / 255, 1, 0.6) : Qt.rgba(1, 1, 1, 0.12)
 
-        Behavior on color {
-            ColorAnimation {
-                duration: 120
+        Rectangle {
+            anchors.fill: parent
+            radius: 6
+            color: {
+                if (control.on)
+                    return Qt.rgba(96 / 255, 205 / 255, 1, 0.18)
+                return control.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            }
+            border.width: PixelAlign.pixels(1)
+            PixelAlign.enabled: true
+            border.color: control.on ? Qt.rgba(96 / 255, 205 / 255, 1, 0.6) : Qt.rgba(1, 1, 1, 0.12)
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: 120
+                }
             }
         }
 
