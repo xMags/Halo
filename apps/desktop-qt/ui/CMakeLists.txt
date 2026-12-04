@@ -131,5 +131,5 @@ if(WIN32)
     qt_add_shaders(halo_ui "halo_ui_shaders"
         PREFIX "/qt/qml/Halo/Ui"
         FILES shaders/hdr_compositor.frag shaders/rounded_picture.frag shaders/backdrop.frag
-              shaders/inked_picture.frag shaders/card_progress.frag)
+              shaders/inked_picture.frag shaders/card_progress.frag shaders/glass_tint.frag)
 endif()
