@@ -161,15 +161,10 @@ int main(int argc, char* argv[]) {
     }
 #endif
 #if defined(Q_OS_LINUX)
-    // The interface window has to sit exactly over the video window, and mpv
-    // has to embed into a window id. Wayland allows neither; X11 does.
-    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
-        qputenv("QT_QPA_PLATFORM", "xcb");
-        // mpv probes Wayland contexts first when it sees the variable, and
-        // when one is turned down (a software renderer) its fall-back to X11
-        // asserts. The window it embeds into is an X11 one.
-        qunsetenv("WAYLAND_DISPLAY");
-    }
+    // OpenGL: the video item draws through mpv's OpenGL render API on Qt
+    // Quick's own context. Any platform plugin works (Wayland or X11): mpv
+    // embeds into no window.
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 #endif
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));

@@ -1,12 +1,14 @@
 # The video picture as a Qt Quick item: mpv's render API drawing into the
-# window's own graphics device. Windows: Direct3D 11.
+# window's own graphics device. Windows: Direct3D 11; elsewhere OpenGL.
 set(_halo_video_backend)
 if(WIN32)
     set(_halo_video_backend
         d3d11/D3D11VideoRenderer.cpp
         d3d11/D3D11VideoRenderer.h)
 else()
-    set(_halo_video_backend none/NoVideoRenderer.cpp)
+    set(_halo_video_backend
+        gl/GlVideoRenderer.cpp
+        gl/GlVideoRenderer.h)
 endif()
 
 halo_add_library(halo_video
