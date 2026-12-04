@@ -37,16 +37,18 @@ T.Switch {
         width: 44
         height: 20
 
-        Surface {
+        // One flat shape, on whole device pixels: a solid pill when on, an
+        // outline round a faint fill when off. Drawn as a fill inside a
+        // separate ring, the two meet a fraction of a pixel apart at 125%
+        // and the on state shows a lighter rim, which reads as raised.
+        Rectangle {
             anchors.fill: parent
             radius: 10
-            fill: control.trackFill
-            stroke: {
-                if (control.checked)
-                    return control.trackFill
-                return control.enabled ? HaloTheme.palette.controlStrongStroke
-                                       : HaloTheme.palette.controlStrongStrokeDisabled
-            }
+            PixelAlign.enabled: true
+            color: control.trackFill
+            border.width: control.checked ? 0 : PixelAlign.pixels(1)
+            border.color: control.enabled ? HaloTheme.palette.controlStrongStroke
+                                          : HaloTheme.palette.controlStrongStrokeDisabled
 
             FocusRing {
                 visible: control.visualFocus
