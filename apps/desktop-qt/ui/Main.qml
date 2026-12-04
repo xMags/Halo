@@ -36,6 +36,29 @@ Window {
     required property NextEpisode nextEpisode
     required property SettingsModel settingsModel
     required property AccountPicture accountPicture
+
+    // Takes a title off Continue watching by forgetting every video of it in
+    // the history. One video goes at once; more asks first, since it also
+    // forgets where each of them stopped.
+    function removeFromContinue(itemId, name) {
+        const count = history.titleCount(itemId)
+        if (count === 0)
+            return
+        if (count === 1) {
+            history.removeTitle(itemId)
+            return
+        }
+        dialogs.show({
+            title: qsTr("Remove %1 from Continue watching?").arg(name),
+            body: qsTr("This forgets all %1 videos of it in your history: where you stopped and what you watched. Playing it again starts over.").arg(count),
+            primary: qsTr("Remove"),
+            close: qsTr("Cancel"),
+            destructive: true
+        }, confirmed => {
+            if (confirmed)
+                history.removeTitle(itemId)
+        })
+    }
     /// Shows the player alone, over a file given on the command line, instead
     /// of the app (`--player`, for video checks).
     property bool playerMode: false
@@ -524,8 +547,19 @@ Window {
             target: root.navigator
 
             // A poster's menu: open it, and keep it in the library or not.
+            // A Continue watching card can also leave that shelf.
             function onTitleMenuRequested(meta, x, y, keyboard) {
                 const saved = root.library.contains(meta)
+                const continueItem = meta.continueItemId || ""
+                const leaveContinue = continueItem.length === 0 ? [] : [
+                    { separator: true },
+                    {
+                        label: qsTr("Remove from Continue watching"),
+                        icon: "delete",
+                        danger: true,
+                        action: () => root.removeFromContinue(continueItem, meta.name || "")
+                    }
+                ]
                 contextMenu.openAt(x, y, [
                     {
                         label: qsTr("Open details"),
@@ -536,7 +570,7 @@ Window {
                     saved
                         ? { label: qsTr("Remove from library"), icon: "unfavorite", danger: true, action: () => root.library.toggle(meta) }
                         : { label: qsTr("Add to library"), icon: "star", action: () => root.library.toggle(meta) }
-                ], keyboard)
+                ].concat(leaveContinue), keyboard)
             }
         }
 
@@ -622,6 +656,12 @@ Window {
                     break
                 case "title-menu":
                     root.navigator.showTitleMenu({ type: "movie", id: "tt0133093", name: "The Matrix" }, 420, 320, false)
+                    break
+                case "continue-menu":
+                    root.navigator.showTitleMenu({ type: "series", id: "tt0903747", name: "Breaking Bad", continueItemId: "series:tt0903747" }, 420, 320, false)
+                    break
+                case "continue-remove":
+                    root.removeFromContinue("series:tt0903747", "Breaking Bad")
                     break
                 case "sheet-filter-hd":
                     root.sources.filter = 3

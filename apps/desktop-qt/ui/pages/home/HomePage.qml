@@ -246,7 +246,7 @@ Item {
                                 onClicked: root.navigator.openSheet({ type: modelData.type, videoId: modelData.videoId, itemId: modelData.itemId, metaId: modelData.id, title: modelData.name })
                                 onContextMenuRequested: (x, y, keyboard) => {
                                     const at = mapToItem(null, x, y)
-                                    root.navigator.showTitleMenu({ type: modelData.type, id: modelData.id, name: modelData.name, poster: modelData.poster }, at.x, at.y, keyboard)
+                                    root.navigator.showTitleMenu({ type: modelData.type, id: modelData.id, name: modelData.name, poster: modelData.poster, continueItemId: modelData.itemId }, at.x, at.y, keyboard)
                                 }
                             }
                         }

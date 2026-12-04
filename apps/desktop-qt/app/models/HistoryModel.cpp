@@ -146,6 +146,20 @@ void HistoryModel::remove(const QString& videoId) {
     forget(rows);
 }
 
+void HistoryModel::removeTitle(const QString& itemId) {
+    QList<core::WatchState> rows;
+    for (const core::WatchState& state : data_.watchStates.all()) {
+        if (state.itemId == itemId) {
+            rows.append(state);
+        }
+    }
+    forget(rows);
+}
+
+int HistoryModel::titleCount(const QString& itemId) const {
+    return static_cast<int>(std::ranges::count(data_.watchStates.all(), itemId, &core::WatchState::itemId));
+}
+
 void HistoryModel::clear() {
     forget(data_.watchStates.all());
 }
