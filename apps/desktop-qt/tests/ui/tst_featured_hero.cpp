@@ -1,0 +1,115 @@
+#include "FakeBrowser.h"
+#include "FakeTransport.h"
+#include "art/HeroLogoJudge.h"
+#include "auth/SessionManager.h"
+#include "models/AppData.h"
+#include "models/LibraryModel.h"
+#include "secrets/SecretStore.h"
+
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QVariantList>
+
+#include <memory>
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+// The Home carousel takes Left and Right while it has the keyboard focus:
+// a slide back or on, wrapping at either end, and the carousel no longer
+// moves on by itself.
+class FeaturedHeroTest : public QObject {
+    Q_OBJECT
+
+private:
+    QTemporaryDir dir_;
+    QQmlEngine engine_;
+    std::shared_ptr<halo::testing::FakeTransport> transport_ =
+        std::make_shared<halo::testing::FakeTransport>();
+    halo::testing::FakeBrowser browser_;
+    std::unique_ptr<halo::core::SessionManager> sessions_;
+    std::unique_ptr<QSettings> settings_;
+    std::unique_ptr<halo::app::AppData> data_;
+    std::unique_ptr<halo::app::LibraryModel> library_;
+    halo::app::HeroLogoJudge judge_;
+    std::unique_ptr<QQuickWindow> window_;
+    QQuickItem* hero_ = nullptr;
+
+    void press(Qt::Key key) { QTest::keyClick(window_.get(), key); }
+    [[nodiscard]] int index() const { return hero_->property("index").toInt(); }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(dir_.isValid());
+        sessions_ = std::make_unique<halo::core::SessionManager>(halo::core::SessionManager::Options{
+            u"https://halo.test"_s, transport_, std::make_shared<halo::core::MemorySecretStore>(),
+            &browser_, [] { return qint64{1'800'000'000'000}; }});
+        settings_ = std::make_unique<QSettings>(dir_.filePath(u"s.ini"_s), QSettings::IniFormat);
+        data_ = std::make_unique<halo::app::AppData>(*sessions_, *settings_);
+        library_ = std::make_unique<halo::app::LibraryModel>(*data_);
+    }
+
+    void init() {
+        QQmlComponent component(&engine_);
+        component.setData(R"(
+import QtQuick
+import Halo.App
+import Halo.Ui
+Window {
+    id: win
+    required property LibraryModel library
+    required property HeroLogoJudge judge
+    width: 1200
+    height: 600
+    visible: true
+    FeaturedHero {
+        objectName: "hero"
+        width: 1200
+        titles: [{ id: "tt1", name: "One" }, { id: "tt2", name: "Two" }, { id: "tt3", name: "Three" }]
+        gutter: 24
+        heroHeight: 420
+        titleSize: 40
+        library: win.library
+        heroLogo: win.judge
+    }
+}
+)",
+                          QUrl());
+        window_.reset(qobject_cast<QQuickWindow*>(component.createWithInitialProperties(
+            {{u"library"_s, QVariant::fromValue(library_.get())},
+             {u"judge"_s, QVariant::fromValue(&judge_)}})));
+        QVERIFY2(window_, qPrintable(component.errorString()));
+        QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+        hero_ = window_->findChild<QQuickItem*>(u"hero"_s);
+        QVERIFY(hero_ != nullptr);
+        hero_->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(hero_->hasActiveFocus());
+    }
+
+    void cleanup() { window_.reset(); }
+
+    void arrowsMoveBetweenSlides() {
+        QCOMPARE(index(), 0);
+        press(Qt::Key_Right);
+        QCOMPARE(index(), 1);
+        press(Qt::Key_Right);
+        QCOMPARE(index(), 2);
+        press(Qt::Key_Left);
+        QCOMPARE(index(), 1);
+        QCOMPARE(hero_->property("autoAdvance").toBool(), false);
+    }
+
+    void arrowsWrapAtTheEnds() {
+        press(Qt::Key_Left);
+        QCOMPARE(index(), 2);
+        press(Qt::Key_Right);
+        QCOMPARE(index(), 0);
+    }
+};
+
+QTEST_MAIN(FeaturedHeroTest)
+#include "tst_featured_hero.moc"

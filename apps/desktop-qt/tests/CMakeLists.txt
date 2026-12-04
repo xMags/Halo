@@ -250,6 +250,11 @@ halo_add_test(tst_ui_shelf GUI
     SOURCES ui/tst_shelf.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+halo_add_test(tst_ui_featured_hero GUI
+    SOURCES ui/tst_featured_hero.cpp
+    DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
+target_include_directories(tst_ui_featured_hero PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
 # Tests of the local sign-in add-ons, when they are present.
 foreach(_pair IN LISTS HALO_LOCAL_ADDON_TESTS)
     string(REPLACE "=" ";" _parts "${_pair}")
