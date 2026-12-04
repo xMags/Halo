@@ -146,13 +146,9 @@ int main(int argc, char* argv[]) {
     if (hardeningFailure.has_value()) {
         qWarning().noquote() << *hardeningFailure;
     }
-    // The threaded render loop stalls the GUI thread's timers and animations
-    // while the interface window sits over the video window (QML `Timer`
-    // never fires, `Behavior`s never move), so the basic loop is used: the
-    // video is drawn by mpv in its own window and does not depend on it.
-    if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) {
-        qputenv("QSG_RENDER_LOOP", "basic");
-    }
+    // Qt's own render loop (threaded on Windows): the scene, the video item
+    // included, renders on its own thread, so mpv's frames are drawn and
+    // timed apart from the GUI thread's work.
 #if defined(Q_OS_WIN)
     // The video item draws through mpv's Direct3D 11 render API on Qt
     // Quick's own device, and asks for an HDR10 swapchain: on a display with
@@ -611,8 +607,14 @@ int main(int argc, char* argv[]) {
         signIn.discover();
     }
     if (parser.isSet(playerMode)) {
-        player.loadFile(positional.isEmpty() ? QString::fromLatin1(kDefaultMedia)
-                                             : positional.constFirst());
+        // Once the window has drawn a frame: mpv's render API needs the scene
+        // to ask for frames, and frames it decodes before then are dropped.
+        const QString target =
+            positional.isEmpty() ? QString::fromLatin1(kDefaultMedia) : positional.constFirst();
+        QObject::connect(
+            interfaceWindow, &QQuickWindow::frameSwapped, &player,
+            [&player, target] { player.loadFile(target); },
+            static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
     }
 
     // Declared last, so it is gone before the windows and the player it drives.
