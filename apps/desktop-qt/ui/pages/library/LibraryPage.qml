@@ -24,6 +24,7 @@ Item {
         title: qsTr("Library")
         gutter: root.gutter
         scrolled: grid.scrolled
+        backdrop: grid
         tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
                qsTr("Series (%1)").arg(root.model.counts.series)]
         currentTab: root.model.filter
@@ -54,13 +55,12 @@ Item {
         id: grid
 
         anchors.top: parent.top
-        anchors.topMargin: head.pinnedHeight
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: root.gutter
         anchors.rightMargin: root.gutter
-        topSpace: head.collapseRange
+        topSpace: head.implicitHeight
         minimumCellWidth: root.breakpoints.posterWidth
         columnGap: 14
         rowGap: 20

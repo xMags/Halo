@@ -279,6 +279,7 @@ Item {
         title: qsTr("Downloads")
         gutter: root.breakpoints.gutter
         scrolled: scroll.contentY
+        backdrop: scroll
         tabs: {
             const counts = root.model.filterCounts
             return [qsTr("All (%1)").arg(counts[0] || 0), qsTr("Active (%1)").arg(counts[1] || 0),
@@ -331,7 +332,6 @@ Item {
         id: scroll
 
         anchors.top: parent.top
-        anchors.topMargin: head.pinnedHeight + 4
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -345,7 +345,7 @@ Item {
 
             x: root.breakpoints.gutter
             width: scroll.width - 2 * root.breakpoints.gutter
-            topPadding: 12 + head.collapseRange
+            topPadding: head.implicitHeight + 4 + 12
             bottomPadding: 40
             spacing: 4
 
