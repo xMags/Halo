@@ -5,10 +5,11 @@ import Halo.App
 import Halo.Ui
 
 // A continue-watching card: the episode's still (else the title's backdrop,
-// else its poster) in a 16:9 frame on a soft shadow, the progress as a thin
-// line along its foot, then the name and one quiet line: the episode, if
-// any, and the time left. It grows a little under the pointer, as Home's
-// poster cards do.
+// else its poster) in a 16:9 frame on a soft shadow, the title's logo at its
+// foot on the left and the time left on the right, over a dark fade, and the
+// progress as a thin line along the edge. Under it, the name, or the episode
+// once the logo already names the title. It grows a little under the
+// pointer, as Home's poster cards do.
 T.AbstractButton {
     id: control
 
@@ -17,7 +18,11 @@ T.AbstractButton {
 
     /// The picture is in, or settled on the placeholder: what the shelf
     /// waits for before it shows its cards.
-    readonly property bool artSettled: art.settled
+    readonly property bool artSettled: art.settled && (logoSource.length === 0 || titleLogo.settled)
+    /// The title's logo, laid over the picture; empty for none.
+    readonly property string logoSource: item.logo || ""
+    /// The logo is drawn, so the caption need not name the title again.
+    readonly property bool logoShown: titleLogo.drawn
     /// The still fades in as it arrives (`ArtImage.fadeIn`).
     property bool artFadeIn: true
 
@@ -97,6 +102,58 @@ T.AbstractButton {
                 placeholder: control.item.type === "series" ? "series" : "movie"
             }
 
+            // Darkens the foot so the logo and the time read on any picture,
+            // in either theme.
+            Rectangle {
+                anchors.fill: parent
+                radius: 10
+                visible: art.loaded
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0.4
+                        color: "transparent"
+                    }
+                    GradientStop {
+                        position: 1
+                        color: Qt.rgba(0, 0, 0, 0.66)
+                    }
+                }
+            }
+
+            TitleLogo {
+                id: titleLogo
+
+                x: 14
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 18
+                visible: drawn
+                source: control.logoSource
+                treatment: "original"
+                maxWidth: Math.min(control.width * 0.5, control.width - timeText.implicitWidth - 44)
+                maxHeight: control.artHeight * 0.26
+                shadow: true
+                scaled: figure.scale !== 1
+            }
+
+            AppText {
+                id: timeText
+
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 18
+                visible: text.length > 0
+                text: control.timeLeft
+                textFormat: Text.PlainText
+                color: "#ffffff"
+                font.family: HaloTheme.sansFamily
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+                style: Text.Raised
+                styleColor: Qt.rgba(0, 0, 0, 0.45)
+            }
+
             // The progress: a thin line along the foot, inside the corners.
             Rectangle {
                 x: 10
@@ -123,7 +180,8 @@ T.AbstractButton {
             height: 20
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
-            text: control.item.name
+            // The logo names the title; the episode takes its place.
+            text: control.logoShown ? control.episode : control.item.name
             font.pixelSize: 15
             font.weight: Font.DemiBold
         }
@@ -135,7 +193,9 @@ T.AbstractButton {
             height: 16
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
-            text: [control.episode, control.timeLeft].filter(part => part.length > 0).join(" · ")
+            // The time left is on the picture now.
+            visible: !control.logoShown
+            text: control.episode
             textFormat: Text.PlainText
             color: HaloTheme.palette.textTertiary
             font.family: HaloTheme.sansFamily

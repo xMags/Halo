@@ -119,9 +119,15 @@ private:
     /// asked again on the next visit.
     QHash<QString, core::NextEpisodeLookup> nextEpisodes_;
     QSet<QString> asking_;
-    /// A continue card's still (the episode's thumbnail, else the title's
-    /// backdrop), by `type:metaId:videoId`, once its meta has been read.
-    QHash<QString, QString> stills_;
+    /// What a continue card draws, read from its title's meta.
+    struct CardArt {
+        /// The episode's thumbnail, else the title's backdrop.
+        QString still;
+        /// The title's logo art, laid over the still; empty for none.
+        QString logo;
+    };
+    /// By `type:metaId:videoId`, once the title's meta has been read.
+    QHash<QString, CardArt> stills_;
     QSet<QString> stillsAsked_;
     /// Stills whose last request failed: their cards show the poster for now,
     /// and the still is asked for again on the next rebuild.

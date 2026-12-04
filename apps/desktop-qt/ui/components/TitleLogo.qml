@@ -23,6 +23,9 @@ Item {
     property real maxHeight: 120
     property color ink: "black"
     property bool shadow: false
+    /// Drawn larger or smaller than its own pixels (a hover zoom around it):
+    /// filtered then, as `ArtImage` is.
+    property bool scaled: false
 
     readonly property bool pending: treatment === "pending"
     /// The logo has a size and is drawn: the caller shows no name.
@@ -88,7 +91,7 @@ Item {
                            : ""
         asynchronous: true
         retainWhileLoading: true
-        smooth: false
+        smooth: root.scaled
     }
 
     ShaderEffect {

@@ -1,9 +1,11 @@
 #include "models/HomeModel.h"
 
 #include "browse/CatalogPaging.h"
+#include "art/ArtworkUrl.h"
 #include "browse/DetailFacts.h"
 
 #include <QJsonArray>
+#include <QUrl>
 
 #include <algorithm>
 #include <cmath>
@@ -172,7 +174,7 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
         return;
     }
     stillsAsked_.insert(key);
-    data_.metas.get(type, metaId, [this, key, videoId](core::Result<QJsonObject> answer) {
+    data_.metas.get(type, metaId, [this, key, metaId, videoId](core::Result<QJsonObject> answer) {
         if (!answer) {
             // Asked again on the next visit; the card settles on its poster
             // meanwhile rather than waiting.
@@ -197,7 +199,12 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
         if (still.isEmpty()) {
             still = meta.value(u"background"_s).toString();
         }
-        stills_.insert(key, still);
+        // The add-on's logo when it is a web address (a meta is untrusted),
+        // else Stremio's for an IMDb title, which may have none: the card
+        // then shows the still alone.
+        const QUrl logo(meta.value(u"logo"_s).toString());
+        const bool webLogo = logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s);
+        stills_.insert(key, {still, webLogo ? logo.toString() : core::metahubLogoUrl(metaId)});
         scheduleRebuild();
     });
 }
@@ -349,8 +356,9 @@ void HomeModel::rebuild() {
             const QString key = stillKey(card.type, card.metaId, card.videoId);
             // Whether the card's picture is decided: until it is, the card
             // waits rather than showing the poster and then the still.
-            if (const auto still = stills_.constFind(key); still != stills_.constEnd()) {
-                item.insert(u"still"_s, *still);
+            if (const auto art = stills_.constFind(key); art != stills_.constEnd()) {
+                item.insert(u"still"_s, art->still);
+                item.insert(u"logo"_s, art->logo);
                 item.insert(u"stillKnown"_s, true);
             } else {
                 item.insert(u"stillKnown"_s, stillsFailed_.contains(key));
