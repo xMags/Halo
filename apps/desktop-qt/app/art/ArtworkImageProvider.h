@@ -1,6 +1,7 @@
 #pragma once
 
 #include "art/CachedNetworkFactory.h"
+#include "art/DeadLinks.h"
 
 #include <QImage>
 #include <QPointer>
@@ -9,6 +10,8 @@
 #include <QSize>
 #include <QString>
 #include <QUrl>
+
+#include <memory>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -29,7 +32,9 @@ namespace halo::app {
 /// a picture must decode within bounds. The size rides in the address rather
 /// than in `sourceSize`, which is whole logical pixels that Qt then scales by
 /// the screen's ratio, so it cannot name a frame such as 215 device pixels at
-/// 125%. A size of `0x0` brings the picture back as it is. The size may end
+/// 125%. A size of `0x0` brings the picture back as it is. A link that failed
+/// for good earlier in the session (`DeadLinks`) fails again at once, so its
+/// card moves on to its fallback without waiting on the network. The size may end
 /// in `,<percent>`, where a taller picture is cut: `<w>x<h>,20/<url>` keeps
 /// the part a fifth of the way down rather than the middle.
 class ArtworkImageProvider final : public QQuickAsyncImageProvider {
@@ -47,6 +52,7 @@ public:
 
 private:
     CachedNetworkFactory factory_;
+    std::shared_ptr<DeadLinks> dead_ = std::make_shared<DeadLinks>();
 };
 
 /// One picture on its way. Lives on the thread that asked for it.
@@ -54,7 +60,9 @@ class ArtworkResponse final : public QQuickImageResponse {
     Q_OBJECT
 
 public:
-    ArtworkResponse(const QUrl& url, QSize requested, double alignY, QNetworkAccessManager* network);
+    /// `dead` records the link when it fails for good; it may be null.
+    ArtworkResponse(const QUrl& url, QSize requested, double alignY, QNetworkAccessManager* network,
+                    std::shared_ptr<DeadLinks> dead);
 
     [[nodiscard]] QQuickTextureFactory* textureFactory() const override;
     [[nodiscard]] QString errorString() const override { return error_; }
@@ -70,6 +78,8 @@ private:
     QSize requested_;
     double alignY_ = 0.5;
     QPointer<QNetworkReply> reply_;
+    QString link_;
+    std::shared_ptr<DeadLinks> dead_;
     QImage image_;
     QString error_;
     bool finished_ = false;

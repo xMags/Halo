@@ -121,17 +121,23 @@ QQuickImageResponse* ArtworkImageProvider::requestImageResponse(const QString& i
         alignY = percent / 100.0;
     }
     if (!valid) {
-        return new ArtworkResponse(QUrl(), {}, alignY, nullptr);  // NOLINT(cppcoreguidelines-owning-memory)
+        return new ArtworkResponse(QUrl(), {}, alignY, nullptr,  // NOLINT(cppcoreguidelines-owning-memory)
+                                   nullptr);
     }
     const QUrl url(QUrl::fromPercentEncoding(id.sliced(slash + 1).toUtf8()));
+    // Known dead: answered at once, without the network.
+    if (dead_->contains(url.toString())) {
+        return new ArtworkResponse(QUrl(), {}, alignY, nullptr,  // NOLINT(cppcoreguidelines-owning-memory)
+                                   nullptr);
+    }
     // The response is the engine's to delete once it has finished.
     return new ArtworkResponse(url, frame, alignY,  // NOLINT(cppcoreguidelines-owning-memory)
-                               managerFor(factory_));
+                               managerFor(factory_), dead_);
 }
 
 ArtworkResponse::ArtworkResponse(const QUrl& url, QSize requested, double alignY,
-                                 QNetworkAccessManager* network)
-    : requested_(requested), alignY_(alignY) {
+                                 QNetworkAccessManager* network, std::shared_ptr<DeadLinks> dead)
+    : requested_(requested), alignY_(alignY), link_(url.toString()), dead_(std::move(dead)) {
     const QString scheme = url.scheme().toLower();
     if (scheme == u"file"_s) {
         // Answered after this returns: the engine connects to `finished` first.
@@ -170,6 +176,12 @@ void ArtworkResponse::onReplyFinished() {
     }
     reply->deleteLater();
     if (reply->error() != QNetworkReply::NoError) {
+        // Not there at all: remembered. Anything else (a timeout, no
+        // network, a cancel) may pass, and is asked for again next time.
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (dead_ && (status == 404 || status == 410)) {
+            dead_->add(link_);
+        }
         finish({}, reply->errorString());
         return;
     }
@@ -179,6 +191,10 @@ void ArtworkResponse::onReplyFinished() {
 void ArtworkResponse::deliver(const QByteArray& bytes) {
     QString error;
     QImage image = decodeArtwork(bytes, requested_, alignY_, &error);
+    // The whole answer came and is not a picture: remembered.
+    if (image.isNull() && dead_) {
+        dead_->add(link_);
+    }
     finish(std::move(image), std::move(error));
 }
 
