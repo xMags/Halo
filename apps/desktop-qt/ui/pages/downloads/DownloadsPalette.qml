@@ -6,7 +6,6 @@ import QtQuick
 QtObject {
     property bool light: false
 
-    readonly property color bg: light ? "#f4f6fa" : "#0a0c11"
     readonly property color surface: light ? "#ffffff" : "#14161d"
     readonly property color surfaceHigh: light ? "#eef0f4" : "#1c202a"
     readonly property color surfaceHover: light ? "#e5e8ee" : "#232836"
