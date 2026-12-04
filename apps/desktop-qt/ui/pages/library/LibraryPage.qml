@@ -96,6 +96,9 @@ Item {
                        parseFloat(modelData.imdbRating || "") > 0 ? "★ " + modelData.imdbRating.trim() : ""]
                       .filter(part => part.length > 0).join(" · ")
             poster: modelData.poster || ""
+            // Stremio's poster for an IMDb title, when the saved link is dead
+            // or mangled.
+            posterFallback: Artwork.metahubPoster(modelData.id || "")
             onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
             onContextMenuRequested: (x, y, keyboard) => {
                 const at = mapToItem(null, x, y)
