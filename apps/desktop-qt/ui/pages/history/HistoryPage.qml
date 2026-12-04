@@ -55,9 +55,12 @@ Item {
     SectionHeader {
         id: head
 
+        // Above the list, which scrolls up under its tab row.
+        z: 1
         width: parent.width
         title: qsTr("History")
         gutter: root.inset
+        scrolled: list.contentY - list.originY + list.topMargin
         tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
                qsTr("Series (%1)").arg(root.model.counts.series),
                qsTr("In progress (%1)").arg(root.model.counts.inProgress)]
@@ -101,7 +104,10 @@ Item {
     InfoBar {
         id: failure
 
+        // Under the tab row, and stays there while the list scrolls.
+        z: 1
         anchors.top: head.bottom
+        anchors.topMargin: -head.collapsed
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: root.inset
@@ -130,11 +136,12 @@ Item {
     ListView {
         id: list
 
-        anchors.top: head.bottom
+        anchors.top: parent.top
+        anchors.topMargin: head.pinnedHeight
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: failure.visible ? failure.height + 8 : 16
+        topMargin: head.collapseRange + (failure.visible ? failure.height + 8 : 16)
         clip: true
         spacing: 28
         model: root.model.groups

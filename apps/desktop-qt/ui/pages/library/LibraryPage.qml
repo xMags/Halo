@@ -18,9 +18,12 @@ Item {
     SectionHeader {
         id: head
 
+        // Above the grid, which scrolls up under its tab row.
+        z: 1
         width: parent.width
         title: qsTr("Library")
         gutter: root.gutter
+        scrolled: grid.scrolled
         tabs: [qsTr("All (%1)").arg(root.model.counts.all), qsTr("Movies (%1)").arg(root.model.counts.movie),
                qsTr("Series (%1)").arg(root.model.counts.series)]
         currentTab: root.model.filter
@@ -50,12 +53,14 @@ Item {
     FillGrid {
         id: grid
 
-        anchors.top: head.bottom
+        anchors.top: parent.top
+        anchors.topMargin: head.pinnedHeight
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: root.gutter
         anchors.rightMargin: root.gutter
+        topSpace: head.collapseRange
         minimumCellWidth: root.breakpoints.posterWidth
         columnGap: 14
         rowGap: 20

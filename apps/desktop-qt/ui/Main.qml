@@ -666,6 +666,23 @@ Window {
                 case "sheet-filter-hd":
                     root.sources.filter = 3
                     break
+                case "scroll": {
+                    // Every visible scrolling view on screen, 300 down or to
+                    // its end.
+                    const scrollDown = item => {
+                        if (!item.visible)
+                            return
+                        if (item.contentHeight !== undefined && item.contentY !== undefined
+                                && item.topMargin !== undefined) {
+                            const end = item.originY + item.contentHeight + item.bottomMargin - item.height
+                            item.contentY = Math.max(item.contentY, Math.min(item.contentY + 300, end))
+                        }
+                        for (const child of item.children)
+                            scrollDown(child)
+                    }
+                    scrollDown(root.contentItem)
+                    break
+                }
                 }
             }
         }
