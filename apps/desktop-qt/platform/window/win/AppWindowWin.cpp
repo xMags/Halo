@@ -19,7 +19,8 @@ HWND asWindowHandle(quintptr id) {
 /// left, right and bottom borders, which is what keeps the native shadow,
 /// snapping and resize behaviour. Returns false to leave the message alone.
 bool extendClientOverCaption(const MSG& message, qintptr* result) {
-    if (message.wParam == FALSE) {
+    // Only a sent message carries a result to answer with.
+    if (result == nullptr || message.wParam == FALSE) {
         return false;
     }
     // Fullscreen drops the caption style; nothing to remove then.
@@ -196,7 +197,11 @@ bool AppWindowWin::nativeEventFilter(const QByteArray& /*eventType*/, void* mess
         return extendClientOverCaption(native, result);
     case WM_CLOSE:
         emit closeRequested();
-        *result = 0;
+        // A posted WM_CLOSE reaches the filter from the event loop, which
+        // passes no result to fill in.
+        if (result != nullptr) {
+            *result = 0;
+        }
         return true;
     default:
         return false;

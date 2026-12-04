@@ -516,8 +516,13 @@ int main(int argc, char* argv[]) {
                              interfaceWindow->requestActivate();
                          });
     }
-    QObject::connect(appWindow.get(), &halo::platform::AppWindow::closeRequested, &app,
-                     &QCoreApplication::quit, Qt::QueuedConnection);
+    // Every way of closing ends here. `exit`, not `quit`: Qt 6's `quit` first
+    // asks each window to close, and the window turns that request back into
+    // `closeRequested` (so all closes take this one path), which made `quit`
+    // give up and be asked again, forever: the app spun with its window up.
+    QObject::connect(
+        appWindow.get(), &halo::platform::AppWindow::closeRequested, &app,
+        [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
 
     // Both windows stay hidden until the first page is in place: the title
     // bar and its buttons are part of the page, so an earlier window would be
