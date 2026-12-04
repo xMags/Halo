@@ -45,6 +45,7 @@ Window {
     visible: true
     Shelf {
         id: shelf
+        objectName: "shelf"
         x: 20
         width: 860
         title: "A"
@@ -92,6 +93,18 @@ Window {
             turn(-120, Qt::ShiftModifier);
         }
         QCOMPARE(settledX(), 8 * 220.0);
+    }
+
+    void countsTheCardsWhoseArtIsIn() {
+        QObject* const shelf = window_->findChild<QObject*>(QStringLiteral("shelf"));
+        QVERIFY(shelf != nullptr);
+        // Four cards in view: the shelf waits for all four.
+        QCOMPARE(shelf->property("needed").toInt(), 4);
+        QCOMPARE(shelf->property("settledInView").toInt(), 0);
+        for (int i = 0; i < 4; ++i) {
+            QVERIFY(QMetaObject::invokeMethod(shelf, "noteSettled", Q_ARG(QVariant, i)));
+            QCOMPARE(shelf->property("settledInView").toInt(), i + 1);
+        }
     }
 
     void plainWheelLeavesTheStrip() {

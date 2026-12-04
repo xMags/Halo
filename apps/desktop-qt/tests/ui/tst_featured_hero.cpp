@@ -6,6 +6,7 @@
 #include "models/LibraryModel.h"
 #include "secrets/SecretStore.h"
 
+#include <QJsonObject>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -69,7 +70,8 @@ Window {
     FeaturedHero {
         objectName: "hero"
         width: 1200
-        titles: [{ id: "tt1", name: "One" }, { id: "tt2", name: "Two" }, { id: "tt3", name: "Three" }]
+        titles: [{ type: "movie", id: "tt1", name: "One" }, { type: "movie", id: "tt2", name: "Two" },
+                 { type: "movie", id: "tt3", name: "Three" }]
         gutter: 24
         heroHeight: 420
         titleSize: 40
@@ -108,6 +110,31 @@ Window {
         QCOMPARE(index(), 2);
         press(Qt::Key_Right);
         QCOMPARE(index(), 0);
+    }
+
+    void showsWhenTheTitleIsSaved() {
+        // Signed in, with a server that keeps whatever library it is sent.
+        transport_->queue.push_back(halo::testing::FakeTransport::json(
+            200, QJsonObject{{u"token"_s, u"t1"_s}, {u"expiresAt"_s, 1'900'000'000'000.0}}));
+        bool signedIn = false;
+        sessions_->local().signIn(u"https://halo.test"_s, u"admin"_s, u"pw"_s,
+                                  [&signedIn](halo::core::Result<std::monostate> answer) {
+                                      signedIn = answer.has_value();
+                                  });
+        QTRY_VERIFY(signedIn);
+        sessions_->activate(halo::core::SessionManager::Kind::Local);
+        transport_->fallback = [](const halo::core::HttpRequest& request) {
+            if (request.method == "PUT" && request.url.path() == u"/library"_s) {
+                return halo::testing::FakeTransport::text(200, request.body);
+            }
+            return halo::testing::FakeTransport::text(404, "");
+        };
+
+        QCOMPARE(hero_->property("inLibrary").toBool(), false);
+        const QVariantMap title{{u"type"_s, u"movie"_s}, {u"id"_s, u"tt1"_s}, {u"name"_s, u"One"_s}};
+        library_->toggle(title);
+        QTRY_VERIFY(library_->contains(title));
+        QTRY_COMPARE(hero_->property("inLibrary").toBool(), true);
     }
 };
 
