@@ -24,6 +24,10 @@ Item {
 
     // The stage measures itself: a window too narrow for the fan keeps the
     // card alone and centred, and one too short scrolls rather than clipping it.
+    SmoothWheel {
+        flickable: stage
+    }
+
     Flickable {
         id: stage
 

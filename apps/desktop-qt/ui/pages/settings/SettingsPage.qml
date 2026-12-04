@@ -183,6 +183,10 @@ Item {
         }
     }
 
+    SmoothWheel {
+        flickable: scroller
+    }
+
     Flickable {
         id: scroller
 

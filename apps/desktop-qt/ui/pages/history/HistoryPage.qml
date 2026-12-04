@@ -147,6 +147,10 @@ Item {
         color: HaloTheme.palette.textSecondary
     }
 
+    SmoothWheel {
+        flickable: list
+    }
+
     ListView {
         id: list
 

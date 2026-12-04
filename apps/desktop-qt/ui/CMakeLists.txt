@@ -25,6 +25,7 @@ qt_add_qml_module(halo_ui
         components/ScrollRow.qml
         components/SectionHeader.qml
         components/Shelf.qml
+        components/SmoothWheel.qml
         controls/Button.qml
         controls/ComboBox.qml
         controls/ContextMenu.qml

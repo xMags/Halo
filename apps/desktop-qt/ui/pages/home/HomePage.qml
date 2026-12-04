@@ -25,6 +25,10 @@ Item {
 
     readonly property real gutter: breakpoints.gutter
 
+    SmoothWheel {
+        flickable: scroller
+    }
+
     Flickable {
         id: scroller
 
