@@ -1,0 +1,85 @@
+#pragma once
+
+#include "art/CachedNetworkFactory.h"
+
+#include <QImage>
+#include <QPointer>
+#include <QQuickAsyncImageProvider>
+#include <QQuickImageResponse>
+#include <QSize>
+#include <QString>
+#include <QUrl>
+
+class QNetworkAccessManager;
+class QNetworkReply;
+
+namespace halo::app {
+
+/// Artwork drawn as sharply as the screen allows: `image://art/<w>x<h>/<url>`
+/// fetches the picture at `<url>` (percent-encoded; http, https or a file on
+/// this PC) for a frame of `w` by `h` device pixels, through the same disk
+/// cache as Qt's own image loading, keeps the part that fills the frame
+/// (`PreserveAspectCrop`'s crop) and area-averages it to exactly that size
+/// (`areaScale`), so it lands on the screen one to one. Qt's own path shrinks
+/// with a softer filter and leaves the last step to the GPU, which reads as
+/// blur next to Windows' own image scaling.
+///
+/// Requests run on Qt Quick's image loading thread, each with that thread's
+/// network manager; picture bytes are untrusted, so a download is capped and
+/// a picture must decode within bounds. The size rides in the address rather
+/// than in `sourceSize`, which is whole logical pixels that Qt then scales by
+/// the screen's ratio, so it cannot name a frame such as 215 device pixels at
+/// 125%. A size of `0x0` brings the picture back as it is. The size may end
+/// in `,<percent>`, where a taller picture is cut: `<w>x<h>,20/<url>` keeps
+/// the part a fifth of the way down rather than the middle.
+class ArtworkImageProvider final : public QQuickAsyncImageProvider {
+public:
+    static constexpr const char* kProviderId = "art";
+    /// Larger downloads are abandoned: no poster or backdrop is this big.
+    static constexpr qint64 kMaximumBytes = 24LL * 1024 * 1024;
+    /// Larger pictures are not decoded at all.
+    static constexpr int kMaximumSide = 8192;
+
+    explicit ArtworkImageProvider(QString cacheDirectory);
+
+    QQuickImageResponse* requestImageResponse(const QString& id,
+                                              const QSize& requestedSize) override;
+
+private:
+    CachedNetworkFactory factory_;
+};
+
+/// One picture on its way. Lives on the thread that asked for it.
+class ArtworkResponse final : public QQuickImageResponse {
+    Q_OBJECT
+
+public:
+    ArtworkResponse(const QUrl& url, QSize requested, double alignY, QNetworkAccessManager* network);
+
+    [[nodiscard]] QQuickTextureFactory* textureFactory() const override;
+    [[nodiscard]] QString errorString() const override { return error_; }
+    void cancel() override;
+
+private:
+    void onReplyFinished();
+    /// Turns the bytes into the frame-sized picture, or says why it cannot.
+    void deliver(const QByteArray& bytes);
+    /// Ends the response once, with a picture or an error.
+    void finish(QImage image, QString error);
+
+    QSize requested_;
+    double alignY_ = 0.5;
+    QPointer<QNetworkReply> reply_;
+    QImage image_;
+    QString error_;
+    bool finished_ = false;
+};
+
+/// The picture in `bytes` cut and scaled to fill `requested` (either side 0
+/// keeps the aspect from the other; both 0 keeps the picture's own size),
+/// cutting a taller picture at `alignY` (`coverCrop`), or a null image with
+/// `error` set. Exposed for tests.
+[[nodiscard]] QImage decodeArtwork(const QByteArray& bytes, QSize requested, double alignY,
+                                   QString* error);
+
+}  // namespace halo::app

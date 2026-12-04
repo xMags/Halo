@@ -4,12 +4,13 @@
 
 namespace halo::core {
 
-/// The URL to draw a card-sized piece of art from. TMDB serves every image
-/// at named widths, and some add-ons hand out the `original` upload: often
-/// 2000 x 3000 and several megabytes, which also scales down badly. Such a
-/// URL is answered with its `width`-pixel copy (500 covers a card of up to
-/// 250 px at twice the pixel density). Any other URL, including a TMDB size
-/// already chosen, is returned as given.
+/// The URL to draw a card's art from when the card is `width` device pixels
+/// wide. TMDB serves every image at named widths, and Stremio's metahub its
+/// posters in three; add-ons hand out whichever they like: a 300 px poster
+/// that a large card stretches soft, or the `original` upload, often 2000 x
+/// 3000 and several megabytes. Such a URL is answered with the smallest copy
+/// at least `width` wide (the largest there is, when none is). Any other URL,
+/// and any other kind of TMDB size (`w276_and_h350_face`), is returned as given.
 [[nodiscard]] QString cardArtworkUrl(const QString& url, int width = 500);
 
 /// Stremio's own poster for an IMDb title: what a card falls back on when an

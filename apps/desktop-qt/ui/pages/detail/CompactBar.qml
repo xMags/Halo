@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Halo.App
 import Halo.Ui
 
@@ -17,7 +16,7 @@ Item {
     property bool shown: false
     /// How the logo is drawn, as on the hero (HeroLogoJudge).
     property string logoTreatment: "original"
-    readonly property bool logoDrawn: logo.shown && logoTreatment !== "pending" && logoTreatment !== "name"
+    readonly property bool logoDrawn: logo.drawn
 
     signal openSources()
 
@@ -65,53 +64,17 @@ Item {
             color: root.colors.glassEdge
         }
 
-        Image {
+        TitleLogo {
             id: logo
-
-            readonly property bool shown: status === Image.Ready
-            readonly property real fit: Math.min(220 / Math.max(1, implicitWidth), 28 / Math.max(1, implicitHeight))
 
             x: root.gutter + 38 + 16
             anchors.verticalCenter: parent.verticalCenter
-            width: implicitWidth * fit
-            height: implicitHeight * fit
-            visible: root.logoDrawn && root.logoTreatment !== "inked"
+            visible: root.logoDrawn
             source: root.model.title.logo || ""
-            asynchronous: true
-            mipmap: true
-        }
-
-        // A light logo on the light page: its shape in the page's ink.
-        Rectangle {
-            id: ink
-
-            width: logo.width
-            height: logo.height
-            visible: false
-            layer.enabled: true
-            color: root.colors.ink
-        }
-
-        ShaderEffectSource {
-            id: logoMask
-
-            width: logo.width
-            height: logo.height
-            visible: false
-            sourceItem: logo
-        }
-
-        MultiEffect {
-            x: logo.x
-            y: logo.y
-            width: logo.width
-            height: logo.height
-            visible: root.logoDrawn && root.logoTreatment === "inked"
-            source: ink
-            maskEnabled: true
-            maskSource: logoMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1
+            treatment: root.logoTreatment
+            maxWidth: 220
+            maxHeight: 28
+            ink: root.colors.ink
         }
 
         AppText {

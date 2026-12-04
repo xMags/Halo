@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -22,23 +23,56 @@ Item {
     property real radius: 8
     /// The picture's scale inside its frame, for a hover zoom (1.04).
     property real zoom: 1
+    /// Drawn larger or smaller than its own pixels (a hover zoom around it):
+    /// filtered then. At rest the picture is exactly the frame's pixels
+    /// (`image://art`), and taking the nearest pixel keeps it exact even
+    /// where Qt places the frame a fraction of a pixel off, which filtering
+    /// would turn into blur.
+    property bool scaled: false
+    /// The picture is drawn by `shaders/rounded_picture.frag`, straight from
+    /// its own pixels; elsewhere (no shader compiler in the build) it is
+    /// rounded through `RoundedClip`'s layer, which samples it a second time.
+    readonly property bool exactCorners: Qt.platform.os === "windows"
     /// Whether the picture has arrived. It stays true while a resized copy
     /// decodes, since the last one is still shown.
     readonly property bool loaded: picture.shown
 
-    readonly property list<string> sources: [source, fallback].filter(url => url.length > 0)
+    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    /// The frame in device pixels: what the picture is fetched for, and cut
+    /// and averaged to (`image://art`), so it lands on the screen one to one.
+    readonly property int deviceWidth: Math.max(1, Math.round(width * pixelRatio))
+    readonly property int deviceHeight: Math.max(1, Math.round(height * pixelRatio))
+    /// Each link as sized for the frame (`Artwork.cardUrl`), then as the
+    /// add-on gave it, should the sized copy fail.
+    readonly property list<string> sources: {
+        const links = []
+        for (const url of [root.source, root.fallback]) {
+            if (url.length === 0)
+                continue
+            const sized = Artwork.cardUrl(url, root.deviceWidth)
+            links.push(sized)
+            if (sized !== url)
+                links.push(url)
+        }
+        return links
+    }
     // Failures count against the sources they happened to: one item often
     // shows several titles in turn, and a new title starts from its own
     // picture, not from where the last one gave up.
     property int failures: 0
-    readonly property string current: failures < sources.length
-                                      ? Artwork.cardUrl(sources[failures]) : ""
+    // Nothing is asked for before the frame has a size to ask for.
+    readonly property string current: width > 0 && failures < sources.length ? sources[failures] : ""
 
     onSourcesChanged: failures = 0
 
     RoundedClip {
         anchors.fill: parent
         radius: root.radius
+        // On whole device pixels, as Windows lays out its own images: cards
+        // that stretch to fill a row sit at fractional positions, and a
+        // picture drawn between pixels blends each of its pixels into two.
+        PixelAlign.enabled: true
+        smooth: root.scaled || root.zoom !== 1
 
         Rectangle {
             anchors.fill: parent
@@ -103,24 +137,28 @@ Item {
             /// A picture of `source` is on screen.
             property bool shown: false
 
+            // With exact corners, only the texture the shader below draws.
+            visible: !root.exactCorners
+
             anchors.fill: parent
-            source: root.current
+            source: root.current.length > 0
+                    ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + "/" + encodeURIComponent(root.current)
+                    : ""
             // A new size (the window crossing a breakpoint) decodes again;
             // the old picture stays up until the new one is ready.
             retainWhileLoading: true
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            smooth: root.scaled || root.zoom !== 1
             scale: root.zoom
             Behavior on scale {
                 NumberAnimation {
                     duration: 250
                 }
             }
-            // Decoded no larger than twice the frame, which covers any
-            // screen scale without holding a full-size original.
-            // Rounded up to 64 px steps: shelf cards stretch with the window,
-            // and a resize should not decode every poster at every pixel.
-            sourceSize.width: Math.max(64, Math.ceil(root.width * 2 / 64) * 64)
+            // Cut and averaged to the frame's device pixels by the provider
+            // (the size rides in the address), so nothing is scaled again on
+            // the way to the screen.
             onSourceChanged: shown = false
             onStatusChanged: {
                 if (status === Image.Ready)
@@ -129,5 +167,37 @@ Item {
                     root.failures += 1
             }
         }
+    }
+
+    // The picture with its corners rounded in one pass from its own pixels;
+    // see `exactCorners`.
+    ShaderEffect {
+        anchors.fill: parent
+        visible: root.exactCorners && picture.shown
+        // On whole device pixels, as the frame below is.
+        PixelAlign.enabled: true
+
+        property variant source: picture
+        property size frame: Qt.size(width, height)
+        property real radius: root.radius
+        property real pixelRatio: root.pixelRatio
+        property real zoom: root.zoom
+        /// What `PreserveAspectCrop` would show of the picture, for the
+        /// moment a picture of another size is still up (`retainWhileLoading`);
+        /// all of it once the frame-sized one is in.
+        property vector4d crop: {
+            const pictureWidth = Math.max(1, picture.implicitWidth)
+            const pictureHeight = Math.max(1, picture.implicitHeight)
+            const frameAspect = Math.max(1, width) / Math.max(1, height)
+            const pictureAspect = pictureWidth / pictureHeight
+            if (pictureAspect > frameAspect) {
+                const share = frameAspect / pictureAspect
+                return Qt.vector4d((1 - share) / 2, 0, share, 1)
+            }
+            const share = pictureAspect / frameAspect
+            return Qt.vector4d(0, (1 - share) / 2, 1, share)
+        }
+
+        fragmentShader: "qrc:/qt/qml/Halo/Ui/shaders/rounded_picture.frag.qsb"
     }
 }

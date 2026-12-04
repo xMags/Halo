@@ -257,15 +257,20 @@ private slots:
         art->setProperty("fallback", u"https://example.org/b.jpg"_s);
         QCOMPARE(art->property("current").toString(), u"https://example.org/b.jpg"_s);
 
-        // A TMDB original is asked for at card size.
+        // A TMDB original is asked for at the card's size: 100 px is 100
+        // device pixels here, which the 154 px copy covers.
         art->setProperty("source", u"https://image.tmdb.org/t/p/original/a.jpg"_s);
-        QCOMPARE(art->property("current").toString(), u"https://image.tmdb.org/t/p/w500/a.jpg"_s);
+        QCOMPARE(art->property("current").toString(), u"https://image.tmdb.org/t/p/w154/a.jpg"_s);
 
-        // One failure moves on to the fallback, two to the placeholder; a
-        // new picture starts again from its own address.
+        // One failure moves on to the add-on's own link, two to the
+        // fallback, three to the placeholder; a new picture starts again
+        // from its own address.
         art->setProperty("failures", 1);
-        QCOMPARE(art->property("current").toString(), u"https://example.org/b.jpg"_s);
+        QCOMPARE(art->property("current").toString(),
+                 u"https://image.tmdb.org/t/p/original/a.jpg"_s);
         art->setProperty("failures", 2);
+        QCOMPARE(art->property("current").toString(), u"https://example.org/b.jpg"_s);
+        art->setProperty("failures", 3);
         QCOMPARE(art->property("current").toString(), QString());
         art->setProperty("source", u"https://example.org/c.jpg"_s);
         QCOMPARE(art->property("failures").toInt(), 0);

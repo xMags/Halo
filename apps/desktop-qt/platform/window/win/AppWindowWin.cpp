@@ -77,6 +77,10 @@ void AppWindowWin::attach(QWindow& window) {
     SetWindowPos(asWindowHandle(id_), nullptr, 0, 0, 0, 0,
                  SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     connect(&window, &QWindow::windowStateChanged, this, &AppWindow::stateChanged);
+    RECT client{};
+    if (GetClientRect(asWindowHandle(id_), &client)) {
+        setPhysicalSize(QSize(client.right - client.left, client.bottom - client.top));
+    }
 }
 
 void AppWindowWin::show() {
@@ -195,6 +199,10 @@ bool AppWindowWin::nativeEventFilter(const QByteArray& /*eventType*/, void* mess
     switch (native.message) {
     case WM_NCCALCSIZE:
         return extendClientOverCaption(native, result);
+    case WM_SIZE:
+        // The client area in physical pixels; Qt handles the message too.
+        setPhysicalSize(QSize(LOWORD(native.lParam), HIWORD(native.lParam)));
+        return false;
     case WM_CLOSE:
         emit closeRequested();
         // A posted WM_CLOSE reaches the filter from the event loop, which

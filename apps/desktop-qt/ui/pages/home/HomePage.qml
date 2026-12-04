@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -124,7 +125,10 @@ Item {
                         minimumCardWidth: row.continues ? root.breakpoints.continueWidth : root.breakpoints.posterWidth
                         // The cards' own heights (`PosterCard`, `ContinueCard`):
                         // their art, then the 47 px caption.
-                        cardHeight: (row.continues ? Math.round(cardWidth * 9 / 16) : Math.round(cardWidth * 1.5)) + 47
+                        cardHeight: {
+                            const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+                            return Math.round(cardWidth * (row.continues ? 9 / 16 : 1.5) * ratio) / ratio + 47
+                        }
                         model: row.near ? (row.pending ? 6 : row.items) : 0
                         delegate: row.continues ? continueCard : posterCard
                         action: LinkButton {

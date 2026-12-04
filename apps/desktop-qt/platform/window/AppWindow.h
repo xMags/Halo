@@ -29,6 +29,12 @@ class AppWindow : public QObject {
     /// True where the app draws its own title bar and window buttons; false
     /// where the system's title bar is kept.
     Q_PROPERTY(bool drawsTitleBar READ drawsTitleBar CONSTANT)
+    /// The client area in physical pixels, as the platform has it. Qt keeps a
+    /// window's size in whole logical pixels, so at a fractional scale this
+    /// can be half a pixel off the logical size times the scale (1798 device
+    /// pixels for a 1438 px window at 125%), and the scene is stretched by
+    /// that much to fill it; the app's root item undoes the stretch with it.
+    Q_PROPERTY(QSize physicalSize READ physicalSize NOTIFY physicalSizeChanged)
 
 public:
     using QObject::QObject;
@@ -48,6 +54,7 @@ public:
     [[nodiscard]] virtual bool maximized() const = 0;
     [[nodiscard]] virtual bool fullscreen() const = 0;
     [[nodiscard]] virtual bool drawsTitleBar() const = 0;
+    [[nodiscard]] QSize physicalSize() const { return physicalSize_; }
     virtual void setMaximized(bool maximized) = 0;
     virtual void setFullscreen(bool fullscreen) = 0;
 
@@ -71,8 +78,22 @@ public:
 
 signals:
     void stateChanged();
+    void physicalSizeChanged();
     /// The user asked to close the app (close button, Alt+F4, the taskbar).
     void closeRequested();
+
+protected:
+    /// For the platform's implementation, whenever the client area changes.
+    void setPhysicalSize(QSize size) {
+        if (size == physicalSize_) {
+            return;
+        }
+        physicalSize_ = size;
+        emit physicalSizeChanged();
+    }
+
+private:
+    QSize physicalSize_;
 };
 
 /// The window for the current platform. Nothing is shown before `attach`.

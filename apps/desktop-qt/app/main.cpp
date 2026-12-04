@@ -1,3 +1,4 @@
+#include "art/ArtworkImageProvider.h"
 #include "art/CachedNetworkFactory.h"
 #include "art/HeroLogoJudge.h"
 #include "auth/AppSession.h"
@@ -476,15 +477,19 @@ int main(int argc, char* argv[]) {
 
     // Posters and backdrops are kept on disk, so the next visit (and the next
     // launch) draws them without asking the network again.
-    halo::app::CachedNetworkFactory imageCache(
-        QStandardPaths::writableLocation(QStandardPaths::CacheLocation) +
-        QStringLiteral("/images"));
+    const QString imageCacheDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/images");
+    halo::app::CachedNetworkFactory imageCache(imageCacheDirectory);
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&imageCache);
     // The engine owns its image providers.
     engine.addImageProvider(
         QString::fromLatin1(halo::app::IconImageProvider::kProviderId),
         new halo::app::IconImageProvider);  // NOLINT(cppcoreguidelines-owning-memory)
+    // Cards' artwork, cut and averaged to the frame's own pixels.
+    engine.addImageProvider(QString::fromLatin1(halo::app::ArtworkImageProvider::kProviderId),
+                            new halo::app::ArtworkImageProvider(
+                                imageCacheDirectory));  // NOLINT(cppcoreguidelines-owning-memory)
     engine.addImageProvider(QString::fromLatin1(halo::app::ScrubImageProvider::kProviderId),
                             new halo::app::ScrubImageProvider(
                                 scrubPreview.store()));  // NOLINT(cppcoreguidelines-owning-memory)

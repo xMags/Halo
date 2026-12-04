@@ -1,0 +1,211 @@
+#include "art/ArtworkImageProvider.h"
+
+#include "art/AreaScale.h"
+
+#include <QBuffer>
+#include <QFile>
+#include <QImageReader>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QQuickTextureFactory>
+#include <QTimer>
+
+#include <cmath>
+#include <memory>
+#include <utility>
+
+namespace halo::app {
+
+namespace {
+
+using Qt::Literals::StringLiterals::operator""_s;
+
+constexpr int kTransferTimeoutMilliseconds = 30'000;
+
+/// One network manager per loading thread, made by the cache factory and
+/// gone with the thread (destroyed on it, as a manager must be).
+QNetworkAccessManager* managerFor(CachedNetworkFactory& factory) {
+    thread_local std::unique_ptr<QNetworkAccessManager> manager;
+    if (!manager) {
+        manager.reset(factory.create(nullptr));
+    }
+    return manager.get();
+}
+
+/// The frame a picture of `source` size fills for `requested`.
+QSize frameFor(QSize source, QSize requested) {
+    if (requested.width() > 0 && requested.height() > 0) {
+        return requested;
+    }
+    if (requested.width() > 0) {
+        return {requested.width(),
+                std::max(1, static_cast<int>(std::lround(static_cast<double>(source.height()) *
+                                                         requested.width() / source.width())))};
+    }
+    if (requested.height() > 0) {
+        return {std::max(1, static_cast<int>(std::lround(static_cast<double>(source.width()) *
+                                                         requested.height() / source.height()))),
+                requested.height()};
+    }
+    return source;
+}
+
+}  // namespace
+
+QImage decodeArtwork(const QByteArray& bytes, QSize requested, double alignY, QString* error) {
+    const auto fail = [error](const QString& why) {
+        if (error != nullptr) {
+            *error = why;
+        }
+        return QImage();
+    };
+    QBuffer buffer;
+    buffer.setData(bytes);
+    if (!buffer.open(QIODevice::ReadOnly)) {
+        return fail(u"the picture could not be read"_s);
+    }
+    QImageReader reader(&buffer);
+    reader.setAutoTransform(true);
+    const QSize size = reader.size();
+    if (!size.isValid() || size.isEmpty() || size.width() > ArtworkImageProvider::kMaximumSide ||
+        size.height() > ArtworkImageProvider::kMaximumSide) {
+        return fail(u"not a picture within bounds"_s);
+    }
+    const QSize frame = frameFor(size, requested);
+    const QRect crop = coverCrop(size, frame, alignY);
+    reader.setClipRect(crop);
+    // A picture many times the frame (an add-on's original upload) is read
+    // at twice the frame first, which the decoder does cheaply, then averaged.
+    if (crop.width() > frame.width() * 3 && crop.height() > frame.height() * 3) {
+        reader.setScaledSize(frame * 2);
+    }
+    const QImage decoded = reader.read();
+    if (decoded.isNull()) {
+        return fail(reader.errorString());
+    }
+    return areaScale(decoded, frame);
+}
+
+ArtworkImageProvider::ArtworkImageProvider(QString cacheDirectory)
+    : factory_(std::move(cacheDirectory)) {}
+
+QQuickImageResponse* ArtworkImageProvider::requestImageResponse(const QString& id,
+                                                                const QSize& requestedSize) {
+    // `<w>x<h>[,<percent>]/<url>`; see the class comment for why the size is
+    // not `requestedSize`.
+    static_cast<void>(requestedSize);
+    const qsizetype slash = id.indexOf(u'/');
+    const QStringView head = QStringView(id).first(std::max<qsizetype>(0, slash));
+    const qsizetype comma = head.indexOf(u',');
+    const QStringView sizeText = comma >= 0 ? head.first(comma) : head;
+    const qsizetype cross = sizeText.indexOf(u'x');
+    QSize frame;
+    double alignY = 0.5;
+    bool valid = slash > 0 && cross > 0;
+    if (valid) {
+        bool wide = false;
+        bool tall = false;
+        const int width = sizeText.first(cross).toInt(&wide);
+        const int height = sizeText.sliced(cross + 1).toInt(&tall);
+        // A frame no larger than a picture may be.
+        valid = wide && tall && width >= 0 && height >= 0 && width <= kMaximumSide && height <= kMaximumSide;
+        if (valid) {
+            frame = QSize(width, height);
+        }
+    }
+    if (valid && comma >= 0) {
+        bool anchored = false;
+        const int percent = head.sliced(comma + 1).toInt(&anchored);
+        valid = anchored && percent >= 0 && percent <= 100;
+        alignY = percent / 100.0;
+    }
+    if (!valid) {
+        return new ArtworkResponse(QUrl(), {}, alignY, nullptr);  // NOLINT(cppcoreguidelines-owning-memory)
+    }
+    const QUrl url(QUrl::fromPercentEncoding(id.sliced(slash + 1).toUtf8()));
+    // The response is the engine's to delete once it has finished.
+    return new ArtworkResponse(url, frame, alignY,  // NOLINT(cppcoreguidelines-owning-memory)
+                               managerFor(factory_));
+}
+
+ArtworkResponse::ArtworkResponse(const QUrl& url, QSize requested, double alignY,
+                                 QNetworkAccessManager* network)
+    : requested_(requested), alignY_(alignY) {
+    const QString scheme = url.scheme().toLower();
+    if (scheme == u"file"_s) {
+        // Answered after this returns: the engine connects to `finished` first.
+        QTimer::singleShot(0, this, [this, path = url.toLocalFile()] {
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() > ArtworkImageProvider::kMaximumBytes) {
+                finish({}, u"the picture file could not be read"_s);
+                return;
+            }
+            deliver(file.readAll());
+        });
+        return;
+    }
+    if ((scheme != u"http"_s && scheme != u"https"_s) || network == nullptr) {
+        QTimer::singleShot(0, this, [this] { finish({}, u"not a picture address"_s); });
+        return;
+    }
+    QNetworkRequest request(url);
+    request.setTransferTimeout(kTransferTimeoutMilliseconds);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
+    reply_ = network->get(request);
+    // Stop reading as soon as the download is known to be too large.
+    connect(reply_, &QNetworkReply::downloadProgress, reply_, [reply = reply_](qint64 received, qint64 total) {
+        if (reply && (received > ArtworkImageProvider::kMaximumBytes ||
+                      total > ArtworkImageProvider::kMaximumBytes)) {
+            reply->abort();
+        }
+    });
+    connect(reply_, &QNetworkReply::finished, this, &ArtworkResponse::onReplyFinished);
+}
+
+void ArtworkResponse::onReplyFinished() {
+    QNetworkReply* const reply = reply_;
+    if (reply == nullptr) {
+        return;
+    }
+    reply->deleteLater();
+    if (reply->error() != QNetworkReply::NoError) {
+        finish({}, reply->errorString());
+        return;
+    }
+    deliver(reply->readAll());
+}
+
+void ArtworkResponse::deliver(const QByteArray& bytes) {
+    QString error;
+    QImage image = decodeArtwork(bytes, requested_, alignY_, &error);
+    finish(std::move(image), std::move(error));
+}
+
+void ArtworkResponse::finish(QImage image, QString error) {
+    if (finished_) {
+        return;
+    }
+    finished_ = true;
+    image_ = std::move(image);
+    error_ = image_.isNull() && error.isEmpty() ? u"the picture could not be loaded"_s : std::move(error);
+    if (!image_.isNull()) {
+        error_.clear();
+    }
+    emit finished();
+}
+
+void ArtworkResponse::cancel() {
+    // The reply's own `finished` ends the response.
+    if (reply_ != nullptr) {
+        reply_->abort();
+        return;
+    }
+    finish({}, u"cancelled"_s);
+}
+
+QQuickTextureFactory* ArtworkResponse::textureFactory() const {
+    return QQuickTextureFactory::textureFactoryForImage(image_);
+}
+
+}  // namespace halo::app

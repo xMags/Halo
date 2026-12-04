@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -10,7 +11,8 @@ Item {
     /// Shows the pulsing chip where the kind badge goes.
     property bool showBadge: false
 
-    readonly property real artHeight: Math.round(width * 1.5)
+    // Whole device pixels, as the width is (Shelf, FillGrid).
+    readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
 
     implicitWidth: 132
     implicitHeight: artHeight + 8 + 20 + 3 + 16
