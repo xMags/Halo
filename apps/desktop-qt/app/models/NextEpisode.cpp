@@ -28,12 +28,12 @@ NextEpisode::NextEpisode(AppData& data, PlaybackSession& playback, SourcesModel&
 }
 
 QString NextEpisode::tag() const {
-    return next_.value(u"episodeLabel"_s).toString();
+    return core::episodeLabel(next_.value(u"episodeLabel"_s).toString());
 }
 
 QString NextEpisode::title() const {
     const QString name = next_.value(u"title"_s).toString();
-    return name == tag() ? QString() : name;
+    return name == next_.value(u"episodeLabel"_s).toString() ? QString() : name;
 }
 
 void NextEpisode::clear() {

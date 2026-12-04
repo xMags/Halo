@@ -241,7 +241,7 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
     case TitleRole:
         return record.media.showName.value_or(record.media.title);
     case SubtitleRole: {
-        const QString tag = record.media.episodeLabel.value_or(QString());
+        const QString tag = core::episodeLabel(record.media.episodeLabel.value_or(QString()));
         return record.media.showName.has_value()
                    ? (tag.isEmpty() ? record.media.title : tag + u"  ·  "_s + record.media.title)
                    : QString();

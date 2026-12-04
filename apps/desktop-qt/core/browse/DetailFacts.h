@@ -17,8 +17,14 @@ namespace halo::core {
 /// `format.ts` and `playableVideo.ts`. Titles and videos are the add-on's JSON.
 
 /// `S02E04` for a season and an episode; nothing when either is missing.
+/// The form that travels with a video (downloads keep it, Discord shows it);
+/// the app's own labels show it as `episodeLabel` does.
 [[nodiscard]] std::optional<QString> episodeTag(std::optional<int> season,
                                                 std::optional<int> episode);
+
+/// An episode tag as the app shows it: `S2 E4` for `S02E04`. Anything that
+/// is not such a tag (`MOVIE`, `SERIES`, empty) comes back unchanged.
+[[nodiscard]] QString episodeLabel(const QString& tag);
 
 /// The tag a watch state can print without fetching its meta: `MOVIE` when
 /// the video is the title itself, `S02E04` when the id carries

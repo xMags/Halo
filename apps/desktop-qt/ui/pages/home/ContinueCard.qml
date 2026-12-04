@@ -49,8 +49,8 @@ T.AbstractButton {
 
     /// `S2 E4` for an episode; nothing for a film.
     readonly property string episode: {
-        const match = /^S(\d+)E(\d+)$/.exec(item.tag || "")
-        return match ? qsTr("S%1 E%2").arg(parseInt(match[1], 10)).arg(parseInt(match[2], 10)) : ""
+        const label = Format.episodeLabel(item.tag || "")
+        return label !== (item.tag || "") ? label : ""
     }
     /// `18 min left`, `1 h 4 min left`, or `Up next` for the next episode.
     readonly property string timeLeft: {

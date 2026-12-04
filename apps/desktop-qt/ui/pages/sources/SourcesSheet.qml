@@ -452,7 +452,7 @@ Item {
                     bottomPadding: 4
                     visible: text.length > 0
                     elide: Text.ElideRight
-                    text: [root.subject.episodeLabel || "", root.subject.showName !== root.subject.title ? (root.subject.showName || "") : ""]
+                    text: [Format.episodeLabel(root.subject.episodeLabel || ""), root.subject.showName !== root.subject.title ? (root.subject.showName || "") : ""]
                           .filter(part => part.length > 0).join("  ·  ")
                     color: HaloTheme.palette.textTertiary
                     font.family: HaloTheme.sansFamily

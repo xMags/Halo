@@ -1,5 +1,6 @@
 #include "downloads/DownloadsPresentation.h"
 
+#include "browse/DetailFacts.h"
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
 
@@ -260,7 +261,7 @@ DownloadRow rowOf(const Record& record) {
     row.name = media.showName.value_or(media.title);
     const QString sub = media.showName.has_value() ? media.title : record.fileName;
     row.sub = sub == row.name ? QString() : sub;
-    row.episodeLabel = media.showName.has_value() ? media.episodeLabel.value_or(QString()) : QString();
+    row.episodeLabel = media.showName.has_value() ? episodeLabel(media.episodeLabel.value_or(QString())) : QString();
     const bool newSource = record.status == Status::Failed &&
                            requiresNewSource(record.failure.value_or(Failure::Unknown));
     const bool retryable = record.status == Status::Failed && !newSource;
@@ -270,7 +271,7 @@ DownloadRow rowOf(const Record& record) {
                                                         static_cast<double>(total))
                                     : 0.0);
     row.downloadedLine = downloadedLineOf(record, total);
-    row.tag = media.episodeLabel.value_or(QString());
+    row.tag = episodeLabel(media.episodeLabel.value_or(QString()));
     if (row.tag.isEmpty()) {
         row.tag = media.mediaType.isEmpty() ? u"VIDEO"_s : media.mediaType.toUpper();
     }
