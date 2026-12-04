@@ -87,7 +87,8 @@ Item {
             height: parent.height + 16
             radius: 8
             color: HaloTheme.palette.navContentLayer
-            border.width: 1
+            border.width: PixelAlign.pixels(1)
+            PixelAlign.enabled: true
             border.color: HaloTheme.palette.navContentStroke
         }
 
@@ -98,7 +99,8 @@ Item {
             height: parent.height + 16
             radius: 7
             color: HaloTheme.palette.contentLayer
-            border.width: 1
+            border.width: PixelAlign.pixels(1)
+            PixelAlign.enabled: true
             border.color: HaloTheme.palette.cardStroke
         }
 

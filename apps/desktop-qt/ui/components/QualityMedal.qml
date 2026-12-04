@@ -68,7 +68,8 @@ Item {
         radius: root.small ? 5 : 6
         visible: root.plain
         color: HaloTheme.palette.badgeFill
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: HaloTheme.palette.badgeStroke
     }
 
@@ -76,7 +77,8 @@ Item {
         anchors.fill: parent
         radius: root.small ? 5 : 6
         visible: !root.plain
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: "#59000000"
         gradient: Gradient {
             GradientStop {

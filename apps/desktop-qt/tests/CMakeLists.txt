@@ -216,6 +216,10 @@ halo_add_test(tst_app_initial_window_size
     SOURCES app/tst_initial_window_size.cpp
     DEPENDS halo_app)
 
+halo_add_test(tst_app_pixel_snap
+    SOURCES app/tst_pixel_snap.cpp
+    DEPENDS halo_app)
+
 halo_add_test(tst_app_sign_in_controller
     SOURCES app/tst_sign_in_controller.cpp
     DEPENDS halo_app halo_appplugin)

@@ -56,7 +56,8 @@ T.AbstractButton {
             radius: width / 2
             visible: root.visualFocus
             color: "transparent"
-            border.width: 2
+            border.width: PixelAlign.pixels(2)
+            PixelAlign.enabled: true
             border.color: root.colors.focus
         }
     }
@@ -83,7 +84,8 @@ T.AbstractButton {
         height: tipText.implicitHeight + 12
         radius: 8
         color: root.colors.tipFill
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: root.colors.glassEdge
         opacity: wanted ? 1 : 0
         visible: opacity > 0

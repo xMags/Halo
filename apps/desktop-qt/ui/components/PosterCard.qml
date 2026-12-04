@@ -91,7 +91,8 @@ T.AbstractButton {
             anchors.fill: art
             radius: 8
             color: "transparent"
-            border.width: 1
+            border.width: PixelAlign.pixels(1)
+            PixelAlign.enabled: true
             border.color: control.hovered ? HaloTheme.palette.cardHoverStroke
                                           : HaloTheme.palette.cardStroke
 

@@ -175,7 +175,8 @@ Item {
             color: sheetButton.accent ? HaloTheme.palette.accentFill
                    : (sheetButton.solid ? HaloTheme.palette.textPrimary
                       : (sheetButton.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill))
-            border.width: sheetButton.accent || sheetButton.solid ? 0 : 1
+            border.width: PixelAlign.pixels(sheetButton.accent || sheetButton.solid ? 0 : 1)
+            PixelAlign.enabled: true
             border.color: HaloTheme.palette.controlStroke
 
             FocusRing {
@@ -423,7 +424,8 @@ Item {
         color: HaloTheme.palette.window
 
         Rectangle {
-            width: 1
+            width: PixelAlign.hairline
+            PixelAlign.enabled: true
             height: parent.height
             color: HaloTheme.palette.divider
         }
@@ -544,7 +546,8 @@ Item {
                     height: visible ? offlineColumn.height + 36 : 0
                     radius: 10
                     color: HaloTheme.palette.cardFill
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: HaloTheme.palette.infoStroke
 
                     Column {
@@ -668,7 +671,8 @@ Item {
                                     radius: 4
                                     color: pill.on ? HaloTheme.palette.accentTint
                                                    : (pill.hovered ? HaloTheme.palette.subtleHover : "transparent")
-                                    border.width: pill.on ? 1 : 0
+                                    border.width: PixelAlign.pixels(pill.on ? 1 : 0)
+                                    PixelAlign.enabled: true
                                     border.color: HaloTheme.palette.infoStroke
 
                                     FocusRing {
@@ -779,7 +783,8 @@ Item {
                             height: 72
                             radius: 10
                             color: HaloTheme.palette.cardFill
-                            border.width: 1
+                            border.width: PixelAlign.pixels(1)
+                            PixelAlign.enabled: true
                             border.color: HaloTheme.palette.cardStroke
 
                             Rectangle {
@@ -837,7 +842,8 @@ Item {
                         height: 44
                         radius: 22
                         color: HaloTheme.palette.cardFill
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: HaloTheme.palette.cardStroke
 
                         Icon {
@@ -899,7 +905,8 @@ Item {
                     height: visible ? pickColumn.height + 36 : 0
                     radius: 10
                     clip: true
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: HaloTheme.palette.infoStroke
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
@@ -1008,7 +1015,8 @@ Item {
 
                                 Rectangle {
                                     width: parent.width
-                                    height: 1
+                                    height: PixelAlign.hairline
+                                    PixelAlign.enabled: true
                                     color: HaloTheme.palette.divider
                                 }
                             }
@@ -1139,7 +1147,8 @@ Item {
                                     radius: 10
                                     clip: true
                                     color: HaloTheme.palette.cardFill
-                                    border.width: 1
+                                    border.width: PixelAlign.pixels(1)
+                                    PixelAlign.enabled: true
                                     border.color: HaloTheme.palette.cardStroke
 
                                     Column {
@@ -1216,7 +1225,8 @@ Item {
 
                                             Rectangle {
                                                 width: parent.width
-                                                height: 1
+                                                height: PixelAlign.hairline
+                                                PixelAlign.enabled: true
                                                 color: HaloTheme.palette.divider
                                             }
 

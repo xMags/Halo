@@ -28,7 +28,8 @@ Item {
         radius: 100
         rotation: -10
         color: "transparent"
-        border.width: 2
+        border.width: PixelAlign.pixels(2)
+        PixelAlign.enabled: true
         border.color: "#8060cdff"
         layer.enabled: true
         layer.effect: MultiEffect {
@@ -59,7 +60,8 @@ Item {
                 anchors.fill: parent
                 radius: 12
                 color: "#1a1c22"
-                border.width: 1
+                border.width: PixelAlign.pixels(1)
+                PixelAlign.enabled: true
                 border.color: "#1affffff"
                 layer.enabled: true
                 layer.effect: MultiEffect {

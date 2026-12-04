@@ -99,7 +99,8 @@ Item {
         anchors.fill: parent
         radius: 12
         color: "transparent"
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: root.colors.artRing
     }
 }

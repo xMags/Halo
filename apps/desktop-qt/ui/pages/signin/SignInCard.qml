@@ -17,7 +17,8 @@ Rectangle {
 
     height: column.implicitHeight + 56
     radius: 28
-    border.width: 1
+    border.width: PixelAlign.pixels(1)
+    PixelAlign.enabled: true
     border.color: "#1affffff"
     gradient: Gradient {
         GradientStop {
@@ -184,7 +185,8 @@ Rectangle {
                         height: 28
                         radius: 14
                         color: "#0bffffff"
-                        border.width: 1
+                        border.width: PixelAlign.pixels(1)
+                        PixelAlign.enabled: true
                         border.color: "#1affffff"
 
                         Row {
@@ -229,7 +231,8 @@ Rectangle {
 
         Rectangle {
             width: parent.width
-            height: 1
+            height: PixelAlign.hairline
+            PixelAlign.enabled: true
             color: "#12ffffff"
         }
 

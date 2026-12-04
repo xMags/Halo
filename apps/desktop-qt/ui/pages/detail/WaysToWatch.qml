@@ -220,7 +220,8 @@ Glass {
             Rectangle {
                 y: 14
                 width: parent.width
-                height: 1
+                height: PixelAlign.hairline
+                PixelAlign.enabled: true
                 color: root.colors.glassLine
             }
 
@@ -268,7 +269,8 @@ Glass {
             background: Rectangle {
                 radius: 10
                 color: browseButton.hovered ? root.colors.browseHover : root.colors.browse
-                border.width: 1
+                border.width: PixelAlign.pixels(1)
+                PixelAlign.enabled: true
                 border.color: root.colors.glassEdge
 
                 Rectangle {
@@ -277,7 +279,8 @@ Glass {
                     radius: 15
                     visible: browseButton.visualFocus
                     color: "transparent"
-                    border.width: 2
+                    border.width: PixelAlign.pixels(2)
+                    PixelAlign.enabled: true
                     border.color: root.colors.focus
                 }
             }

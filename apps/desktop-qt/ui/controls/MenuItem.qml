@@ -86,7 +86,8 @@ T.AbstractButton {
             anchors.fill: parent
             radius: 4
             color: "transparent"
-            border.width: 2
+            border.width: PixelAlign.pixels(2)
+            PixelAlign.enabled: true
             border.color: HaloTheme.palette.accent
             visible: control.visualFocus
         }

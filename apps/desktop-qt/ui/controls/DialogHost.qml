@@ -204,7 +204,8 @@ FocusScope {
             anchors.bottom: commands.top
             anchors.leftMargin: 1
             anchors.rightMargin: 1
-            height: 1
+            height: PixelAlign.hairline
+            PixelAlign.enabled: true
             color: HaloTheme.palette.cardStroke
         }
 

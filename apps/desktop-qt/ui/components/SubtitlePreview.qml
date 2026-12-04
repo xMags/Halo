@@ -25,7 +25,8 @@ Rectangle {
     implicitHeight: 96
     radius: 8
     color: "#10131A"
-    border.width: 1
+    border.width: PixelAlign.pixels(1)
+    PixelAlign.enabled: true
     border.color: HaloTheme.palette.cardStroke
     clip: true
 

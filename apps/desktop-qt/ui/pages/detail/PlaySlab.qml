@@ -36,7 +36,8 @@ T.AbstractButton {
             radius: parent.radius + 5
             visible: root.visualFocus
             color: "transparent"
-            border.width: 2
+            border.width: PixelAlign.pixels(2)
+            PixelAlign.enabled: true
             border.color: root.colors.focus
         }
     }

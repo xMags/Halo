@@ -11,7 +11,8 @@ Item {
         x: -4
         y: 4
         width: parent.width + 8
-        height: 1
+        height: PixelAlign.hairline
+        PixelAlign.enabled: true
         color: HaloTheme.palette.divider
     }
 }

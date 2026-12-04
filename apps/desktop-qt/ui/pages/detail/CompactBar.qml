@@ -60,7 +60,8 @@ Item {
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width
-            height: 1
+            height: PixelAlign.hairline
+            PixelAlign.enabled: true
             color: root.colors.glassEdge
         }
 

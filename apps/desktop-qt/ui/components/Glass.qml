@@ -1,4 +1,5 @@
 import QtQuick
+import Halo.App
 import QtQuick.Effects
 
 // Frosted glass: what lies behind, blurred and saturated, under a translucent
@@ -128,7 +129,8 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: root.fill
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: root.edge
     }
 
@@ -137,7 +139,8 @@ Item {
         x: root.radius
         y: 1
         width: Math.max(0, root.width - 2 * root.radius)
-        height: 1
+        height: PixelAlign.hairline
+        PixelAlign.enabled: true
         color: root.shine
     }
 }

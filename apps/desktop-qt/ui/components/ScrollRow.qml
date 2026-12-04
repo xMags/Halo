@@ -95,7 +95,8 @@ Item {
                     height: 32
                     radius: 16
                     color: arrowHover.hovered && usable ? root.pagerHover : root.pagerFill
-                    border.width: 1
+                    border.width: PixelAlign.pixels(1)
+                    PixelAlign.enabled: true
                     border.color: root.pagerEdge
                     opacity: usable ? 1 : 0.3
                     scale: arrowTap.pressed && usable ? 0.94 : 1

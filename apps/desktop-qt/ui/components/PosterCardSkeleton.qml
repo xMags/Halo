@@ -20,7 +20,8 @@ Item {
         height: root.artHeight
         radius: 8
         color: HaloTheme.palette.cardFill
-        border.width: 1
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
         border.color: HaloTheme.palette.cardStroke
 
         Skeleton {
