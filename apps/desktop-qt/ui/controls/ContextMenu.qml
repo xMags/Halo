@@ -21,7 +21,15 @@ T.Popup {
     readonly property real edgeMargin: 8
 
     padding: 4
-    implicitWidth: Math.min(320, Math.max(196, column.implicitWidth + 8))
+    // As wide as the widest row wants: the rows themselves are stretched to
+    // the menu, so the column's own width would only ever report the menu's.
+    readonly property real widestRow: {
+        let widest = 0
+        for (const child of column.children)
+            widest = Math.max(widest, child.implicitWidth)
+        return widest
+    }
+    implicitWidth: Math.min(320, Math.max(196, widestRow + 8))
     implicitHeight: column.implicitHeight + 8
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     focus: true
