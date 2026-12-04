@@ -154,6 +154,24 @@ Item {
                     required property var all
                     required property var more
 
+                    // Continue-watching cards; while pending, the row shows poster skeletons.
+                    readonly property bool continues: kind === "continue" && !pending
+                    // Cards exist only while the row is within a screen of the
+                    // view: every card alive holds its decoded poster and its
+                    // layers, and a home page can list a thousand titles.
+                    readonly property bool near: y + height >= scroller.contentY - scroller.height
+                                                 && y <= scroller.contentY + scroller.height * 2
+                    // Where the strip was when its cards were released.
+                    property real keptX: 0
+
+                    onNearChanged: {
+                        if (!near) {
+                            keptX = shelf.contentX
+                            return
+                        }
+                        Qt.callLater(() => { shelf.contentX = row.keptX })
+                    }
+
                     width: page.width
                     height: shelf.implicitHeight
 
@@ -164,6 +182,12 @@ Item {
                         width: parent.width - root.gutter * 2
                         title: row.title
                         source: row.source
+                        cardWidth: row.continues ? root.breakpoints.continueWidth : root.breakpoints.posterWidth
+                        // The cards' own heights (`PosterCard`, `ContinueCard`):
+                        // their art, then the 47 px caption.
+                        cardHeight: (row.continues ? Math.round(cardWidth * 9 / 16) : Math.round(cardWidth * 1.5)) + 47
+                        model: row.near ? (row.pending ? 6 : row.items) : 0
+                        delegate: row.continues ? continueCard : posterCard
                         action: LinkButton {
                             visible: !row.pending
                             text: qsTr("See all")
@@ -187,8 +211,8 @@ Item {
                             }
                         }
 
-                        Repeater {
-                            model: row.pending ? 6 : (row.kind === "continue" ? 0 : row.items)
+                        Component {
+                            id: posterCard
 
                             PosterCard {
                                 required property var modelData
@@ -205,8 +229,8 @@ Item {
                             }
                         }
 
-                        Repeater {
-                            model: row.kind === "continue" ? row.items : 0
+                        Component {
+                            id: continueCard
 
                             ContinueCard {
                                 required property var modelData

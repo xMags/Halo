@@ -7,38 +7,49 @@ import Halo.Ui
 // disabled. Edges that still hide cards fade out. The page's own vertical
 // scrolling is left alone.
 //
-// Cards go in as children. `action` items sit before the chevrons.
+// Cards come from `model` through `delegate`, all `cardWidth` wide. Only the
+// cards in view (and a few beside them) exist: a catalog can hold a hundred
+// titles, and every card alive holds its decoded poster and its layers.
+// `action` items sit before the chevrons.
 Item {
     id: root
 
     required property string title
     /// The mono line beside the title: the owning add-on, or a count.
     property string source: ""
-    default property alias cards: strip.data
+    property alias model: strip.model
+    property alias delegate: strip.delegate
+    /// Every card's width, which pages by whole cards.
+    required property real cardWidth
+    /// Every card's height: the strip keeps it while the model is empty, so
+    /// a shelf whose cards are released keeps its place on the page.
+    required property real cardHeight
+    /// How far the strip is scrolled, to keep while its cards are released.
+    property alias contentX: strip.contentX
     property alias action: actionSlot.data
 
     /// Gap between cards.
     readonly property real gap: 14
     /// Sub-pixel slack: a strip scrolled to its end can stop a little short.
     readonly property real edgeSlack: 1
-    readonly property bool atStart: flick.contentX <= edgeSlack
-    readonly property bool atEnd: flick.contentX + flick.width >= flick.contentWidth - edgeSlack
+    readonly property bool atStart: strip.contentX - strip.originX <= edgeSlack
+    readonly property bool atEnd: strip.contentX - strip.originX + strip.width >= strip.contentWidth - edgeSlack
 
     // Pages by the whole cards that fit, landing on a card boundary, so a
     // click never leaves half a card at either edge.
     function page(direction) {
-        if (strip.children.length === 0)
+        if (strip.count === 0)
             return
-        const step = strip.children[0].width + gap
+        const step = cardWidth + gap
         if (step <= 0)
             return
-        const perPage = Math.max(1, Math.floor((flick.width + gap) / step))
-        const target = (Math.round(flick.contentX / step) + direction * perPage) * step
-        glide.to = Math.max(0, Math.min(target, flick.contentWidth - flick.width))
+        const perPage = Math.max(1, Math.floor((strip.width + gap) / step))
+        const target = (Math.round((strip.contentX - strip.originX) / step) + direction * perPage) * step
+        glide.to = strip.originX + Math.max(0, Math.min(target, strip.contentWidth - strip.width))
         glide.restart()
     }
 
-    implicitHeight: head.height + 12 + strip.implicitHeight + 4
+    implicitHeight: head.height + 12 + cardHeight + 4
 
     Item {
         id: head
@@ -111,30 +122,32 @@ Item {
     EdgeFade {
         y: head.height + 12 - 4
         width: parent.width
-        height: strip.implicitHeight + 8
+        height: root.cardHeight + 8
         fadeLeft: root.atStart ? 0 : 12
         fadeRight: root.atEnd ? 0 : 12
 
-        Flickable {
-            id: flick
+        ListView {
+            id: strip
 
-            anchors.fill: parent
-            contentWidth: strip.implicitWidth
-            contentHeight: height
-            flickableDirection: Flickable.HorizontalFlick
+            y: 4
+            width: parent.width
+            height: parent.height - 4
+            orientation: ListView.Horizontal
+            spacing: root.gap
             boundsBehavior: Flickable.StopAtBounds
-
-            Row {
-                id: strip
-
-                y: 4
-                spacing: root.gap
-            }
+            // A page's worth either side, so paging and flicking land on
+            // cards that already exist.
+            cacheBuffer: Math.max(0, width)
+            // Cards are buttons the user tabs and clicks through; the list
+            // keeps no current item of its own to scroll towards.
+            currentIndex: -1
+            highlightFollowsCurrentItem: false
+            keyNavigationEnabled: false
 
             NumberAnimation {
                 id: glide
 
-                target: flick
+                target: strip
                 property: "contentX"
                 duration: 320
                 easing.type: Easing.OutCubic

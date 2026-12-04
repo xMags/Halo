@@ -313,28 +313,42 @@ Item {
             }
 
             Shelf {
+                id: sampleShelf
+
                 width: parent.width
                 title: "Popular movies"
                 source: "CINEMETA"
+                cardWidth: root.breakpoints.posterWidth
+                cardHeight: Math.round(cardWidth * 1.5) + 47
+                // The sample titles, then two skeletons (the second badged).
+                model: root.sampleTitles.length + 2
 
                 action: LinkButton { text: "See all" }
 
-                Repeater {
-                    model: root.sampleTitles
+                delegate: Item {
+                    id: sample
+
+                    required property int index
+                    readonly property var title: index < root.sampleTitles.length ? root.sampleTitles[index] : null
+
+                    width: sampleShelf.cardWidth
+                    height: sampleShelf.cardHeight
 
                     PosterCard {
-                        required property var modelData
-                        required property int index
+                        width: parent.width
+                        visible: sample.title !== null
+                        title: sample.title ? sample.title.title : ""
+                        metaLine: sample.title ? sample.title.meta : ""
+                        badge: sample.index === 1 ? "SERIES" : ""
+                        placeholder: sample.index === 2 ? "movie" : (sample.index === 3 ? "series" : "")
+                    }
 
-                        width: root.breakpoints.posterWidth
-                        title: modelData.title
-                        metaLine: modelData.meta
-                        badge: index === 1 ? "SERIES" : ""
-                        placeholder: index === 2 ? "movie" : (index === 3 ? "series" : "")
+                    PosterCardSkeleton {
+                        width: parent.width
+                        visible: sample.title === null
+                        showBadge: sample.index > root.sampleTitles.length
                     }
                 }
-                PosterCardSkeleton { width: root.breakpoints.posterWidth }
-                PosterCardSkeleton { width: root.breakpoints.posterWidth; showBadge: true }
             }
 
             ScrollRow {
