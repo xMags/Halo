@@ -3,6 +3,7 @@
 #include <QString>
 
 #include <mpv/client.h>
+#include <mpv/render.h>
 
 #include <memory>
 
@@ -50,6 +51,14 @@ public:
     decltype(&mpv_set_wakeup_callback) setWakeupCallback = nullptr;
     decltype(&mpv_free) free = nullptr;
     decltype(&mpv_error_string) errorString = nullptr;
+    decltype(&mpv_set_property_async) setPropertyAsync = nullptr;
+    // The render API: mpv draws into a texture the app owns.
+    decltype(&mpv_render_context_create) renderContextCreate = nullptr;
+    decltype(&mpv_render_context_set_update_callback) renderContextSetUpdateCallback = nullptr;
+    decltype(&mpv_render_context_update) renderContextUpdate = nullptr;
+    decltype(&mpv_render_context_render) renderContextRender = nullptr;
+    decltype(&mpv_render_context_report_swap) renderContextReportSwap = nullptr;
+    decltype(&mpv_render_context_free) renderContextFree = nullptr;
 
     std::unique_ptr<QLibrary> library;
 };
