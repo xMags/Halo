@@ -46,8 +46,12 @@ class SettingsModel : public QObject {
     Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
     /// `{code, label}` for the language pickers, with "none" first.
     Q_PROPERTY(QVariantList languages READ languages CONSTANT FINAL)
-    /// Every add-on that applies to the account: `{id, name, url, version,
-    /// description, hidden, global}`; global ones belong to the admin.
+    /// The account's add-ons, the admin's global ones first: `{id, name, url,
+    /// version, description, hidden, logo, global, shadowed, builtIn,
+    /// hasCatalogs}`; `logo` is a web address or empty.
+    /// `shadowed`: one of your own the server skips, as the admin installs it
+    /// for everyone. `builtIn`: one of your own every account carries, which
+    /// cannot be removed.
     Q_PROPERTY(QVariantList addons READ addons NOTIFY addonsChanged FINAL)
     /// The admin of this server may install add-ons for everyone.
     Q_PROPERTY(bool isAdmin READ isAdmin NOTIFY changed FINAL)

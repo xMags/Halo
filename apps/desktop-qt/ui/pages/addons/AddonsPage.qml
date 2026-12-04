@@ -1,0 +1,328 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Halo.App
+import Halo.Ui
+
+// Add-ons: the field to add one by its address, then two lists, your own and
+// the server's for everyone, each row with the switch that shows its catalogs
+// on Home and, on your own, the red button that removes it. The server's are
+// managed on the server: only an admin switches their catalogs, and none is
+// removed here. Your own copy of an add-on the server also installs for
+// everyone is listed greyed: the server uses its copy.
+Item {
+    id: root
+
+    required property SettingsModel model
+    required property Breakpoints breakpoints
+
+    // One column, capped and centred on a wide window.
+    readonly property real inset: Math.max(breakpoints.gutter, (width - 860) / 2)
+    property string addonError: ""
+
+    Connections {
+        target: root.model
+
+        function onActionFinished(what, error) {
+            if (what === "addons")
+                root.addonError = error
+        }
+    }
+
+    // One row on its own card: the add-on's logo on a tile (a glyph when it
+    // has none, or it fails), its name and one short line under it, and the
+    // row's controls on the right.
+    component AddonRow: Item {
+        id: row
+
+        property string label
+        property string hint
+        property string iconName: "plugin"
+        /// The add-on's own logo; empty for the glyph.
+        property string logo: ""
+        property bool hintIsError: false
+        default property alias control: slot.data
+
+        width: parent.width
+        height: Math.max(68, text.height + 24, slot.height + 24)
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 6
+            color: HaloTheme.palette.cardFill
+            border.width: PixelAlign.pixels(1)
+            PixelAlign.enabled: true
+            border.color: HaloTheme.palette.cardStroke
+        }
+
+        Rectangle {
+            id: tile
+
+            x: 14
+            anchors.verticalCenter: parent.verticalCenter
+            width: 40
+            height: 40
+            radius: 8
+            color: HaloTheme.palette.subtleHover
+            PixelAlign.enabled: true
+
+            Image {
+                id: logoImage
+
+                anchors.fill: parent
+                anchors.margins: 5
+                visible: status === Image.Ready
+                source: row.logo
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                // A logo is often a large square; decoded near its drawn size.
+                sourceSize.width: 60
+                sourceSize.height: 60
+                smooth: true
+                mipmap: true
+            }
+
+            Icon {
+                anchors.centerIn: parent
+                visible: !logoImage.visible
+                name: row.iconName
+                size: 18
+                color: HaloTheme.palette.textSecondary
+            }
+        }
+
+        Column {
+            id: text
+
+            anchors.left: parent.left
+            anchors.leftMargin: 14 + 40 + 14
+            anchors.right: slot.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+
+            Label {
+                width: parent.width
+                text: row.label
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            Label {
+                width: parent.width
+                visible: row.hint.length > 0
+                text: row.hint
+                font.pixelSize: 12
+                color: row.hintIsError ? HaloTheme.palette.critical : HaloTheme.palette.textSecondary
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+        }
+
+        Item {
+            id: slot
+
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: childrenRect.width
+            height: childrenRect.height
+        }
+    }
+
+    // One list of add-ons under its heading, which also names the column of
+    // switches at the right.
+    component AddonList: Column {
+        id: list
+
+        property string title
+        property var entries: []
+
+        width: parent.width
+        spacing: 8
+        topPadding: 20
+        visible: entries.length > 0
+
+        Item {
+            width: parent.width
+            height: 32
+
+            AppText {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 4
+                text: list.title
+                color: HaloTheme.palette.textPrimary
+                font.family: HaloTheme.displayFamily
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
+                textFormat: Text.PlainText
+            }
+
+            Label {
+                anchors.right: parent.right
+                // Over the switches, which end 16 in from the cards' edge.
+                anchors.rightMargin: 16
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 6
+                text: qsTr("Catalogs on Home")
+                font.pixelSize: 12
+                color: HaloTheme.palette.textSecondary
+            }
+        }
+
+        Repeater {
+            model: list.entries
+
+            delegate: AddonRow {
+                id: addonRow
+
+                required property var modelData
+                // The admin's add-ons are theirs to change; your own are yours.
+                readonly property bool editable: !modelData.global || root.model.isAdmin
+
+                label: modelData.name
+                logo: modelData.logo
+                // One short line: the version, and what is off about it.
+                hint: [modelData.version.length > 0 ? "v" + modelData.version : "",
+                       modelData.shadowed ? qsTr("Not in use: also installed for everyone") : "",
+                       modelData.hidden && modelData.hasCatalogs ? qsTr("Catalogs hidden on Home") : ""]
+                      .filter(part => part.length > 0).join(" · ")
+                // Not used while the global copy is installed: greyed, and
+                // nothing to change on it.
+                opacity: modelData.shadowed ? 0.5 : 1
+
+                // The switch comes last, so every switch on the page lines up
+                // at the cards' edge; the remove button, where a row has one,
+                // sits just before it.
+                Row {
+                    spacing: 12
+
+                    // Removing an add-on is destructive: red, with a trash can.
+                    // Only your own: the server's add-ons are managed on the
+                    // server, and the built-ins stay, as Halo needs them to
+                    // browse at all.
+                    IconButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !addonRow.modelData.global && !addonRow.modelData.builtIn
+                        controlSize: 32
+                        danger: true
+                        iconName: "delete"
+                        Accessible.name: qsTr("Remove add-on")
+                        onClicked: root.model.removeAddon(addonRow.modelData.url, addonRow.modelData.global)
+                    }
+
+                    // A row without catalogs keeps the switch's room empty.
+                    Item {
+                        width: catalogs.implicitWidth
+                        height: 32
+
+                        Toggle {
+                            id: catalogs
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: addonRow.modelData.hasCatalogs
+                            checked: !addonRow.modelData.hidden
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Show %1 catalogs on Home").arg(addonRow.modelData.name)
+                            enabled: addonRow.editable
+                            onToggled: root.model.setCatalogsHidden(addonRow.modelData.id, !checked, addonRow.modelData.global)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SmoothWheel {
+        flickable: scroller
+    }
+
+    Flickable {
+        id: scroller
+
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: page.height + 48
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+
+        Column {
+            id: page
+
+            x: root.inset
+            y: 28
+            width: scroller.width - 2 * root.inset
+            spacing: 8
+
+            AppText {
+                text: qsTr("Add-ons")
+                color: HaloTheme.palette.textPrimary
+                font.family: HaloTheme.displayFamily
+                font.pixelSize: 28
+                font.weight: Font.DemiBold
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 36
+                textFormat: Text.PlainText
+            }
+
+            Item {
+                width: 1
+                height: 12
+            }
+
+            AddonRow {
+                label: qsTr("Add an add-on")
+                iconName: "add"
+                hint: root.addonError.length > 0 ? root.addonError : qsTr("Paste its address; it ends in manifest.json")
+                hintIsError: root.addonError.length > 0
+
+                Row {
+                    spacing: 8
+
+                    TextField {
+                        id: addonUrl
+
+                        width: Math.min(300, Math.max(160, page.width - 420))
+                        placeholderText: qsTr("https://example.com/manifest.json")
+                        onAccepted: addButton.clicked()
+                    }
+
+                    Toggle {
+                        id: forEveryone
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.model.isAdmin
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Install for every user")
+                    }
+
+                    Button {
+                        id: addButton
+
+                        kind: Button.Kind.Accent
+                        text: qsTr("Add")
+                        enabled: addonUrl.text.trim().length > 0
+                        onClicked: {
+                            root.addonError = ""
+                            root.model.addAddon(addonUrl.text, forEveryone.visible && forEveryone.checked)
+                            addonUrl.text = ""
+                        }
+                    }
+                }
+            }
+
+            AddonList {
+                title: qsTr("Yours")
+                entries: root.model.addons.filter(entry => !entry.global)
+            }
+
+            AddonList {
+                title: qsTr("For everyone")
+                entries: root.model.addons.filter(entry => entry.global)
+            }
+        }
+    }
+}
