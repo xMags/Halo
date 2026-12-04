@@ -650,6 +650,29 @@ Window {
             }
         }
 
+        // `--check scroll` (or `scroll-<pixels>`): once the page has loaded,
+        // scrolls every visible scrolling view down by 300 (or the pixels
+        // given), or to its end.
+        Timer {
+            interval: 7000
+            running: root.checkAction.startsWith("scroll") && root.session.showApp
+            onTriggered: {
+                const amount = parseInt(root.checkAction.split("-")[1] || "300")
+                const scrollDown = item => {
+                    if (!item.visible)
+                        return
+                    if (item.contentHeight !== undefined && item.contentY !== undefined
+                            && item.topMargin !== undefined) {
+                        const end = item.originY + item.contentHeight + item.bottomMargin - item.height
+                        item.contentY = Math.max(item.contentY, Math.min(item.contentY + amount, end))
+                    }
+                    for (const child of item.children)
+                        scrollDown(child)
+                }
+                scrollDown(root.contentItem)
+            }
+        }
+
         // Runs the check action once the first page has settled.
         Timer {
             interval: 2500
@@ -679,23 +702,6 @@ Window {
                 case "sheet-filter-hd":
                     root.sources.filter = 3
                     break
-                case "scroll": {
-                    // Every visible scrolling view on screen, 300 down or to
-                    // its end.
-                    const scrollDown = item => {
-                        if (!item.visible)
-                            return
-                        if (item.contentHeight !== undefined && item.contentY !== undefined
-                                && item.topMargin !== undefined) {
-                            const end = item.originY + item.contentHeight + item.bottomMargin - item.height
-                            item.contentY = Math.max(item.contentY, Math.min(item.contentY + 300, end))
-                        }
-                        for (const child of item.children)
-                            scrollDown(child)
-                    }
-                    scrollDown(root.contentItem)
-                    break
-                }
                 }
             }
         }
