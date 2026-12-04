@@ -22,6 +22,9 @@ Item {
     property bool open: true
     /// Transfers running or queued: the count on the Downloads row.
     property int activeTransfers: 0
+    /// The rail's icons: the halo set's design size, 24 device pixels at
+    /// 125%, where its 2-unit strokes cover whole pixels.
+    readonly property real iconSize: 19.2
     /// The shortcuts: `{ title, meta, poster }`, at most three are shown.
     property var jumpItems: []
     property string accountName: ""
@@ -39,7 +42,7 @@ Item {
         { section: "home", label: qsTr("Home"), glyph: "home" },
         { section: "search", label: qsTr("Search"), glyph: "search" },
         { section: "library", label: qsTr("Library"), glyph: "library" },
-        { section: "history", label: qsTr("History"), glyph: "clock" },
+        { section: "history", label: qsTr("History"), glyph: "history" },
         { section: "downloads", label: qsTr("Downloads"), glyph: "downloads" },
         { section: "settings", label: qsTr("Settings"), glyph: "settings" }
     ]
@@ -116,10 +119,12 @@ Item {
             onClicked: root.toggleRequested()
 
             contentItem: Item {
-                MenuGlyph {
+                Icon {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: 2
-                    size: 16
+                    set: "halo"
+                    name: "menu"
+                    size: root.iconSize
                 }
             }
         }
@@ -169,11 +174,14 @@ Item {
 
                     contentItem: Item {
                         Icon {
-                            // 12 px in while open, 16 while closed, which
-                            // centres it in the strip.
-                            x: root.open ? 12 : 16
+                            // Centred 20 px in while open, 24 while closed,
+                            // which centres it in the strip; the selected
+                            // page's icon is the filled one.
+                            x: (root.open ? 20 : 24) - width / 2
                             anchors.verticalCenter: parent.verticalCenter
-                            name: slot.modelData.glyph
+                            set: "halo"
+                            name: slot.modelData.glyph + (sectionRow.lit ? "Active" : "")
+                            size: root.iconSize
                             color: sectionRow.ink
                         }
 
@@ -339,8 +347,9 @@ Item {
 
                     Icon {
                         anchors.centerIn: parent
-                        name: "person"
-                        size: 16
+                        set: "halo"
+                        name: "account"
+                        size: root.iconSize
                         color: HaloTheme.palette.accent
                     }
                 }
