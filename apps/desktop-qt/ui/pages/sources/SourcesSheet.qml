@@ -514,6 +514,10 @@ Item {
         }
 
         // Everything below the header scrolls as one column.
+        SmoothWheel {
+            flickable: scroller
+        }
+
         Flickable {
             id: scroller
 

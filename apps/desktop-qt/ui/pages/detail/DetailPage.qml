@@ -96,6 +96,10 @@ Item {
             artHeight: root.heroHeight
         }
 
+        SmoothWheel {
+            flickable: scroller
+        }
+
         Flickable {
             id: scroller
 

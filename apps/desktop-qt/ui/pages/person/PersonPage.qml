@@ -43,6 +43,10 @@ Item {
                    .map(part => part[0].toUpperCase()).join("")
     }
 
+    SmoothWheel {
+        flickable: scroll
+    }
+
     Flickable {
         id: scroll
 

@@ -31,6 +31,10 @@ Item {
 
     clip: true
 
+    SmoothWheel {
+        flickable: view
+    }
+
     GridView {
         id: view
 
