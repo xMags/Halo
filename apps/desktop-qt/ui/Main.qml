@@ -443,6 +443,13 @@ Window {
                     }
                 }
 
+                AddonsPage {
+                    anchors.fill: parent
+                    visible: root.navigator.section === "addons" && root.navigator.screen.name === "addons"
+                    model: root.settingsModel
+                    breakpoints: appShell.breakpoints
+                }
+
                 SettingsPage {
                     anchors.fill: parent
                     visible: root.navigator.section === "settings" && root.navigator.screen.name === "settings"
@@ -483,7 +490,7 @@ Window {
 
                 SignedInNote {
                     anchors.fill: parent
-                    visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "settings" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
+                    visible: root.navigator.section !== "home" && root.navigator.section !== "downloads" && root.navigator.section !== "library" && root.navigator.section !== "search" && root.navigator.section !== "settings" && root.navigator.section !== "addons" && root.navigator.section !== "history" && root.navigator.screen.name !== "detail" && root.navigator.screen.name !== "catalog" && root.navigator.screen.name !== "person"
                     session: root.session
                 }
             }
@@ -546,6 +553,7 @@ Window {
                 { root: "search" },
                 { title: { type: "movie", id: "tt0468569" } },
                 { root: "downloads" },
+                { root: "addons" },
                 { root: "settings" }
             ]
             property int step: 0

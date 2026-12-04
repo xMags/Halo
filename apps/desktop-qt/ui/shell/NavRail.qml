@@ -41,6 +41,7 @@ Item {
         { section: "library", label: qsTr("Library"), glyph: "library" },
         { section: "history", label: qsTr("History"), glyph: "history" },
         { section: "downloads", label: qsTr("Downloads"), glyph: "downloads" },
+        { section: "addons", label: qsTr("Add-ons"), glyph: "addons" },
         { section: "settings", label: qsTr("Settings"), glyph: "settings" }
     ]
 

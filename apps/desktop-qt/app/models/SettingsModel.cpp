@@ -1,11 +1,13 @@
 #include "models/SettingsModel.h"
 
+#include "auth/DefaultAddons.h"
 #include "browse/CatalogPaging.h"
 #include "subtitles/Languages.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QUrl>
 
@@ -28,13 +30,31 @@ QString errorText(const core::Error& error) {
 }
 
 QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
+    const QString url = entry.transportUrl.value_or(QString());
+    // The add-on's own logo, from the web only: a manifest is untrusted, and a
+    // file or data address has no business in it.
+    const QUrl logo(entry.manifest.value(u"logo"_s).toString());
+    const bool webLogo = logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s);
+    // The admin installs this same add-on for everyone, so the server skips
+    // this copy; it comes back into use if the global one is removed.
+    const bool shadowed = !global && entry.providedGlobally;
     return {{u"id"_s, entry.id},
             {u"name"_s, entry.manifest.value(u"name"_s).toString()},
             {u"url"_s, entry.transportUrl.value_or(QString())},
             {u"version"_s, entry.manifest.value(u"version"_s).toString()},
             {u"description"_s, entry.manifest.value(u"description"_s).toString()},
             {u"hidden"_s, entry.hideCatalogs},
-            {u"global"_s, global}};
+            {u"logo"_s, webLogo ? logo.toString() : QString()},
+            {u"global"_s, global},
+            {u"shadowed"_s, shadowed},
+            // One of the add-ons every account carries (Cinemeta,
+            // OpenSubtitles, The Movie Database): Halo needs them to browse
+            // at all, so the viewer's own copy cannot be removed.
+            {u"builtIn"_s, !global && core::defaultAddonUrls().contains(url)},
+            // A hidden add-on comes back with its catalogs stripped, so the
+            // flag alone says the switch is still wanted.
+            {u"hasCatalogs"_s, !shadowed && (!entry.manifest.value(u"catalogs"_s).toArray().isEmpty() ||
+                                             entry.hideCatalogs)}};
 }
 
 }  // namespace
@@ -87,10 +107,10 @@ QVariantList SettingsModel::addons() const {
     for (const core::AddonEntry& entry : all.global) {
         list.append(addonOf(entry, true));
     }
+    // Your own, shadowed ones too: they are listed greyed, since they come
+    // back into use if the global copy goes.
     for (const core::AddonEntry& entry : all.user) {
-        if (!entry.providedGlobally) {
-            list.append(addonOf(entry, false));
-        }
+        list.append(addonOf(entry, false));
     }
     return list;
 }
@@ -288,6 +308,10 @@ void SettingsModel::addAddon(const QString& url, bool forEveryone) {
 }
 
 void SettingsModel::removeAddon(const QString& url, bool forEveryone) {
+    // The built-ins stay in your own list; the page offers no button for them.
+    if (!forEveryone && core::defaultAddonUrls().contains(url)) {
+        return;
+    }
     const auto remove = [url](const QStringList& current) {
         QStringList next = current;
         next.removeAll(url);

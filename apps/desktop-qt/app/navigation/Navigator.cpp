@@ -13,8 +13,8 @@ namespace {
 using Qt::Literals::StringLiterals::operator""_L1;
 using Qt::Literals::StringLiterals::operator""_s;
 
-constexpr std::array kSections = {"home"_L1,    "search"_L1,    "library"_L1,
-                                  "history"_L1, "downloads"_L1, "settings"_L1};
+constexpr std::array kSections = {"home"_L1,      "search"_L1, "library"_L1, "history"_L1,
+                                  "downloads"_L1, "addons"_L1, "settings"_L1};
 
 QVariantMap rootScreen(const QString& section) {
     return {{u"name"_s, section}};

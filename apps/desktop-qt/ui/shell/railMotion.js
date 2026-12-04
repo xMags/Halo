@@ -30,6 +30,12 @@ const motions = {
     downloads: {
         translateY: [0, [90, -4], [200, 3], [300, -1], [380, 0]]
     },
+    addons: {
+        // The piece tilts as if lifted, then clicks into place.
+        rotation: [0, [110, -14], [230, 6], [340, 0]],
+        scaleX: [1, [110, 1.08], [230, 0.96], [340, 1]],
+        scaleY: [1, [110, 1.08], [230, 0.96], [340, 1]]
+    },
     settings: {
         // One whole turn, overshooting a little: the gear rests where it began.
         rotation: [0, [300, 372], [420, 360]]
