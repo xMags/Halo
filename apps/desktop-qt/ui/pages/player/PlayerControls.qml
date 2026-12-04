@@ -16,7 +16,7 @@ Item {
     required property PlayerTracks tracks
     required property AppVolume appVolume
     required property ScrubPreview scrubPreview
-    required property WindowPair windowFrame
+    required property AppWindow windowFrame
 
     readonly property var speedValues: [0.5, 0.75, 1, 1.25, 1.5, 2]
     /// Keeps the controls shown (a check run's picture of them).

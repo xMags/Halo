@@ -1,9 +1,8 @@
-# libmpv, loaded at run time, and the rules for placing its picture. QtCore
-# only: the window mpv paints is handed in as a native id.
+# libmpv, loaded at run time. QtCore only: the picture is drawn by the video
+# item in player/render.
 halo_add_library(halo_player
     QT Core
     SOURCES
-        layout/VideoMargin.h
         mpv/MpvApi.cpp
         mpv/MpvApi.h
         mpv/MpvHandle.cpp

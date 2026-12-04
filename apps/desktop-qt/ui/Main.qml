@@ -11,7 +11,7 @@ Window {
     id: root
 
     required property MpvPlayer player
-    required property WindowPair windowFrame
+    required property AppWindow windowFrame
     required property ThemeContext theme
     required property Navigator navigator
     required property AppSession session
@@ -37,9 +37,6 @@ Window {
     property bool playerMode: false
     /// Shows the control gallery, inside the shell, instead of the app.
     property bool gallery: false
-    /// The video is drawn as an item in this window (`HALO_VIDEO=item`)
-    /// instead of by mpv into the window beneath.
-    property bool videoItem: false
     /// A check run's `--check <action>`: a state shown for a picture that no
     /// other check run reaches. Empty in a normal run.
     property string checkAction: ""
@@ -57,7 +54,8 @@ Window {
 
     // Shown and placed by the window pair, never by itself.
     visible: false
-    color: "transparent"
+    // Opaque: the window is the only one, and pages paint over it.
+    color: "black"
     title: "Halo Preview"
 
     Component.onCompleted: pageReady = true
@@ -118,28 +116,28 @@ Window {
         navigator.pop()
     }
 
-    // The picture, when the video is an item (`videoItem`). Always in the
-    // scene, so mpv has its render context before any file loads; it takes
-    // no room while nothing plays.
+    // The picture. Always in the scene, so mpv has its render context before
+    // any file loads; it takes no room while nothing plays.
     readonly property bool videoShown: (root.playerMode || root.playing) && !root.gallery
 
     Rectangle {
         anchors.fill: parent
-        visible: root.videoItem && root.videoShown
+        visible: root.videoShown
         color: "black"
     }
 
     VideoSurface {
+        objectName: "videoSurface"
+
         // Clear of the title bar while windowed.
         readonly property real clearance: root.windowFrame.drawsTitleBar && !root.windowFrame.fullscreen
                                     ? root.titleBarHeight : 0
 
-        visible: root.videoItem
         x: 0
         y: clearance
         width: root.videoShown ? parent.width : 0
         height: root.videoShown ? parent.height - clearance : 0
-        player: root.videoItem ? root.player : null
+        player: root.player
     }
 
     // The video player: opened with `--player` for a file alone, or by

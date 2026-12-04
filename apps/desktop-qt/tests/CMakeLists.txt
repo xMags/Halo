@@ -169,10 +169,6 @@ halo_add_test(tst_core_artwork_url
     SOURCES core/tst_artwork_url.cpp
     DEPENDS halo_core)
 
-halo_add_test(tst_player_video_margin
-    SOURCES player/tst_video_margin.cpp
-    DEPENDS halo_player)
-
 halo_add_test(tst_core_crash_log
     SOURCES core/tst_crash_log.cpp
     DEPENDS halo_core)
@@ -197,8 +193,8 @@ halo_add_test(tst_repaint_relay GUI
     SOURCES video/tst_repaint_relay.cpp
     DEPENDS halo_video)
 
-halo_add_test(tst_window_pair GUI
-    SOURCES window/tst_window_pair.cpp
+halo_add_test(tst_app_window GUI
+    SOURCES window/tst_app_window.cpp
     DEPENDS halo_window)
 
 halo_add_test(tst_app_theme GUI

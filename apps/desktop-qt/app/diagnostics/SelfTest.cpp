@@ -1,9 +1,8 @@
 #include "diagnostics/SelfTest.h"
 
-#include "layout/VideoMargin.h"
 #include "mpv/MpvPlayer.h"
 #include "theme/ThemeContext.h"
-#include "window/WindowPair.h"
+#include "window/AppWindow.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -96,29 +95,14 @@ double differingFraction(const QImage& first, const QImage& second) {
     return sampled == 0 ? 0.0 : static_cast<double>(differing) / sampled;
 }
 
-/// Share of the given band whose pixels are clearly not transparent.
-double opaqueFraction(const QImage& image, const QRect& band) {
-    int opaque = 0;
-    int sampled = 0;
-    for (int y = band.top(); y <= band.bottom(); y += 2) {
-        for (int x = band.left(); x <= band.right(); x += 2) {
-            ++sampled;
-            if (qAlpha(image.pixel(x, y)) > 128) {
-                ++opaque;
-            }
-        }
-    }
-    return sampled == 0 ? 0.0 : static_cast<double>(opaque) / sampled;
-}
-
 }  // namespace
 
-SelfTest::SelfTest(QQuickWindow& interfaceWindow, platform::WindowPair& pair,
+SelfTest::SelfTest(QQuickWindow& interfaceWindow, platform::AppWindow& appWindow,
                    mpv::MpvPlayer& player, app::ThemeContext& theme, Options options,
                    QObject* parent)
     : QObject(parent),
       interfaceWindow_(interfaceWindow),
-      pair_(pair),
+      appWindow_(appWindow),
       player_(player),
       theme_(theme),
       options_(std::move(options)) {
@@ -206,7 +190,7 @@ void SelfTest::addFrameSteps() {
             },
     });
     steps_.push_back({
-        .name = QStringLiteral("interface-frame"),
+        .name = QStringLiteral("window-frame"),
         .begin = [] {},
         .poll =
             [this] {
@@ -215,24 +199,23 @@ void SelfTest::addFrameSteps() {
                     return Outcome::Waiting;
                 }
                 const QImage frame = interfaceWindow_.grabWindow();
-                if (frame.isNull() || !frame.save(outputPath(QStringLiteral("interface.png")))) {
-                    detail_ = QStringLiteral("the interface window could not be captured");
+                if (frame.isNull() || !frame.save(outputPath(QStringLiteral("window.png")))) {
+                    detail_ = QStringLiteral("the window could not be captured");
                     return Outcome::Failed;
                 }
-                // The middle must let the video through; the bottom band holds
-                // the controls and the scrim behind them.
-                const int centreAlpha = qAlpha(frame.pixel(frame.width() / 2, frame.height() / 2));
+                // One window holds the picture and the controls: the middle
+                // shows the video, and the bottom band the controls drawn
+                // over it.
+                const QRect middle(frame.width() / 4, frame.height() / 4, frame.width() / 2,
+                                   frame.height() / 2);
+                const double video = visibleFraction(frame.copy(middle));
                 const QRect controls(0, frame.height() - frame.height() / 12, frame.width(),
                                      frame.height() / 12);
-                const double controlsOpaque = opaqueFraction(frame, controls);
-
-                detail_ = QStringLiteral("alphaChannel=%1 centreAlpha=%2 controlsOpaque=%3")
-                              .arg(frame.hasAlphaChannel())
-                              .arg(centreAlpha)
-                              .arg(controlsOpaque, 0, 'f', 3);
-                return frame.hasAlphaChannel() && centreAlpha < 10 && controlsOpaque > 0.2
-                           ? Outcome::Passed
-                           : Outcome::Failed;
+                const double controlsShown = visibleFraction(frame.copy(controls));
+                detail_ = QStringLiteral("video=%1 controls=%2")
+                              .arg(video, 0, 'f', 3)
+                              .arg(controlsShown, 0, 'f', 3);
+                return video > 0.5 && controlsShown > 0.05 ? Outcome::Passed : Outcome::Failed;
             },
     });
 }
@@ -412,21 +395,18 @@ void SelfTest::addControlSteps() {
 
 void SelfTest::addWindowSteps() {
     steps_.push_back({
-        .name = QStringLiteral("title-bar-margin"),
+        .name = QStringLiteral("video-under-title-bar"),
         .begin = [] {},
         .poll =
             [this] {
-                const double expected =
-                    player::topMarginRatio(pair_.drawsTitleBar() && !pair_.fullscreen(),
-                                           pair_.videoAreaPixelSize().height(),
-                                           interfaceWindow_.effectiveDevicePixelRatio());
-                const double actual = numberProperty("video-margin-ratio-top");
-                detail_ = QStringLiteral("expected=%1 actual=%2").arg(expected).arg(actual);
-                return std::abs(expected - actual) < 0.0005 ? Outcome::Passed : Outcome::Waiting;
+                QString why;
+                const bool placed = videoCoversItsArea(why);
+                detail_ = why;
+                return placed ? Outcome::Passed : Outcome::Waiting;
             },
     });
     steps_.push_back({
-        .name = QStringLiteral("window-pair-geometry"),
+        .name = QStringLiteral("window-geometry"),
         .timeoutMilliseconds = kGeometrySteps * kGeometrySettleMilliseconds + 10000,
         .begin =
             [this] {
@@ -450,7 +430,8 @@ void SelfTest::addWindowSteps() {
                 }
                 mark_ = static_cast<double>(stepClock_.elapsed());
                 // Judge the step that has had time to settle, then move on.
-                if (geometryIndex_ >= 0 && !pair_.surfacesAligned()) {
+                QString why;
+                if (geometryIndex_ >= 0 && !videoCoversItsArea(why)) {
                     ++geometryMisaligned_;
                 }
                 ++geometryIndex_;
@@ -555,7 +536,7 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
     const auto placeFrame = [this] {
         const double ratio = interfaceWindow_.effectiveDevicePixelRatio();
         const QRect available = interfaceWindow_.screen()->availableGeometry();
-        pair_.setHostFrame(
+        appWindow_.setFrame(
             QRect(static_cast<int>(available.x() * ratio) + 20,
                   static_cast<int>(available.y() * ratio) + 20, galleryFrameWidth_,
                   static_cast<int>(std::min(1000, available.height() - 60) * ratio)));
@@ -567,8 +548,8 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
             [this, dark, contentWidth, placeFrame] {
                 theme_.setChoice(dark ? app::ThemeContext::Choice::Dark
                                       : app::ThemeContext::Choice::Light);
-                pair_.setFullscreen(false);
-                pair_.setMaximized(false);
+                appWindow_.setFullscreen(false);
+                appWindow_.setMaximized(false);
                 galleryFrameWidth_ = static_cast<int>(
                     std::lround(contentWidth * interfaceWindow_.effectiveDevicePixelRatio()));
                 galleryCorrections_ = 0;
@@ -631,6 +612,27 @@ void SelfTest::addGalleryShot(bool dark, int contentWidth) {
     });
 }
 
+bool SelfTest::videoCoversItsArea(QString& why) const {
+    const QQuickItem* const video =
+        interfaceWindow_.findChild<QQuickItem*>(QStringLiteral("videoSurface"));
+    if (video == nullptr) {
+        why = QStringLiteral("no video item");
+        return false;
+    }
+    // Under the app's title bar while windowed, the whole window in
+    // fullscreen, and always the window's full width and the rest of its
+    // height.
+    const double top = appWindow_.drawsTitleBar() && !appWindow_.fullscreen()
+                           ? interfaceWindow_.property("titleBarHeight").toDouble()
+                           : 0.0;
+    const QRectF expected(0.0, top, interfaceWindow_.width(), interfaceWindow_.height() - top);
+    const QRectF actual(video->x(), video->y(), video->width(), video->height());
+    why = QStringLiteral("video=%1,%2 %3x%4 expected=%5,%6 %7x%8")
+              .arg(actual.x()).arg(actual.y()).arg(actual.width()).arg(actual.height())
+              .arg(expected.x()).arg(expected.y()).arg(expected.width()).arg(expected.height());
+    return actual == expected;
+}
+
 void SelfTest::applyGeometryStep(int index) {
     const int shift = (index * 37) % 160;
     const QRect small(geometryArea_.x() + 40 + shift, geometryArea_.y() + 40 + shift / 2,
@@ -641,22 +643,22 @@ void SelfTest::applyGeometryStep(int index) {
                       std::min(860, geometryArea_.height() - 80));
     switch (index % 6) {
     case 0:
-        pair_.setHostFrame(small);
+        appWindow_.setFrame(small);
         break;
     case 1:
-        pair_.setHostFrame(large);
+        appWindow_.setFrame(large);
         break;
     case 2:
-        pair_.setMaximized(true);
+        appWindow_.setMaximized(true);
         break;
     case 3:
-        pair_.setMaximized(false);
+        appWindow_.setMaximized(false);
         break;
     case 4:
-        pair_.setFullscreen(true);
+        appWindow_.setFullscreen(true);
         break;
     default:
-        pair_.setFullscreen(false);
+        appWindow_.setFullscreen(false);
         break;
     }
 }

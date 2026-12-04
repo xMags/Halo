@@ -42,23 +42,12 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
 
 public:
-    /// Where the picture goes.
-    enum class Output {
-        /// mpv paints a native window itself (`hostWindowId`).
-        HostWindow,
-        /// mpv draws through its render API into a texture the app owns
-        /// (`VideoSurface`); no window id.
-        RenderApi,
-    };
-
-    /// With `Output::HostWindow`, `hostWindowId` is the native handle of the
-    /// window mpv paints (an HWND on Windows, an X11 window on Linux) and must
-    /// outlive this object; with `Output::RenderApi` it is ignored.
-    MpvPlayer(Output output, quintptr hostWindowId, QObject* parent = nullptr);
+    /// mpv draws through its render API (`vo=libmpv`): the picture appears
+    /// once a `VideoSurface` is given this player.
+    explicit MpvPlayer(QObject* parent = nullptr);
     ~MpvPlayer() override;
 
     [[nodiscard]] bool available() const noexcept { return handle_ != nullptr; }
-    [[nodiscard]] Output output() const noexcept { return output_; }
     /// The mpv instance, for the video item's render context. Null when
     /// libmpv could not be loaded.
     [[nodiscard]] std::shared_ptr<MpvHandle> handle() const { return handle_; }
@@ -126,7 +115,6 @@ private:
     void applyProperty(const mpv_event_property& property);
 
     std::shared_ptr<MpvHandle> handle_;
-    Output output_;
     QString errorText_;
     std::atomic_bool wakeupQueued_{false};
     quint64 nextCommandId_ = 1;

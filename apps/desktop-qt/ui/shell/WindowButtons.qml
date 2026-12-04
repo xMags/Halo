@@ -11,7 +11,7 @@ import Halo.App
 Row {
     id: root
 
-    required property WindowPair windowFrame
+    required property AppWindow windowFrame
     property color ink: HaloTheme.palette.textSecondary
     property color inkHovered: HaloTheme.palette.textPrimary
 

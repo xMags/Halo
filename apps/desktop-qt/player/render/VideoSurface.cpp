@@ -67,8 +67,7 @@ QSGNode* VideoSurface::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* /*
     auto* node = static_cast<VideoNode*>(oldNode);
     QQuickWindow* const target = window();
     if (node == nullptr) {
-        if (failed_ || player_ == nullptr || target == nullptr ||
-            player_->output() != mpv::MpvPlayer::Output::RenderApi || !player_->handle()) {
+        if (failed_ || player_ == nullptr || target == nullptr || !player_->handle()) {
             return nullptr;
         }
         QString unsupported;

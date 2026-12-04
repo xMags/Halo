@@ -1,9 +1,8 @@
-# The two top-level windows that behave as one. This is the one library below
-# the app that uses QtGui: it is made of windows.
+# The app's one top-level window: its frame, state and title-bar moves.
 if(WIN32)
-    set(_halo_window_sources win/WindowPairWin.cpp win/WindowPairWin.h)
+    set(_halo_window_sources win/AppWindowWin.cpp win/AppWindowWin.h)
 else()
-    set(_halo_window_sources generic/WindowPairGeneric.cpp generic/WindowPairGeneric.h)
+    set(_halo_window_sources generic/AppWindowGeneric.cpp generic/AppWindowGeneric.h)
 endif()
 
 halo_add_library(halo_window
@@ -11,10 +10,7 @@ halo_add_library(halo_window
     # Headers are named "window/...", leaving room for other platform code.
     INCLUDE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.."
     SOURCES
-        WindowPair.h
+        AppWindow.h
         ${_halo_window_sources}
 )
-if(WIN32)
-    target_link_libraries(halo_window PRIVATE dwmapi)
-endif()
 qt_extract_metatypes(halo_window)

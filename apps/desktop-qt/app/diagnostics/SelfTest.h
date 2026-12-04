@@ -16,7 +16,7 @@ namespace halo::mpv {
 class MpvPlayer;
 }
 namespace halo::platform {
-class WindowPair;
+class AppWindow;
 }
 namespace halo::app {
 class ThemeContext;
@@ -24,7 +24,7 @@ class ThemeContext;
 
 namespace halo::diagnostics {
 
-/// Scripted checks of the video path and the window pair, run inside the real
+/// Scripted checks of the video path and the window, run inside the real
 /// app: it plays, pauses, seeks, moves and resizes the windows, saves a video
 /// frame and the interface window as images, writes `selftest.json` into the
 /// output folder, prints one summary line and exits. Exit code 0 means every
@@ -47,7 +47,7 @@ public:
         bool gallery = false;
     };
 
-    SelfTest(QQuickWindow& interfaceWindow, platform::WindowPair& pair, mpv::MpvPlayer& player,
+    SelfTest(QQuickWindow& interfaceWindow, platform::AppWindow& appWindow, mpv::MpvPlayer& player,
              app::ThemeContext& theme, Options options, QObject* parent = nullptr);
 
 private:
@@ -85,9 +85,12 @@ private:
     [[nodiscard]] QString outputPath(const QString& fileName) const;
     [[nodiscard]] double numberProperty(const char* name) const;
     void applyGeometryStep(int index);
+    /// Whether the video item fills the window below the title bar (all of
+    /// it in fullscreen); `why` gets both rectangles.
+    [[nodiscard]] bool videoCoversItsArea(QString& why) const;
 
     QQuickWindow& interfaceWindow_;
-    platform::WindowPair& pair_;
+    platform::AppWindow& appWindow_;
     mpv::MpvPlayer& player_;
     app::ThemeContext& theme_;
     Options options_;

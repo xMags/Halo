@@ -13,7 +13,6 @@
 #include "icons/IconImageProvider.h"
 #include "instance/Activation.h"
 #include "instance/InstanceGuard.h"
-#include "layout/VideoMargin.h"
 #include "models/AppData.h"
 #include "models/AppVolume.h"
 #include "models/CatalogPager.h"
@@ -43,7 +42,7 @@
 #include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
-#include "window/WindowPair.h"
+#include "window/AppWindow.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -89,16 +88,6 @@ QSize initialSizeFrom(const QString& text) {
         return kInitialSize;
     }
     return {width, height};
-}
-
-/// Keeps the picture clear of the app-drawn title bar while windowed.
-void applyVideoMargin(halo::mpv::MpvPlayer& player, const halo::platform::WindowPair& pair,
-                      double devicePixelRatio) {
-    const bool reserve = pair.drawsTitleBar() && !pair.fullscreen();
-    const double ratio =
-        halo::player::topMarginRatio(reserve, pair.videoAreaPixelSize().height(), devicePixelRatio);
-    static_cast<void>(
-        player.setPropertyString("video-margin-ratio-top", QByteArray::number(ratio, 'f', 6)));
 }
 
 /// The name settings, the saved session and app data are kept under:
@@ -180,8 +169,8 @@ int main(int argc, char* argv[]) {
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo Preview"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HALO_APP_VERSION));
-    // Closing is decided by the window pair, not by whichever window Qt
-    // happens to see closing last.
+    // Closing is decided by the app window's close path (which saves the
+    // playback position first), not by Qt seeing the last window close.
     QGuiApplication::setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;
@@ -309,16 +298,11 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // Order matters for teardown: the engine (interface window) goes first,
-    // then mpv, and the host window mpv painted into goes last.
-    const std::unique_ptr<halo::platform::WindowPair> pair = halo::platform::createWindowPair(
+    // Order matters for teardown: the engine (the window, and with its scene
+    // the video item's mpv render context) goes before mpv itself.
+    const std::unique_ptr<halo::platform::AppWindow> appWindow = halo::platform::createAppWindow(
         QGuiApplication::applicationDisplayName(), initialSizeFrom(parser.value(windowSize)));
-    // HALO_VIDEO=item draws the video as an item in the interface window
-    // (mpv's render API) instead of mpv painting the host window.
-    const bool videoItem = qEnvironmentVariable("HALO_VIDEO") == QStringLiteral("item");
-    halo::mpv::MpvPlayer player(videoItem ? halo::mpv::MpvPlayer::Output::RenderApi
-                                          : halo::mpv::MpvPlayer::Output::HostWindow,
-                                pair->hostWindowId());
+    halo::mpv::MpvPlayer player;
     // Check runs play test pictures and tones: they start muted, so running
     // them never makes a sound. A normal launch keeps its own volume.
     if (scripted || parser.isSet(autoplay)) {
@@ -481,7 +465,7 @@ int main(int argc, char* argv[]) {
                                 scrubPreview.store()));  // NOLINT(cppcoreguidelines-owning-memory)
     engine.setInitialProperties({
         {QStringLiteral("player"), QVariant::fromValue(&player)},
-        {QStringLiteral("windowFrame"), QVariant::fromValue(pair.get())},
+        {QStringLiteral("windowFrame"), QVariant::fromValue(appWindow.get())},
         {QStringLiteral("theme"), QVariant::fromValue(&theme)},
         {QStringLiteral("navigator"), QVariant::fromValue(&navigator)},
         {QStringLiteral("session"), QVariant::fromValue(&appSession)},
@@ -504,7 +488,6 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
-        {QStringLiteral("videoItem"), videoItem},
         {QStringLiteral("checkAction"), parser.value(checkAction)},
     });
     engine.loadFromModule("Halo.Ui", "Main");
@@ -517,31 +500,21 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    pair->attachInterface(*interfaceWindow);
+    appWindow->attach(*interfaceWindow);
     if (parser.isSet(systemMenuCheck)) {
-        QTimer::singleShot(parser.value(systemMenuCheck).toInt(), pair.get(),
-                           [&pair] { pair->showSystemMenu(); });
+        QTimer::singleShot(parser.value(systemMenuCheck).toInt(), appWindow.get(),
+                           [&appWindow] { appWindow->showSystemMenu(); });
     }
     if (activation.has_value()) {
         // A second launch asks this one to come forward.
         QObject::connect(&*activation, &halo::platform::ActivationServer::activationRequested,
-                         interfaceWindow, [&pair, interfaceWindow] {
-                             pair->show();
+                         interfaceWindow, [&appWindow, interfaceWindow] {
+                             appWindow->show();
                              interfaceWindow->raise();
                              interfaceWindow->requestActivate();
                          });
     }
-    const auto updateMargin = [&player, &pair, interfaceWindow, videoItem] {
-        // The item is laid out clear of the title bar like any other item.
-        if (videoItem) {
-            return;
-        }
-        applyVideoMargin(player, *pair, interfaceWindow->effectiveDevicePixelRatio());
-    };
-    QObject::connect(pair.get(), &halo::platform::WindowPair::videoAreaChanged, &player,
-                     updateMargin);
-    QObject::connect(pair.get(), &halo::platform::WindowPair::stateChanged, &player, updateMargin);
-    QObject::connect(pair.get(), &halo::platform::WindowPair::closeRequested, &app,
+    QObject::connect(appWindow.get(), &halo::platform::AppWindow::closeRequested, &app,
                      &QCoreApplication::quit, Qt::QueuedConnection);
 
     // Both windows stay hidden until the first page is in place: the title
@@ -550,24 +523,19 @@ int main(int argc, char* argv[]) {
     // never reports in still gets a window after the fallback, so the app
     // can never start invisible.
     // Check runs open past the edge of the desktop without taking focus, so
-    // they never cover what the person is doing. The exceptions show on the
-    // desktop: the self-test moves and resizes the windows there, and a run
-    // that plays video and takes a picture (`--player`, `--autoplay`)
-    // crashed inside Qt's Windows platform when its pair was off-screen
-    // (smoke runs that play without a picture do not).
-    const bool offScreen = scripted && !parser.isSet(selfTest) && !parser.isSet(playerMode) &&
-                           !parser.isSet(autoplay);
+    // they never cover what the person is doing. The self-test is the
+    // exception: it moves and resizes the window on the desktop.
+    const bool offScreen = scripted && !parser.isSet(selfTest);
     bool revealed = false;
-    const auto reveal = [&revealed, &pair, updateMargin, offScreen] {
+    const auto reveal = [&revealed, &appWindow, offScreen] {
         if (std::exchange(revealed, true)) {
             return;
         }
         if (offScreen) {
-            pair->showOffScreen();
+            appWindow->showOffScreen();
         } else {
-            pair->show();
+            appWindow->show();
         }
-        updateMargin();
     };
     QTimer revealFallback;
     revealFallback.setSingleShot(true);
@@ -639,7 +607,7 @@ int main(int argc, char* argv[]) {
         options.subtitleFile = parser.value(subtitle);
         options.pacingSeconds = parser.value(pacing).toInt();
         options.gallery = parser.isSet(gallery);
-        selfTestRun.emplace(*interfaceWindow, *pair, player, theme, std::move(options));
+        selfTestRun.emplace(*interfaceWindow, *appWindow, player, theme, std::move(options));
     }
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;

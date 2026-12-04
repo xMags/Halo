@@ -13,7 +13,7 @@ import Halo.Ui
 Item {
     id: root
 
-    required property WindowPair windowFrame
+    required property AppWindow windowFrame
     /// Hides the brand, for pages that draw their own.
     property bool showBrand: true
 

@@ -3,8 +3,8 @@
 Qt 6 / QML / C++ desktop client, being built to replace the Tauri client in
 `apps/desktop`. It is signed-in only: there is no "without an account" mode.
 
-What works today: the video foundation (two windows, mpv with HDR passthrough
-on Windows), the theme and shared controls, the shell, the API client with the
+What works today: the video foundation (one window, mpv drawing into the Qt
+Quick scene), the theme and shared controls, the shell, the API client with the
 three ways of signing in (OIDC, local accounts, sign-in add-ons), Home, title
 pages, "See all", the sources sheet, the player (controls, audio and subtitle
 tracks, subtitles from the add-ons matched by the file's hash), Downloads
@@ -17,19 +17,17 @@ episode autoplay, the subtitle style, Discord presence and the other items in
 
 ## How video is shown
 
-Two top-level windows that always move as one (`platform/window/`):
+One window. The picture is an item in the Qt Quick scene (`VideoSurface`,
+`player/render/`): mpv draws each frame through its render API
+(`vo=libmpv`) into a texture on the window's own graphics device, Direct3D 11
+on Windows, which the scene samples without a copy. Everything drawn later in
+the scene is drawn over the video, and the item sits below the title bar like
+any other item. Hardware decoding stays on (`d3d11va`).
 
-- The **host** is a plain native window. mpv renders into it with its own
-  output (`vo=gpu-next`, Direct3D 11 on Windows), which is what allows HDR
-  passthrough, hardware decoding without copies and mpv's own frame timing.
-- The **interface** is a frameless, transparent Qt Quick window owned by the
-  host and kept exactly over its client area. All UI is drawn there; whatever
-  it leaves transparent shows the video.
-
-On Windows the host keeps its native frame (shadow, snapping, resize borders)
-but hands the caption area to the app, which draws its own 32 px title bar.
-mpv keeps the picture clear of it with `video-margin-ratio-top`
-(`player/layout/VideoMargin.h`). On Linux the system title bar stays.
+On Windows the window keeps its native frame (shadow, snapping, resize
+borders) but hands the caption area to the app, which draws its own 32 px
+title bar (`platform/window/`, `AppWindow`). On Linux the system title bar
+stays.
 
 ## Layout
 
@@ -39,8 +37,9 @@ include what it does not link.
 | Path | Target | May use | What |
 | --- | --- | --- | --- |
 | `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/`, `subtitles/`, `search/`, `browse/` and `history/` (the rules shared with `packages/core` and the Tauri app, held to the vectors in `packages/core/test/vectors`), `sync/` (preferences, synced settings, repositories, the watch outbox), `downloads/` (naming, redirect and containment rules, the engine, and `DownloadService`, the engine on a thread of its own that the app talks to: reads come from a copy, `start` and a few file checks wait for the engine thread, the rest is queued), `diagnostics/` (`CrashLog`), `art/` |
-| `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer`. `layout/`: video placement rules |
-| `platform/window/` | `halo_window` | QtCore, QtGui | `WindowPair` and its Windows and generic implementations |
+| `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer` |
+| `player/render/` | `halo_video` | QtQuick (and GuiPrivate on Windows) | `VideoSurface`, the video item, and its `VideoRenderer` per graphics API (`d3d11/`); `RepaintRelay` carries mpv's frame callbacks to the item |
+| `platform/window/` | `halo_window` | QtCore, QtGui | `AppWindow` (the one window's frame, state and title-bar moves) and its Windows and generic implementations |
 | `platform/protect/` | `halo_platform_protect` | QtCore | Sealing small secrets for this user (DPAPI on Windows); the download request vault uses it |
 | `platform/instance/` | `halo_platform_instance` | QtCore, QtNetwork | One Halo Preview per session (a named mutex or lock file) and the local-socket hand-over a second launch uses to bring the first forward |
 | `platform/process/` | `halo_platform_process` | QtCore | Refusing other programs' hook DLLs (the first thing `main` does) and recording unhandled exceptions to `crash.log` |
@@ -131,7 +130,7 @@ instead, so a test sign-in never becomes what a normal launch restores.
 
 `HALO_LOG=<file>` writes the application's messages to a file (a Windows build
 has no console). `--snapshot <file> [--snapshot-after <ms>]` saves a picture of
-the interface window and exits. The window opens only once the first page is in
+the window, video included, and exits. The window opens only once the first page is in
 place (4 s at the latest).
 
 **Local sign-in add-ons**: a git-ignored `local/desktop-qt/` at the repository
@@ -148,15 +147,15 @@ halo-preview.exe --player --selftest <output-folder> --pacing <seconds> [file-or
 ```
 
 The first form plays, pauses, seeks, changes volume and speed, loads the
-subtitle, then moves, resizes, maximizes and fullscreens the window pair 50
-times, checking after each that the two windows cover the same pixels. It
-saves `video.png` (mpv's frame), `interface.png` (the Qt Quick window) and
+subtitle, then moves, resizes, maximizes and fullscreens the window 50 times,
+checking after each that the video item fills the window below the title bar.
+It saves `video.png` (mpv's frame), `window.png` (the whole window) and
 `selftest.json` (every step, plus mpv's decoder, output and frame counters),
 prints one `SELFTEST` line and exits 0 only when nothing failed. The second
 form only plays for the given time and fails when more than 0.1% of frames
 were dropped or shown late.
 
-The windows move on the real desktop while it runs.
+The window moves on the real desktop while it runs.
 
 ## Gallery
 
@@ -171,7 +170,7 @@ second saves pictures of it at content widths 900, 1200 and 1600 in both
 themes, the open menus, list and dialog, and the closed navigation pane, and
 prints one `SELFTEST` line. The width is the content column's, as the design
 measures it. `build/gallery/` is where to put them when comparing with the
-Tauri app. The windows move on the real desktop while it runs.
+Tauri app. The window moves on the real desktop while it runs.
 
 Colours come from `app/theme/Palette.*`, which `tst_app_theme` holds equal
 to `apps/desktop/src/styles/tokens.css`; sizes of the controls are held to
@@ -222,12 +221,14 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 menu), `controls` (the player controls pinned, with `--player`) and
 `sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
 `--open-sheet`) and `soak` (tours the pages every 1.2 s until the run ends, for
-watching memory). `--size WxH` sets the window's client size (the interface
-window adds the 38 px caption area; `1600x900` with
+watching memory). `--size WxH` sets the window's client size (the window
+adds the 38 px caption area; `1600x900` with
 `QT_ENABLE_HIGHDPI_SCALING=0` gives the 1600x938 the Tauri app is compared at).
-Check runs open past the right edge of the desktop and never take focus, so
-they do not cover what you are doing; only `--selftest` moves windows on
-screen. Two real launches check the single-instance rule: the second
+Check runs open past the right edge of the desktop, below every other
+window, so they do not cover what you are doing; only `--selftest` moves the
+window on screen. They are activated once as they open and hand the
+keyboard focus straight back (a window Qt never saw active crashed inside
+Qt's Windows platform while shutting down after video played in it). Two real launches check the single-instance rule: the second
 ends at once and the first comes forward.
 
 ## Install and package

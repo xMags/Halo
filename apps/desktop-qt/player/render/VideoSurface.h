@@ -15,7 +15,7 @@ class RepaintRelay;
 /// The video picture as an item in the Qt Quick scene: whatever is drawn
 /// above it in the scene is drawn over the video, in one window.
 ///
-/// The player must use `MpvPlayer::Output::RenderApi`. The item draws mpv's
+/// The item draws mpv's
 /// frames through the window's own graphics device (`VideoRenderer`); it
 /// shows nothing until a player is set, and keeps showing nothing when the
 /// renderer fails (`error` says why).

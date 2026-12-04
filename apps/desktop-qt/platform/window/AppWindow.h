@@ -1,0 +1,82 @@
+#pragma once
+
+#include <QObject>
+#include <QRect>
+#include <QSize>
+#include <QString>
+
+#include <memory>
+
+class QWindow;
+
+namespace halo::platform {
+
+/// The app's one top-level window, seen from the rest of the app: its state
+/// (maximized, fullscreen), the moves and resizes the app's own title bar
+/// starts, and closing.
+///
+/// On Windows the window keeps its native frame (shadow, snapping, resize
+/// borders) but hands the caption area to the app, which draws its own title
+/// bar; elsewhere the system's title bar stays. The video is an item inside
+/// the window's scene (`VideoSurface`), so nothing here knows about it.
+///
+/// Made before the QML that names it, then given the window QML made
+/// (`attach`). GUI thread only.
+class AppWindow : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool maximized READ maximized NOTIFY stateChanged)
+    Q_PROPERTY(bool fullscreen READ fullscreen WRITE setFullscreen NOTIFY stateChanged)
+    /// True where the app draws its own title bar and window buttons; false
+    /// where the system's title bar is kept.
+    Q_PROPERTY(bool drawsTitleBar READ drawsTitleBar CONSTANT)
+
+public:
+    using QObject::QObject;
+
+    /// Adopts the window: title, minimum and first size, and the frame
+    /// handling. It must outlive this object's use of it and be shown only
+    /// through `show` or `showOffScreen`.
+    virtual void attach(QWindow& window) = 0;
+
+    /// Shows the window and gives it keyboard focus.
+    virtual void show() = 0;
+    /// Shows the window past the right edge of the desktop without taking
+    /// focus from anything, for check runs nobody needs to see. It is never
+    /// activated afterwards.
+    virtual void showOffScreen() = 0;
+
+    [[nodiscard]] virtual bool maximized() const = 0;
+    [[nodiscard]] virtual bool fullscreen() const = 0;
+    [[nodiscard]] virtual bool drawsTitleBar() const = 0;
+    virtual void setMaximized(bool maximized) = 0;
+    virtual void setFullscreen(bool fullscreen) = 0;
+
+    /// Places the window's outer frame, in the platform's window coordinates
+    /// (physical pixels on Windows). For the self-test.
+    virtual void setFrame(const QRect& frame) = 0;
+
+    /// Starts a system move or resize from a press in the app's title bar or
+    /// edges. `edges` is a combination of `Qt::Edge` values.
+    Q_INVOKABLE virtual void startMove() = 0;
+    Q_INVOKABLE virtual void startResize(int edges) = 0;
+    /// Opens the system menu (Restore, Move, Size, Minimize, Close) at the
+    /// pointer, for a right click on the app's own title bar. Nothing where
+    /// the system draws the title bar itself.
+    Q_INVOKABLE virtual void showSystemMenu() {}
+    Q_INVOKABLE virtual void minimize() = 0;
+    Q_INVOKABLE virtual void toggleMaximized() = 0;
+    Q_INVOKABLE virtual void toggleFullscreen() = 0;
+    /// Asks to close the app, as the window's close button does.
+    Q_INVOKABLE virtual void requestClose() = 0;
+
+signals:
+    void stateChanged();
+    /// The user asked to close the app (close button, Alt+F4, the taskbar).
+    void closeRequested();
+};
+
+/// The window for the current platform. Nothing is shown before `attach`.
+[[nodiscard]] std::unique_ptr<AppWindow> createAppWindow(const QString& title,
+                                                         const QSize& initialSize);
+
+}  // namespace halo::platform
