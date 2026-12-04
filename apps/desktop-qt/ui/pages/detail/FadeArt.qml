@@ -50,7 +50,7 @@ Item {
             }
         }
 
-        Text {
+        AppText {
             anchors.fill: parent
             anchors.margins: 10
             visible: root.failed && root.fallback.length > 0

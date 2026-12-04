@@ -44,7 +44,7 @@ T.AbstractButton {
         radius: 3
         color: "#b0000000"
 
-        Text {
+        AppText {
             id: chipText
 
             anchors.centerIn: parent

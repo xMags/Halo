@@ -126,7 +126,7 @@ Item {
     // ── Shared pieces ──
 
     // 12 px captions in the page's meta ink.
-    component Caption: Text {
+    component Caption: AppText {
         color: colors.meta
         font.family: HaloTheme.sansFamily
         font.pixelSize: 12
@@ -136,7 +136,7 @@ Item {
         textFormat: Text.PlainText
     }
 
-    component Strong: Text {
+    component Strong: AppText {
         color: colors.text
         font.family: HaloTheme.sansFamily
         font.pixelSize: 14
@@ -205,7 +205,7 @@ Item {
                     color: subtle.danger ? colors.danger : colors.text
                 }
 
-                Text {
+                AppText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text.length > 0
                     text: subtle.text
@@ -280,7 +280,7 @@ Item {
         width: parent.width - 64
         spacing: 6
 
-        Text {
+        AppText {
             text: qsTr("Downloads")
             color: colors.text
             font.family: HaloTheme.displayFamily
@@ -405,7 +405,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - x - detailsLabel.width - 12 - 12 - 16 - 16
 
-                                Text {
+                                AppText {
                                     width: parent.width
                                     elide: Text.ElideRight
                                     text: root.page.summary || ""
@@ -730,7 +730,7 @@ Item {
                                         width: parent.width - x - 16 - 12 - 12
                                         spacing: 6
 
-                                        Text {
+                                        AppText {
                                             width: parent.width
                                             elide: Text.ElideRight
                                             textFormat: Text.StyledText
@@ -840,7 +840,7 @@ Item {
                                     color: HaloTheme.palette.cardStroke
                                 }
 
-                                Text {
+                                AppText {
                                     id: factLabel
 
                                     x: 128
@@ -852,7 +852,7 @@ Item {
                                     textFormat: Text.PlainText
                                 }
 
-                                Text {
+                                AppText {
                                     anchors.right: parent.right
                                     anchors.rightMargin: 16
                                     anchors.verticalCenter: parent.verticalCenter
@@ -903,7 +903,7 @@ Item {
                                 color: colors.text
                             }
 
-                            Text {
+                            AppText {
                                 x: 48
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Up next")
@@ -948,7 +948,7 @@ Item {
                                 color: HaloTheme.palette.cardStroke
                             }
 
-                            Text {
+                            AppText {
                                 x: 48
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: waitingSize.x - x - 12
@@ -1005,7 +1005,7 @@ Item {
                         text: qsTr("Ready to watch")
                     }
 
-                    Text {
+                    AppText {
                         text: root.page.readyHeadline || ""
                         color: colors.meta
                         font.family: HaloTheme.sansFamily
@@ -1148,7 +1148,7 @@ Item {
                                     radius: 6
                                     color: readyCard.modelData.qualityGold ? colors.gold : Qt.rgba(10 / 255, 12 / 255, 17 / 255, 0.8)
 
-                                    Text {
+                                    AppText {
                                         id: qualityText
 
                                         anchors.centerIn: parent
@@ -1171,7 +1171,7 @@ Item {
                                     radius: 6
                                     color: Qt.rgba(10 / 255, 12 / 255, 17 / 255, 0.8)
 
-                                    Text {
+                                    AppText {
                                         id: episodeText
 
                                         anchors.centerIn: parent
@@ -1217,7 +1217,7 @@ Item {
                                     width: parent.width - 4
                                     spacing: 3
 
-                                    Text {
+                                    AppText {
                                         width: parent.width
                                         visible: !cardLogo.shown
                                         elide: Text.ElideRight
@@ -1229,7 +1229,7 @@ Item {
                                         textFormat: Text.PlainText
                                     }
 
-                                    Text {
+                                    AppText {
                                         width: parent.width
                                         visible: text.length > 0
                                         elide: Text.ElideRight
@@ -1240,7 +1240,7 @@ Item {
                                         textFormat: Text.PlainText
                                     }
 
-                                    Text {
+                                    AppText {
                                         width: parent.width
                                         topPadding: 2
                                         elide: Text.ElideRight
@@ -1284,7 +1284,7 @@ Item {
                     width: parent.width
                     spacing: 6
 
-                    Text {
+                    AppText {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: qsTr("Watch without a connection")
@@ -1295,7 +1295,7 @@ Item {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    AppText {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -1337,7 +1337,7 @@ Item {
                                 border.width: 1
                                 border.color: colors.ink
 
-                                Text {
+                                AppText {
                                     anchors.centerIn: parent
                                     text: step.index + 1
                                     color: colors.ink
@@ -1346,7 +1346,7 @@ Item {
                                 }
                             }
 
-                            Text {
+                            AppText {
                                 x: 16 + 22 + 16
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - x - 16
@@ -1393,7 +1393,7 @@ Item {
                         text: qsTr("Nothing in this filter")
                     }
 
-                    Text {
+                    AppText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: root.model.noMatchesText
                         color: colors.meta

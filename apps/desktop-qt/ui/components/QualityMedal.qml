@@ -111,7 +111,7 @@ Item {
         radius: root.small ? 3 : 4
         color: root.plain ? HaloTheme.palette.badgePlate : "#0b0b0d"
 
-        Text {
+        AppText {
             id: plateText
 
             anchors.centerIn: parent
@@ -159,7 +159,7 @@ Item {
         }
     }
 
-    Text {
+    AppText {
         anchors.left: plateBox.right
         anchors.right: parent.right
         anchors.rightMargin: root.inset + 1

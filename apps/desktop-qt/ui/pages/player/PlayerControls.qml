@@ -327,7 +327,7 @@ Item {
                         leftPadding: 4
                         spacing: 7
 
-                        Text {
+                        AppText {
                             text: root.formatTime(bar.pressed ? bar.value : root.player.position)
                             color: Qt.rgba(1, 1, 1, 0.82)
                             font.family: HaloTheme.monoFamily
@@ -335,14 +335,14 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        AppText {
                             text: "/"
                             color: Qt.rgba(1, 1, 1, 0.4)
                             font.family: HaloTheme.monoFamily
                             font.pixelSize: 14
                         }
 
-                        Text {
+                        AppText {
                             text: root.formatTime(root.player.duration)
                             color: Qt.rgba(1, 1, 1, 0.4)
                             font.family: HaloTheme.monoFamily
@@ -377,7 +377,7 @@ Item {
                             onClicked: root.tracks.nudgeSubtitleDelay(-0.1)
                         }
 
-                        Text {
+                        AppText {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 52
                             horizontalAlignment: Text.AlignHCenter
@@ -449,7 +449,7 @@ Item {
                             }
                         }
 
-                        Text {
+                        AppText {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 34
                             text: (root.player.muted ? 0 : Math.round(root.appVolume.volume)) + "%"

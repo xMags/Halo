@@ -78,7 +78,7 @@ Item {
                     }
 
                     contentItem: Item {
-                        Text {
+                        AppText {
                             x: 11
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 11 - 8 - 14 - 10

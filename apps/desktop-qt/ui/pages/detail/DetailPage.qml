@@ -216,7 +216,7 @@ Item {
         tone: colors.skeleton
     }
 
-    Text {
+    AppText {
         anchors.centerIn: parent
         visible: root.model.error.length > 0
         text: qsTr("Could not load this title: %1").arg(root.model.error)

@@ -114,7 +114,7 @@ T.AbstractButton {
                 width: parent.width
                 spacing: 8
 
-                Text {
+                AppText {
                     id: tag
 
                     anchors.verticalCenter: parent.verticalCenter
@@ -134,7 +134,7 @@ T.AbstractButton {
                     Accessible.name: qsTr("Watched")
                 }
 
-                Text {
+                AppText {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - tag.width - 8 - (root.episode.watched === true ? 21 : 0)
                     elide: Text.ElideRight
@@ -147,7 +147,7 @@ T.AbstractButton {
                 }
             }
 
-            Text {
+            AppText {
                 visible: text.length > 0
                 width: parent.width
                 text: root.episode.overview || ""
@@ -171,7 +171,7 @@ T.AbstractButton {
             y: (parent.height - height) / 2
             spacing: 4
 
-            Text {
+            AppText {
                 anchors.right: parent.right
                 visible: text.length > 0
                 text: root.episode.length || ""
@@ -181,7 +181,7 @@ T.AbstractButton {
                 textFormat: Text.PlainText
             }
 
-            Text {
+            AppText {
                 anchors.right: parent.right
                 visible: text.length > 0
                 text: root.episode.airDate || ""

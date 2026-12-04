@@ -101,7 +101,7 @@ T.AbstractButton {
             }
         }
 
-        Text {
+        AppText {
             id: tipText
 
             anchors.centerIn: parent

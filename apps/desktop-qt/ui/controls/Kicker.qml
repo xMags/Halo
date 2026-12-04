@@ -2,7 +2,7 @@ import QtQuick
 import Halo.App
 
 // A section kicker: bold mono capitals, widely tracked.
-Text {
+AppText {
     /// Draws it in the accent instead of the tertiary ink.
     property bool accent: false
 

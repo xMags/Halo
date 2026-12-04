@@ -272,7 +272,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 3
 
-                    Text {
+                    AppText {
                         text: root.playback.title
                         color: "#ffffff"
                         font.family: HaloTheme.sansFamily
@@ -281,7 +281,7 @@ Window {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    AppText {
                         visible: text.length > 0
                         text: root.playback.subtitle
                         color: Qt.rgba(1, 1, 1, 0.78)

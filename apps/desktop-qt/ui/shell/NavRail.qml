@@ -125,7 +125,7 @@ Item {
             }
         }
 
-        Text {
+        AppText {
             width: parent.width
             height: 32
             leftPadding: 8
@@ -202,7 +202,7 @@ Item {
                             radius: 8
                             color: HaloTheme.palette.accent
 
-                            Text {
+                            AppText {
                                 id: badgeText
 
                                 anchors.centerIn: parent
@@ -219,7 +219,7 @@ Item {
             }
         }
 
-        Text {
+        AppText {
             width: parent.width
             height: 44
             leftPadding: 8
@@ -371,7 +371,7 @@ Item {
                                     : HaloTheme.palette.textPrimary
             }
 
-            Text {
+            AppText {
                 x: 42
                 y: 24
                 width: parent.width - 42 - 4

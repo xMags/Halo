@@ -100,7 +100,7 @@ Glass {
                         }
                     }
 
-                    Text {
+                    AppText {
                         id: nameText
 
                         y: 170
@@ -115,7 +115,7 @@ Glass {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    AppText {
                         id: roleText
 
                         y: nameText.y + nameText.implicitHeight + 3

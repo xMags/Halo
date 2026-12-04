@@ -49,7 +49,7 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             spacing: 4
 
-            Text {
+            AppText {
                 Layout.fillWidth: true
                 text: root.title
                 color: "#ffffff"
@@ -60,7 +60,7 @@ Rectangle {
                 textFormat: Text.PlainText
             }
 
-            Text {
+            AppText {
                 Layout.fillWidth: true
                 text: root.text
                 color: Qt.rgba(1, 1, 1, 0.6)

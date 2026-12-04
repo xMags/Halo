@@ -271,6 +271,34 @@ private slots:
         QCOMPARE(art->property("failures").toInt(), 0);
         QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
     }
+
+    // AppText draws small text with ClearType and text from 15 px up, or
+    // semibold and heavier from 13 px up, from its outlines.
+    void appTextRenderTypeFollowsTheSize_data() {
+        QTest::addColumn<QByteArray>("font");
+        QTest::addColumn<int>("renderType");
+        constexpr int native = 1;  // Text.NativeRendering
+        constexpr int curve = 2;   // Text.CurveRendering
+        QTest::newRow("caption 12px") << QByteArray("font.pixelSize: 12") << native;
+        QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14") << native;
+        QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold") << native;
+        QTest::newRow("semibold 13px")
+            << QByteArray("font.pixelSize: 13; font.weight: Font.DemiBold") << curve;
+        QTest::newRow("medium 14px")
+            << QByteArray("font.pixelSize: 14; font.weight: Font.Medium") << native;
+        QTest::newRow("regular 15px") << QByteArray("font.pixelSize: 15") << curve;
+        QTest::newRow("title 32px") << QByteArray("font.pixelSize: 32") << curve;
+        QTest::newRow("12pt is 16px") << QByteArray("font.pointSize: 12") << curve;
+        QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9") << native;
+    }
+
+    void appTextRenderTypeFollowsTheSize() {
+        QFETCH(QByteArray, font);
+        QFETCH(int, renderType);
+        const std::unique_ptr<QObject> text = create("AppText { text: 'Halo'; " + font + " }");
+        QVERIFY(text);
+        QCOMPARE(text->property("renderType").toInt(), renderType);
+    }
 };
 
 QTEST_MAIN(MetricsTest)

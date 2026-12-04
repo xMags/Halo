@@ -60,7 +60,7 @@ Rectangle {
                     size: 16
                 }
 
-                Text {
+                AppText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "HALO"
                     color: "#ffffff"
@@ -71,7 +71,7 @@ Rectangle {
                 }
             }
 
-            Text {
+            AppText {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: "MEDIA CENTER"
@@ -94,7 +94,7 @@ Rectangle {
         Column {
             width: parent.width
 
-            Text {
+            AppText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
@@ -110,7 +110,7 @@ Rectangle {
                 lineHeight: 53
             }
 
-            Text {
+            AppText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
@@ -145,7 +145,7 @@ Rectangle {
                 height: 16
             }
 
-            Text {
+            AppText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, 304)
                 horizontalAlignment: Text.AlignHCenter
@@ -238,7 +238,7 @@ Rectangle {
             width: parent.width
             height: 27
 
-            Text {
+            AppText {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: "© 2026 LAST PROJECTS & SHY"
@@ -258,7 +258,7 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.controller.openHelp()
 
-                Text {
+                AppText {
                     id: helpText
 
                     text: "NEED HELP?"

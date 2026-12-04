@@ -35,6 +35,7 @@ qt_add_qml_module(halo_ui
         controls/IconButton.qml
         controls/InfoBar.qml
         controls/Kicker.qml
+        controls/AppText.qml
         controls/Label.qml
         controls/LinkButton.qml
         controls/Menu.qml

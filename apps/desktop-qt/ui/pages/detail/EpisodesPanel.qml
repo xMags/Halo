@@ -49,7 +49,7 @@ Glass {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
 
-                Text {
+                AppText {
                     anchors.baseline: parent.children[1].baseline
                     text: qsTr("Episodes")
                     color: root.colors.ink
@@ -59,7 +59,7 @@ Glass {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                AppText {
                     text: root.model.episodesNote
                     color: root.colors.ink50
                     font.family: HaloTheme.monoFamily

@@ -74,7 +74,7 @@ Item {
         height: 20
     }
 
-    Text {
+    AppText {
         id: pageTitle
 
         x: root.gutter
@@ -232,7 +232,7 @@ Item {
                 width: parent.width
                 spacing: 8
 
-                Text {
+                AppText {
                     text: group.heading
                     color: HaloTheme.palette.textPrimary
                     font.family: HaloTheme.displayFamily
@@ -343,7 +343,7 @@ Item {
                         radius: 32
                         color: HaloTheme.palette.accentTint
 
-                        Text {
+                        AppText {
                             anchors.centerIn: parent
                             text: root.session.accountName.split(/\s+/).filter(part => part.length > 0).slice(0, 2)
                                   .map(part => part[0].toUpperCase()).join("")
@@ -361,7 +361,7 @@ Item {
                         width: parent.width - x - 16
                         spacing: 4
 
-                        Text {
+                        AppText {
                             width: parent.width
                             elide: Text.ElideRight
                             text: root.session.accountName
@@ -569,7 +569,7 @@ Item {
                                             }
                                         }
 
-                                        Text {
+                                        AppText {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             y: 12 + 72 + 12
                                             text: tile.modelData.label

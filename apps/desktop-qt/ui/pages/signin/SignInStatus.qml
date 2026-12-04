@@ -18,7 +18,7 @@ Row {
         size: 11
     }
 
-    Text {
+    AppText {
         id: label
 
         anchors.verticalCenter: parent.verticalCenter

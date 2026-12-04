@@ -78,7 +78,7 @@ Item {
             }
         }
 
-        Text {
+        AppText {
             anchors.fill: parent
             anchors.margins: 8
             visible: root.placeholder.length === 0 && root.current.length === 0

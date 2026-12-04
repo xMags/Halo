@@ -21,7 +21,7 @@ Glass {
     shine: colors.glassShine
     shadowColor: colors.glassShadow
 
-    Text {
+    AppText {
         id: heading
 
         x: 22
@@ -65,7 +65,7 @@ Glass {
                     width: list.width
                     height: Math.max(label.implicitHeight, value.implicitHeight) + (last ? 12 : 24)
 
-                    Text {
+                    AppText {
                         id: label
 
                         y: 12
@@ -76,7 +76,7 @@ Glass {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    AppText {
                         id: value
 
                         y: 12
