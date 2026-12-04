@@ -21,6 +21,9 @@ T.AbstractButton {
     readonly property bool artSettled: art.settled && (logoSource.length === 0 || titleLogo.settled)
     /// The title's logo, laid over the picture; empty for none.
     readonly property string logoSource: item.logo || ""
+    /// The progress strip is drawn by `shaders/card_progress.frag` where
+    /// shaders are built (Windows).
+    readonly property bool exactStrip: Qt.platform.os === "windows"
     /// The logo is drawn, so the caption need not name the title again.
     readonly property bool logoShown: titleLogo.drawn
     /// The still fades in as it arrives (`ArtImage.fadeIn`).
@@ -154,20 +157,37 @@ T.AbstractButton {
                 styleColor: Qt.rgba(0, 0, 0, 0.45)
             }
 
-            // The progress: a thin line along the foot, inside the corners.
+            // The progress, as Halo Desktop draws it: a 3 px strip along the
+            // picture's foot, the watched share in the accent over a dark
+            // track, cut by the card's own corners.
+            ShaderEffect {
+                anchors.fill: parent
+                visible: control.progress > 0 && control.exactStrip
+                PixelAlign.enabled: true
+
+                property size frame: Qt.size(width, height)
+                property real radius: 10
+                property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                property real strip: 3
+                property real progress: control.progress
+                property color fill: HaloTheme.palette.accent
+                property color track: Qt.rgba(0, 0, 0, 0.45)
+
+                fragmentShader: "qrc:/qt/qml/Halo/Ui/shaders/card_progress.frag.qsb"
+            }
+
+            // Without the shader: the strip inside the corners' curve.
             Rectangle {
                 x: 10
-                y: parent.height - 3 - 6
+                y: parent.height - 3
                 width: parent.width - 20
                 height: 3
-                radius: 1.5
-                visible: control.progress > 0
-                color: Qt.rgba(1, 1, 1, 0.35)
+                visible: control.progress > 0 && !control.exactStrip
+                color: Qt.rgba(0, 0, 0, 0.45)
 
                 Rectangle {
                     width: parent.width * control.progress
                     height: parent.height
-                    radius: 1.5
                     color: HaloTheme.palette.accent
                 }
             }
