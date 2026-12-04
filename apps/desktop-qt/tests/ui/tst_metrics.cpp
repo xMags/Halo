@@ -272,8 +272,8 @@ private slots:
         QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
     }
 
-    // AppText draws small text with ClearType and text from 15 px up, or
-    // semibold and heavier from 13 px up, from its outlines.
+    // AppText draws text with ClearType, and headings from 20 px up from
+    // their outlines.
     void appTextRenderTypeFollowsTheSize_data() {
         QTest::addColumn<QByteArray>("font");
         QTest::addColumn<int>("renderType");
@@ -283,12 +283,14 @@ private slots:
         QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14") << native;
         QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold") << native;
         QTest::newRow("semibold 13px")
-            << QByteArray("font.pixelSize: 13; font.weight: Font.DemiBold") << curve;
-        QTest::newRow("medium 14px")
-            << QByteArray("font.pixelSize: 14; font.weight: Font.Medium") << native;
-        QTest::newRow("regular 15px") << QByteArray("font.pixelSize: 15") << curve;
+            << QByteArray("font.pixelSize: 13; font.weight: Font.DemiBold") << native;
+        QTest::newRow("card title 15px") << QByteArray("font.pixelSize: 15") << native;
+        QTest::newRow("bold 19px") << QByteArray("font.pixelSize: 19; font.weight: Font.Bold") << native;
+        QTest::newRow("section title 20px")
+            << QByteArray("font.pixelSize: 20; font.weight: Font.DemiBold") << curve;
         QTest::newRow("title 32px") << QByteArray("font.pixelSize: 32") << curve;
-        QTest::newRow("12pt is 16px") << QByteArray("font.pointSize: 12") << curve;
+        QTest::newRow("15pt is 20px") << QByteArray("font.pointSize: 15") << curve;
+        QTest::newRow("12pt is 16px") << QByteArray("font.pointSize: 12") << native;
         QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9") << native;
     }
 

@@ -56,8 +56,9 @@ Row {
 
         Accessible.role: Accessible.Button
 
-        Text {
-            anchors.centerIn: parent
+        // On whole device pixels, as the system's own buttons are; between
+        // pixels the one-pixel lines blur.
+        PixelGlyph {
             visible: root.glyphFamily.length > 0
             // ChromeMinimize, ChromeMaximize, ChromeRestore, ChromeClose.
             text: {
@@ -75,11 +76,6 @@ Row {
             color: button.stroke
             font.family: root.glyphFamily
             font.pixelSize: 10
-            font.hintingPreference: Font.PreferVerticalHinting
-            // Hinted like the system's own buttons; a scaled outline blurs
-            // lines one pixel thin.
-            renderType: Text.NativeRendering
-            textFormat: Text.PlainText
         }
 
         // Without the system font: the same glyphs as lines, on a 10 px square.
