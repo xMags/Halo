@@ -40,7 +40,20 @@ Item {
     })
     readonly property int codePoint: root.set === "fluent" && HaloTheme.iconFamily.length > 0
                                      && root.codePoints[root.name] !== undefined
+                                     && !root.onDesignGrid
                                      ? root.codePoints[root.name] : 0
+    // The bundled SVGs are Fluent's 20 px design: drawn at exactly 20
+    // device pixels every one-pixel stroke lands on a whole pixel. The
+    // font's strokes are a fraction of a pixel wide at sizes such as 17.5
+    // or 22.5 device pixels (14 and 18 px at 125%), so curves like the
+    // clock's ring lit a second row in places. An icon that would be drawn
+    // at 17 to 23 device pixels is drawn at 20 from its SVG instead, centred
+    // in its own box (so layout does not move); others keep the font, as do
+    // glyphs without an SVG.
+    readonly property real deviceRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property bool onDesignGrid: root.set === "fluent"
+                                         && Math.abs(root.size * root.deviceRatio - 20) <= 3
+                                         && ["chevronDownSmall", "clear"].indexOf(root.name) < 0
 
     implicitWidth: root.size
     implicitHeight: root.size
@@ -56,11 +69,18 @@ Item {
     }
 
     Image {
-        anchors.fill: parent
+        // Drawn at its design size, 20 device pixels, on the grid; or at the
+        // box's own size.
+        readonly property real side: root.onDesignGrid ? 20 / root.deviceRatio : root.size
+
+        anchors.centerIn: parent
+        width: side
+        height: side
         visible: root.codePoint === 0
+        // On whole device pixels, so the design grid meets the screen's.
+        PixelAlign.enabled: true
         // Rendered at the screen's real pixel size, so it is sharp at any scale.
-        sourceSize: Qt.size(Math.round(root.size * Screen.devicePixelRatio),
-                            Math.round(root.size * Screen.devicePixelRatio))
+        sourceSize: Qt.size(Math.round(side * root.deviceRatio), Math.round(side * root.deviceRatio))
         source: root.codePoint !== 0 ? ""
                 : "image://halo-icons/" + root.set + "/" + root.name
                   + "?color=" + encodeURIComponent(root.color.toString())

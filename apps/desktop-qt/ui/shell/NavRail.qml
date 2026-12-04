@@ -116,10 +116,9 @@ Item {
             onClicked: root.toggleRequested()
 
             contentItem: Item {
-                Icon {
+                MenuGlyph {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: 2
-                    name: "menu"
                     size: 16
                 }
             }
