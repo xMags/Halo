@@ -95,7 +95,7 @@ target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg ha
 halo_apply_warnings(halo_app)
 
 if(WIN32)
-    qt_add_executable(halo-preview main.cpp halo-preview.rc)
+    qt_add_executable(halo-preview main.cpp halo-preview.rc halo-preview.manifest)
 else()
     qt_add_executable(halo-preview main.cpp)
 endif()
