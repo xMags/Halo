@@ -313,7 +313,12 @@ int main(int argc, char* argv[]) {
     // then mpv, and the host window mpv painted into goes last.
     const std::unique_ptr<halo::platform::WindowPair> pair = halo::platform::createWindowPair(
         QGuiApplication::applicationDisplayName(), initialSizeFrom(parser.value(windowSize)));
-    halo::mpv::MpvPlayer player(pair->hostWindowId());
+    // HALO_VIDEO=item draws the video as an item in the interface window
+    // (mpv's render API) instead of mpv painting the host window.
+    const bool videoItem = qEnvironmentVariable("HALO_VIDEO") == QStringLiteral("item");
+    halo::mpv::MpvPlayer player(videoItem ? halo::mpv::MpvPlayer::Output::RenderApi
+                                          : halo::mpv::MpvPlayer::Output::HostWindow,
+                                pair->hostWindowId());
     // Check runs play test pictures and tones: they start muted, so running
     // them never makes a sound. A normal launch keeps its own volume.
     if (scripted || parser.isSet(autoplay)) {
@@ -499,6 +504,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
         {QStringLiteral("gallery"), parser.isSet(gallery)},
+        {QStringLiteral("videoItem"), videoItem},
         {QStringLiteral("checkAction"), parser.value(checkAction)},
     });
     engine.loadFromModule("Halo.Ui", "Main");
@@ -525,7 +531,11 @@ int main(int argc, char* argv[]) {
                              interfaceWindow->requestActivate();
                          });
     }
-    const auto updateMargin = [&player, &pair, interfaceWindow] {
+    const auto updateMargin = [&player, &pair, interfaceWindow, videoItem] {
+        // The item is laid out clear of the title bar like any other item.
+        if (videoItem) {
+            return;
+        }
         applyVideoMargin(player, *pair, interfaceWindow->effectiveDevicePixelRatio());
     };
     QObject::connect(pair.get(), &halo::platform::WindowPair::videoAreaChanged, &player,
