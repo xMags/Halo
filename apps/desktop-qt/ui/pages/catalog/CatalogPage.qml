@@ -69,6 +69,8 @@ Item {
             // Stremio's poster for an IMDb title, when the add-on's own link
             // is dead or mangled.
             posterFallback: Artwork.metahubPoster(modelData.id || "")
+            placeholder: modelData.type === "series" ? "series" : "movie"
+            look: PosterCard.Look.Raised
             onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
             onContextMenuRequested: (x, y, keyboard) => {
                 const at = mapToItem(null, x, y)

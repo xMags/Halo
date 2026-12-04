@@ -67,8 +67,7 @@ Item {
 
             width: grid.itemWidth
             title: modelData.name || ""
-            // The kind as the badge; the year and rating under the name.
-            badge: (modelData.type || "").toUpperCase()
+            // The year and rating under the name; the tabs say the kind.
             metaLine: [modelData.releaseInfo || "",
                        parseFloat(modelData.imdbRating || "") > 0 ? "★ " + modelData.imdbRating.trim() : ""]
                       .filter(part => part.length > 0).join(" · ")
@@ -76,6 +75,8 @@ Item {
             // Stremio's poster for an IMDb title, when the saved link is dead
             // or mangled.
             posterFallback: Artwork.metahubPoster(modelData.id || "")
+            placeholder: modelData.type === "series" ? "series" : "movie"
+            look: PosterCard.Look.Raised
             onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
             onContextMenuRequested: (x, y, keyboard) => {
                 const at = mapToItem(null, x, y)
