@@ -111,6 +111,8 @@ halo_add_library(halo_core
         rules/RequestHeaders.h
         rules/NextVideo.cpp
         rules/NextVideo.h
+        rules/PlayerRules.cpp
+        rules/PlayerRules.h
         rules/Ranking.cpp
         rules/Ranking.h
         rules/SearchResults.cpp

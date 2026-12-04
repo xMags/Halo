@@ -32,6 +32,7 @@ Window {
     required property ScrubPreview scrubPreview
     required property HeroLogoJudge heroLogo
     required property HeroLogoJudge homeHeroLogo
+    required property NextEpisode nextEpisode
     required property SettingsModel settingsModel
     /// Shows the player alone, over a file given on the command line, instead
     /// of the app (`--player`, for video checks).
@@ -218,9 +219,32 @@ Window {
 
                 anchors.fill: parent
                 visible: root.playing || root.playerMode
-                pinned: root.checkAction === "controls"
+                pinned: root.checkAction === "controls" || root.checkAction.startsWith("player-")
+                // `player-audio`, `player-subtitles`, `player-appearance` and
+                // `player-speed` open that part of the Playback panel.
+                panelTab: {
+                    switch (root.checkAction) {
+                    case "player-audio":
+                        return "audio"
+                    case "player-subtitles":
+                    case "player-appearance":
+                        return "subtitles"
+                    case "player-speed":
+                        return "speed"
+                    }
+                    return ""
+                }
+                panelSubtitleTab: root.checkAction === "player-appearance" ? "appearance" : "tracks"
                 canGoBack: !root.playerMode
                 onBackRequested: root.closePlayer()
+                topInset: root.titleBarShown ? root.titleBarHeight : 0
+                // The show leads; an episode's own name goes beneath it.
+                heading: root.playback.showName.length > 0 ? root.playback.showName : root.playback.title
+                episodeTag: root.playback.subtitle
+                episodeName: root.playback.showName.length > 0 && root.playback.title !== root.playback.showName
+                             ? root.playback.title : ""
+                settings: root.settingsModel
+                nextEpisode: root.nextEpisode
                 player: root.player
                 tracks: root.tracks
                 appVolume: root.appVolume
@@ -228,69 +252,14 @@ Window {
                 windowFrame: root.windowFrame
             }
 
-            // The way back, and what is playing; it fades with the controls.
-            Row {
-                visible: root.playing && opacity > 0
-                x: 24
-                y: root.titleBarHeight + 18
-                spacing: 14
-                opacity: playerControls.controlsShown ? 1 : 0
+            // The next episode has no source to play by itself: its sources
+            // sheet opens in place of the player.
+            Connections {
+                target: root.nextEpisode
 
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 180
-                    }
-                }
-
-                T.AbstractButton {
-                    id: playerBack
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 34
-                    height: 34
-                    Accessible.name: qsTr("Back")
-                    onClicked: root.closePlayer()
-
-                    background: Rectangle {
-                        radius: 4
-                        color: playerBack.hovered ? Qt.rgba(40 / 255, 40 / 255, 46 / 255, 0.7)
-                                                  : Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
-                        border.width: PixelAlign.pixels(1)
-                        PixelAlign.enabled: true
-                        border.color: Qt.rgba(1, 1, 1, 0.12)
-                    }
-
-                    contentItem: Item {
-                        Icon {
-                            anchors.centerIn: parent
-                            name: "back"
-                            size: 16
-                            color: "#ffffff"
-                        }
-                    }
-                }
-
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 3
-
-                    AppText {
-                        text: root.playback.title
-                        color: "#ffffff"
-                        font.family: HaloTheme.sansFamily
-                        font.pixelSize: 20
-                        font.weight: Font.DemiBold
-                        textFormat: Text.PlainText
-                    }
-
-                    AppText {
-                        visible: text.length > 0
-                        text: root.playback.subtitle
-                        color: Qt.rgba(1, 1, 1, 0.78)
-                        font.family: HaloTheme.sansFamily
-                        font.pixelSize: 14
-                        textFormat: Text.PlainText
-                    }
+                function onSourcesNeeded(subject: var) {
+                    root.closePlayer()
+                    root.navigator.openSheet(subject)
                 }
             }
 
@@ -304,7 +273,7 @@ Window {
             // then the player itself.
             Shortcut {
                 sequence: "Escape"
-                enabled: root.playing && !root.windowFrame.fullscreen
+                enabled: root.playing && !root.windowFrame.fullscreen && !playerControls.panelOpen
                 onActivated: root.closePlayer()
             }
 

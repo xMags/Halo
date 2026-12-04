@@ -27,15 +27,46 @@ QString labelOf(const QString& language, const QString& title, int id) {
     return label;
 }
 
+/// A track's own name, else its language, else its number.
+QString titleOf(const QString& language, const QString& title, int id) {
+    const QString name = title.trimmed();
+    if (!name.isEmpty()) {
+        return name;
+    }
+    return language.isEmpty() ? QObject::tr("Track %1").arg(id) : core::languageLabel(language);
+}
+
+/// The line under a track's name: its language when the name is something
+/// else, and its channels. The codec is the row's badge, not repeated here.
+QString noteOf(const QString& language, const QString& title, int channels) {
+    QStringList parts;
+    if (!language.isEmpty() && !title.trimmed().isEmpty()) {
+        parts.append(core::languageLabel(language));
+    }
+    if (channels > 0) {
+        parts.append(QObject::tr("%1 ch").arg(channels));
+    }
+    return parts.join(u" \u00B7 "_s);
+}
+
+/// The furthest either delay goes, in seconds.
+constexpr double kDelayLimitSeconds = 5.0;
+
+/// Seconds kept to the hundredth, within the limit.
+double delayOf(double seconds) {
+    return std::round(std::clamp(seconds, -kDelayLimitSeconds, kDelayLimitSeconds) * 100.0) / 100.0;
+}
+
 }  // namespace
 
 PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::SubtitleMemory& memory,
-                           QObject* parent)
-    : QObject(parent), data_(data), player_(player), memory_(memory) {
+                           core::LocalPrefs& prefs, QObject* parent)
+    : QObject(parent), data_(data), player_(player), memory_(memory), prefs_(prefs) {
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
         fileReady_ = true;
-        // The delay belongs to one file.
+        // The delays belong to one file.
         setDelay(0.0);
+        setAudioDelay(0.0);
         applyPreferences(read());
         refresh();
         restoreRemembered();
@@ -44,6 +75,11 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
     });
     // A change in Settings shows on the playing file at once.
     connect(&data_.settings, &core::SyncedSettings::changed, this, [this] { applyStyle(); });
+    connect(&prefs_, &core::LocalPrefs::changed, this, [this](const QString& key) {
+        if (key == u"subtitleTrackStyling"_s) {
+            applyStyle();
+        }
+    });
     connect(&player_, &mpv::MpvPlayer::commandFinished, this, [this](quint64 id, int status) {
         const auto found = adding_.constFind(id);
         if (found == adding_.constEnd()) {
@@ -53,6 +89,7 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
         adding_.remove(id);
         if (status < 0 && index >= 0 && index < externals_.size()) {
             externals_[index].trackId = 0;
+            emit notice(tr("Could not load this subtitle. You can retry it or choose another variant."));
         }
         refresh();
     });
@@ -68,6 +105,8 @@ QList<PlayerTracks::Track> PlayerTracks::read() const {
         track.id = player_.propertyString(base + "id").toInt();
         track.language = player_.propertyString(base + "lang");
         track.title = player_.propertyString(base + "title");
+        track.codec = player_.propertyString(base + "codec");
+        track.channels = player_.propertyString(base + "demux-channel-count").toInt();
         track.external = player_.propertyString(base + "external") == u"yes"_s;
         track.selected = player_.propertyString(base + "selected") == u"yes"_s;
         if (track.type == u"audio"_s || track.type == u"sub"_s) {
@@ -108,7 +147,16 @@ void PlayerTracks::applyPreferences(const QList<Track>& tracks) {
 void PlayerTracks::refresh() {
     audio_.clear();
     subtitles_.clear();
-    subtitles_.append(QVariantMap{{u"id"_s, 0}, {u"label"_s, tr("Off")}, {u"selected"_s, true}});
+    subtitles_.append(QVariantMap{{u"id"_s, 0},
+                                  {u"label"_s, tr("Off")},
+                                  {u"title"_s, tr("Off")},
+                                  {u"note"_s, tr("No subtitles")},
+                                  {u"codec"_s, QString()},
+                                  {u"addon"_s, false},
+                                  {u"selected"_s, true}});
+    activeSubtitleLabel_ = tr("Off");
+    activeSubtitleCodec_.clear();
+    activeAudioLabel_.clear();
     QSet<int> selectedExternals;
     for (External& external : externals_) {
         external.trackId = 0;
@@ -141,14 +189,24 @@ void PlayerTracks::refresh() {
         if (addonTrack) {
             continue;
         }
+        const QString title = titleOf(track.language, track.title, track.id);
         const QVariantMap entry{{u"id"_s, track.id},
                                 {u"label"_s, labelOf(track.language, track.title, track.id)},
+                                {u"title"_s, title},
+                                {u"note"_s, noteOf(track.language, track.title, track.channels)},
+                                {u"codec"_s, track.codec.toUpper()},
+                                {u"addon"_s, false},
                                 {u"selected"_s, track.selected}};
         if (track.type == u"audio"_s) {
+            if (track.selected) {
+                activeAudioLabel_ = title;
+            }
             audio_.append(entry);
         } else {
             if (track.selected) {
                 turnOff();
+                activeSubtitleLabel_ = title;
+                activeSubtitleCodec_ = track.codec;
             }
             subtitles_.append(entry);
         }
@@ -158,13 +216,71 @@ void PlayerTracks::refresh() {
         const bool selected = selectedExternals.contains(static_cast<int>(index));
         if (selected) {
             turnOff();
+            activeSubtitleLabel_ = core::languageLabel(external.language);
+            for (const Track& track : tracks) {
+                if (track.id == external.trackId) {
+                    activeSubtitleCodec_ = track.codec;
+                }
+            }
         }
         subtitles_.append(QVariantMap{
             {u"id"_s, kExternalBase + static_cast<int>(index)},
             {u"label"_s, core::languageLabel(external.language) + u" \u00B7 "_s + tr("add-on")},
+            {u"title"_s, core::languageLabel(external.language)},
+            {u"note"_s, external.addonName},
+            {u"codec"_s, QString()},
+            {u"addon"_s, true},
             {u"selected"_s, selected}});
     }
+    addonSubtitles_ = groupExternals(selectedExternals);
     emit changed();
+}
+
+QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
+    const QString preferred = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
+    QVariantList groups;
+    QStringList addonOrder;
+    // Per add-on, in the order the add-ons answered; per language, in the
+    // order each add-on listed them.
+    QHash<QString, QStringList> languageOrder;
+    QHash<QString, QVariantList> variants;
+    QHash<QString, QString> addonNames;
+    for (qsizetype index = 0; index < externals_.size(); ++index) {
+        const External& external = externals_.at(index);
+        if (!addonOrder.contains(external.addonId)) {
+            addonOrder.append(external.addonId);
+            addonNames.insert(external.addonId, external.addonName);
+        }
+        const QString key = external.addonId + u'\n' + external.language;
+        if (!languageOrder[external.addonId].contains(external.language)) {
+            languageOrder[external.addonId].append(external.language);
+        }
+        variants[key].append(QVariantMap{{u"id"_s, kExternalBase + static_cast<int>(index)},
+                                         {u"key"_s, external.key},
+                                         {u"selected"_s, selected.contains(static_cast<int>(index))}});
+    }
+    for (const QString& addonId : addonOrder) {
+        QStringList languages = languageOrder.value(addonId);
+        // The preferred language first, then by name.
+        std::ranges::stable_sort(languages, [&preferred](const QString& a, const QString& b) {
+            const bool aPreferred = !preferred.isEmpty() && core::languageMatches(a, preferred);
+            const bool bPreferred = !preferred.isEmpty() && core::languageMatches(b, preferred);
+            if (aPreferred != bPreferred) {
+                return aPreferred;
+            }
+            return QString::localeAwareCompare(core::languageLabel(a), core::languageLabel(b)) < 0;
+        });
+        QVariantList rows;
+        for (const QString& language : languages) {
+            rows.append(QVariantMap{{u"lang"_s, language},
+                                    {u"label"_s, core::languageLabel(language)},
+                                    {u"variants"_s, variants.value(addonId + u'\n' + language)}});
+        }
+        groups.append(QVariantMap{{u"addonId"_s, addonId},
+                                  {u"addonName"_s, addonNames.value(addonId)},
+                                  {u"languages"_s, rows}});
+    }
+    return groups;
 }
 
 void PlayerTracks::selectAudio(int id) {
@@ -185,8 +301,8 @@ void PlayerTracks::addExternal(int index) {
 }
 
 void PlayerTracks::setDelay(double seconds) {
-    const double rounded = std::round(std::clamp(seconds, -30.0, 30.0) * 10.0) / 10.0;
-    static_cast<void>(player_.setPropertyString("sub-delay", QByteArray::number(rounded, 'f', 1)));
+    const double rounded = delayOf(seconds);
+    static_cast<void>(player_.setPropertyString("sub-delay", QByteArray::number(rounded, 'f', 2)));
     if (delay_ != rounded) {
         delay_ = rounded;
         emit delayChanged();
@@ -195,6 +311,19 @@ void PlayerTracks::setDelay(double seconds) {
 
 void PlayerTracks::nudgeSubtitleDelay(double seconds) {
     setDelay(seconds == 0.0 ? 0.0 : delay_ + seconds);
+}
+
+void PlayerTracks::setSubtitleDelay(double seconds) {
+    setDelay(seconds);
+}
+
+void PlayerTracks::setAudioDelay(double seconds) {
+    const double rounded = delayOf(seconds);
+    static_cast<void>(player_.setPropertyString("audio-delay", QByteArray::number(rounded, 'f', 2)));
+    if (audioDelay_ != rounded) {
+        audioDelay_ = rounded;
+        emit delayChanged();
+    }
 }
 
 void PlayerTracks::selectSubtitle(int id) {
@@ -332,12 +461,15 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     }
     externals_.clear();
     adding_.clear();
+    hashMatched_ = false;
     core::HaloClient* const client = data_.client();
     const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
     if (client == nullptr || type.isEmpty() || videoId.isEmpty()) {
+        addonState_ = u"none"_s;
         refresh();
         return;
     }
+    addonState_ = u"searching"_s;
     const quint64 generation = generation_;
     const auto ask = [this, generation, type, videoId](core::SubtitleQuery query) {
         core::HaloClient* const current = data_.client();
@@ -346,21 +478,31 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
         }
         call_ = current->getSubtitles(
             type, videoId, query, [this, generation](core::Result<QJsonObject> answer) {
-                if (generation != generation_ || !answer.has_value()) {
+                if (generation != generation_) {
+                    return;
+                }
+                addonState_ = u"done"_s;
+                if (!answer.has_value()) {
+                    refresh();
                     return;
                 }
                 externals_.clear();
+                hashMatched_ = answer->value(u"hashMatched"_s).toBool();
                 // One group of subtitles per add-on that answered.
-                for (const QJsonValue& group : answer->value(u"results"_s).toArray()) {
-                    for (const QJsonValue& value :
-                         group.toObject().value(u"subtitles"_s).toArray()) {
-                        const QJsonObject row = value.toObject();
+                for (const QJsonValue& value : answer->value(u"results"_s).toArray()) {
+                    const QJsonObject group = value.toObject();
+                    const QJsonObject addon = group.value(u"addon"_s).toObject();
+                    const QString addonId = addon.value(u"id"_s).toString();
+                    const QString addonName = addon.value(u"name"_s).toString();
+                    for (const QJsonValue& subtitle : group.value(u"subtitles"_s).toArray()) {
+                        const QJsonObject row = subtitle.toObject();
                         const QString url = row.value(u"url"_s).toString();
                         if (url.isEmpty()) {
                             continue;
                         }
                         externals_.append(External{row.value(u"id"_s).toVariant().toString(), url,
-                                                   row.value(u"lang"_s).toString(), 0});
+                                                   row.value(u"lang"_s).toString(), 0, addonId,
+                                                   addonName});
                     }
                 }
                 externalsReady_ = true;
@@ -427,6 +569,16 @@ void PlayerTracks::applyStyle() {
     const int step = steps.indexOf(outline) < 0 ? 2 : static_cast<int>(steps.indexOf(outline));
     set("sub-border-size", QByteArray::number(borders[step], 'f', 1));
     set("sub-shadow-offset", settings.value(u"subtitleShadow"_s).toBool(true) ? "1.0" : "0.0");
+    // A styled track keeps its own look with Track styling on, taking only the
+    // size; off, the settings above replace its look. Older mpv builds lack
+    // `scale` and take `yes`.
+    if (prefs_.subtitleTrackStyling()) {
+        if (!player_.setPropertyString("sub-ass-override", "scale")) {
+            set("sub-ass-override", "yes");
+        }
+    } else {
+        set("sub-ass-override", "force");
+    }
 }
 
 }  // namespace halo::app

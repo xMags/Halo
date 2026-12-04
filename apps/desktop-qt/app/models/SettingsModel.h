@@ -40,6 +40,8 @@ class SettingsModel : public QObject {
     Q_PROPERTY(int subtitleOutline READ subtitleOutline NOTIFY changed FINAL)
     Q_PROPERTY(bool subtitleShadow READ subtitleShadow NOTIFY changed FINAL)
     Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
+    /// A styled subtitle track keeps its own fonts and positions (this machine only).
+    Q_PROPERTY(bool subtitleTrackStyling READ subtitleTrackStyling NOTIFY changed FINAL)
     Q_PROPERTY(bool discordPresence READ discordPresence NOTIFY changed FINAL)
     Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
     /// `{code, label}` for the language pickers, with "none" first.
@@ -70,6 +72,7 @@ public:
     [[nodiscard]] int subtitleOutline() const;
     [[nodiscard]] bool subtitleShadow() const;
     [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
+    [[nodiscard]] bool subtitleTrackStyling() const { return prefs_.subtitleTrackStyling(); }
     [[nodiscard]] bool discordPresence() const { return prefs_.discordPresence(); }
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
     [[nodiscard]] QVariantList languages() const;
@@ -90,6 +93,7 @@ public:
     Q_INVOKABLE void setSubtitleOutline(int step);
     Q_INVOKABLE void setSubtitleShadow(bool on);
     Q_INVOKABLE void setHardwareDecoding(bool on);
+    Q_INVOKABLE void setSubtitleTrackStyling(bool on);
     Q_INVOKABLE void setResumePlayback(bool on);
     Q_INVOKABLE void setDiscordPresence(bool on);
 

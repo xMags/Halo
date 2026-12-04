@@ -242,7 +242,8 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption checkAction(
         QStringLiteral("check"),
         QStringLiteral("Show a state no other check run reaches, for a --snapshot: delete-all, "
-                       "title-menu, controls, sheet-filter-hd, soak (tours the pages over and over) or "
+                       "title-menu, controls, player-audio, player-subtitles, "
+                       "player-appearance, player-speed, sheet-filter-hd, soak (tours the pages over and over) or "
                        "browse-soak (searches and opens new titles over and over)."),
         QStringLiteral("action"));
     const QCommandLineOption windowSize(
@@ -441,7 +442,7 @@ int main(int argc, char* argv[]) {
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
     halo::app::PlaybackSession playback(appData, player);
     halo::core::SubtitleMemory subtitleMemory(settings);
-    halo::app::PlayerTracks tracks(appData, player, subtitleMemory);
+    halo::app::PlayerTracks tracks(appData, player, subtitleMemory, prefs);
     QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
                      &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);
@@ -507,6 +508,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("scrubPreview"), QVariant::fromValue(&scrubPreview)},
         {QStringLiteral("heroLogo"), QVariant::fromValue(&heroLogo)},
         {QStringLiteral("homeHeroLogo"), QVariant::fromValue(&homeHeroLogo)},
+        {QStringLiteral("nextEpisode"), QVariant::fromValue(&nextEpisode)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},

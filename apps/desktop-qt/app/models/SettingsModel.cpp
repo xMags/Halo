@@ -190,6 +190,11 @@ void SettingsModel::setHardwareDecoding(bool on) {
     emit changed();
 }
 
+void SettingsModel::setSubtitleTrackStyling(bool on) {
+    prefs_.setSubtitleTrackStyling(on);
+    emit changed();
+}
+
 void SettingsModel::setDiscordPresence(bool on) {
     prefs_.setDiscordPresence(on);
     emit changed();

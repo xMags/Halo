@@ -23,6 +23,8 @@ class PlaybackSession : public QObject {
     Q_PROPERTY(bool active READ active NOTIFY changed FINAL)
     Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
     Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed FINAL)
+    /// The show an episode belongs to; empty for a film.
+    Q_PROPERTY(QString showName READ showName NOTIFY changed FINAL)
     /// Set (`title`, `text`) when the link answered with a clip that says the
     /// file is not ready, instead of the file: it is not played.
     Q_PROPERTY(QVariantMap notReady READ notReady NOTIFY changed FINAL)
@@ -39,6 +41,7 @@ public:
     [[nodiscard]] bool active() const noexcept { return active_; }
     [[nodiscard]] QString title() const { return title_; }
     [[nodiscard]] QString subtitle() const { return subtitle_; }
+    [[nodiscard]] QString showName() const { return subject_.value(QStringLiteral("showName")).toString(); }
     [[nodiscard]] QVariantMap notReady() const { return notReady_; }
     /// What the playing video was started with (empty when nothing plays).
     [[nodiscard]] const QVariantMap& subject() const noexcept { return subject_; }

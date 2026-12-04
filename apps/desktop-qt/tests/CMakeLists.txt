@@ -5,6 +5,10 @@ halo_add_test(tst_core_error
 # The rule vectors shared with the TypeScript tests.
 set(HALO_VECTORS_DIR "${CMAKE_SOURCE_DIR}/../../packages/core/test/vectors")
 
+halo_add_test(tst_core_player_rules
+    SOURCES core/tst_player_rules.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_action_entries
     SOURCES core/tst_action_entries.cpp
     DEPENDS halo_core)
