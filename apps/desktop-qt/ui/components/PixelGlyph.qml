@@ -1,11 +1,13 @@
 import QtQuick
 
-// One icon-font glyph, centred in its parent on whole device pixels of the
-// window. At a fractional scale (125%) plain centring puts a glyph between
-// pixels, where ClearType spreads its one-pixel strokes over two (soft), or
-// hinting drops one (a clock losing a hand). Its place follows the parent's
-// size and the window's, which covers the rail and the title bar; a glyph
-// inside scrolled content keeps its last place.
+// One icon-font glyph, centred in its parent with its baseline and origin on
+// whole device pixels of the window, and fully hinted, as Windows draws its
+// own caption glyphs. At a fractional scale (125%) plain centring leaves the
+// baseline between pixels, so a one-pixel stroke lights two rows (the
+// maximize square's top edge read as a smudge), and vertical-only hinting
+// let the sides spread over two columns. Its place follows the parent's size
+// and the window's, which covers the rail and the title bar; a glyph inside
+// scrolled content keeps its last place.
 Text {
     id: glyph
 
@@ -16,11 +18,14 @@ Text {
         const ratio = Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
         const at = box.mapToItem(null, 0, 0)
         glyph.x = Math.round((at.x + (box.width - glyph.implicitWidth) / 2) * ratio) / ratio - at.x
-        glyph.y = Math.round((at.y + (box.height - glyph.implicitHeight) / 2) * ratio) / ratio - at.y
+        // The baseline, not the box: the strokes hang from it.
+        const ascent = glyph.baselineOffset
+        const baseline = at.y + (box.height - glyph.implicitHeight) / 2 + ascent
+        glyph.y = Math.round(baseline * ratio) / ratio - ascent - at.y
     }
 
     renderType: Text.NativeRendering
-    font.hintingPreference: Font.PreferVerticalHinting
+    font.hintingPreference: Font.PreferFullHinting
     textFormat: Text.PlainText
 
     onImplicitWidthChanged: place()
