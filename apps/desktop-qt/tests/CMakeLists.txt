@@ -246,6 +246,10 @@ halo_add_test(tst_ui_metrics GUI
     SOURCES ui/tst_metrics.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+halo_add_test(tst_ui_shelf GUI
+    SOURCES ui/tst_shelf.cpp
+    DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
+
 # Tests of the local sign-in add-ons, when they are present.
 foreach(_pair IN LISTS HALO_LOCAL_ADDON_TESTS)
     string(REPLACE "=" ";" _parts "${_pair}")

@@ -14,8 +14,9 @@ import Halo.Ui
 // A whole number of cards fills the strip exactly, so none is ever cut at
 // its edge: `minimumCardWidth` is the layout step's card width, and the
 // cards stretch from it until one more would fit. The strip moves by its
-// chevrons only, a page of whole cards at a time, so it always rests on a
-// card boundary; a drag or a sideways wheel would leave half a card.
+// chevrons, a page of whole cards at a time, and by Shift with the wheel, a
+// card a notch; either way it rests on a card boundary. A drag would leave
+// half a card, so there is none.
 //
 // Cards come from `model` through `delegate`, all `cardWidth` wide. Only the
 // cards in view (and a few beside them) exist: a catalog can hold a hundred
@@ -155,6 +156,23 @@ Item {
             return
         const perPage = Math.max(1, Math.floor((strip.width + gap) / step + 1e-6))
         const target = (Math.round((strip.contentX - strip.originX) / step) + direction * perPage) * step
+        glide.to = strip.originX + Math.max(0, Math.min(target, strip.contentWidth - strip.width))
+        glide.restart()
+    }
+
+    // Wheel turn not yet worth a whole card (a touchpad sends small steps).
+    property real wheelRest: 0
+
+    /// Moves `cards` cards along (negative: back), from where the strip is
+    /// headed if it is already moving, landing on a card boundary.
+    function slide(cards) {
+        if (strip.count === 0 || cards === 0)
+            return
+        const step = cardWidth + gap
+        if (step <= 0)
+            return
+        const from = (glide.running ? glide.to : strip.contentX) - strip.originX
+        const target = (Math.round(from / step) + cards) * step
         glide.to = strip.originX + Math.max(0, Math.min(target, strip.contentWidth - strip.width))
         glide.restart()
     }
@@ -309,8 +327,35 @@ Item {
             }
         }
 
+        // Shift with the wheel moves the strip a card a notch; the plain
+        // wheel is left to the page.
+        WheelHandler {
+            target: null
+            acceptedModifiers: Qt.ShiftModifier
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+
+            onWheel: event => {
+                // Windows sends it as a vertical turn with Shift held; some
+                // devices send it sideways already.
+                const turn = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+                if (turn === 0 || strip.count === 0) {
+                    event.accepted = false
+                    return
+                }
+                // A turn up (positive) moves back, as the page moves up.
+                root.wheelRest -= turn
+                const cards = root.wheelRest > 0 ? Math.floor(root.wheelRest / 120)
+                                                 : Math.ceil(root.wheelRest / 120)
+                root.wheelRest -= cards * 120
+                root.slide(cards)
+                event.accepted = true
+            }
+        }
+
         ListView {
             id: strip
+
+            objectName: "shelfStrip"
 
             opacity: root.revealed ? 1 : 0
             // Hidden cards take no clicks.
