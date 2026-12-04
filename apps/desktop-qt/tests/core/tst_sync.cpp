@@ -164,24 +164,21 @@ private slots:
             QVERIFY(prefs.subtitleTrackStyling());
             QVERIFY(prefs.discordPresence());
             QVERIFY(!prefs.fillPicture());
-            QVERIFY(!prefs.navPaneOpen());
             QCOMPARE(prefs.measuredLineMbps(), 0.0);
 
             QSignalSpy changed(&prefs, &LocalPrefs::changed);
             prefs.setTheme(ThemeChoice::System);
             prefs.setTheme(ThemeChoice::System);
-            prefs.setNavPaneOpen(true);
             prefs.setHardwareDecoding(false);
             prefs.setMeasuredLineMbps(250.5);
             // A repeated value is no change.
-            QCOMPARE(changed.count(), 4);
+            QCOMPARE(changed.count(), 3);
             QCOMPARE(changed.at(0).at(0).toString(), u"theme"_s);
         }
         settings.sync();
         QSettings reopened = makeSettings(u"prefs.ini"_s);
         const LocalPrefs prefs(reopened);
         QCOMPARE(prefs.theme(), ThemeChoice::System);
-        QVERIFY(prefs.navPaneOpen());
         QVERIFY(!prefs.hardwareDecoding());
         QCOMPARE(prefs.measuredLineMbps(), 250.5);
         QVERIFY(prefs.windowSize().isEmpty());

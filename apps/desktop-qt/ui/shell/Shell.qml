@@ -14,10 +14,7 @@ Item {
     /// Whether the app draws the title bar (it does not in fullscreen, or
     /// where the system draws one).
     property bool titleBarShown: true
-    property alias navOpen: nav.open
-    /// The pane's toggle was pressed; the owner decides and keeps the state.
-    signal navToggleRequested()
-    /// The navigation pane, for the owner to feed its account and shortcuts.
+    /// The navigation pane, for the owner to feed its account and badges.
     readonly property alias nav: nav
     /// The sizes that follow the content column's width.
     readonly property Breakpoints breakpoints: Breakpoints {
@@ -66,7 +63,6 @@ Item {
         anchors.bottom: parent.bottom
         width: implicitWidth
         navigator: root.navigator
-        onToggleRequested: root.navToggleRequested()
     }
 
     // Two layers, each a fill with a hairline along its top and left and a

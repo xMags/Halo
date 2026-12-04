@@ -20,7 +20,6 @@ enum class ThemeChoice { System, Light, Dark };
 ///                          seen, in megabits (0 = never measured)
 ///   discordPresence        whether this machine's Discord shows what plays
 ///   fillPicture            the player crops to fill the window (`panscan`)
-///   navPaneOpen            the left pane is expanded
 ///   windowSize             the window's size after the person last resized
 ///                          it (empty until they do); this screen's choice
 ///
@@ -44,7 +43,6 @@ public:
     [[nodiscard]] double measuredLineMbps() const noexcept { return measuredLineMbps_; }
     [[nodiscard]] bool discordPresence() const noexcept { return discordPresence_; }
     [[nodiscard]] bool fillPicture() const noexcept { return fillPicture_; }
-    [[nodiscard]] bool navPaneOpen() const noexcept { return navPaneOpen_; }
     /// Empty until the person resizes the window.
     [[nodiscard]] QSize windowSize() const noexcept { return windowSize_; }
 
@@ -57,7 +55,6 @@ public:
     void setMeasuredLineMbps(double value);
     void setDiscordPresence(bool value);
     void setFillPicture(bool value);
-    void setNavPaneOpen(bool value);
     /// A size outside `kMinWindowSide` .. `kMaxWindowSide` on either side is
     /// stored as empty.
     void setWindowSize(QSize value);
@@ -81,7 +78,6 @@ private:
     double measuredLineMbps_ = 0.0;
     bool discordPresence_ = true;
     bool fillPicture_ = false;
-    bool navPaneOpen_ = false;
     QSize windowSize_;
 };
 
