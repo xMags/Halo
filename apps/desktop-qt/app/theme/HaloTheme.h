@@ -65,7 +65,7 @@ public:
     static constexpr int kTitleBarHeight = 32;
     static constexpr int kCaptionSlotWidth = 138;
     static constexpr int kNavWidth = 224;
-    static constexpr int kNavCompactWidth = 56;
+    static constexpr int kNavCompactWidth = 80;
     static constexpr int kBreakpointMedium = 1100;
     static constexpr int kBreakpointWide = 1500;
     static constexpr int kSettingsPageWidth = 1016;

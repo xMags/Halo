@@ -22,9 +22,15 @@ Item {
     property bool open: true
     /// Transfers running or queued: the count on the Downloads row.
     property int activeTransfers: 0
-    /// The rail's icons: the halo set's design size, 24 device pixels at
-    /// 125%, where its 2-unit strokes cover whole pixels.
-    readonly property real iconSize: 19.2
+    /// The rail's icons: 1.5 times the halo set's design size, 36 device
+    /// pixels at 125% (3-pixel strokes), large enough to read at a glance.
+    readonly property real iconSize: 28.8
+    /// The account glyph inside its disc: the set's design size, 24 device
+    /// pixels at 125%, where its 2-unit strokes cover whole pixels.
+    readonly property real smallIconSize: 19.2
+    /// Where the icons' centres sit across the rail, open or closed: the
+    /// middle of the closed strip, so opening the pane moves no icon.
+    readonly property real iconCentre: (HaloTheme.navCompactWidth - 8) / 2
     /// The shortcuts: `{ title, meta, poster }`, at most three are shown.
     property var jumpItems: []
     property string accountName: ""
@@ -104,12 +110,11 @@ Item {
         x: 4
         width: parent.width - 8
 
-        // The toggle sits 4 px further in while closed, over the icons.
+        // The toggle sits over the icons, open or closed.
         PaneRow {
-            x: root.open ? 0 : 4
-            width: 40
-            // A 36 px button with 6 px above and 2 below, as the pane toggle is.
-            height: 44
+            width: root.iconCentre * 2
+            // A 48 px button with 6 px above and 2 below.
+            height: 56
             topInset: 6
             bottomInset: 2
             topPadding: 6
@@ -130,10 +135,11 @@ Item {
         }
 
         AppText {
-            width: parent.width
+            width: root.open ? parent.width : root.iconCentre * 2
             height: 32
-            leftPadding: 8
+            leftPadding: root.open ? 8 : 0
             topPadding: 6
+            horizontalAlignment: root.open ? Text.AlignLeft : Text.AlignHCenter
             text: qsTr("MENU")
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -152,14 +158,14 @@ Item {
                 required property var modelData
 
                 width: column.width
-                height: 40
+                height: 56
 
                 PaneRow {
                     id: sectionRow
 
-                    y: 2
+                    y: 4
                     width: parent.width
-                    height: 36
+                    height: 48
                     lit: root.navigator.section === slot.modelData.section
                     tip: root.open ? "" : slot.modelData.label
                     Accessible.name: slot.modelData.label
@@ -174,10 +180,9 @@ Item {
 
                     contentItem: Item {
                         Icon {
-                            // Centred 20 px in while open, 24 while closed,
-                            // which centres it in the strip; the selected
-                            // page's icon is the filled one.
-                            x: (root.open ? 20 : 24) - width / 2
+                            // At the same place open or closed; the
+                            // selected page's icon is the filled one.
+                            x: root.iconCentre - width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             set: "halo"
                             name: slot.modelData.glyph + (sectionRow.lit ? "Active" : "")
@@ -186,9 +191,9 @@ Item {
                         }
 
                         Label {
-                            x: 44
+                            x: root.iconCentre * 2 - 8
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 44 - 12 - (badge.visible ? badge.width + 8 : 0)
+                            width: parent.width - x - 12 - (badge.visible ? badge.width + 8 : 0)
                             visible: root.open
                             elide: Text.ElideRight
                             text: slot.modelData.label
@@ -323,7 +328,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
         width: parent.width - 8
-        height: 44
+        height: 56
         tip: root.open || root.accountName.length === 0 ? qsTr("Server & account")
                                                          : root.accountName
         Accessible.name: qsTr("Server & account")
@@ -333,15 +338,15 @@ Item {
             Item {
                 id: avatar
 
-                // 4 px in while open; centred in the strip while closed.
-                x: root.open ? 4 : (parent.width - width) / 2
+                // Under the icons, open or closed.
+                x: root.iconCentre - width / 2
                 anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                height: 28
+                width: 40
+                height: 40
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 14
+                    radius: 20
                     visible: root.accountPicture.length === 0 || !picture.loaded
                     color: HaloTheme.palette.accentTint
 
@@ -349,7 +354,7 @@ Item {
                         anchors.centerIn: parent
                         set: "halo"
                         name: "account"
-                        size: root.iconSize
+                        size: root.smallIconSize
                         color: HaloTheme.palette.accent
                     }
                 }
@@ -358,7 +363,7 @@ Item {
                     id: picture
 
                     anchors.fill: parent
-                    radius: 14
+                    radius: 20
                     visible: loaded
                     source: root.accountPicture
                     placeholder: "person"
@@ -366,9 +371,9 @@ Item {
             }
 
             Label {
-                x: 42
-                y: 1
-                width: parent.width - 42 - 4
+                x: avatar.x + avatar.width + 12
+                y: 7
+                width: parent.width - x - 4
                 height: 21
                 visible: root.open
                 elide: Text.ElideRight
@@ -380,9 +385,9 @@ Item {
             }
 
             AppText {
-                x: 42
-                y: 24
-                width: parent.width - 42 - 4
+                x: avatar.x + avatar.width + 12
+                y: 30
+                width: parent.width - x - 4
                 height: 16
                 visible: root.open
                 elide: Text.ElideRight
