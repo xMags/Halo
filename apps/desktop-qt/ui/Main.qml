@@ -260,6 +260,9 @@ Window {
                 id: playerControls
 
                 anchors.fill: parent
+                // The HDR compositor draws the video itself, where the glass
+                // cannot copy it: there the controls keep their plain fills.
+                video: root.hdrComposite ? null : videoSurface
                 visible: root.playing || root.playerMode
                 pinned: root.checkAction === "controls" || root.checkAction.startsWith("player-")
                 // `player-audio`, `player-subtitles`, `player-appearance` and

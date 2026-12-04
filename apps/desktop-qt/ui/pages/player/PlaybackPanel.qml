@@ -21,6 +21,8 @@ Item {
     property string subtitleTab: "tracks"
     /// The add-on rows whose variants are listed, by `addonId/lang`.
     property string expandedRow: ""
+    /// The video, which the sheet's glass frosts; none for a plain sheet.
+    property Item backdrop: null
 
     readonly property var tabs: ["audio", "subtitles", "speed"]
     readonly property var speeds: [
@@ -55,17 +57,30 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         id: sheet
 
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         x: parent.width - width + slide.offset
         width: Math.min(400, parent.width)
-        topLeftRadius: 22
-        bottomLeftRadius: 22
-        color: Qt.rgba(28 / 255, 28 / 255, 32 / 255, 0.94)
         opacity: slide.shown
+
+        // Frosted video, taking its colour. Past the window's right edge by
+        // its radius, so only the left corners are rounded in view.
+        Glass {
+            width: parent.width + radius
+            height: parent.height
+            radius: 22
+            backdrop: root.backdrop
+            shadow: false
+            blurRadius: 32
+            ground: "black"
+            fill: Qt.rgba(28 / 255, 28 / 255, 32 / 255, root.backdrop ? 0.72 : 0.94)
+            edge: "transparent"
+            shine: "transparent"
+            tinted: true
+        }
 
         // Comes in from the right as it opens.
         QtObject {

@@ -25,6 +25,9 @@ Item {
     required property NextEpisode nextEpisode
     /// Room the window's own title bar takes at the top (0 in fullscreen).
     property real topInset: 0
+    /// The video item, which the controls' glass frosts and takes the colour
+    /// of; none where it cannot be copied (the HDR compositor draws it).
+    property Item video: null
     /// The show, or the film's title.
     property string heading: ""
     /// `S1 E2` for an episode.
@@ -166,16 +169,24 @@ Item {
     }
 
     // A choice in the panel that could not be carried out.
-    Rectangle {
+    Item {
         anchors.centerIn: parent
         visible: root.notice.length > 0
         width: noticeRow.implicitWidth + 40
         height: noticeRow.implicitHeight + 24
-        radius: 8
-        color: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.62)
-        border.width: PixelAlign.pixels(1)
-        PixelAlign.enabled: true
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+
+        Glass {
+            anchors.fill: parent
+            radius: 8
+            backdrop: root.video
+            shadow: false
+            blurRadius: 24
+            ground: "black"
+            fill: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.55)
+            edge: Qt.rgba(1, 1, 1, 0.14)
+            shine: Qt.rgba(1, 1, 1, 0.06)
+            tinted: true
+        }
 
         Row {
             id: noticeRow
@@ -284,16 +295,24 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         anchors.centerIn: parent
         visible: root.player.paused && root.player.playbackError.length === 0 && !loading.shown
         width: pausedLabel.implicitWidth + 52
         height: pausedLabel.implicitHeight + 28
-        radius: 8
-        color: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.62)
-        border.width: PixelAlign.pixels(1)
-        PixelAlign.enabled: true
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+
+        Glass {
+            anchors.fill: parent
+            radius: 8
+            backdrop: root.video
+            shadow: false
+            blurRadius: 24
+            ground: "black"
+            fill: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
+            edge: Qt.rgba(1, 1, 1, 0.14)
+            shine: Qt.rgba(1, 1, 1, 0.06)
+            tinted: true
+        }
 
         AppText {
             id: pausedLabel
@@ -383,6 +402,7 @@ Item {
                     spacing: 10
 
                     PlayerChip {
+                        backdrop: root.video
                         kicker: qsTr("SUBTITLES")
                         value: root.tracks.activeSubtitleLabel.length > 0 ? root.tracks.activeSubtitleLabel : qsTr("Off")
                         on: root.panelTab === "subtitles"
@@ -390,6 +410,7 @@ Item {
                     }
 
                     PlayerChip {
+                        backdrop: root.video
                         kicker: qsTr("AUDIO")
                         value: root.tracks.activeAudioLabel.length > 0 ? root.tracks.activeAudioLabel : qsTr("Default")
                         on: root.panelTab === "audio"
@@ -397,6 +418,7 @@ Item {
                     }
 
                     PlayerChip {
+                        backdrop: root.video
                         kicker: qsTr("SPEED")
                         value: root.speedLabel
                         on: root.panelTab === "speed"
@@ -404,6 +426,7 @@ Item {
                     }
 
                     PlayerChip {
+                        backdrop: root.video
                         visible: root.nextEpisode.available
                         kicker: qsTr("UP NEXT")
                         value: root.nextEpisode.tag.length > 0
@@ -649,7 +672,7 @@ Item {
     // Ready from the chip while the episode plays; at its end it counts down
     // and the next one plays. Its Close leaves the card while playing, and
     // leaves the player once the episode has ended.
-    Rectangle {
+    Item {
         id: upNext
 
         anchors.right: parent.right
@@ -659,11 +682,19 @@ Item {
         width: 340
         height: upNextColumn.implicitHeight + 32
         visible: root.upNextShown && !root.panelOpen
-        radius: 10
-        color: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.86)
-        border.width: PixelAlign.pixels(1)
-        PixelAlign.enabled: true
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+
+        Glass {
+            anchors.fill: parent
+            radius: 10
+            backdrop: root.video
+            shadow: false
+            blurRadius: 28
+            ground: "black"
+            fill: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.66)
+            edge: Qt.rgba(1, 1, 1, 0.14)
+            shine: Qt.rgba(1, 1, 1, 0.06)
+            tinted: true
+        }
 
         // Keeps clicks on the card from pausing the video behind it.
         MouseArea {
@@ -881,6 +912,7 @@ Item {
         anchors.topMargin: root.topInset
         active: root.panelOpen
         sourceComponent: PlaybackPanel {
+            backdrop: root.video
             player: root.player
             tracks: root.tracks
             settings: root.settings
