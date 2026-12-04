@@ -20,7 +20,7 @@ episode autoplay, the subtitle style, Discord presence and the other items in
 One window. The picture is an item in the Qt Quick scene (`VideoSurface`,
 `player/render/`): mpv draws each frame through its render API
 (`vo=libmpv`) into a texture on the window's own graphics device, Direct3D 11
-on Windows, which the scene samples without a copy. Everything drawn later in
+on Windows and OpenGL elsewhere, which the scene samples without a copy. Everything drawn later in
 the scene is drawn over the video, and the item sits below the title bar like
 any other item. Hardware decoding stays on (`d3d11va`).
 
@@ -52,7 +52,7 @@ include what it does not link.
 | --- | --- | --- | --- |
 | `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/`, `subtitles/`, `search/`, `browse/` and `history/` (the rules shared with `packages/core` and the Tauri app, held to the vectors in `packages/core/test/vectors`), `sync/` (preferences, synced settings, repositories, the watch outbox), `downloads/` (naming, redirect and containment rules, the engine, and `DownloadService`, the engine on a thread of its own that the app talks to: reads come from a copy, `start` and a few file checks wait for the engine thread, the rest is queued), `diagnostics/` (`CrashLog`), `art/` |
 | `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer` |
-| `player/render/` | `halo_video` | QtQuick (and GuiPrivate on Windows) | `VideoSurface`, the video item, and its `VideoRenderer` per graphics API (`d3d11/`); `RepaintRelay` carries mpv's frame callbacks to the item |
+| `player/render/` | `halo_video` | QtQuick (and GuiPrivate on Windows) | `VideoSurface`, the video item, and its `VideoRenderer` per graphics API (`d3d11/` on Windows, `gl/` elsewhere); `RepaintRelay` carries mpv's frame callbacks to the item |
 | `platform/window/` | `halo_window` | QtCore, QtGui | `AppWindow` (the one window's frame, state and title-bar moves) and its Windows and generic implementations |
 | `platform/protect/` | `halo_platform_protect` | QtCore | Sealing small secrets for this user (DPAPI on Windows); the download request vault uses it |
 | `platform/instance/` | `halo_platform_instance` | QtCore, QtNetwork | One Halo Preview per session (a named mutex or lock file) and the local-socket hand-over a second launch uses to bring the first forward |
@@ -96,9 +96,10 @@ scripts/check.sh             # or: scripts/check.sh --debug
 ```
 
 `HALO_BUILD_DIR` moves the build folder (worth it under WSL, where the source
-is on a Windows drive). The app forces the `xcb` platform: embedding mpv in
-another window and placing a second window over it both need X11 (XWayland
-on a Wayland desktop).
+is on a Windows drive). Video is drawn through mpv's OpenGL render API on Qt
+Quick's own context (`player/render/gl/`), SDR only, so Wayland and X11 both
+work. On a machine without a GPU (a virtual machine, WSL's software renderer)
+`HALO_MPV_SOFTWARE_GL=1` lets mpv draw on it.
 
 "Checks pass" means the check script exits 0: everything builds with warnings
 as errors, the Qt Test suites pass, and `qmllint` reports no warning
