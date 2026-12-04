@@ -286,15 +286,6 @@ Item {
                         onAccepted: addButton.clicked()
                     }
 
-                    Toggle {
-                        id: forEveryone
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: root.model.isAdmin
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Install for every user")
-                    }
-
                     Button {
                         id: addButton
 
@@ -303,7 +294,9 @@ Item {
                         enabled: addonUrl.text.trim().length > 0
                         onClicked: {
                             root.addonError = ""
-                            root.model.addAddon(addonUrl.text, forEveryone.visible && forEveryone.checked)
+                            // Your own list only: the server's add-ons are
+                            // managed on the server.
+                            root.model.addAddon(addonUrl.text, false)
                             addonUrl.text = ""
                         }
                     }
