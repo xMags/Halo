@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QSettings>
+#include <QSize>
 
 namespace halo::core {
 
@@ -20,6 +21,8 @@ enum class ThemeChoice { System, Light, Dark };
 ///   discordPresence        whether this machine's Discord shows what plays
 ///   fillPicture            the player crops to fill the window (`panscan`)
 ///   navPaneOpen            the left pane is expanded
+///   windowSize             the window's size after the person last resized
+///                          it (empty until they do); this screen's choice
 ///
 /// One object read and written by the settings page and the player alike, so
 /// they never disagree about what is selected. A value that is missing or
@@ -42,6 +45,8 @@ public:
     [[nodiscard]] bool discordPresence() const noexcept { return discordPresence_; }
     [[nodiscard]] bool fillPicture() const noexcept { return fillPicture_; }
     [[nodiscard]] bool navPaneOpen() const noexcept { return navPaneOpen_; }
+    /// Empty until the person resizes the window.
+    [[nodiscard]] QSize windowSize() const noexcept { return windowSize_; }
 
     void setTheme(ThemeChoice theme);
     void setHardwareDecoding(bool value);
@@ -53,6 +58,12 @@ public:
     void setDiscordPresence(bool value);
     void setFillPicture(bool value);
     void setNavPaneOpen(bool value);
+    /// A size outside `kMinWindowSide` .. `kMaxWindowSide` on either side is
+    /// stored as empty.
+    void setWindowSize(QSize value);
+
+    static constexpr int kMinWindowSide = 320;
+    static constexpr int kMaxWindowSide = 8192;
 
 signals:
     /// Any preference changed; `key` names it as stored.
@@ -71,6 +82,7 @@ private:
     bool discordPresence_ = true;
     bool fillPicture_ = false;
     bool navPaneOpen_ = false;
+    QSize windowSize_;
 };
 
 }  // namespace halo::core
