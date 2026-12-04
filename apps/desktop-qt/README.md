@@ -236,7 +236,10 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 menu), `controls` (the player controls pinned, with `--player`) and
 `sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
 `--open-sheet`) and `soak` (tours the pages every 1.2 s until the run ends, for
-watching memory). `--size WxH` sets the window's client size (the window
+watching memory) and `browse-soak` (searches a word, opens its first three
+results, then the next word, every 2.5 s: new posters and backdrops all the
+way, as a person browsing sees; run it against the fixture server's
+`--passthrough` add-ons for real pictures). `--size WxH` sets the window's client size (the window
 adds the 38 px caption area; `1600x900` with
 `QT_ENABLE_HIGHDPI_SCALING=0` gives the 1600x938 the Tauri app is compared at).
 Check runs open past the right edge of the desktop, below every other
