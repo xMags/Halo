@@ -24,6 +24,7 @@ qt_add_qml_module(halo_ui
         components/RoundedClip.qml
         components/ScrollRow.qml
         components/SectionHeader.qml
+        components/MenuGlyph.qml
         components/PixelGlyph.qml
         components/Shelf.qml
         components/SmoothWheel.qml
