@@ -47,6 +47,10 @@ enum ObservedProperty : std::uint64_t {
     HwdecCurrent,
     EofReached,
     CacheTime,
+    VideoWidth,
+    VideoHeight,
+    VideoGamma,
+    VideoMatrix,
 };
 
 /// The bundled subtitle fonts: beside the executable in a packaged build, the
@@ -127,6 +131,11 @@ MpvPlayer::MpvPlayer(QObject* parent) : QObject(parent) {
     // (which also comes for a file that is merely replaced or stopped).
     lib.observeProperty(raw, EofReached, "eof-reached", MPV_FORMAT_FLAG);
     lib.observeProperty(raw, CacheTime, "demuxer-cache-time", MPV_FORMAT_DOUBLE);
+    // The decoded picture, which the quality badge describes.
+    lib.observeProperty(raw, VideoWidth, "video-params/dw", MPV_FORMAT_DOUBLE);
+    lib.observeProperty(raw, VideoHeight, "video-params/dh", MPV_FORMAT_DOUBLE);
+    lib.observeProperty(raw, VideoGamma, "video-params/gamma", MPV_FORMAT_STRING);
+    lib.observeProperty(raw, VideoMatrix, "video-params/colormatrix", MPV_FORMAT_STRING);
     lib.setWakeupCallback(raw, &MpvPlayer::onWakeup, this);
 }
 
@@ -186,6 +195,17 @@ void MpvPlayer::drainEvents() {
         case MPV_EVENT_COMMAND_REPLY:
             emit commandFinished(event->reply_userdata, event->error);
             break;
+        case MPV_EVENT_SEEK:
+            setSeekPending(true);
+            break;
+        case MPV_EVENT_PLAYBACK_RESTART:
+            // Playing again after opening or a seek: the picture is live.
+            setSeekPending(false);
+            if (!firstFrameReady_) {
+                firstFrameReady_ = true;
+                emit firstFrameReadyChanged();
+            }
+            break;
         case MPV_EVENT_SHUTDOWN:
             return;
         default:
@@ -212,6 +232,9 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
     const auto flag = [&] {
         return hasValue && *static_cast<const int*>(property.data) != 0;
     };
+    const auto text = [&] {
+        return hasValue ? QString::fromUtf8(*static_cast<char* const*>(property.data)) : QString();
+    };
 
     if (std::strcmp(property.name, "time-pos") == 0) {
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
@@ -234,9 +257,17 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
             emit endReached();
         }
     } else if (std::strcmp(property.name, "hwdec-current") == 0) {
-        const QString value =
-            hasValue ? QString::fromUtf8(*static_cast<char* const*>(property.data)) : QString();
-        assign(hwdec_, value, &MpvPlayer::hwdecChanged);
+        assign(hwdec_, text(), &MpvPlayer::hwdecChanged);
+    } else if (std::strcmp(property.name, "video-params/dw") == 0) {
+        assign(videoWidth_, static_cast<int>(number(0.0)), &MpvPlayer::videoFormatChanged);
+    } else if (std::strcmp(property.name, "video-params/dh") == 0) {
+        assign(videoHeight_, static_cast<int>(number(0.0)), &MpvPlayer::videoFormatChanged);
+    } else if (std::strcmp(property.name, "video-params/gamma") == 0) {
+        assign(videoGamma_, text(), &MpvPlayer::videoFormatChanged);
+    } else if (std::strcmp(property.name, "video-params/colormatrix") == 0) {
+        // This libmpv reports Dolby Vision as a colour matrix; it has no
+        // dolby-vision-profile field to read.
+        assign(dolbyVision_, text() == QStringLiteral("dolbyvision"), &MpvPlayer::videoFormatChanged);
     }
 }
 
@@ -292,6 +323,12 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
         playbackError_.clear();
         emit playbackErrorChanged();
     }
+    // A new file has shown nothing yet.
+    if (firstFrameReady_) {
+        firstFrameReady_ = false;
+        emit firstFrameReadyChanged();
+    }
+    setSeekPending(false);
     static_cast<void>(setPropertyString("http-header-fields", ""));
     for (const QString& line : headerLines) {
         static_cast<void>(
@@ -300,6 +337,14 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
     }
     static_cast<void>(
         commandAsync({QStringLiteral("loadfile"), target, QStringLiteral("replace")}));
+}
+
+void MpvPlayer::setSeekPending(bool pending) {
+    if (seekPending_ == pending) {
+        return;
+    }
+    seekPending_ = pending;
+    emit seekPendingChanged();
 }
 
 void MpvPlayer::stop() {

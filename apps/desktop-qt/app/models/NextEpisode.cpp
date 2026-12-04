@@ -20,23 +20,60 @@ std::optional<int> numberOf(const QJsonValue& value) {
 NextEpisode::NextEpisode(AppData& data, PlaybackSession& playback, SourcesModel& sources,
                          mpv::MpvPlayer& player, QObject* parent)
     : QObject(parent), data_(data), playback_(playback), sources_(sources) {
+    countdown_.setInterval(1000);
+    connect(&countdown_, &QTimer::timeout, this, &NextEpisode::tick);
     connect(&player, &mpv::MpvPlayer::endReached, this, &NextEpisode::onEnded);
+    connect(&playback_, &PlaybackSession::changed, this, &NextEpisode::onPlaybackChanged);
     connect(&sources_, &SourcesModel::changed, this, &NextEpisode::onSourcesChanged);
 }
 
-void NextEpisode::onEnded() {
-    awaited_.clear();
+QString NextEpisode::tag() const {
+    return next_.value(u"episodeLabel"_s).toString();
+}
+
+QString NextEpisode::title() const {
+    const QString name = next_.value(u"title"_s).toString();
+    return name == tag() ? QString() : name;
+}
+
+void NextEpisode::clear() {
+    countdown_.stop();
+    const bool had = !next_.isEmpty() || counting_;
+    next_.clear();
+    thumbnail_.clear();
+    counting_ = false;
+    secondsLeft_ = kCountdownSeconds;
+    if (had) {
+        emit changed();
+    }
+}
+
+void NextEpisode::onPlaybackChanged() {
     if (!playback_.active()) {
+        askedFor_.clear();
+        awaited_.clear();
+        if (call_) {
+            call_->cancel();
+            call_.reset();
+        }
+        ++generation_;
+        clear();
         return;
     }
     const QVariantMap subject = playback_.subject();
-    if (subject.value(u"type"_s).toString() != u"series"_s) {
+    const QString videoId = subject.value(u"videoId"_s).toString();
+    if (videoId == askedFor_) {
         return;
     }
-    // Autoplay is on unless the account turned it off.
-    if (!data_.settings.value().value(u"autoplayNextEpisode"_s).toBool(true)) {
-        return;
+    askedFor_ = videoId;
+    endedWaiting_ = false;
+    clear();
+    if (subject.value(u"type"_s).toString() == u"series"_s && !videoId.isEmpty()) {
+        ask(subject);
     }
+}
+
+void NextEpisode::ask(const QVariantMap& subject) {
     core::HaloClient* const client = data_.client();
     if (client == nullptr) {
         return;
@@ -76,13 +113,68 @@ void NextEpisode::onEnded() {
             } else {
                 next.remove(u"episodeLabel"_s);
             }
-            load(next);
+            next_ = next;
+            thumbnail_ = video.value(u"thumbnail"_s).toString();
+            emit changed();
+            if (endedWaiting_) {
+                endedWaiting_ = false;
+                onEnded();
+            }
         });
 }
 
-void NextEpisode::load(const QVariantMap& subject) {
-    awaited_ = subject;
-    sources_.load(subject);
+void NextEpisode::onEnded() {
+    if (!playback_.active() || counting_) {
+        return;
+    }
+    // Autoplay is on unless the account turned it off.
+    if (!data_.settings.value().value(u"autoplayNextEpisode"_s).toBool(true)) {
+        return;
+    }
+    if (next_.isEmpty()) {
+        // Asked again: the first answer may have been lost on the way.
+        const QVariantMap subject = playback_.subject();
+        if (subject.value(u"type"_s).toString() == u"series"_s) {
+            endedWaiting_ = true;
+            ask(subject);
+        }
+        return;
+    }
+    counting_ = true;
+    secondsLeft_ = kCountdownSeconds;
+    countdown_.start();
+    emit changed();
+}
+
+void NextEpisode::tick() {
+    secondsLeft_ = std::max(0, secondsLeft_ - 1);
+    emit changed();
+    if (secondsLeft_ == 0) {
+        playNow();
+    }
+}
+
+void NextEpisode::cancel() {
+    if (!counting_) {
+        return;
+    }
+    countdown_.stop();
+    counting_ = false;
+    secondsLeft_ = kCountdownSeconds;
+    emit changed();
+}
+
+void NextEpisode::playNow() {
+    countdown_.stop();
+    if (next_.isEmpty() || !playback_.active()) {
+        return;
+    }
+    if (counting_) {
+        counting_ = false;
+        emit changed();
+    }
+    awaited_ = next_;
+    sources_.load(next_);
 }
 
 void NextEpisode::onSourcesChanged() {
@@ -92,8 +184,12 @@ void NextEpisode::onSourcesChanged() {
     }
     const QVariantMap subject = awaited_;
     awaited_.clear();
+    if (!playback_.active()) {
+        return;
+    }
     const QVariantList entries = sources_.entries();
-    if (entries.isEmpty() || !playback_.active()) {
+    if (entries.isEmpty()) {
+        emit sourcesNeeded(subject);
         return;
     }
     playback_.start(subject, entries.first().toMap());

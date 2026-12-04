@@ -40,6 +40,17 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(QString playbackError READ playbackError NOTIFY playbackErrorChanged)
     Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
+    /// The decoded picture as displayed (`video-params/dw`, `dh`), 0 until known.
+    Q_PROPERTY(int videoWidth READ videoWidth NOTIFY videoFormatChanged)
+    Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoFormatChanged)
+    /// Its transfer (`video-params/gamma`), such as `pq` or `hlg`.
+    Q_PROPERTY(QString videoGamma READ videoGamma NOTIFY videoFormatChanged)
+    /// Dolby Vision, which this libmpv reports as the picture's colour matrix.
+    Q_PROPERTY(bool dolbyVision READ dolbyVision NOTIFY videoFormatChanged)
+    /// The file has shown its first frame since it was opened.
+    Q_PROPERTY(bool firstFrameReady READ firstFrameReady NOTIFY firstFrameReadyChanged)
+    /// A seek was asked for and playback has not picked up after it yet.
+    Q_PROPERTY(bool seekPending READ seekPending NOTIFY seekPendingChanged)
 
 public:
     /// mpv draws through its render API (`vo=libmpv`): the picture appears
@@ -63,6 +74,12 @@ public:
     [[nodiscard]] QString playbackError() const { return playbackError_; }
     [[nodiscard]] double speed() const noexcept { return speed_; }
     [[nodiscard]] QString hwdec() const { return hwdec_; }
+    [[nodiscard]] int videoWidth() const noexcept { return videoWidth_; }
+    [[nodiscard]] int videoHeight() const noexcept { return videoHeight_; }
+    [[nodiscard]] QString videoGamma() const { return videoGamma_; }
+    [[nodiscard]] bool dolbyVision() const noexcept { return dolbyVision_; }
+    [[nodiscard]] bool firstFrameReady() const noexcept { return firstFrameReady_; }
+    [[nodiscard]] bool seekPending() const noexcept { return seekPending_; }
 
     void setPaused(bool paused);
     void setVolume(double percent);
@@ -104,6 +121,9 @@ signals:
     void playbackErrorChanged();
     void speedChanged();
     void hwdecChanged();
+    void videoFormatChanged();
+    void firstFrameReadyChanged();
+    void seekPendingChanged();
     void fileLoaded();
     void endReached();
     /// `status` is mpv's error code: 0 or more on success, negative on failure.
@@ -113,6 +133,7 @@ private:
     static void onWakeup(void* context);
     void drainEvents();
     void applyProperty(const mpv_event_property& property);
+    void setSeekPending(bool pending);
 
     std::shared_ptr<MpvHandle> handle_;
     QString errorText_;
@@ -130,6 +151,12 @@ private:
     QString playbackError_;
     double speed_ = 1.0;
     QString hwdec_;
+    int videoWidth_ = 0;
+    int videoHeight_ = 0;
+    QString videoGamma_;
+    bool dolbyVision_ = false;
+    bool firstFrameReady_ = false;
+    bool seekPending_ = false;
 };
 
 }  // namespace halo::mpv
