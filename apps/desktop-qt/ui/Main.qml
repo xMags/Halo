@@ -470,6 +470,41 @@ Window {
         }
     }
 
+    // `--check soak`: tours the pages over and over, for watching memory.
+    Timer {
+        id: soak
+
+        readonly property var steps: [
+            { root: "home" },
+            { title: { type: "movie", id: "tt0133093" } },
+            { title: { type: "movie", id: "tt1375666" } },
+            { title: { type: "series", id: "tt0903747" } },
+            { root: "library" },
+            { title: { type: "movie", id: "tt0111161" } },
+            { title: { type: "series", id: "tt0944947" } },
+            { root: "history" },
+            { root: "search" },
+            { title: { type: "movie", id: "tt0468569" } },
+            { root: "downloads" },
+            { root: "settings" }
+        ]
+        property int step: 0
+
+        interval: 1200
+        repeat: true
+        running: root.checkAction === "soak" && root.session.showApp
+        onTriggered: {
+            const next = steps[step % steps.length]
+            step += 1
+            if (next.root !== undefined) {
+                root.navigator.setRoot(next.root)
+                return
+            }
+            root.navigator.setRoot("home")
+            root.navigator.push({ name: "detail", type: next.title.type, id: next.title.id })
+        }
+    }
+
     // Runs the check action once the first page has settled.
     Timer {
         interval: 2500

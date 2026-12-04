@@ -221,7 +221,8 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 `delete-all` (the Downloads confirmation), `title-menu` (the shared poster
 menu), `controls` (the player controls pinned, with `--player`) and
 `sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
-`--open-sheet`). `--size WxH` sets the window's client size (the interface
+`--open-sheet`) and `soak` (tours the pages every 1.2 s until the run ends, for
+watching memory). `--size WxH` sets the window's client size (the interface
 window adds the 38 px caption area; `1600x900` with
 `QT_ENABLE_HIGHDPI_SCALING=0` gives the 1600x938 the Tauri app is compared at).
 Check runs open past the right edge of the desktop and never take focus, so
