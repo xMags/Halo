@@ -5,15 +5,29 @@ import QtQuick.Shapes
 import Halo.App
 
 // The three window buttons, drawn by the app where the platform leaves the
-// title bar to it: 46 px wide, as tall as the bar, close turning red under
-// the pointer. A press never leaves one focused, so the page's own keys
-// (the player's Space and F) keep working after a click here.
+// title bar to it, the way Windows draws its own: 46 px wide, as tall as the
+// bar, the system's caption glyphs at 10 px, dimmed while the window is
+// inactive, close turning red under the pointer. A press never leaves one
+// focused, so the page's own keys (the player's Space and F) keep working
+// after a click here.
 Row {
     id: root
 
     required property AppWindow windowFrame
-    property color ink: HaloTheme.palette.textSecondary
-    property color inkHovered: HaloTheme.palette.textPrimary
+    property color ink: HaloTheme.palette.textPrimary
+    property color inkInactive: HaloTheme.palette.textTertiary
+
+    /// The font Windows draws its caption buttons with: Segoe Fluent Icons
+    /// on Windows 11, Segoe MDL2 Assets on Windows 10 (same code points).
+    /// Empty elsewhere, which draws the glyphs as lines instead.
+    readonly property string glyphFamily: {
+        const families = Qt.fontFamilies()
+        if (families.indexOf("Segoe Fluent Icons") >= 0)
+            return "Segoe Fluent Icons"
+        if (families.indexOf("Segoe MDL2 Assets") >= 0)
+            return "Segoe MDL2 Assets"
+        return ""
+    }
 
     component CaptionButton: Rectangle {
         id: button
@@ -21,10 +35,11 @@ Row {
         /// "minimize", "maximize", "restore" or "close".
         required property string glyph
         property bool closes: false
+        readonly property bool hot: hover.hovered || tap.pressed
         readonly property color stroke: {
-            if (!hover.hovered)
-                return root.ink
-            return closes ? "#ffffff" : root.inkHovered
+            if (closes && hot)
+                return "#ffffff"
+            return Window.active ? root.ink : root.inkInactive
         }
 
         signal clicked()
@@ -32,24 +47,51 @@ Row {
         width: 46
         height: root.height
         color: {
-            if (!hover.hovered)
+            if (!hot)
                 return "transparent"
-            return closes ? HaloTheme.palette.dangerFill : HaloTheme.palette.subtleHover
+            if (closes)
+                return tap.pressed ? Qt.alpha(HaloTheme.palette.dangerFill, 0.9) : HaloTheme.palette.dangerFill
+            return tap.pressed ? HaloTheme.palette.subtlePressed : HaloTheme.palette.subtleHover
         }
 
         Accessible.role: Accessible.Button
 
-        // Drawn on a 12-unit square shown at 11 px, as the design's are.
+        Text {
+            anchors.centerIn: parent
+            visible: root.glyphFamily.length > 0
+            // ChromeMinimize, ChromeMaximize, ChromeRestore, ChromeClose.
+            text: {
+                switch (button.glyph) {
+                case "minimize":
+                    return String.fromCharCode(0xE921)
+                case "maximize":
+                    return String.fromCharCode(0xE922)
+                case "restore":
+                    return String.fromCharCode(0xE923)
+                default:
+                    return String.fromCharCode(0xE8BB)
+                }
+            }
+            color: button.stroke
+            font.family: root.glyphFamily
+            font.pixelSize: 10
+            // Hinted like the system's own buttons; a scaled outline blurs
+            // lines one pixel thin.
+            renderType: Text.NativeRendering
+            textFormat: Text.PlainText
+        }
+
+        // Without the system font: the same glyphs as lines, on a 10 px square.
         Shape {
             anchors.centerIn: parent
-            width: 12
-            height: 12
-            scale: 11 / 12
+            width: 10
+            height: 10
+            visible: root.glyphFamily.length === 0
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 strokeColor: button.stroke
-                strokeWidth: 1.2
+                strokeWidth: 1
                 fillColor: "transparent"
                 capStyle: ShapePath.FlatCap
                 joinStyle: ShapePath.MiterJoin
@@ -58,13 +100,13 @@ Row {
                     path: {
                         switch (button.glyph) {
                         case "minimize":
-                            return "M1 6 L11 6"
+                            return "M0 5 L10 5"
                         case "maximize":
-                            return "M1.5 1.5 H10.5 V10.5 H1.5 Z"
+                            return "M0.5 0.5 H9.5 V9.5 H0.5 Z"
                         case "restore":
-                            return "M1.5 3.5 H8.5 V10.5 H1.5 Z M3.5 1.5 H10.5 V8.5"
+                            return "M0.5 2.5 H7.5 V9.5 H0.5 Z M2.5 0.5 H9.5 V7.5"
                         default:
-                            return "M2 2 L10 10 M10 2 L2 10"
+                            return "M0.5 0.5 L9.5 9.5 M9.5 0.5 L0.5 9.5"
                         }
                     }
                 }
@@ -76,6 +118,8 @@ Row {
         }
 
         TapHandler {
+            id: tap
+
             onTapped: button.clicked()
         }
     }
