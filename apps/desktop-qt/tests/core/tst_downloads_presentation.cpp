@@ -52,7 +52,7 @@ class DownloadsPresentationTest : public QObject {
 private slots:
     void aDownloadingEpisodeRowReadsLikeTheNativeRow() {
         const DownloadRow row = rowOf(view());
-        QCOMPARE(row.tag, u"S01E02"_s);
+        QCOMPARE(row.tag, u"S1 E2"_s);
         QCOMPARE(row.name, u"Breaking Bad"_s);
         QCOMPARE(row.sub, u"Cat\u2019s in the Bag"_s);
         QCOMPARE(row.lead, u"12.0 MB/s"_s);
@@ -89,7 +89,7 @@ private slots:
         record.subtitleLang = u"eng"_s;
         const DownloadRow row = rowOf(record);
         QCOMPARE(row.cardSub, u"Cat\u2019s in the Bag"_s);
-        QCOMPARE(row.episodeLabel, u"S01E02"_s);
+        QCOMPARE(row.episodeLabel, u"S1 E2"_s);
         QCOMPARE(row.cardMeta, u"HEVC \u00b7 4.0 GB \u00b7 ENG"_s);
         QCOMPARE(row.qualityBadge, u"4K HDR"_s);
         QVERIFY(row.qualityGold);

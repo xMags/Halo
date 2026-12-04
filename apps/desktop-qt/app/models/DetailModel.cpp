@@ -356,8 +356,9 @@ void DetailModel::rebuild() {
             {u"id"_s, videoId},
             {u"number"_s, numberOf(video, u"episode"_s).value_or(0)},
             {u"title"_s, name},
-            {u"tag"_s, core::episodeTag(numberOf(video, u"season"_s), numberOf(video, u"episode"_s))
-                           .value_or(QString())},
+            {u"tag"_s, core::episodeLabel(core::episodeTag(numberOf(video, u"season"_s),
+                                                           numberOf(video, u"episode"_s))
+                                              .value_or(QString()))},
             {u"thumbnail"_s, text(video, u"thumbnail"_s)},
             {u"overview"_s, text(video, u"overview"_s)},
             {u"released"_s,
@@ -394,7 +395,8 @@ void DetailModel::rebuild() {
     const auto tag = targetVideo.isEmpty() ? std::nullopt
                                            : core::episodeTag(numberOf(targetVideo, u"season"_s),
                                                               numberOf(targetVideo, u"episode"_s));
-    playLabel_ = (resume.has_value() ? tr("Resume") : tr("Play")) + (tag ? u' ' + *tag : QString());
+    playLabel_ = (resume.has_value() ? tr("Resume") : tr("Play")) +
+                 (tag ? u' ' + core::episodeLabel(*tag) : QString());
     playProgress_ = resume.has_value() && resume->durationSec > 0
                         ? std::min(1.0, resume->positionSec / resume->durationSec)
                         : 0.0;

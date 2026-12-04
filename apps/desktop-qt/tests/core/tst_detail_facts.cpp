@@ -81,6 +81,11 @@ private slots:
     void tagsNameEpisodes() {
         QCOMPARE(episodeTag(1, 2), std::optional<QString>(u"S01E02"_s));
         QCOMPARE(episodeTag(std::nullopt, 2), std::nullopt);
+        // Shown without the padding; anything else passes through.
+        QCOMPARE(halo::core::episodeLabel(u"S01E02"_s), u"S1 E2"_s);
+        QCOMPARE(halo::core::episodeLabel(u"S12E104"_s), u"S12 E104"_s);
+        QCOMPARE(halo::core::episodeLabel(u"MOVIE"_s), u"MOVIE"_s);
+        QCOMPARE(halo::core::episodeLabel(QString()), QString());
         QCOMPARE(videoIdTag(u"tt1"_s, u"tt1"_s), u"MOVIE"_s);
         QCOMPARE(videoIdTag(u"tt1:2:4"_s, u"tt1"_s), u"S02E04"_s);
         QCOMPARE(videoIdTag(u"kitsu:123:5"_s, u"kitsu:123"_s), u"SERIES"_s);

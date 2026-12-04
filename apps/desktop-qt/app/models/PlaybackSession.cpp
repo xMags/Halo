@@ -1,5 +1,6 @@
 #include "models/PlaybackSession.h"
 
+#include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "net/HttpTransport.h"
 #include "rules/RequestHeaders.h"
@@ -78,7 +79,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     poster_ = subject.contains(u"poster"_s) ? std::optional(subject.value(u"poster"_s).toString())
                                             : std::nullopt;
     title_ = subject.value(u"title"_s).toString();
-    subtitle_ = subject.value(u"episodeLabel"_s).toString();
+    subtitle_ = core::episodeLabel(subject.value(u"episodeLabel"_s).toString());
     resumeAt_ = 0.0;
     if (const auto saved = data_.watchStates.forVideo(videoId_);
         saved.has_value() && !core::isFinishedWatchState(*saved)) {

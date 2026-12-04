@@ -37,7 +37,7 @@ QVariantMap entryOf(const core::HistoryEntry& entry, const QDateTime& now) {
             {u"metaId"_s, entry.metaId},
             {u"name"_s, entry.name},
             {u"poster"_s, entry.poster.value_or(QString())},
-            {u"tag"_s, core::videoIdTag(entry.videoId, entry.metaId)},
+            {u"tag"_s, core::episodeLabel(core::videoIdTag(entry.videoId, entry.metaId))},
             {u"stateText"_s, core::historyStateText(entry)},
             {u"progress"_s, core::historyProgress(entry)},
             {u"showsProgress"_s, !entry.finished && entry.durationSec > 0.0},

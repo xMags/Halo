@@ -41,6 +41,15 @@ std::optional<QString> episodeTag(std::optional<int> season, std::optional<int> 
     return u"S%1E%2"_s.arg(*season, 2, 10, QLatin1Char('0')).arg(*episode, 2, 10, QLatin1Char('0'));
 }
 
+QString episodeLabel(const QString& tag) {
+    static const QRegularExpression pattern(QStringLiteral(R"(^S(\d{1,4})E(\d{1,5})$)"));
+    const QRegularExpressionMatch match = pattern.match(tag);
+    if (!match.hasMatch()) {
+        return tag;
+    }
+    return u"S%1 E%2"_s.arg(match.captured(1).toInt()).arg(match.captured(2).toInt());
+}
+
 QString videoIdTag(const QString& videoId, const QString& metaId) {
     const QString prefix = metaId + u':';
     if (!videoId.startsWith(prefix)) {
