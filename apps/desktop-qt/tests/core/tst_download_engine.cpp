@@ -169,6 +169,30 @@ private slots:
         QCOMPARE(last.ifRange, source.etag);
     }
 
+    void aWholePartWhoseRenameFailedFinishesWithoutAskingAgain() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(200'000);
+        source.chunk = 20'000;
+        source.tickMs = 20;
+        DownloadEngine engine(options(u"rename"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        // Something else takes the file's name before the last byte arrives.
+        QFile blocker(started->target());
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(QFileInfo(started->partPath()).size(), qint64{200'000});
+        QVERIFY(QFile::remove(started->target()));
+
+        const std::size_t asked = source.seen.size();
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(started->target()), source.body);
+        QCOMPARE(source.seen.size(), asked);
+    }
+
     void aSourceThatChangedItsValidatorStartsTheFileOver() {
         TestHttpSource source;
         QVERIFY(source.listen());
