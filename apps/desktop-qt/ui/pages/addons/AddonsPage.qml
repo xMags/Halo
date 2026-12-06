@@ -15,6 +15,22 @@ Item {
 
     required property SettingsModel model
     required property Breakpoints breakpoints
+    required property var dialogs
+
+    // Asked first: the address often carries the debrid key, and it is gone
+    // from the account once removed.
+    function askRemove(name, url, global) {
+        dialogs.show({
+            title: qsTr("Remove %1?").arg(name),
+            body: qsTr("Halo stops using this add-on. To bring it back you need its address again."),
+            primary: qsTr("Remove"),
+            close: qsTr("Cancel"),
+            destructive: true
+        }, confirmed => {
+            if (confirmed)
+                model.removeAddon(url, global)
+        })
+    }
 
     // One column, capped and centred on a wide window; the header's title
     // starts where it does.
@@ -213,7 +229,8 @@ Item {
                         danger: true
                         iconName: "delete"
                         Accessible.name: qsTr("Remove add-on")
-                        onClicked: root.model.removeAddon(addonRow.modelData.url, addonRow.modelData.global)
+                        onClicked: root.askRemove(addonRow.modelData.name, addonRow.modelData.url,
+                                                  addonRow.modelData.global)
                     }
 
                     // A row without catalogs keeps the switch's room empty.
