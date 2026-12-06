@@ -29,10 +29,15 @@ void CrashLog::record(const QString& message) const {
         return;
     }
     if (QFileInfo(path_).size() >= kRotateAtBytes) {
-        // Replaces the previous old log; a failed move only means this file
-        // keeps growing until the next try.
+        // Copied aside and emptied in place, not renamed: the crash filter
+        // holds this file open for the whole run, appending, and its lines
+        // must keep landing here rather than in the old log, or in a deleted
+        // one after a second turn. Replaces the previous old log; a failed
+        // copy only means this file keeps growing until the next try.
         QFile::remove(oldPath_);
-        QFile::rename(path_, oldPath_);
+        if (QFile::copy(path_, oldPath_)) {
+            QFile::resize(path_, 0);
+        }
     }
     QString flat = message;
     flat.replace(u'\r', u' ').replace(u'\n', u' ');

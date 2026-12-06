@@ -258,8 +258,8 @@ void installCrashRecorder(std::function<void(const QString&)> record, const QStr
     std::set_terminate(onTerminate);
 #ifdef Q_OS_WIN
     // Open for the whole run, appending only. Others may read, write and
-    // rename it: `CrashLog` moves a full log aside, after which a line from
-    // the filter lands at the end of the log that was moved.
+    // empty it: `CrashLog` copies a full log aside and empties it in place,
+    // so a line from the filter still lands at the end of this file.
     const QString native = QDir::toNativeSeparators(crashFile);
     const HANDLE file = CreateFileW(reinterpret_cast<LPCWSTR>(native.utf16()), FILE_APPEND_DATA,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
