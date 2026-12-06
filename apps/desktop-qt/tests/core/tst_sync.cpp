@@ -500,6 +500,12 @@ private slots:
         account.transport->release();
         QTest::qWait(50);
         QCOMPARE(synced.value(), (QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}));
+        // Nor does the copy kept for a start without the server.
+        SyncedSettings offline(settings, account.source, [&clock] { return clock += 10; });
+        account.transport->queue.push_back(FakeTransport::networkFailure());
+        offline.load();
+        QTRY_VERIFY_WITH_TIMEOUT(offline.loaded(), 3000);
+        QCOMPARE(offline.value(), (QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}));
     }
 
     void aChangeOfAccountForgetsEverythingAndDropsLateAnswers() {
