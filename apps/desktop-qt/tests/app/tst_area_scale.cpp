@@ -11,8 +11,11 @@
 #include <QUrl>
 
 #include <QImage>
+#include <QImageReader>
+#include <QImageWriter>
 #include <QRect>
 #include <QTest>
+#include <QTransform>
 
 #include <memory>
 
@@ -93,6 +96,56 @@ private slots:
         QCOMPARE(halo::app::decodeArtwork(bytes, QSize(150, 0), 0.5, &error).size(), QSize(150, 222));
         // Nothing asked: the picture as it is.
         QCOMPARE(halo::app::decodeArtwork(bytes, QSize(0, 0), 0.5, &error).size(), QSize(300, 444));
+    }
+
+    // A photo stored on its side with an EXIF note to turn it upright is cut
+    // as it is shown, not as it is stored, so it is not stretched.
+    void aTurnedPhotoIsCutUpright() {
+        // Upright: red, green and blue bands from the top.
+        QImage upright(300, 444, QImage::Format_RGB32);
+        upright.fill(qRgb(0, 200, 0));
+        for (int y = 0; y < 148; ++y) {
+            for (int x = 0; x < 300; ++x) {
+                upright.setPixel(x, y, qRgb(220, 0, 0));
+                upright.setPixel(x, 443 - y, qRgb(0, 0, 220));
+            }
+        }
+        // Stored turned a quarter to the left, with a note to turn it back:
+        // an EXIF block of one entry, orientation 6 (turn 90 degrees
+        // clockwise), right after the JPEG's start marker.
+        const QImage stored = upright.transformed(QTransform().rotate(-90));
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        QVERIFY(buffer.open(QIODevice::WriteOnly));
+        QVERIFY(stored.save(&buffer, "JPEG", 95));
+        buffer.close();
+        QVERIFY(jpeg.startsWith("\xFF\xD8"));
+        const QByteArray exif = QByteArray::fromHex(
+            "FFE10022"                  // APP1, 34 bytes
+            "457869660000"              // "Exif" and two zeros
+            "4D4D002A00000008"          // big-endian TIFF, first entries at 8
+            "0001"                      // one entry
+            "011200030000000100060000"  // orientation, short, 1, value 6
+            "00000000");                // no further entries
+        const QByteArray bytes = jpeg.left(2) + exif + jpeg.mid(2);
+        {
+            QBuffer check;
+            check.setData(bytes);
+            QVERIFY(check.open(QIODevice::ReadOnly));
+            QImageReader reader(&check);
+            reader.setAutoTransform(true);
+            QCOMPARE(reader.transformation(), QImageIOHandler::TransformationRotate90);
+            const QImage read = reader.read();
+            QCOMPARE(read.size(), QSize(300, 444));
+            QVERIFY(qRed(read.pixel(150, 20)) > 150);
+        }
+        QString error;
+        const QImage framed = halo::app::decodeArtwork(bytes, QSize(215, 323), 0.5, &error);
+        QCOMPARE(framed.size(), QSize(215, 323));
+        // A fifth of the way down is still in the red band, and as far up
+        // from the bottom in the blue one.
+        QVERIFY(qRed(framed.pixel(107, 60)) > 150);
+        QVERIFY(qBlue(framed.pixel(107, 262)) > 150);
     }
 
     void bytesThatAreNoPictureSaySo() {
