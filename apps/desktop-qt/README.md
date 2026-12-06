@@ -1,7 +1,7 @@
 # Halo Preview (Qt)
 
-Qt 6 / QML / C++ desktop client, the successor to the Tauri client in
-`apps/desktop` (which no longer gets updates). Not released yet. It is
+Qt 6 / QML / C++ desktop client, the successor to the retired Tauri client
+(Windows 1.1.0, whose code has left the repository). Not released yet. It is
 signed-in only: there is no "without an account" mode.
 
 It covers Home, title pages, "See all", people pages, the sources sheet,
@@ -49,7 +49,7 @@ include what it does not link.
 
 | Path | Target | May use | What |
 | --- | --- | --- | --- |
-| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/`, `subtitles/`, `search/`, `browse/` and `history/` (the rules shared with `packages/core` and the Tauri app, held to the vectors in `packages/core/test/vectors`), `sync/` (preferences, synced settings, repositories, the watch outbox), `downloads/` (naming, redirect and containment rules, the engine, and `DownloadService`, the engine on a thread of its own that the app talks to: reads come from a copy, `start` and a few file checks wait for the engine thread, the rest is queued), `diagnostics/` (`CrashLog`), `art/` |
+| `core/` | `halo_core` | QtCore, QtNetwork | Everything that is not user interface or a platform call: `error/` (`Error`, `Result`), `net/` (`HttpTransport`, its QtNetwork implementation), `api/` (`HaloClient` and its DTOs), `auth/` (local and OIDC sessions, the loopback listener, PKCE, `SessionManager`, the sign-in add-on contract), `secrets/` (system credential store), `rules/`, `subtitles/`, `search/`, `browse/` and `history/` (the rules shared with `packages/core` and the mobile app, held to the vectors in `packages/core/test/vectors`), `sync/` (preferences, synced settings, repositories, the watch outbox), `downloads/` (naming, redirect and containment rules, the engine, and `DownloadService`, the engine on a thread of its own that the app talks to: reads come from a copy, `start` and a few file checks wait for the engine thread, the rest is queued), `diagnostics/` (`CrashLog`), `art/` |
 | `player/` | `halo_player` | QtCore | `mpv/`: `MpvApi` (libmpv loaded at run time), `MpvHandle` (owns the handle), `MpvPlayer` |
 | `player/render/` | `halo_video` | QtQuick (and GuiPrivate on Windows) | `VideoSurface`, the video item, and its `VideoRenderer` per graphics API (`d3d11/` on Windows, `gl/` elsewhere); `RepaintRelay` carries mpv's frame callbacks to the item |
 | `platform/window/` | `halo_window` | QtCore, QtGui | `AppWindow` (the one window's frame, state and title-bar moves) and its Windows and generic implementations |
@@ -71,7 +71,8 @@ Needs Qt 6.8+ (built against 6.10.3), CMake 3.25+, Ninja and git (QtKeychain
 is fetched at a pinned commit on the first configure).
 
 **Windows** (Visual Studio with the C++ tools; libmpv is taken from
-`apps/desktop/vendor/mpv/libmpv-2.dll` when present, or `-DHALO_MPV_LIBRARY`):
+`vendor/mpv/libmpv-2.dll` when present (see `vendor/README.md`), or
+`-DHALO_MPV_LIBRARY`):
 
 ```powershell
 scripts\check.ps1            # configure, build, test (release)
@@ -115,9 +116,9 @@ without signing in (mpv's generated test pattern when no file is given).
 as administrator); `HALO_MPV_LOG=<file>` writes mpv's verbose log. Keys:
 Space, Left/Right (10 s), Up/Down (volume), M, F, Z, Esc.
 
-**The server** the app signs in to is built in, as in the Tauri app: the CMake
-cache variable `HALO_SERVER_URL`, which defaults to `VITE_HALO_SERVER_URL` of
-`apps/desktop/.env.local` when that file is there. The environment variable of
+**The server** the app signs in to is built in: the CMake cache variable
+`HALO_SERVER_URL`, which defaults to `HALO_SERVER_URL` of the git-ignored
+`.env.local` (copied from `.env.example`) when that file is there. The environment variable of
 the same name overrides it at run time (used to point a run at the fixture
 server, `http://127.0.0.1:18790`). A server on this PC may use http; any other
 must use https. The app refuses to start without a usable address.
@@ -183,12 +184,12 @@ component with placeholder data; the choice at the top switches theme. The
 second saves pictures of it at content widths 900, 1200 and 1600 in both
 themes, the open menus, list and dialog, and the closed navigation pane, and
 prints one `SELFTEST` line. The width is the content column's, as the design
-measures it. `build/gallery/` is where to put them when comparing with the
-Tauri app. The window moves on the real desktop while it runs.
+measures it. `build/gallery/` is where to put them. The window moves on the real desktop while it runs.
 
-Colours come from `app/theme/Palette.*`, which `tst_app_theme` holds equal
-to `apps/desktop/src/styles/tokens.css`; sizes of the controls are held to
-the Tauri CSS by `tst_ui_metrics`.
+Colours come from `app/theme/Palette.*`, the app's design tokens (first
+taken from the retired Tauri client's `tokens.css`); `tst_app_theme` checks
+every token holds a colour in both schemes. Sizes of the controls are held
+by `tst_ui_metrics`.
 
 ## Sign-in smoke test
 
@@ -241,7 +242,7 @@ results, then the next word, every 2.5 s: new posters and backdrops all the
 way, as a person browsing sees; run it against the fixture server's
 `--passthrough` add-ons for real pictures). `--size WxH` sets the window's client size (the window
 adds the 38 px caption area; `1600x900` with
-`QT_ENABLE_HIGHDPI_SCALING=0` gives the 1600x938 the Tauri app is compared at).
+`QT_ENABLE_HIGHDPI_SCALING=0` gives a 1600x938 window).
 Check runs open past the right edge of the desktop, below every other
 window, so they do not cover what you are doing (`HALO_CHECK_ON_SCREEN=1`
 opens them on the desktop instead: a window on no display renders no video, so
