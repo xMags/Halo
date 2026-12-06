@@ -34,6 +34,10 @@ public:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    /// The physical size: the logical size at the window's scale, which
+    /// changes with either.
+    void measure();
+
     QString title_;
     QSize initialSize_;
     QPointer<QWindow> window_;

@@ -23,15 +23,18 @@ void AppWindowGeneric::attach(QWindow& window) {
     window.resize(initialSize_);
     window.installEventFilter(this);
     connect(&window, &QWindow::windowStateChanged, this, &AppWindow::stateChanged);
-    // Without a native size to read: the logical size at the window's scale.
-    const auto measure = [this] {
-        if (window_) {
-            setPhysicalSize((QSizeF(window_->size()) * window_->devicePixelRatio()).toSize());
-        }
-    };
-    connect(&window, &QWindow::widthChanged, this, measure);
-    connect(&window, &QWindow::heightChanged, this, measure);
+    connect(&window, &QWindow::widthChanged, this, &AppWindowGeneric::measure);
+    connect(&window, &QWindow::heightChanged, this, &AppWindowGeneric::measure);
+    // A move to a screen with another scale keeps the logical size.
+    connect(&window, &QWindow::screenChanged, this, &AppWindowGeneric::measure);
     measure();
+}
+
+void AppWindowGeneric::measure() {
+    // Without a native size to read: the logical size at the window's scale.
+    if (window_) {
+        setPhysicalSize((QSizeF(window_->size()) * window_->devicePixelRatio()).toSize());
+    }
 }
 
 void AppWindowGeneric::show() {
@@ -129,6 +132,10 @@ bool AppWindowGeneric::eventFilter(QObject* watched, QEvent* event) {
         event->ignore();
         emit closeRequested();
         return true;
+    }
+    // The scale can change without the screen changing (a scale setting).
+    if (watched == window_ && event->type() == QEvent::DevicePixelRatioChange) {
+        measure();
     }
     return AppWindow::eventFilter(watched, event);
 }
