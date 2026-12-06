@@ -276,6 +276,10 @@ halo_add_test(tst_ui_glass GUI
     SOURCES ui/tst_glass.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+halo_add_test(tst_ui_context_menu GUI
+    SOURCES ui/tst_context_menu.cpp
+    DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
+
 halo_add_test(tst_ui_featured_hero GUI
     SOURCES ui/tst_featured_hero.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)

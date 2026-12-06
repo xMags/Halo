@@ -74,10 +74,12 @@ T.Popup {
     }
 
     function moveFocus(key) {
+        // Each row sits in its slot's Loader; separators are skipped.
         const rows = []
         for (let i = 0; i < column.children.length; ++i) {
-            if (column.children[i] instanceof MenuItem)
-                rows.push(column.children[i])
+            const item = column.children[i].item
+            if (item instanceof MenuItem)
+                rows.push(item)
         }
         if (rows.length === 0)
             return
