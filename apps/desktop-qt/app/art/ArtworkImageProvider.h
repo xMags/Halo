@@ -2,6 +2,7 @@
 
 #include "art/CachedNetworkFactory.h"
 #include "art/DeadLinks.h"
+#include "art/LocalPictures.h"
 
 #include <QImage>
 #include <QPointer>
@@ -19,8 +20,8 @@ class QNetworkReply;
 namespace halo::app {
 
 /// Artwork drawn as sharply as the screen allows: `image://art/<w>x<h>/<url>`
-/// fetches the picture at `<url>` (percent-encoded; http, https or a file on
-/// this PC) for a frame of `w` by `h` device pixels, through the same disk
+/// fetches the picture at `<url>` (percent-encoded; http, https, or a file in
+/// a folder `LocalPictures` allows) for a frame of `w` by `h` device pixels, through the same disk
 /// cache as Qt's own image loading, keeps the part that fills the frame
 /// (`PreserveAspectCrop`'s crop) and area-averages it to exactly that size
 /// (`areaScale`), so it lands on the screen one to one. Qt's own path shrinks
@@ -45,13 +46,15 @@ public:
     /// Larger pictures are not decoded at all.
     static constexpr int kMaximumSide = 8192;
 
-    explicit ArtworkImageProvider(QString cacheDirectory);
+    /// `pictures` outlives the provider.
+    ArtworkImageProvider(QString cacheDirectory, const LocalPictures& pictures);
 
     QQuickImageResponse* requestImageResponse(const QString& id,
                                               const QSize& requestedSize) override;
 
 private:
     CachedNetworkFactory factory_;
+    const LocalPictures& pictures_;
     std::shared_ptr<DeadLinks> dead_ = std::make_shared<DeadLinks>();
 };
 

@@ -232,6 +232,10 @@ halo_add_test(tst_app_account_picture
     SOURCES app/tst_account_picture.cpp
     DEPENDS halo_app)
 
+halo_add_test(tst_app_local_pictures GUI
+    SOURCES app/tst_local_pictures.cpp
+    DEPENDS halo_app)
+
 halo_add_test(tst_app_navigator
     SOURCES app/tst_navigator.cpp
     DEPENDS halo_app)

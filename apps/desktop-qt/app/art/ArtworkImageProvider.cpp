@@ -87,8 +87,8 @@ QImage decodeArtwork(const QByteArray& bytes, QSize requested, double alignY, QS
     return areaScale(decoded, frame);
 }
 
-ArtworkImageProvider::ArtworkImageProvider(QString cacheDirectory)
-    : factory_(std::move(cacheDirectory)) {}
+ArtworkImageProvider::ArtworkImageProvider(QString cacheDirectory, const LocalPictures& pictures)
+    : factory_(std::move(cacheDirectory)), pictures_(pictures) {}
 
 QQuickImageResponse* ArtworkImageProvider::requestImageResponse(const QString& id,
                                                                 const QSize& requestedSize) {
@@ -125,8 +125,9 @@ QQuickImageResponse* ArtworkImageProvider::requestImageResponse(const QString& i
                                    nullptr);
     }
     const QUrl url(QUrl::fromPercentEncoding(id.sliced(slash + 1).toUtf8()));
-    // Known dead: answered at once, without the network.
-    if (dead_->contains(url.toString())) {
+    // Known dead: answered at once, without the network. A file outside the
+    // app's own folders is refused the same way, before anything opens it.
+    if (dead_->contains(url.toString()) || (url.isLocalFile() && !pictures_.allows(url))) {
         return new ArtworkResponse(QUrl(), {}, alignY, nullptr,  // NOLINT(cppcoreguidelines-owning-memory)
                                    nullptr);
     }
