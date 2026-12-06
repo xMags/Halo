@@ -8,29 +8,57 @@
 
 #include <mutex>
 
+#if defined(Q_OS_WIN)
+#include <windows.h>
+#endif
+
 namespace halo::mpv {
 
 namespace {
+
+#if defined(Q_OS_WIN)
+/// Whether this process runs with administrator rights. Anything the person's
+/// ordinary programs can set (their environment, a folder on their PATH)
+/// must not choose code that then runs with those rights.
+bool elevated() {
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token) == FALSE) {
+        // Unknown counts as elevated: the override is a convenience only.
+        return true;
+    }
+    TOKEN_ELEVATION elevation{};
+    DWORD size = 0;
+    const BOOL read =
+        GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size);
+    CloseHandle(token);
+    return read == FALSE || elevation.TokenIsElevated != 0;
+}
+#else
+bool elevated() {
+    return false;
+}
+#endif
 
 struct LoadResult {
     std::shared_ptr<const MpvApi> api;
     QString error;
 };
 
-/// Places to look, most specific first: an explicit override, the folder next
-/// to the executable, then whatever the system's library search finds.
+/// Places to look, most specific first: an explicit override (not in an
+/// elevated process), the folder next to the executable, then, outside
+/// Windows, whatever the system's library search finds. On Windows that
+/// search includes PATH, so only the copy beside the executable is used.
 QStringList candidateLibraries() {
     QStringList candidates;
 
     const QString override = qEnvironmentVariable("HALO_LIBMPV");
-    if (!override.isEmpty()) {
+    if (!override.isEmpty() && !elevated()) {
         candidates << override;
     }
 
     const QDir appDir(QCoreApplication::applicationDirPath());
 #if defined(Q_OS_WIN)
     candidates << appDir.filePath(QStringLiteral("libmpv-2.dll"));
-    candidates << QStringLiteral("libmpv-2");
 #elif defined(Q_OS_MACOS)
     candidates << appDir.filePath(QStringLiteral("libmpv.2.dylib"));
     candidates << appDir.filePath(QStringLiteral("libmpv.dylib"));

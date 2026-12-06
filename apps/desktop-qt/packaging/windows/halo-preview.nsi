@@ -48,7 +48,9 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE OwnFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\bin\${APP_EXE}"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_TEXT "Run ${APP_NAME}"
+!define MUI_FINISHPAGE_RUN_FUNCTION RunAsThePerson
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -70,6 +72,12 @@ Function OwnFolder
   ${If} $0 != "${APP_NAME}"
     StrCpy $INSTDIR "$INSTDIR\${APP_NAME}"
   ${EndIf}
+FunctionEnd
+
+; The installer runs as administrator, and whatever it starts would too.
+; Explorer starts the app with the person's ordinary rights instead.
+Function RunAsThePerson
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\bin\${APP_EXE}"'
 FunctionEnd
 
 Function un.onInit
