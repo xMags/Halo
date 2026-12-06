@@ -350,10 +350,16 @@ void AuthSmoke::poll() {
                 ids.insert(item.toMap().value(u"id"_s).toString());
             }
             const bool distinct = ids.size() == total;
+            // The fixture server's canned catalogs take `skip` but send the
+            // same titles again: a row that pages needs its passthrough add-ons.
+            const QString hint = total == firstPage_
+                                     ? u" (the row did not page: run the fixture server with --passthrough)"_s
+                                     : QString();
             finish(distinct && total > firstPage_ && (wanted == 0 || total == wanted),
                    u"the grid grew from %1 to %2 titles page by page, %3 distinct"_s.arg(firstPage_)
-                       .arg(total)
-                       .arg(ids.size()));
+                           .arg(total)
+                           .arg(ids.size()) +
+                       hint);
         }
         return;
     }
@@ -381,8 +387,11 @@ void AuthSmoke::poll() {
         // server named by HALO_SMOKE_URL records what it was sent; this phase
         // only starts the playback and waits for the first bytes.
         const QString url = qEnvironmentVariable("HALO_SMOKE_URL");
-        if (!session_.showApp() || pages_.playback == nullptr || pages_.player == nullptr ||
-            url.isEmpty()) {
+        if (url.isEmpty()) {
+            finish(false, u"HALO_SMOKE_URL must name the header-recording server's video"_s);
+            return;
+        }
+        if (!session_.showApp() || pages_.playback == nullptr || pages_.player == nullptr) {
             return;
         }
         if (browseStep_ == 0) {
@@ -407,7 +416,11 @@ void AuthSmoke::poll() {
         // HALO_SMOKE_URL names a small video file, which a debrid add-on's link
         // is not allowed to be: it is a status clip, and must not be played.
         const QString url = qEnvironmentVariable("HALO_SMOKE_URL");
-        if (!session_.showApp() || pages_.playback == nullptr || url.isEmpty()) {
+        if (url.isEmpty()) {
+            finish(false, u"HALO_SMOKE_URL must name a small video file"_s);
+            return;
+        }
+        if (!session_.showApp() || pages_.playback == nullptr) {
             return;
         }
         if (browseStep_ == 0) {
