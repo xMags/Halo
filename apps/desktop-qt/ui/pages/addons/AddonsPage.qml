@@ -37,13 +37,20 @@ Item {
     readonly property real gutter: Math.max(breakpoints.gutter, (width - 860) / 2)
     readonly property real columnWidth: width - 2 * gutter
     property string addonError: ""
+    /// The address being added. The field keeps it until the add succeeds:
+    /// it often carries a key, and a failed add must not lose it.
+    property string adding: ""
 
     Connections {
         target: root.model
 
         function onActionFinished(what, error) {
-            if (what === "addons")
-                root.addonError = error
+            if (what !== "addons")
+                return
+            root.addonError = error
+            if (error.length === 0 && root.adding.length > 0 && addonUrl.text === root.adding)
+                addonUrl.text = ""
+            root.adding = ""
         }
     }
 
@@ -313,8 +320,8 @@ Item {
                             root.addonError = ""
                             // Your own list only: the server's add-ons are
                             // managed on the server.
+                            root.adding = addonUrl.text
                             root.model.addAddon(addonUrl.text, false)
-                            addonUrl.text = ""
                         }
                     }
                 }
