@@ -216,6 +216,42 @@ private slots:
         QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
     }
 
+    // A resumed range answered without a validator still continues the
+    // saved object, so the saved validator is kept for the next resume.
+    void aRangedAnswerWithoutAValidatorKeepsTheSavedOne() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.chunk = 8'000;
+        DownloadEngine::Options opts = options(u"keepvalidator"_s);
+        opts.maxConnections = 1;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        QCOMPARE(engine.find(started->jobId)->validator, std::optional(u"\"v1\""_s));
+        const quint64 paused = engine.find(started->jobId)->downloadedBytes;
+
+        source.etag.clear();
+        source.ignoreIfRange = true;
+        engine.resume(started->jobId);
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > paused + 40'000; }, 8000));
+        engine.pause(started->jobId);
+        QCOMPARE(engine.find(started->jobId)->validator, std::optional(u"\"v1\""_s));
+
+        // The next resume asks for the rest by range, naming it.
+        source.chunk = 0;
+        const std::size_t before = source.seen.size();
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        QCOMPARE(source.seen.size(), before + 1);
+        QVERIFY(!source.seen.back().range.startsWith("bytes=0-"));
+        QCOMPARE(source.seen.back().ifRange, QByteArray("\"v1\""));
+    }
+
     void aSourceThatIgnoresIfRangeForAnotherFileFailsTheResume() {
         TestHttpSource source;
         QVERIFY(source.listen());

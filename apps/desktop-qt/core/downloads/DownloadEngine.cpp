@@ -988,7 +988,12 @@ void DownloadEngine::onHeaders(Transfer& transfer) {
         total = length.isEmpty() ? 0 : length.toULongLong();
     }
     record.totalBytes = total != 0 ? total : record.totalBytes;
-    record.validator = validator.isEmpty() ? std::nullopt : std::optional(validator);
+    // A resumed range that names no validator still continues the object the
+    // saved one names (checked above), so that one stays for the next resume.
+    const bool continuedUnnamed = validator.isEmpty() && status == 206 && transfer.offset > 0;
+    if (!continuedUnnamed) {
+        record.validator = validator.isEmpty() ? std::nullopt : std::optional(validator);
+    }
     if (total > 0) {
         const QStorageInfo storage(record.rootPath);
         const quint64 needed = total - std::min(total, transfer.offset);
