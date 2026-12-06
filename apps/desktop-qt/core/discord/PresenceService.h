@@ -55,6 +55,10 @@ private:
     struct Clear {};
     using Pending = std::variant<Activity, Clear>;
 
+    /// Whether Discord may be showing something of Halo's: an activity it
+    /// took, or one on its way. What was only remembered (presence off) or
+    /// never reached it (failed, waiting to be tried again) needs no clear,
+    /// and asking for one would contact Discord for nothing.
     [[nodiscard]] bool hasAnythingToClear() const;
     void deliver();
 
@@ -69,6 +73,8 @@ private:
     bool enabled_ = false;
     bool hasPublished_ = false;
     bool inFlight_ = false;
+    /// The command on its way shows an activity.
+    bool inFlightShows_ = false;
     bool stopping_ = false;
 };
 

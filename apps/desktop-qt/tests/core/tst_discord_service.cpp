@@ -196,6 +196,27 @@ private slots:
         service.update(playing(), 1000);
         QTest::qWait(30);
         QVERIFY(transport.payloads.isEmpty());
+        // Nor when playback stops: there is nothing to take back, and
+        // Discord is not told Halo is running.
+        service.clear();
+        service.shutdown(50);
+        QVERIFY(transport.payloads.isEmpty());
+    }
+
+    // Discord not running: an activity that never got there needs no clear,
+    // so stopping does not leave a clear being tried again for good.
+    void whatNeverArrivedIsNotCleared() {
+        FakeTransport transport;
+        transport.failuresRemaining = 1;
+        PresenceService service(true, transport, 1000);
+        service.setMedia(arrival());
+        service.update(playing(), 1000);
+        QTRY_COMPARE(transport.payloads.size(), 1);
+        QTest::qWait(30);
+        service.clear();
+        QTest::qWait(30);
+        QCOMPARE(transport.payloads.size(), 1);
+        QVERIFY(service.idle());
     }
 
     void shutdownClearsWhatIsShown() {
