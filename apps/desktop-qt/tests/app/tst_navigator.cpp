@@ -134,6 +134,30 @@ private slots:
         QVERIFY(nav.sheetOpen());
     }
 
+    void backReturnsToTheSameVisitWithWhatItKept() {
+        Navigator nav;
+        nav.push({{u"name"_s, u"detail"_s}, {u"id"_s, u"tt1"_s}});
+        const int first = nav.entry();
+        nav.keep(u"season"_s, 3);
+        nav.push({{u"name"_s, u"detail"_s}, {u"id"_s, u"tt2"_s}});
+        QVERIFY(nav.entry() != first);
+        QVERIFY(!nav.kept(u"season"_s).isValid());
+        nav.pop();
+        QCOMPARE(nav.entry(), first);
+        QCOMPARE(nav.kept(u"season"_s).toInt(), 3);
+        // The same title opened again is a new visit, with nothing kept.
+        nav.pop();
+        nav.push({{u"name"_s, u"detail"_s}, {u"id"_s, u"tt1"_s}});
+        QVERIFY(nav.entry() != first);
+        QVERIFY(!nav.kept(u"season"_s).isValid());
+        // So is a screen swapped in.
+        const int pushed = nav.entry();
+        nav.keep(u"season"_s, 1);
+        nav.replace({{u"name"_s, u"player"_s}});
+        QVERIFY(nav.entry() != pushed);
+        QVERIFY(!nav.kept(u"season"_s).isValid());
+    }
+
     void resetReturnsHome() {
         Navigator nav;
         nav.setRoot(u"settings"_s);

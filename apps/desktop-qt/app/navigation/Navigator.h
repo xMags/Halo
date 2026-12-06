@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -36,6 +37,10 @@ class Navigator : public QObject {
     /// False on a section root, where there is nowhere to go back to.
     Q_PROPERTY(bool canPop READ canPop NOTIFY screenChanged FINAL)
     Q_PROPERTY(int depth READ depth NOTIFY screenChanged FINAL)
+    /// Which visit the top screen is: a screen pushed or swapped in is a new
+    /// one, a screen Back returns to is the same one it was. A page whose
+    /// screen comes back as the same visit keeps what it had loaded.
+    Q_PROPERTY(int entry READ entry NOTIFY screenChanged FINAL)
     /// The sources sheet's subject; empty while it is closed.
     Q_PROPERTY(QVariantMap sheet READ sheet NOTIFY sheetChanged FINAL)
     Q_PROPERTY(bool sheetOpen READ sheetOpen NOTIFY sheetChanged FINAL)
@@ -47,6 +52,7 @@ public:
     [[nodiscard]] QString section() const;
     [[nodiscard]] bool canPop() const noexcept { return stack_.size() > 1; }
     [[nodiscard]] int depth() const noexcept { return static_cast<int>(stack_.size()); }
+    [[nodiscard]] int entry() const noexcept { return entries_.constLast(); }
     [[nodiscard]] QVariantMap sheet() const { return sheet_; }
     [[nodiscard]] bool sheetOpen() const noexcept { return !sheet_.isEmpty(); }
 
@@ -66,6 +72,11 @@ public:
     Q_INVOKABLE void setRoot(const QString& section);
     /// Back to Home, as after signing in or out.
     Q_INVOKABLE void reset();
+    /// Keeps `value` under `key` with the top screen's visit (a season
+    /// picked, say), for when Back returns to it. Changes no screen.
+    Q_INVOKABLE void keep(const QString& key, const QVariant& value);
+    /// What the top screen's visit kept under `key`; invalid when nothing.
+    [[nodiscard]] Q_INVOKABLE QVariant kept(const QString& key) const;
     Q_INVOKABLE void openSheet(const QVariantMap& subject);
     Q_INVOKABLE void closeSheet();
     /// A poster asked for its menu at (x, y) in the window; whoever draws
@@ -81,8 +92,13 @@ signals:
 
 private:
     void setStack(QList<QVariantMap> stack);
+    [[nodiscard]] int nextEntry() noexcept { return ++lastEntry_; }
 
     QList<QVariantMap> stack_;
+    /// The visit of each screen in `stack_`, and what each visit kept.
+    QList<int> entries_;
+    QHash<int, QVariantMap> kept_;
+    int lastEntry_ = 0;
     QVariantMap sheet_;
 };
 

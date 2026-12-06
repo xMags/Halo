@@ -22,19 +22,25 @@ Item {
 
     // The page can be reached before it exists, so it also looks at where
     // the app already is.
-    Component.onCompleted: {
-        if (navigator.screen.name === "person")
-            model.open(navigator.screen.tmdbId)
+    // The visit the person was opened for: Back to the same visit keeps
+    // what is loaded and the scroll.
+    property int openedEntry: -1
+
+    function begin() {
+        if (navigator.screen.name !== "person" || navigator.entry === openedEntry)
+            return
+        openedEntry = navigator.entry
+        bioOpen = false
+        model.open(navigator.screen.tmdbId)
     }
+
+    Component.onCompleted: begin()
 
     Connections {
         target: root.navigator
 
         function onScreenChanged() {
-            if (root.navigator.screen.name === "person") {
-                root.bioOpen = false
-                root.model.open(root.navigator.screen.tmdbId)
-            }
+            root.begin()
         }
     }
 

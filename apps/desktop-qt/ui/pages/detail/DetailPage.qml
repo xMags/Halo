@@ -32,9 +32,14 @@ Item {
     // so it also looks at where the app already is.
     Component.onCompleted: {
         const screen = navigator.screen
-        if (screen.name === "detail")
-            model.open(screen.type, screen.id)
+        if (screen.name !== "detail")
+            return
+        openedEntry = navigator.entry
+        model.open(screen.type, screen.id)
     }
+
+    /// The navigator's visit the title was opened for.
+    property int openedEntry: -1
 
     // What the title is available as: asked once per video the page settles on.
     property string askedFor: ""
@@ -153,6 +158,8 @@ Item {
                         model: root.model
                         contextMenu: root.contextMenu
                         backdrop: backdrop
+                        // Kept with this visit, so Back to it shows the same season.
+                        onSeasonPicked: season => root.navigator.keep("season", season)
                         tracking: scroller.contentY
                         onOpenEpisode: videoId => root.openSheet(videoId)
                     }

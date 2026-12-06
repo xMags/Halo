@@ -16,9 +16,15 @@ Item {
     readonly property real gutter: breakpoints.gutter
     readonly property var screen: navigator.screen
 
+    /// The visit the list was started for: Back to the same visit keeps the
+    /// pages loaded and the scroll.
+    property int startedEntry: -1
+
     function begin() {
-        if (screen.name === "catalog")
-            pager.start(screen)
+        if (screen.name !== "catalog" || navigator.entry === startedEntry)
+            return
+        startedEntry = navigator.entry
+        pager.start(screen)
     }
 
     Component.onCompleted: begin()

@@ -15,6 +15,8 @@ Glass {
     required property ContextMenu contextMenu
 
     signal openEpisode(string videoId)
+    /// A season was chosen by hand.
+    signal seasonPicked(int season)
 
     implicitHeight: column.implicitHeight + 42
     fill: colors.glassFill
@@ -80,7 +82,11 @@ Glass {
                     width: 148
                     labels: root.model.seasons.map(s => s === 0 ? qsTr("Specials") : qsTr("Season %1").arg(s))
                     currentIndex: Math.max(0, root.model.seasons.indexOf(root.model.season))
-                    onActivated: index => root.model.showSeason(root.model.seasons[index])
+                    onActivated: index => {
+                        const season = root.model.seasons[index]
+                        root.model.showSeason(season)
+                        root.seasonPicked(season)
+                    }
                     Accessible.name: qsTr("Season")
                 }
 

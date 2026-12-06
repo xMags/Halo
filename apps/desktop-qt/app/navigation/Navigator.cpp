@@ -26,7 +26,8 @@ bool hasName(const QVariantMap& screen) {
 
 }  // namespace
 
-Navigator::Navigator(QObject* parent) : QObject(parent), stack_{rootScreen(u"home"_s)} {}
+Navigator::Navigator(QObject* parent)
+    : QObject(parent), stack_{rootScreen(u"home"_s)}, entries_{nextEntry()} {}
 
 QString Navigator::section() const {
     return stack_.constFirst().value(u"name"_s).toString();
@@ -43,6 +44,7 @@ void Navigator::push(const QVariantMap& screen) {
     closeSheet();
     QList<QVariantMap> next = stack_;
     next.append(screen);
+    entries_.append(nextEntry());
     setStack(std::move(next));
 }
 
@@ -53,6 +55,7 @@ void Navigator::pop() {
     }
     QList<QVariantMap> next = stack_;
     next.removeLast();
+    kept_.remove(entries_.takeLast());
     setStack(std::move(next));
 }
 
@@ -62,6 +65,8 @@ void Navigator::replace(const QVariantMap& screen) {
     }
     QList<QVariantMap> next = stack_;
     next.last() = screen;
+    kept_.remove(entries_.last());
+    entries_.last() = nextEntry();
     setStack(std::move(next));
 }
 
@@ -70,6 +75,8 @@ void Navigator::setRoot(const QString& section) {
         return;
     }
     closeSheet();
+    kept_.clear();
+    entries_ = {nextEntry()};
     setStack({rootScreen(section)});
 }
 
@@ -92,6 +99,14 @@ void Navigator::closeSheet() {
     }
     sheet_.clear();
     emit sheetChanged();
+}
+
+void Navigator::keep(const QString& key, const QVariant& value) {
+    kept_[entries_.constLast()].insert(key, value);
+}
+
+QVariant Navigator::kept(const QString& key) const {
+    return kept_.value(entries_.constLast()).value(key);
 }
 
 void Navigator::setStack(QList<QVariantMap> stack) {
