@@ -679,6 +679,51 @@ private slots:
         QVERIFY(QFileInfo::exists(engine.find(second->jobId)->target()));
     }
 
+    void aReplacedTransferStopsAndGivesUpTheSlot() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 2'000;
+        source.tickMs = 20;
+        DownloadEngine engine(options(u"replace-running"_s));
+        const auto first = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, first->jobId, Status::Downloading));
+        StartRequest replace = request(source.url(u"/other.mkv"_s));
+        replace.replaceExisting = true;
+        const auto second = startedOf(engine.start(replace, account_));
+        QVERIFY(second.has_value());
+        QCOMPARE(engine.find(first->jobId)->status, Status::Paused);
+        QVERIFY(waitForStatus(engine, second->jobId, Status::Downloading));
+    }
+
+    void replacingAnUnfinishedReplacementKeepsTheFirstFileOnly() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(120'000);
+        DownloadEngine engine(options(u"replace-twice"_s));
+        const auto first = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, first->jobId, Status::Done));
+        source.chunk = 2'000;
+        source.tickMs = 20;
+        StartRequest replace = request(source.url(u"/second.mkv"_s));
+        replace.replaceExisting = true;
+        const auto second = startedOf(engine.start(replace, account_));
+        QVERIFY(second.has_value());
+        replace = request(source.url(u"/third.mkv"_s));
+        replace.replaceExisting = true;
+        const auto third = startedOf(engine.start(replace, account_));
+        QVERIFY(third.has_value());
+        // The unfinished middle one is gone; the first stands behind the third.
+        QVERIFY(!engine.find(second->jobId).has_value());
+        QCOMPARE(engine.find(first->jobId)->replacedBy, third->jobId);
+        source.chunk = 0;
+        QVERIFY(waitForStatus(engine, third->jobId, Status::Done));
+        QVERIFY(!engine.find(first->jobId).has_value());
+        const QList<Record> listed = engine.list(account_);
+        QCOMPARE(listed.size(), 1);
+        QCOMPARE(listed.first().jobId, third->jobId);
+    }
+
     void cancellingAReplacementBringsTheOldDownloadBack() {
         TestHttpSource source;
         QVERIFY(source.listen());

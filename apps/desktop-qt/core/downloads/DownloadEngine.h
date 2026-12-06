@@ -148,6 +148,14 @@ private:
     void complete(Transfer& transfer);
     void stopTransfer(bool keepPart);
     void deleteFiles(const Record& record);
+    /// Stops `jobId`, deletes its files and sealed request and forgets it,
+    /// leaving whatever it was replacing hidden.
+    void discard(const QString& jobId);
+    /// Makes room for `replacementId`, which replaces `existingId`: the
+    /// existing download stops and pauses; when it is itself an unfinished
+    /// replacement it goes, and the download it was replacing is the one
+    /// kept. Answers the id of the record kept behind the replacement.
+    QString prepareReplacement(const QString& existingId);
     /// Starts fetching `transfer`'s file over several connections.
     void startSegmented(Transfer& transfer, SegmentTable table);
     void onSegmentedProgress(Transfer& transfer);

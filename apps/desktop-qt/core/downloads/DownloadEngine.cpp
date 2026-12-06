@@ -447,6 +447,7 @@ StartOutcome DownloadEngine::start(StartRequest request, const QString& accountK
     record.updatedAt = record.createdAt;
     records_.insert(record.jobId, record);
     if (!replacing.isEmpty()) {
+        replacing = prepareReplacement(replacing);
         Record& old = records_[replacing];
         old.replacedBy = record.jobId;
         touch(old);
@@ -520,7 +521,7 @@ void DownloadEngine::deleteFiles(const Record& record) {
     }
 }
 
-void DownloadEngine::remove(const QString& jobId) {
+void DownloadEngine::discard(const QString& jobId) {
     const auto found = records_.find(jobId);
     if (found == records_.end()) {
         return;
@@ -535,6 +536,38 @@ void DownloadEngine::remove(const QString& jobId) {
     deleteFiles(record);
     removeRequest(jobId);
     records_.remove(jobId);
+}
+
+QString DownloadEngine::prepareReplacement(const QString& existingId) {
+    for (const Record& other : records_) {
+        if (other.replacedBy == existingId) {
+            // `existingId` is itself an unfinished replacement. The download
+            // it was replacing is the one worth keeping; the unfinished one
+            // goes, so one video never ends with two finished copies.
+            const QString kept = other.jobId;
+            discard(existingId);
+            emit removed(existingId);
+            return kept;
+        }
+    }
+    if (active_ && active_->jobId == existingId) {
+        stopTransfer(true);
+    }
+    Record& existing = records_[existingId];
+    // Hidden behind its replacement, it must not hold the transfer slot.
+    if (existing.status == Status::Queued || existing.status == Status::Downloading) {
+        existing.status = Status::Paused;
+        existing.explicitPause = true;
+        existing.bytesPerSecond = 0;
+    }
+    return existingId;
+}
+
+void DownloadEngine::remove(const QString& jobId) {
+    if (!records_.contains(jobId)) {
+        return;
+    }
+    discard(jobId);
     // What this download was replacing is wanted again.
     QStringList restored;
     for (Record& other : records_) {
@@ -558,7 +591,9 @@ void DownloadEngine::pump() {
     }
     const Record* next = nullptr;
     for (const Record& record : records_) {
+        // A download hidden behind its replacement never starts.
         if (record.status == Status::Queued && !record.explicitPause && !record.pendingDeletion &&
+            record.replacedBy.isEmpty() &&
             (next == nullptr || record.createdAt < next->createdAt ||
              (record.createdAt == next->createdAt && record.jobId < next->jobId))) {
             next = &record;
