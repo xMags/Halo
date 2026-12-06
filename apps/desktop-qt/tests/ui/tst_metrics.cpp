@@ -3,6 +3,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -233,6 +234,45 @@ private slots:
         QTRY_COMPARE(host->property("answers").toStringList(),
                      (QStringList{u"first:true"_s, u"second:false"_s}));
         QVERIFY(!host->property("active").toBool());
+    }
+
+    // Two dialogs one after the other: once the last closes, the keyboard
+    // is back where it was before the first, not on a closed dialog.
+    void focusReturnsToThePageAfterQueuedDialogs() {
+        const std::unique_ptr<QObject> object = create(R"(Window {
+            width: 600
+            height: 400
+            visible: true
+            property alias host: dialogs
+            property alias page: pageItem
+            FocusScope {
+                id: pageItem
+                anchors.fill: parent
+                focus: true
+            }
+            DialogHost {
+                id: dialogs
+                anchors.fill: parent
+                function ask() { show({ title: 'T', body: '', close: 'Close' }, null) }
+            }
+        })");
+        auto* const window = qobject_cast<QQuickWindow*>(object.get());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QObject* const host = window->property("host").value<QObject*>();
+        auto* const page = window->property("page").value<QQuickItem*>();
+        QVERIFY(host != nullptr && page != nullptr);
+        QTRY_VERIFY(page->hasActiveFocus());
+
+        QVERIFY(QMetaObject::invokeMethod(host, "ask"));
+        QVERIFY(QMetaObject::invokeMethod(host, "ask"));
+        QVERIFY(!page->hasActiveFocus());
+        QVERIFY(QMetaObject::invokeMethod(host, "finish", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(host->property("active").toBool() && !host->property("closing").toBool());
+        QVERIFY(QMetaObject::invokeMethod(host, "finish", Q_ARG(QVariant, false)));
+        QTRY_VERIFY(!host->property("active").toBool());
+        QTRY_VERIFY(page->hasActiveFocus());
     }
 
     void dismissAnswersEveryDialogWithFalse() {
