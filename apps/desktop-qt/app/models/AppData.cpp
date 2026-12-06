@@ -12,13 +12,13 @@ Q_LOGGING_CATEGORY(lcData, "halo.data")
 
 AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* parent)
     : QObject(parent),
-      library([&manager] { return manager.client(); }),
-      watchStates([&manager] { return manager.client(); }),
-      addons([&manager] { return manager.client(); }),
-      capabilities([&manager] { return manager.client(); }),
-      settings(settings, [&manager] { return manager.client(); }),
-      metas([&manager] { return manager.client(); }),
-      catalogs([&manager] { return manager.client(); }),
+      library([&manager] { return manager.backend(); }),
+      watchStates([&manager] { return manager.backend(); }),
+      addons([&manager] { return manager.backend(); }, [&manager] { return manager.client(); }),
+      capabilities([&manager] { return manager.backend(); }),
+      settings(settings, [&manager] { return manager.backend(); }),
+      metas([&manager] { return manager.backend(); }),
+      catalogs([&manager] { return manager.backend(); }),
       outbox(settings),
       manager_(manager) {
     // Announced while the client still works, so playback's last report
@@ -113,7 +113,7 @@ void AppData::stop(bool sessionEnded) {
 }
 
 void AppData::reportWatchStates(const QList<core::WatchState>& states) {
-    if (manager_.client() == nullptr) {
+    if (manager_.backend() == nullptr) {
         return;
     }
     // Progress kept for an account not confirmed yet waits for it; what is
@@ -124,7 +124,7 @@ void AppData::reportWatchStates(const QList<core::WatchState>& states) {
     }
     const quint64 askedAt = watchStates.generation();
     static_cast<void>(
-        outbox.report([this] { return manager_.client(); }, states,
+        outbox.report([this] { return manager_.backend(); }, states,
                       [this, askedAt](core::Result<std::optional<QList<core::WatchState>>> answer) {
                           if (answer && answer->has_value()) {
                               watchStates.adopt(std::move(**answer), askedAt);

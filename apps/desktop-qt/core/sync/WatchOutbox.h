@@ -1,6 +1,6 @@
 #pragma once
 
-#include "api/HaloClient.h"
+#include "api/Backend.h"
 #include "api/Types.h"
 #include "sync/ClientSource.h"
 
@@ -77,7 +77,7 @@ public:
     /// it accepted, or nothing when nothing was staged and no request was
     /// made. `client` is asked again before every request, since a report
     /// can outlive a session. The outbox must outlive the call.
-    Call report(ClientSource client, const QList<WatchState>& states,
+    Call report(BackendSource client, const QList<WatchState>& states,
                 Reply<std::optional<QList<WatchState>>> reply);
 
 private:

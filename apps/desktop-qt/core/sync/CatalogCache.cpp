@@ -19,7 +19,7 @@ QString CatalogRequest::key() const {
     return text;
 }
 
-CatalogCache::CatalogCache(ClientSource client, Clock now, QObject* parent)
+CatalogCache::CatalogCache(BackendSource client, Clock now, QObject* parent)
     : QObject(parent),
       client_(std::move(client)),
       now_(now ? std::move(now) : Clock([] { return QDateTime::currentMSecsSinceEpoch(); })) {}
@@ -50,7 +50,7 @@ void CatalogCache::get(const CatalogRequest& request, Reply<QJsonArray> reply) {
         waiting->append(std::move(reply));
         return;
     }
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         QTimer::singleShot(0, this, [reply = std::move(reply)] {
             reply(std::unexpected(Error{ErrorKind::Unauthorized, u"not signed in"_s}));
@@ -90,7 +90,7 @@ void CatalogCache::get(const CatalogRequest& request, Reply<QJsonArray> reply) {
 }
 
 void CatalogCache::page(const CatalogRequest& request, qsizetype skip, Reply<QJsonArray> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         QTimer::singleShot(0, this, [reply = std::move(reply)] {
             reply(std::unexpected(Error{ErrorKind::Unauthorized, u"not signed in"_s}));

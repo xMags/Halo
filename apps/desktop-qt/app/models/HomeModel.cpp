@@ -254,7 +254,7 @@ core::NextEpisodeLookup HomeModel::lookupFor(const core::ContinueNextRequest& re
 // is asked again on the next visit.
 void HomeModel::askForNext(const core::ContinueNextRequest& request) {
     const QString key = requestKey(request);
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     if (client == nullptr || asking_.contains(key)) {
         return;
     }

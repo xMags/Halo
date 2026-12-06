@@ -1,6 +1,6 @@
 #pragma once
 
-#include "api/HaloClient.h"
+#include "api/Backend.h"
 #include "models/AppData.h"
 #include "mpv/MpvPlayer.h"
 #include "subtitles/SubtitleFiles.h"

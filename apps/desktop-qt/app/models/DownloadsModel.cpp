@@ -516,7 +516,7 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
 void DownloadsModel::saveSubtitleOf(const QString& jobId, const QVariantMap& subject) {
     // The account's subtitle language, when it has one, is saved with the video.
     const QString wanted = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     const QString type = subject.value(u"type"_s).toString();
     const QString videoId = subject.value(u"videoId"_s).toString();
     if (wanted.isEmpty() || client == nullptr || type.isEmpty() || videoId.isEmpty()) {

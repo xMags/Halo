@@ -1,6 +1,6 @@
 #pragma once
 
-#include "api/HaloClient.h"
+#include "api/Backend.h"
 #include "magnets/MagnetPolicy.h"
 #include "models/AppData.h"
 #include "people/PeopleRows.h"

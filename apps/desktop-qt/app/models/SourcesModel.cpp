@@ -84,7 +84,7 @@ void SourcesModel::load(const QVariantMap& subject) {
     loading_ = true;
     filter_ = 0;
     present();
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     if (client == nullptr) {
         loading_ = false;
         present();

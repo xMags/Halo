@@ -24,7 +24,11 @@ public:
     AppData(core::SessionManager& manager, QSettings& settings, QObject* parent = nullptr);
 
     [[nodiscard]] core::SessionManager& session() noexcept { return manager_; }
+    /// The account's client, for what only an account has; null without one.
     [[nodiscard]] core::HaloClient* client() { return manager_.client(); }
+    /// What answers the pages: the account's client, or the device's own
+    /// backend without an account; null while neither is in use.
+    [[nodiscard]] core::Backend* backend() { return manager_.backend(); }
 
     core::LibraryRepository library;
     core::WatchStateRepository watchStates;

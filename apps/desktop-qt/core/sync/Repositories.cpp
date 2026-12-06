@@ -39,7 +39,7 @@ void finish(const Reply<std::monostate>& reply, const Result<std::monostate>& re
 
 // ---------------------------------------------------------------- Library
 
-LibraryRepository::LibraryRepository(ClientSource client, QObject* parent)
+LibraryRepository::LibraryRepository(BackendSource client, QObject* parent)
     : QObject(parent), client_(std::move(client)) {}
 
 QList<LibraryItem> LibraryRepository::visible() const {
@@ -83,7 +83,7 @@ void LibraryRepository::adopt(QList<LibraryItem> items) {
 }
 
 void LibraryRepository::refresh(Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         failLater(this, reply, signedOut());
         return;
@@ -104,7 +104,7 @@ void LibraryRepository::refresh(Reply<std::monostate> reply) {
 }
 
 void LibraryRepository::upsert(const QList<LibraryItem>& items, Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         failLater(this, reply, signedOut());
         return;
@@ -150,7 +150,7 @@ void LibraryRepository::reset() {
 
 // ------------------------------------------------------------ Watch states
 
-WatchStateRepository::WatchStateRepository(ClientSource client, QObject* parent)
+WatchStateRepository::WatchStateRepository(BackendSource client, QObject* parent)
     : QObject(parent), client_(std::move(client)) {}
 
 std::optional<WatchState> WatchStateRepository::forVideo(const QString& videoId) const {
@@ -175,7 +175,7 @@ void WatchStateRepository::take(QList<WatchState> states) {
 }
 
 void WatchStateRepository::refresh(Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         failLater(this, reply, signedOut());
         return;
@@ -204,8 +204,8 @@ void WatchStateRepository::reset() {
 
 // ----------------------------------------------------------------- Add-ons
 
-AddonRepository::AddonRepository(ClientSource client, QObject* parent)
-    : QObject(parent), client_(std::move(client)) {}
+AddonRepository::AddonRepository(BackendSource client, ClientSource account, QObject* parent)
+    : QObject(parent), client_(std::move(client)), account_(std::move(account)) {}
 
 QList<AddonEntry> AddonRepository::effective() const {
     QList<AddonEntry> addons = addons_.global;
@@ -239,7 +239,7 @@ QList<BrowsableCatalog> browsableCatalogs(const QList<AddonEntry>& addons) {
 }
 
 void AddonRepository::refresh(Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         failLater(this, reply, signedOut());
         return;
@@ -261,7 +261,7 @@ void AddonRepository::refresh(Reply<std::monostate> reply) {
 }
 
 void AddonRepository::setOwn(const QStringList& transportUrls, Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         failLater(this, reply, signedOut());
         return;
@@ -285,7 +285,7 @@ void AddonRepository::setOwn(const QStringList& transportUrls, Reply<std::monost
 }
 
 void AddonRepository::setGlobal(const QStringList& transportUrls, Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    HaloClient* const client = account_();
     if (client == nullptr) {
         failLater(this, reply, signedOut());
         return;
@@ -316,11 +316,11 @@ void AddonRepository::reset() {
 
 // ------------------------------------------------------------ Capabilities
 
-CapabilitiesRepository::CapabilitiesRepository(ClientSource client, QObject* parent)
+CapabilitiesRepository::CapabilitiesRepository(BackendSource client, QObject* parent)
     : QObject(parent), client_(std::move(client)) {}
 
 void CapabilitiesRepository::refresh() {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         return;
     }
@@ -345,7 +345,7 @@ void CapabilitiesRepository::reset() {
 
 // -------------------------------------------------------------- Meta cache
 
-MetaCache::MetaCache(ClientSource client, Clock now, QObject* parent)
+MetaCache::MetaCache(BackendSource client, Clock now, QObject* parent)
     : QObject(parent),
       client_(std::move(client)),
       now_(now ? std::move(now) : Clock([] { return QDateTime::currentMSecsSinceEpoch(); })) {}
@@ -363,7 +363,7 @@ void MetaCache::get(const QString& type, const QString& id, Reply<QJsonObject> r
         waiting->append(std::move(reply));
         return;
     }
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (client == nullptr) {
         QTimer::singleShot(0, this, [reply = std::move(reply)] {
             reply(std::unexpected(Error{ErrorKind::Unauthorized, u"not signed in"_s}));

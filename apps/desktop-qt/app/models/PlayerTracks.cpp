@@ -497,7 +497,7 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     wantedExternal_.clear();
     files_.cancelAll();
     hashMatched_ = false;
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
     if (client == nullptr || type.isEmpty() || videoId.isEmpty()) {
         addonState_ = u"none"_s;
@@ -507,7 +507,7 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     addonState_ = u"searching"_s;
     const quint64 generation = generation_;
     const auto ask = [this, generation, type, videoId](core::SubtitleQuery query) {
-        core::HaloClient* const current = data_.client();
+        core::Backend* const current = data_.backend();
         if (generation != generation_ || current == nullptr) {
             return;
         }

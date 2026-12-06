@@ -71,6 +71,8 @@ public:
 
     /// The signed-in account's client; null while signed out.
     [[nodiscard]] HaloClient* client() noexcept { return client_.get(); }
+    /// What answers the app's pages for this session; null while signed out.
+    [[nodiscard]] Backend* backend() noexcept { return client_.get(); }
 
     // The sign-in methods, for the sign-in page to drive. After one of them
     // succeeds, `activate` binds the client to it.
