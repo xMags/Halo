@@ -144,6 +144,7 @@ Item {
                 height: chip.implicitHeight + 8
                 radius: 4
                 color: "#b3000000"
+                antialiasing: true
 
                 AppText {
                     id: chip
@@ -151,6 +152,10 @@ Item {
                     anchors.centerIn: parent
                     text: poster.modelData.badge === "offline" ? "✓ OFFLINE" : "4K · HDR"
                     textFormat: Text.PlainText
+                    // On a tilted poster, from its outlines: ClearType places
+                    // each letter on whole pixels, which breaks a tilted line
+                    // into steps.
+                    renderType: poster.rotation !== 0 ? Text.CurveRendering : Text.NativeRendering
                     color: poster.modelData.badge === "offline" ? "#7fdcff" : "#f4d27a"
                     font.family: HaloTheme.monoFamily
                     font.pixelSize: 11
