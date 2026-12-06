@@ -160,6 +160,17 @@ Window {
         QCOMPARE(settledX(), 0.0);
     }
 
+    // A context menu or sheet hands focus back to the card it opened from
+    // as it closes; that is not the keyboard moving on, so nothing glides.
+    void focusBackFromAPopupDoesNotScrollTheStrip() {
+        reveal();
+        QQuickItem* const fifth = card(QStringLiteral("card4"));
+        QVERIFY(fifth != nullptr);
+        fifth->forceActiveFocus(Qt::PopupFocusReason);
+        QVERIFY(fifth->hasActiveFocus());
+        QCOMPARE(settledX(), 0.0);
+    }
+
     void plainWheelLeavesTheStrip() {
         turn(-120, Qt::NoModifier);
         QCOMPARE(settledX(), 0.0);

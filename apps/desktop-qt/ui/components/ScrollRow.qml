@@ -44,9 +44,12 @@ Item {
     /// never lands on a card cut off at either edge.
     function revealFocused() {
         let card = root.Window.activeFocusItem
-        // A click focuses a card as well; the pointer already chose what is
-        // in view, and a glide would fight a drag.
-        if ((card as T.Control)?.focusReason === Qt.MouseFocusReason)
+        // Only for the keyboard. A click focuses a card as well (the pointer
+        // already chose what is in view, and a glide would fight a drag), and
+        // so does a menu or sheet handing focus back as it closes, or the
+        // window coming back to the front.
+        const reason = (card as T.Control)?.focusReason
+        if (reason !== Qt.TabFocusReason && reason !== Qt.BacktabFocusReason)
             return
         while (card && card.parent !== strip)
             card = card.parent
