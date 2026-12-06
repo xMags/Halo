@@ -66,6 +66,9 @@ SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
     debounce_.setInterval(core::kSearchDebounceMs);
     connect(&debounce_, &QTimer::timeout, this, &SearchModel::restartSearch);
     revealCheck_.setInterval(kRevealCheckMs);
+    // Asked again a while after each answer, never while one is awaited, so
+    // a slow server never has two polls out and an older state shown last.
+    magnetPoll_.setSingleShot(true);
     magnetPoll_.setInterval(2000);
     connect(&magnetPoll_, &QTimer::timeout, this, &SearchModel::pollMagnet);
     connect(&revealCheck_, &QTimer::timeout, this, &SearchModel::evaluate);
@@ -309,6 +312,13 @@ void SearchModel::openPasted() {
                     static_cast<void>(client->forgetMagnet(magnetRequest_->id,
                                                            [](core::Result<std::monostate>) {}));
                 }
+            }
+            // An answer already on its way would start the polling again
+            // and show the card downloading: it is dropped.
+            ++magnetGeneration_;
+            if (magnetCall_) {
+                magnetCall_->cancel();
+                magnetCall_.reset();
             }
             magnetPoll_.stop();
             magnetPhase_ = core::MagnetPhase::Stopped;

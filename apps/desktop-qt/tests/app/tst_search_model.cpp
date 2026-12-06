@@ -3,9 +3,12 @@
 #include "models/AppData.h"
 #include "models/SearchModel.h"
 
+#include <QJsonObject>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <algorithm>
 
 using halo::app::AppData;
 using halo::app::SearchModel;
@@ -83,6 +86,49 @@ private slots:
         QVERIFY(!rig.model.pasted().isEmpty());
         rig.manager.signOut();
         QVERIFY(rig.model.pasted().isEmpty());
+    }
+
+    // A magnet's poll already on its way when the viewer cancels does not
+    // bring the card back to "getting ready", nor start the polling again.
+    void aCancelledMagnetStaysCancelled() {
+        Rig rig(path(u"f.ini"_s));
+        const QJsonObject downloading{{u"id"_s, u"mg_a"_s},  {u"state"_s, u"downloading"_s},
+                                      {u"reason"_s, QJsonValue()}, {u"name"_s, u"x"_s},
+                                      {u"sizeBytes"_s, 0},   {u"progress"_s, 0.38},
+                                      {u"identified"_s, QJsonValue()}};
+        rig.transport->fallback = [downloading](const halo::core::HttpRequest& request) {
+            const QString path = request.url.path();
+            if (path.endsWith(u"/capabilities"_s)) {
+                return FakeTransport::json(
+                    200, {{u"magnets"_s, QJsonObject{{u"enabled"_s, true}}}});
+            }
+            if (path.contains(u"/magnets"_s)) {
+                return FakeTransport::json(200, downloading);
+            }
+            return FakeTransport::text(404, {});
+        };
+        const auto polls = [&rig] {
+            return std::ranges::count_if(rig.transport->requests, [](const auto& request) {
+                return request.method == "GET" && request.url.path().endsWith(u"/magnets/mg_a"_s);
+            });
+        };
+        rig.manager.activate(SessionManager::Kind::Local);
+        QTRY_VERIFY(rig.data.capabilities.capabilities().magnets);
+        rig.model.setText(u"magnet:?xt=urn:btih:"_s + QString(40, u'a'));
+        QTRY_COMPARE(rig.model.pasted().value(u"action"_s).toString(), u"cancel"_s);
+
+        // A poll goes out and its answer is held; the viewer cancels meanwhile.
+        rig.transport->hold = true;
+        QTRY_COMPARE_WITH_TIMEOUT(polls(), 1, 5000);
+        rig.model.openPasted();
+        const QVariantMap cancelled = rig.model.pasted();
+        QVERIFY(cancelled.value(u"action"_s).toString() != u"cancel"_s);
+        rig.transport->release();
+        QTest::qWait(2500);
+        QCOMPARE(rig.model.pasted(), cancelled);
+        QCOMPARE(polls(), 1);
+        rig.manager.signOut();
+        QTest::qWait(50);
     }
 
     void theBoxHoldsNoMoreThanTheLongestLink() {
