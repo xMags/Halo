@@ -1,10 +1,11 @@
 #include "process/ProcessHardening.h"
 
+#include <QDir>
 #include <QString>
-#include <QStringList>
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <mutex>
@@ -70,46 +71,170 @@ void note(const QString& message) {
 
 #ifdef Q_OS_WIN
 
+/// Where the exception filter appends its line, set once at install. The
+/// filter may run on a corrupt or locked heap, so it allocates nothing: the
+/// path is kept here ready, the line is built in `line()`, and the file is
+/// written with plain Win32 calls.
+std::array<wchar_t, 4096>& crashFilePath() {
+    static std::array<wchar_t, 4096> path{};
+    return path;
+}
+
+/// The line being written. One at a time: `startRecording` admits one.
+std::array<char, 8192>& line() {
+    static std::array<char, 8192> text{};
+    return text;
+}
+
+/// Appends to a fixed buffer, cutting what does not fit. No allocation.
+class LineWriter {
+public:
+    explicit LineWriter(std::array<char, 8192>& buffer) : buffer_(buffer) {}
+
+    void text(const char* value) {
+        for (; *value != '\0'; ++value) {
+            put(*value);
+        }
+    }
+
+    void hex(std::uint64_t value, int minimumDigits = 1) {
+        std::array<char, 16> digits{};
+        int count = 0;
+        do {
+            digits.at(static_cast<std::size_t>(count++)) = "0123456789abcdef"[value & 0xF];
+            value >>= 4;
+        } while (value != 0 && count < 16);
+        for (int pad = count; pad < minimumDigits; ++pad) {
+            put('0');
+        }
+        while (count > 0) {
+            put(digits.at(static_cast<std::size_t>(--count)));
+        }
+    }
+
+    void decimal(unsigned value, int width) {
+        std::array<char, 10> digits{};
+        int count = 0;
+        do {
+            digits.at(static_cast<std::size_t>(count++)) = static_cast<char>('0' + value % 10);
+            value /= 10;
+        } while (value != 0 && count < 10);
+        for (int pad = count; pad < width; ++pad) {
+            put('0');
+        }
+        while (count > 0) {
+            put(digits.at(static_cast<std::size_t>(--count)));
+        }
+    }
+
+    /// `wide` as UTF-8, converted straight into the buffer.
+    void wide(const wchar_t* value, int length) {
+        const int room = static_cast<int>(buffer_.size()) - 1 - static_cast<int>(size_);
+        if (room <= 0 || length <= 0) {
+            return;
+        }
+        const int written = WideCharToMultiByte(CP_UTF8, 0, value, length, buffer_.data() + size_,
+                                                room, nullptr, nullptr);
+        size_ += static_cast<std::size_t>(written > 0 ? written : 0);
+    }
+
+    [[nodiscard]] const char* data() const { return buffer_.data(); }
+    [[nodiscard]] std::size_t size() const { return size_; }
+
+private:
+    void put(char character) {
+        // One byte stays free for the line's end.
+        if (size_ + 1 < buffer_.size()) {
+            buffer_.at(size_++) = character;
+        }
+    }
+
+    std::array<char, 8192>& buffer_;
+    std::size_t size_ = 0;
+};
+
 /// `Qt6Quick.dll+0x1a2b3c` for an address, so a crash line can be resolved
 /// against that module's symbols; the bare address when no module holds it.
-QString placeOf(const void* address) {
+void writePlace(LineWriter& out, const void* address) {
     HMODULE module = nullptr;
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            static_cast<LPCWSTR>(address), &module) == FALSE ||
         module == nullptr) {
-        return u"0x%1"_s.arg(reinterpret_cast<quintptr>(address), 0, 16);
+        out.text("0x");
+        out.hex(reinterpret_cast<std::uintptr_t>(address));
+        return;
     }
     std::array<wchar_t, MAX_PATH> path{};
     const DWORD length = GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
-    const QString file = QString::fromWCharArray(path.data(), static_cast<qsizetype>(length));
-    const qsizetype slash = file.lastIndexOf(u'\\');
-    return u"%1+0x%2"_s.arg(file.mid(slash + 1))
-        .arg(reinterpret_cast<quintptr>(address) - reinterpret_cast<quintptr>(module), 0, 16);
+    DWORD name = length;
+    while (name > 0 && path.at(name - 1) != L'\\') {
+        --name;
+    }
+    out.wide(path.data() + name, static_cast<int>(length - name));
+    out.text("+0x");
+    out.hex(reinterpret_cast<std::uintptr_t>(address) - reinterpret_cast<std::uintptr_t>(module));
+}
+
+/// Appends the line, as `CrashLog::record` writes one: a UTC time, a space,
+/// the message, and a line end, in one write.
+void appendLine(LineWriter& out) {
+    if (crashFilePath().front() == L'\0') {
+        return;
+    }
+    const HANDLE file = CreateFileW(crashFilePath().data(), FILE_APPEND_DATA,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    DWORD written = 0;
+    static_cast<void>(
+        WriteFile(file, out.data(), static_cast<DWORD>(out.size()), &written, nullptr));
+    CloseHandle(file);
 }
 
 LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
-    // Before anything is allocated: a fault in here comes back to this filter.
+    // Before anything else: a fault in here comes back to this filter.
     if (!startRecording()) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
+    LineWriter out(line());
+    SYSTEMTIME now{};
+    GetSystemTime(&now);
+    out.decimal(now.wYear, 4);
+    out.text("-");
+    out.decimal(now.wMonth, 2);
+    out.text("-");
+    out.decimal(now.wDay, 2);
+    out.text("T");
+    out.decimal(now.wHour, 2);
+    out.text(":");
+    out.decimal(now.wMinute, 2);
+    out.text(":");
+    out.decimal(now.wSecond, 2);
+    out.text("Z unhandled exception");
     const EXCEPTION_RECORD* const record = info != nullptr ? info->ExceptionRecord : nullptr;
     if (record != nullptr) {
+        out.text(" 0x");
+        out.hex(static_cast<std::uint32_t>(record->ExceptionCode), 8);
+        out.text(" at ");
+        writePlace(out, record->ExceptionAddress);
         // The frames above the handler: the system's dispatcher first, then
         // the code that faulted and its callers.
         constexpr ULONG kFrames = 24;
         std::array<void*, kFrames> frames{};
         const USHORT captured = RtlCaptureStackBackTrace(0, kFrames, frames.data(), nullptr);
-        QStringList stack;
+        out.text("; stack ");
         for (USHORT i = 0; i < captured; ++i) {
-            stack.append(placeOf(frames.at(i)));
+            if (i > 0) {
+                out.text(" < ");
+            }
+            writePlace(out, frames.at(i));
         }
-        note(u"unhandled exception 0x%1 at %2; stack %3"_s
-                 .arg(static_cast<quint32>(record->ExceptionCode), 8, 16, QLatin1Char('0'))
-                 .arg(placeOf(record->ExceptionAddress), stack.join(u" < "_s)));
-    } else {
-        note(u"unhandled exception"_s);
     }
+    out.text("\n");
+    appendLine(out);
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -130,14 +255,24 @@ std::optional<QString> refuseExtensionPoints() {
 #endif
 }
 
-void installCrashRecorder(std::function<void(const QString&)> record) {
+void installCrashRecorder(std::function<void(const QString&)> record, const QString& crashFile) {
     {
         const std::scoped_lock lock(recorderLock());
         recorder() = std::move(record);
     }
     std::set_terminate(onTerminate);
 #ifdef Q_OS_WIN
+    // Kept ready, so the filter never builds it; a path too long for the
+    // buffer leaves the filter writing nothing rather than somewhere else.
+    std::array<wchar_t, 4096>& path = crashFilePath();
+    path.fill(L'\0');
+    const QString native = QDir::toNativeSeparators(crashFile);
+    if (native.size() < static_cast<qsizetype>(path.size())) {
+        native.toWCharArray(path.data());
+    }
     SetUnhandledExceptionFilter(onUnhandledException);
+#else
+    static_cast<void>(crashFile);
 #endif
 }
 

@@ -53,6 +53,7 @@
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -278,10 +279,15 @@ int main(int argc, char* argv[]) {
     static halo::core::CrashLog* crashLog = nullptr;
     // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): it must outlive every handler, to process
     // end.
-    crashLog = new halo::core::CrashLog(
+    const QString logDirectory =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
-        QStringLiteral("/logs"));
-    halo::platform::installCrashRecorder([](const QString& message) { crashLog->record(message); });
+        QStringLiteral("/logs");
+    crashLog = new halo::core::CrashLog(logDirectory);
+    // The exception filter appends to the file itself, without creating
+    // anything: the folder is made now.
+    static_cast<void>(QDir().mkpath(logDirectory));
+    halo::platform::installCrashRecorder([](const QString& message) { crashLog->record(message); },
+                                         crashLog->path());
     static QtMessageHandler previousHandler = nullptr;
     previousHandler = qInstallMessageHandler(
         [](QtMsgType type, const QMessageLogContext& context, const QString& message) {
