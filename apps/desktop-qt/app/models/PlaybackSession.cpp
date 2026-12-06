@@ -4,6 +4,7 @@
 #include "browse/HomeRows.h"
 #include "net/HttpTransport.h"
 #include "rules/PlayableSource.h"
+#include "rules/PlayerRules.h"
 #include "rules/RequestHeaders.h"
 #include "rules/StatusVideo.h"
 
@@ -26,6 +27,12 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
     reportTimer_.setInterval(kReportMilliseconds);
     connect(&stageTimer_, &QTimer::timeout, this, [this] { stage(false); });
     connect(&reportTimer_, &QTimer::timeout, this, [this] { data_.reportWatchStates({}); });
+    lengthWait_.setSingleShot(true);
+    lengthWait_.setInterval(kLengthWaitMilliseconds);
+    connect(&lengthWait_, &QTimer::timeout, this, [this] {
+        lengthWaitOver_ = true;
+        resumeOnce();
+    });
     // Nothing plays on behind the sign-in page, and nothing more is staged
     // for an account that is going away.
     connect(&data_, &AppData::accountEnding, this, [this] { stop(); });
@@ -37,6 +44,9 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
             localSubtitle_.clear();
         }
         fileIn_ = true;
+        if (active_) {
+            lengthWait_.start();
+        }
         resumeOnce();
     });
     // The length can be learned after the file is in.
@@ -49,19 +59,23 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
     });
 }
 
-// Picks up where the viewer left off, once, when the file is in and its
-// length is known. A saved position at or past the end (a different cut of
-// the film) is not resumed, and that can only be judged against the length:
-// a seek past the end would end the video at once and count it as watched.
+// Picks up where the viewer left off, once: when the file is in and its
+// length is known, or a little later without it (a stream that never says).
 void PlaybackSession::resumeOnce() {
-    const double duration = player_.duration();
-    if (!active_ || seeked_ || !fileIn_ || resumeAt_ <= kResumeMinimumSeconds || duration <= 0.0) {
+    if (!active_ || seeked_ || !fileIn_) {
         return;
     }
-    seeked_ = true;
-    if (resumeAt_ < duration - kResumeMinimumSeconds) {
+    switch (core::resumeStep(resumeAt_, player_.duration(), player_.position(), lengthWaitOver_)) {
+    case core::ResumeStep::Wait:
+        return;
+    case core::ResumeStep::Seek:
         player_.seekAbsolute(resumeAt_);
+        break;
+    case core::ResumeStep::Skip:
+        break;
     }
+    seeked_ = true;
+    lengthWait_.stop();
 }
 
 void PlaybackSession::retry() {
@@ -109,6 +123,8 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     }
     seeked_ = false;
     fileIn_ = false;
+    lengthWaitOver_ = false;
+    lengthWait_.stop();
     active_ = true;
     // What the add-on says this stream needs; a saved file has no stream.
     const QJsonObject stream = QJsonObject::fromVariantMap(source.value(u"stream"_s).toMap());
@@ -231,6 +247,7 @@ void PlaybackSession::stop() {
     source_.clear();
     stageTimer_.stop();
     reportTimer_.stop();
+    lengthWait_.stop();
     data_.reportWatchStates({});
     player_.stop();
     emit changed();

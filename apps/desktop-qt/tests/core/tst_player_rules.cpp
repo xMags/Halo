@@ -50,6 +50,23 @@ private slots:
         QCOMPARE(controls(SubtitleFormat::Styled, false), (std::pair{true, true}));
         QCOMPARE(controls(SubtitleFormat::Unknown, true), (std::pair{true, true}));
     }
+
+    void aSavedPositionWaitsForTheLengthButNotForever() {
+        using halo::core::ResumeStep;
+        using halo::core::resumeStep;
+        // The length is known: resumed inside it, not at or past its end.
+        QCOMPARE(resumeStep(2100.0, 3600.0, 0.0, false), ResumeStep::Seek);
+        QCOMPARE(resumeStep(2100.0, 60.0, 0.0, false), ResumeStep::Skip);
+        QCOMPARE(resumeStep(57.0, 60.0, 0.0, false), ResumeStep::Skip);
+        // Not known yet: waited for, then resumed anyway.
+        QCOMPARE(resumeStep(2100.0, 0.0, 0.0, false), ResumeStep::Wait);
+        QCOMPARE(resumeStep(2100.0, 0.0, 1.0, true), ResumeStep::Seek);
+        // Learned late, after the viewer played or sought on: their place wins.
+        QCOMPARE(resumeStep(2100.0, 3600.0, 40.0, false), ResumeStep::Skip);
+        QCOMPARE(resumeStep(2100.0, 0.0, 40.0, true), ResumeStep::Skip);
+        // Near the start is not worth it.
+        QCOMPARE(resumeStep(3.0, 3600.0, 0.0, false), ResumeStep::Skip);
+    }
 };
 
 }  // namespace
