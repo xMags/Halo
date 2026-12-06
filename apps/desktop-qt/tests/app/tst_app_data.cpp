@@ -13,6 +13,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <optional>
 
 using halo::app::AppData;
 using halo::app::HistoryModel;
@@ -152,6 +153,73 @@ private slots:
         QVERIFY(data.outbox.pending().isEmpty());
         manager.signOut();
         QTest::qWait(50);
+    }
+
+    // Progress that names its account waits through a sign-in from the
+    // sign-in page until the server says who signed in: kept and sent for the
+    // same account, dropped for another.
+    void keptProgressReachesTheSameAccountOnly() {
+        constexpr qint64 now = 1'800'000'000'000;
+        const auto transport = std::make_shared<FakeTransport>();
+        transport->fallback = [](const halo::core::HttpRequest&) {
+            return FakeTransport::networkFailure();
+        };
+        const auto sends = [&transport] {
+            return std::ranges::count_if(transport->requests, [](const auto& request) {
+                return request.method == "PUT" && request.url.path().endsWith(u"/watch-state"_s);
+            });
+        };
+        // A sign-in with username and password, as from the sign-in page.
+        const auto signIn = [&transport](SessionManager& manager) {
+            transport->queue.push_back(FakeTransport::json(
+                200, {{u"token"_s, u"t1"_s}, {u"expiresAt"_s, static_cast<double>(now + 86'400'000)}}));
+            std::optional<bool> signedIn;
+            manager.local().signIn(u"https://halo.test"_s, u"admin"_s, u"pw"_s,
+                                   [&signedIn](auto done) { signedIn = done.has_value(); });
+            const bool ok = QTest::qWaitFor([&] { return signedIn.has_value(); }, 3000) && *signedIn;
+            manager.activate(SessionManager::Kind::Local);
+            return ok;
+        };
+        const QString file = dir_.filePath(u"data5.ini"_s);
+        FakeBrowser browser;
+        {
+            // An earlier run, signed in as u1, left progress unsent.
+            SessionManager manager({u"https://halo.test"_s, transport,
+                                    std::make_shared<MemorySecretStore>(), &browser,
+                                    [] { return now; }});
+            QSettings settings(file, QSettings::IniFormat);
+            AppData data(manager, settings);
+            QVERIFY(signIn(manager));
+            manager.setAccountId(u"u1"_s);
+            QVERIFY(!data.outbox.owner().isEmpty());
+            data.outbox.stage({row(u"a"_s)});
+            QTest::qWait(50);
+        }
+        // The same account: kept, and sent (the send fails here, so it
+        // stays). Then another account: dropped, never sent.
+        for (const bool same : {true, false}) {
+            SessionManager manager({u"https://halo.test"_s, transport,
+                                    std::make_shared<UnreadableStore>(), &browser,
+                                    [] { return now; }});
+            QSettings settings(file, QSettings::IniFormat);
+            AppData data(manager, settings);
+            bool answered = false;
+            manager.restore([&answered](halo::core::Result<bool>) { answered = true; });
+            QTRY_VERIFY(answered);
+            QCOMPARE(manager.state(), SessionManager::State::SignedOut);
+            // Signed in again from the page: nothing goes out until the
+            // account is known.
+            const auto before = sends();
+            QVERIFY(signIn(manager));
+            QCOMPARE(data.outbox.pending().size(), 1);
+            QTest::qWait(50);
+            QCOMPARE(sends(), before);
+            manager.setAccountId(same ? u"u1"_s : u"u2"_s);
+            QTest::qWait(50);
+            QCOMPARE(data.outbox.pending().size(), same ? 1 : 0);
+            QCOMPARE(sends() > before, same);
+            QTest::qWait(50);
+        }
     }
 
     // One account's "Clear history" still under way when it signs out is let

@@ -57,6 +57,12 @@ private:
     /// Says `accountEnding` once per session: as the session starts to end
     /// when the manager says so, or at the latest as its data is forgotten.
     void announceEnding();
+    /// Once the session knows its account: progress kept for another account
+    /// is dropped, and what is kept from now on is this account's.
+    void claimOutbox();
+    /// Whether the staged progress may go out: it belongs to this account,
+    /// or to no account known (rows from an earlier build).
+    [[nodiscard]] bool outboxIsOurs() const;
 
     core::SessionManager& manager_;
     /// The manager's state as last seen, to tell how a state was reached.

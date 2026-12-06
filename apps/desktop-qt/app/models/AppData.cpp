@@ -29,11 +29,14 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
         switch (manager_.state()) {
         case core::SessionManager::State::SignedIn:
             // Progress kept from before belongs to the restored session. A
-            // sign-in from the sign-in page may be another account, which
-            // must not receive it.
-            if (previous == core::SessionManager::State::SignedOut) {
+            // sign-in from the sign-in page may be another account: progress
+            // that names its account waits until this one is known (see
+            // `claimOutbox`); progress that names none cannot be told apart
+            // and goes.
+            if (previous == core::SessionManager::State::SignedOut && outbox.owner().isEmpty()) {
                 outbox.clear();
             }
+            claimOutbox();
             start();
             break;
         case core::SessionManager::State::SignedOut:
@@ -43,6 +46,30 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
             break;
         }
     });
+    connect(&manager_, &core::SessionManager::downloadOwnerChanged, this, [this] {
+        if (manager_.state() != core::SessionManager::State::SignedIn) {
+            return;
+        }
+        claimOutbox();
+        reportWatchStates({});
+    });
+}
+
+void AppData::claimOutbox() {
+    const QString account = manager_.downloadOwner();
+    if (account.isEmpty()) {
+        return;
+    }
+    const QString owner = outbox.owner();
+    if (!owner.isEmpty() && owner != account) {
+        outbox.clear();
+    }
+    outbox.setOwner(account);
+}
+
+bool AppData::outboxIsOurs() const {
+    const QString owner = outbox.owner();
+    return owner.isEmpty() || owner == manager_.downloadOwner();
 }
 
 void AppData::start() {
@@ -87,6 +114,12 @@ void AppData::stop(bool sessionEnded) {
 
 void AppData::reportWatchStates(const QList<core::WatchState>& states) {
     if (manager_.client() == nullptr) {
+        return;
+    }
+    // Progress kept for an account not confirmed yet waits for it; what is
+    // reported meanwhile waits with it.
+    if (!outboxIsOurs()) {
+        outbox.stage(states);
         return;
     }
     const quint64 askedAt = watchStates.generation();
