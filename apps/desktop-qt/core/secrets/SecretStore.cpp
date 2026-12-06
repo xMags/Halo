@@ -18,15 +18,24 @@ void deliver(Reply<T> reply, Result<T> result) {
     });
 }
 
-/// The credential service itself is missing or refuses to work, as opposed
-/// to this one entry being absent: reasons to stop trying it for the rest of
-/// the run. A desktop without a keyring answers with `OtherError` (the
-/// Secret Service's D-Bus name is not there), so that counts too; the cost
-/// of a wrong guess is a session kept in memory only, which `persistent`
-/// reports.
+/// The credential service itself is missing, as opposed to one request to it
+/// failing: the one reason to stop trying it for the rest of the run. Any
+/// other failure fails that request only, so a value that was not saved is
+/// never reported as saved.
+///
+/// Windows reports every failure of one entry as `OtherError` (a value over
+/// the store's 2560-byte limit too), so there it never means the service is
+/// missing. A Linux desktop without a keyring answers `OtherError` because
+/// the Secret Service's D-Bus name is not there, so there it does.
 bool serviceUnavailable(QKeychain::Error error) {
-    return error == QKeychain::NoBackendAvailable || error == QKeychain::NotImplemented ||
-           error == QKeychain::AccessDenied || error == QKeychain::OtherError;
+    if (error == QKeychain::NoBackendAvailable || error == QKeychain::NotImplemented) {
+        return true;
+    }
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+    return false;
+#else
+    return error == QKeychain::OtherError;
+#endif
 }
 
 Error storageError(const QKeychain::Job& job) {
@@ -150,25 +159,25 @@ void KeychainSecretStore::write(const QString& key, const QByteArray& value,
 }
 
 void KeychainSecretStore::remove(const QString& key, Reply<std::monostate> reply) {
-    if (fellBack_) {
-        memory_.remove(key, std::move(reply));
-        return;
-    }
+    // Forgetting always reaches the system store too: an entry written there
+    // before the service failed must not come back at the next launch.
+    memory_.remove(key, [](Result<std::monostate>) {});
     auto* const job =
         new QKeychain::DeletePasswordJob(service_);  // NOLINT(cppcoreguidelines-owning-memory)
     job->setAutoDelete(true);
     started(*job);
     job->setKey(entryKey(key));
     QObject::connect(job, &QKeychain::Job::finished, job,
-                     [this, key, reply = std::move(reply)](QKeychain::Job* finished) mutable {
+                     [this, reply = std::move(reply)](QKeychain::Job* finished) mutable {
                          if (finished->error() == QKeychain::NoError ||
                              finished->error() == QKeychain::EntryNotFound) {
                              reply(std::monostate{});
                              return;
                          }
+                         // Without a service there is nothing kept there to forget.
                          if (serviceUnavailable(finished->error())) {
                              fellBack_ = true;
-                             memory_.remove(key, std::move(reply));
+                             reply(std::monostate{});
                              return;
                          }
                          reply(std::unexpected(storageError(*finished)));
