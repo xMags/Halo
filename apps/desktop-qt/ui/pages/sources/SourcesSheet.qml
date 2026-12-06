@@ -39,6 +39,8 @@ Item {
     readonly property bool hasCopy: Object.keys(savedCopy).length > 0
     property string expandedKey: ""
     property bool pickExpanded: false
+    /// What had the keyboard before the sheet took it, to hand it back.
+    property Item focusBefore: null
 
     /// How far the panel is out: 0 closed, 1 open. The slide animates this,
     /// not the panel's position, so a window resize moves the panel at once
@@ -61,8 +63,15 @@ Item {
             expandedKey = ""
             pickExpanded = false
             model.load(navigator.sheet)
+            // The keyboard comes to the sheet, so Escape closes it and Tab
+            // starts among its own controls.
+            focusBefore = Window.activeFocusItem
+            forceActiveFocus(Qt.OtherFocusReason)
         } else {
             model.clear()
+            if (focusBefore && focusBefore.visible)
+                focusBefore.forceActiveFocus(Qt.OtherFocusReason)
+            focusBefore = null
         }
     }
 
