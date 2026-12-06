@@ -87,9 +87,10 @@ void SyncedSettings::read(bool afterFailedSave) {
                 fallBack();
                 return;
             }
-            remember(*answer);
-            // A newer local write is never rolled back by an older read.
+            // A newer local write is never rolled back by an older read, on
+            // screen or in the copy kept for a start without the server.
             if (replaces(answer->updatedAt)) {
+                remember(*answer);
                 payload_ = std::move(*answer);
                 emit changed();
             }
@@ -138,10 +139,10 @@ void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> repl
                 return;
             }
             ++saveTurn_;
-            remember(*answer);
             // A newer optimistic write may already be in place; never let an
-            // older server echo roll it back.
+            // older server echo roll it back, nor the copy kept offline.
             if (!payload_.has_value() || payload_->updatedAt <= answer->updatedAt) {
+                remember(*answer);
                 payload_ = std::move(*answer);
                 emit changed();
             }
