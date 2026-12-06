@@ -5,6 +5,7 @@
 #include <QTest>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <memory>
 
 // A shelf moves a card per notch of Shift with the wheel, landing on card
@@ -23,6 +24,18 @@ private:
         QWheelEvent event(at, window_->mapToGlobal(at), QPoint(), QPoint(0, delta), Qt::NoButton,
                           modifiers, Qt::NoScrollPhase, false);
         QCoreApplication::sendEvent(window_.get(), &event);
+    }
+
+    /// A card of the strip by its name; delegates have no QObject parent,
+    /// so they are looked up among the strip's own items.
+    [[nodiscard]] QQuickItem* card(const QString& name) const {
+        auto* const content = strip_->property("contentItem").value<QQuickItem*>();
+        if (content == nullptr) {
+            return nullptr;
+        }
+        const QList<QQuickItem*> cards = content->childItems();
+        const auto found = std::ranges::find(cards, name, &QObject::objectName);
+        return found == cards.end() ? nullptr : *found;
     }
 
     [[nodiscard]] qreal settledX() {
@@ -52,7 +65,12 @@ Window {
         minimumCardWidth: 200
         cardHeight: 300
         model: 12
-        delegate: Rectangle { width: shelf.cardWidth; height: 300 }
+        delegate: Rectangle {
+            objectName: "card" + index
+            width: shelf.cardWidth
+            height: 300
+            activeFocusOnTab: true
+        }
     }
 }
 )",
@@ -105,6 +123,21 @@ Window {
             QVERIFY(QMetaObject::invokeMethod(shelf, "noteSettled", Q_ARG(QVariant, i)));
             QCOMPARE(shelf->property("settledInView").toInt(), i + 1);
         }
+    }
+
+    // A card that takes the keyboard focus beyond either edge scrolls in.
+    void aFocusedCardIsBroughtIntoView() {
+        window_->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+        QQuickItem* const fifth = card(QStringLiteral("card4"));
+        QVERIFY(fifth != nullptr);
+        fifth->forceActiveFocus(Qt::TabFocusReason);
+        // Four in view: the fifth's right edge comes to the strip's.
+        QCOMPARE(settledX(), 220.0);
+        QQuickItem* const first = card(QStringLiteral("card0"));
+        QVERIFY(first != nullptr);
+        first->forceActiveFocus(Qt::BacktabFocusReason);
+        QCOMPARE(settledX(), 0.0);
     }
 
     void plainWheelLeavesTheStrip() {

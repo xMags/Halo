@@ -39,6 +39,33 @@ Item {
         glide.restart()
     }
 
+    /// Scrolls the card that has the keyboard focus fully into view, so Tab
+    /// never lands on a card cut off at either edge.
+    function revealFocused() {
+        let card = root.Window.activeFocusItem
+        while (card && card.parent !== strip)
+            card = card.parent
+        if (!card)
+            return
+        let target = glide.running ? glide.to : flick.contentX
+        if (card.x < target)
+            target = card.x
+        else if (card.x + card.width > target + flick.width)
+            target = card.x + card.width - flick.width
+        else
+            return
+        glide.to = Math.max(0, Math.min(target, maxScroll))
+        glide.restart()
+    }
+
+    Connections {
+        target: root.Window.window
+
+        function onActiveFocusItemChanged() {
+            root.revealFocused()
+        }
+    }
+
     implicitHeight: 32 + 16 + strip.implicitHeight + 10
 
     Item {
