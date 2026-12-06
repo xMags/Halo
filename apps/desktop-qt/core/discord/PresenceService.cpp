@@ -28,8 +28,7 @@ PresenceService::PresenceService(bool enabled, PresenceTransport& transport, int
 }
 
 bool PresenceService::hasAnythingToClear() const {
-    return hasPublished_ || lastActivity_.has_value() || pending_.has_value() ||
-           retrying_.has_value();
+    return hasPublished_ || inFlightShows_;
 }
 
 void PresenceService::setEnabled(bool enabled) {
@@ -131,6 +130,7 @@ void PresenceService::deliver() {
                                     : serializeSetActivity(std::get<Activity>(command),
                                                            QCoreApplication::applicationPid());
     inFlight_ = true;
+    inFlightShows_ = !isClear;
     // The answer may come after this service is gone.
     const QPointer<PresenceService> self(this);
     transport_.send(QString::fromLatin1(kApplicationId), payload,
@@ -140,6 +140,7 @@ void PresenceService::deliver() {
                             return;
                         }
                         that->inFlight_ = false;
+                        that->inFlightShows_ = false;
                         if (sent) {
                             that->hasPublished_ = !isClear;
                             that->deliver();
