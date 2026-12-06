@@ -125,7 +125,7 @@ Item {
         id: folderPicker
 
         title: qsTr("Choose where videos are saved")
-        currentFolder: "file:///" + root.settings.downloadFolder
+        currentFolder: root.settings.downloadFolderUrl
         onAccepted: root.settings.setDownloadFolder(selectedFolder)
     }
 
