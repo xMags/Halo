@@ -3,6 +3,7 @@
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "net/HttpTransport.h"
+#include "rules/PlayableSource.h"
 #include "rules/RequestHeaders.h"
 #include "rules/StatusVideo.h"
 
@@ -18,8 +19,9 @@ using Qt::Literals::StringLiterals::operator""_s;
 constexpr int kStatusProbeMilliseconds = 8000;
 }  // namespace
 
-PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject* parent)
-    : QObject(parent), data_(data), player_(player) {
+PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoots savedRoots,
+                                 QObject* parent)
+    : QObject(parent), data_(data), player_(player), savedRoots_(std::move(savedRoots)) {
     stageTimer_.setInterval(kStageMilliseconds);
     reportTimer_.setInterval(kReportMilliseconds);
     connect(&stageTimer_, &QTimer::timeout, this, [this] { stage(false); });
@@ -72,7 +74,14 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     }
     subject_ = subject;
     source_ = source;
+    const QStringList roots = savedRoots_ ? savedRoots_() : QStringList();
+    const core::PlayableSource kind = core::classifyPlayableSource(url, roots);
+    // A subtitle saved with a download is only ever a file beside it.
     localSubtitle_ = source.value(u"subtitle"_s).toString();
+    if (!localSubtitle_.isEmpty() &&
+        core::classifyPlayableSource(localSubtitle_, roots) != core::PlayableSource::Saved) {
+        localSubtitle_.clear();
+    }
     itemId_ = subject.value(u"itemId"_s).toString();
     videoId_ = subject.value(u"videoId"_s).toString();
     name_ = subject.value(u"showName"_s).toString();
@@ -102,11 +111,19 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     const QString filename = source.value(u"filename"_s).toString();
     notReady_.clear();
     const quint64 generation = ++startGeneration_;
+    if (kind == core::PlayableSource::Refused) {
+        notReady_ = {{u"title"_s, tr("This source cannot be played")},
+                     {u"text"_s, tr("Its address is not a web link or a saved file. Choose "
+                                    "another source.")},
+                     {u"canRetry"_s, false}};
+        emit changed();
+        return;
+    }
     stageTimer_.start();
     reportTimer_.start();
     emit changed();
     const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
-    const bool remote = url.startsWith(u"http://"_s) || url.startsWith(u"https://"_s);
+    const bool remote = kind == core::PlayableSource::Web;
     if (!remote || !transport) {
         open(url, lines, filename);
         return;

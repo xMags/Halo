@@ -117,6 +117,8 @@ halo_add_library(halo_core
         rules/Ranking.h
         rules/SearchResults.cpp
         rules/SearchResults.h
+        rules/PlayableSource.cpp
+        rules/PlayableSource.h
         rules/StatusVideo.cpp
         rules/StatusVideo.h
         rules/StreamInfo.cpp

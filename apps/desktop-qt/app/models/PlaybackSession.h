@@ -4,9 +4,12 @@
 #include "mpv/MpvPlayer.h"
 
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+
+#include <functional>
 
 namespace halo::app {
 
@@ -36,12 +39,19 @@ public:
     /// Positions this close to the start are not worth resuming.
     static constexpr double kResumeMinimumSeconds = 5.0;
 
-    PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject* parent = nullptr);
+    /// The download folders, resolved, that a saved file must lie in.
+    using SavedRoots = std::function<QStringList()>;
+
+    /// Only web addresses and files inside `savedRoots` are ever opened.
+    PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoots savedRoots,
+                    QObject* parent = nullptr);
 
     [[nodiscard]] bool active() const noexcept { return active_; }
     [[nodiscard]] QString title() const { return title_; }
     [[nodiscard]] QString subtitle() const { return subtitle_; }
-    [[nodiscard]] QString showName() const { return subject_.value(QStringLiteral("showName")).toString(); }
+    [[nodiscard]] QString showName() const {
+        return subject_.value(QStringLiteral("showName")).toString();
+    }
     [[nodiscard]] QVariantMap notReady() const { return notReady_; }
     /// What the playing video was started with (empty when nothing plays).
     [[nodiscard]] const QVariantMap& subject() const noexcept { return subject_; }
@@ -73,6 +83,7 @@ private:
 
     AppData& data_;
     mpv::MpvPlayer& player_;
+    SavedRoots savedRoots_;
     QVariantMap notReady_;
     std::shared_ptr<core::HttpCall> probe_;
     quint64 startGeneration_ = 0;
