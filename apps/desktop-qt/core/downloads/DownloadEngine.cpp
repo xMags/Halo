@@ -819,9 +819,16 @@ void DownloadEngine::startSegmented(Transfer& transfer, SegmentTable table) {
             const quint64 keep = run->contiguousBytes().value_or(0);
             transfer.run.reset();
             transfer.noSegments = true;
+            // The part shrinks before its table goes: a full-length part
+            // with no table counts as complete, so it may never be left
+            // that way, by a failed shrink or by the app ending between the
+            // two steps.
+            if (!transfer.part.resize(static_cast<qint64>(keep)) ||
+                !transfer.part.seek(static_cast<qint64>(keep))) {
+                fail(transfer, Failure::Unknown);
+                return;
+            }
             removeTable(record.partPath());
-            transfer.part.resize(static_cast<qint64>(keep));
-            transfer.part.seek(static_cast<qint64>(keep));
             transfer.offset = keep;
             record.downloadedBytes = keep;
             transfer.rate->reset(transfer.clock.elapsed(), keep);
