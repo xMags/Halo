@@ -8,11 +8,17 @@ ScreenAwake::ScreenAwake(PlaybackSession& playback, mpv::MpvPlayer& player,
     connect(&playback_, &PlaybackSession::changed, this, &ScreenAwake::update);
     connect(&player_, &mpv::MpvPlayer::pausedChanged, this, &ScreenAwake::update);
     connect(&player_, &mpv::MpvPlayer::endReached, this, &ScreenAwake::update);
+    connect(&player_, &mpv::MpvPlayer::playbackErrorChanged, this, &ScreenAwake::update);
 }
 
 void ScreenAwake::update() {
-    // Playing is a video on and not paused; a finished one holds nothing.
-    inhibitor_.hold(playback_.active() && !player_.paused());
+    // Playing is a video on and not paused; a finished one holds nothing,
+    // and neither does a card in its place ("not ready", "cannot be
+    // played", a failed load or a stream cut short): mpv is not paused
+    // behind those, but nothing is playing.
+    const bool showsACard =
+        !playback_.notReady().isEmpty() || !player_.playbackError().isEmpty();
+    inhibitor_.hold(playback_.active() && !showsACard && !player_.paused());
 }
 
 }  // namespace halo::app
