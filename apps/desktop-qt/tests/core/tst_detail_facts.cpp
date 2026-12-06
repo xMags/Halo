@@ -70,6 +70,10 @@ private slots:
         QCOMPARE(formatRuntime(u"120 min"_s), std::optional<QString>(u"2 h"_s));
         QCOMPARE(formatRuntime(u"45 min"_s), std::optional<QString>(u"45 min"_s));
         QCOMPARE(formatRuntime(u"soon"_s), std::optional<QString>(u"soon"_s));
+        // A length no number holds is shown as written, not overflowed.
+        QCOMPARE(formatRuntime(u"99999999h"_s), std::optional<QString>(u"99999999h"_s));
+        QCOMPARE(formatRuntime(u"99999999999999999999 min"_s),
+                 std::optional<QString>(u"99999999999999999999 min"_s));
         QCOMPARE(formatRuntime({}), std::nullopt);
         // Like the TypeScript rule: without an "m" the 46 is not read.
         QCOMPARE(runtimeMinutes(u"2h46"_s), std::optional<int>(120));

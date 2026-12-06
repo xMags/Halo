@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace halo::core {
 
@@ -75,9 +76,20 @@ std::optional<int> runtimeMinutes(const QString& runtime) {
     const auto h = hours.match(lower);
     const auto m = minutes.match(lower);
     if (h.hasMatch() || m.hasMatch()) {
-        const int total = (h.hasMatch() ? h.captured(1).toInt() : 0) * 60 +
-                          (m.hasMatch() ? m.captured(1).toInt() : 0);
-        return total > 0 ? std::optional(total) : std::nullopt;
+        // Read wide and bounded: a runtime such as "99999999h" names no
+        // real length and must not overflow.
+        bool hoursOk = true;
+        bool minutesOk = true;
+        const qint64 hourCount = h.hasMatch() ? h.captured(1).toLongLong(&hoursOk) : 0;
+        const qint64 minuteCount = m.hasMatch() ? m.captured(1).toLongLong(&minutesOk) : 0;
+        constexpr qint64 kLongest = std::numeric_limits<int>::max() / 60;
+        if (!hoursOk || !minutesOk || hourCount > kLongest || minuteCount > kLongest) {
+            return std::nullopt;
+        }
+        const qint64 total = hourCount * 60 + minuteCount;
+        return total > 0 && total <= std::numeric_limits<int>::max()
+                   ? std::optional(static_cast<int>(total))
+                   : std::nullopt;
     }
     const auto plain = bare.match(lower);
     return plain.hasMatch() ? std::optional(plain.captured(1).toInt()) : std::nullopt;
