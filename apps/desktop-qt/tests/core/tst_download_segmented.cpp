@@ -1,9 +1,12 @@
 #include "TestHttpSource.h"
 #include "downloads/DownloadEngine.h"
 #include "downloads/SegmentTable.h"
+#include "downloads/SegmentedRun.h"
 
 #include <QFile>
 #include <QFileInfo>
+#include <QNetworkAccessManager>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -207,6 +210,44 @@ private slots:
         QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
         QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
         QVERIFY(source.statuses.empty());
+    }
+
+    // A run whose only connection is told to wait longer than a stall: the
+    // wait is the server's, so it is waited out instead of failing as
+    // stalled. Too little is left to split, so nothing else opens meanwhile.
+    void aServerWaitLongerThanAStallIsWaitedOut() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.statuses = {503};
+        source.retryAfter = "60";
+        constexpr quint64 kDone = kFileSize - 300'000;
+        QFile part(dir_.filePath(u"wait.part"_s));
+        QVERIFY(part.open(QIODevice::ReadWrite | QIODevice::Truncate));
+        QVERIFY(part.write(source.body.left(static_cast<qsizetype>(kDone))) ==
+                static_cast<qint64>(kDone));
+        QVERIFY(part.resize(kFileSize));
+        SegmentedConfig config;
+        config.url = QUrl(source.url());
+        config.validator = QString::fromLatin1(source.etag);
+        config.total = kFileSize;
+        config.partPath = part.fileName();
+        // A minute's wait is 600 ms here, twice the stall.
+        config.stallMs = 300;
+        config.retryUnit = 10ms;
+        config.maxConnections = 2;
+        config.minSplitBytes = 1'000'000;
+        config.rampInterval = 15ms;
+        QNetworkAccessManager network;
+        SegmentedRun run(network, part, SegmentTable::contiguous(kDone, kFileSize), config);
+        QSignalSpy completed(&run, &SegmentedRun::completed);
+        QSignalSpy failed(&run, &SegmentedRun::failed);
+        run.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!completed.isEmpty() || !failed.isEmpty(), 10'000);
+        QVERIFY(failed.isEmpty());
+        QVERIFY(source.statuses.empty());
+        part.close();
+        QCOMPARE(readAll(part.fileName()), source.body);
     }
 
     void aPausedDownloadResumesPieceByPieceFromItsTable() {

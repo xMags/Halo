@@ -45,6 +45,8 @@ public:
     /// Cut every response after this many body bytes, 0 for never.
     qint64 dropEvery = 0;
     std::vector<Seen> seen;
+    /// Sent as `Retry-After` with each of `statuses` when set.
+    QByteArray retryAfter;
     /// How many requests are answered normally before `statuses` applies.
     int passFirst = 0;
     /// Accept requests and never answer the first `silentRequests` of them.
@@ -105,8 +107,10 @@ private:
         if (!statuses.empty() && static_cast<int>(seen.size()) > passFirst) {
             const int status = statuses.front();
             statuses.erase(statuses.begin());
-            socket->write("HTTP/1.1 " + QByteArray::number(status) +
-                          " X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            const QByteArray wait =
+                retryAfter.isEmpty() ? QByteArray() : "Retry-After: " + retryAfter + "\r\n";
+            socket->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\n" + wait +
+                          "Content-Length: 0\r\nConnection: close\r\n\r\n");
             socket->disconnectFromHost();
             return;
         }

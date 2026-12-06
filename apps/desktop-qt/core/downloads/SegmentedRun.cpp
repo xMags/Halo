@@ -11,6 +11,7 @@
 #include <QStorageInfo>
 
 #include <algorithm>
+#include <limits>
 
 using namespace std::chrono_literals;
 
@@ -411,8 +412,17 @@ void SegmentedRun::schedule() {
         next = retry;
     }
     if (next.has_value()) {
-        scheduleTimer_.start(std::max<std::chrono::milliseconds>(
-            1ms, std::chrono::ceil<std::chrono::milliseconds>(*next - now)));
+        const std::chrono::milliseconds wait = std::max<std::chrono::milliseconds>(
+            1ms, std::chrono::ceil<std::chrono::milliseconds>(*next - now));
+        scheduleTimer_.start(wait);
+        // Nothing open: every connection is waiting out the server's own
+        // wait (a Retry-After of up to a minute, longer than the stall).
+        // That is not a stall, so the stall is counted from the wait's end.
+        if (connections_.empty()) {
+            stall_.start(static_cast<int>(
+                std::min<qint64>(std::numeric_limits<int>::max(),
+                                 static_cast<qint64>(config_.stallMs) + wait.count())));
+        }
     } else {
         scheduleTimer_.stop();
     }
