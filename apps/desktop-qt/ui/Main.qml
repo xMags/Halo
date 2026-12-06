@@ -471,10 +471,11 @@ Window {
                         }
                     }
 
-                    // Ctrl+K from any browse page lands here with the box focused.
+                    // Ctrl+K from any browse page lands here with the box
+                    // focused; never from behind an open dialog.
                     Shortcut {
                         sequence: "Ctrl+K"
-                        enabled: root.session.showApp && !root.playing
+                        enabled: root.session.showApp && !root.playing && !dialogs.active
                         onActivated: {
                             root.navigator.setRoot("search")
                             searchPage.focusBox()
