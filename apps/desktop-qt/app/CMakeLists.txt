@@ -41,6 +41,8 @@ qt_add_qml_module(halo_app
         models/AppData.h
         models/CatalogPager.cpp
         models/CatalogPager.h
+        models/EntryListModel.cpp
+        models/EntryListModel.h
         models/DetailModel.cpp
         models/DetailModel.h
         models/SourcesModel.cpp

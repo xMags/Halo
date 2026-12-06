@@ -620,33 +620,33 @@ Item {
 
             // What failed: what happened, and what can be done.
             Repeater {
-                model: root.page.attention || []
+                model: root.model.attentionList
 
                 InfoBar {
                     id: failure
 
-                    required property var modelData
+                    required property var entry
 
                     width: body.width
-                    title: modelData.name
-                    message: modelData.lead
+                    title: entry.name
+                    message: entry.lead
 
                     Button {
-                        visible: failure.modelData.requiresNewSource
+                        visible: failure.entry.requiresNewSource
                         text: qsTr("Choose another source")
-                        onClicked: root.chooseSource(failure.modelData.jobId)
+                        onClicked: root.chooseSource(failure.entry.jobId)
                     }
 
                     Button {
-                        visible: failure.modelData.canRetry
+                        visible: failure.entry.canRetry
                         text: qsTr("Try again")
-                        onClicked: root.model.resume(failure.modelData.jobId)
+                        onClicked: root.model.resume(failure.entry.jobId)
                     }
 
                     Button {
                         kind: Button.Kind.SubtleDanger
                         text: qsTr("Remove")
-                        onClicked: root.cancel(failure.modelData.jobId)
+                        onClicked: root.cancel(failure.entry.jobId)
                     }
                 }
             }
@@ -660,15 +660,15 @@ Item {
 
             // What is downloading or paused, each opening on its facts.
             Repeater {
-                model: root.page.running || []
+                model: root.model.runningList
 
                 CardBox {
                     id: runCard
 
-                    required property var modelData
-                    readonly property bool open: root.expandedId === modelData.jobId
-                    readonly property bool paused: modelData.status === "paused"
-                    readonly property var meta: modelData.transferMeta || []
+                    required property var entry
+                    readonly property bool open: root.expandedId === entry.jobId
+                    readonly property bool paused: entry.status === "paused"
+                    readonly property var meta: entry.transferMeta || []
 
                     width: body.width
                     height: runColumn.height + 2
@@ -687,8 +687,8 @@ Item {
                             CardHeader {
                                 width: parent.width - actions.width - 8
                                 height: parent.height
-                                Accessible.name: runCard.modelData.name
-                                onClicked: root.expandedId = runCard.open ? "" : runCard.modelData.jobId
+                                Accessible.name: runCard.entry.name
+                                onClicked: root.expandedId = runCard.open ? "" : runCard.entry.jobId
 
                                 contentItem: Item {
                                     ArtImage {
@@ -699,7 +699,7 @@ Item {
                                         width: 96
                                         height: 54
                                         radius: 4
-                                        source: runCard.modelData.artwork || ""
+                                        source: runCard.entry.artwork || ""
                                     }
 
                                     Column {
@@ -712,9 +712,9 @@ Item {
                                             width: parent.width
                                             elide: Text.ElideRight
                                             textFormat: Text.StyledText
-                                            text: runCard.modelData.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-                                                  + (runCard.modelData.episodeLabel.length > 0
-                                                     ? "<font color=\"" + colors.meta + "\">  " + runCard.modelData.episodeLabel + "</font>" : "")
+                                            text: runCard.entry.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                                                  + (runCard.entry.episodeLabel.length > 0
+                                                     ? "<font color=\"" + colors.meta + "\">  " + runCard.entry.episodeLabel + "</font>" : "")
                                             color: colors.text
                                             font.family: HaloTheme.sansFamily
                                             font.pixelSize: 14
@@ -722,7 +722,7 @@ Item {
 
                                         Progress {
                                             width: parent.width
-                                            value: runCard.modelData.progress
+                                            value: runCard.entry.progress
                                             paused: runCard.paused
                                         }
 
@@ -742,9 +742,9 @@ Item {
 
                                                     textFormat: Text.PlainText
                                                     text: modelData
-                                                    color: runCard.modelData.tone === "critical"
+                                                    color: runCard.entry.tone === "critical"
                                                         ? HaloTheme.palette.critical
-                                                        : runCard.modelData.tone === "caution" && index === runCard.meta.length - 1
+                                                        : runCard.entry.tone === "caution" && index === runCard.meta.length - 1
                                                             ? colors.caution : colors.meta
                                                 }
                                             }
@@ -769,12 +769,12 @@ Item {
                                 spacing: 4
 
                                 Button {
-                                    visible: runCard.modelData.canPause || runCard.paused
+                                    visible: runCard.entry.canPause || runCard.paused
                                     width: 36
                                     iconName: runCard.paused ? "play" : "pause"
                                     Accessible.name: runCard.paused ? qsTr("Resume transfer") : qsTr("Pause transfer")
-                                    onClicked: runCard.paused ? root.model.resume(runCard.modelData.jobId)
-                                                              : root.model.pause(runCard.modelData.jobId)
+                                    onClicked: runCard.paused ? root.model.resume(runCard.entry.jobId)
+                                                              : root.model.pause(runCard.entry.jobId)
                                 }
 
                                 SubtleButton {
@@ -784,12 +784,14 @@ Item {
                                     Accessible.name: qsTr("More actions")
                                     onClicked: {
                                         const at = runMore.mapToItem(null, 0, runMore.height + 4)
+                                        // Taken now: the card can be gone before an item is picked.
+                                        const jobId = runCard.entry.jobId
                                         root.contextMenu.openAt(at.x, at.y, [
                                             { label: qsTr("Choose another source"), icon: "switchSource",
-                                              action: () => root.chooseSource(runCard.modelData.jobId) },
+                                              action: () => root.chooseSource(jobId) },
                                             { separator: true },
                                             { label: qsTr("Cancel download"), icon: "delete", danger: true,
-                                              action: () => root.cancel(runCard.modelData.jobId) }
+                                              action: () => root.cancel(jobId) }
                                         ], false)
                                     }
                                 }
@@ -799,11 +801,11 @@ Item {
                         // The facts under an opened row, lined up under the text.
                         Repeater {
                             model: runCard.open ? [
-                                { label: qsTr("Quality"), value: runCard.modelData.qualityLine },
-                                { label: qsTr("Downloaded"), value: runCard.modelData.downloadedLine },
-                                { label: qsTr("Subtitle"), value: runCard.modelData.subs },
-                                { label: qsTr("Added"), value: runCard.modelData.added },
-                                { label: qsTr("File"), value: runCard.modelData.fileName }
+                                { label: qsTr("Quality"), value: runCard.entry.qualityLine },
+                                { label: qsTr("Downloaded"), value: runCard.entry.downloadedLine },
+                                { label: qsTr("Subtitle"), value: runCard.entry.subs },
+                                { label: qsTr("Added"), value: runCard.entry.added },
+                                { label: qsTr("File"), value: runCard.entry.fileName }
                             ] : []
 
                             Item {
@@ -911,12 +913,12 @@ Item {
                     }
 
                     Repeater {
-                        model: root.waitingOpen ? waitingCard.rows : []
+                        model: root.waitingOpen ? root.model.waitingList : null
 
                         Item {
                             id: waitingRow
 
-                            required property var modelData
+                            required property var entry
 
                             width: waitingColumn.width
                             height: 44
@@ -933,7 +935,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: waitingSize.x - x - 12
                                 elide: Text.ElideRight
-                                text: waitingRow.modelData.name + (waitingRow.modelData.episodeLabel.length > 0 ? "  " + waitingRow.modelData.episodeLabel : "")
+                                text: waitingRow.entry.name + (waitingRow.entry.episodeLabel.length > 0 ? "  " + waitingRow.entry.episodeLabel : "")
                                 color: colors.text
                                 font.family: HaloTheme.sansFamily
                                 font.pixelSize: 14
@@ -946,7 +948,7 @@ Item {
                                 anchors.right: removeWaiting.left
                                 anchors.rightMargin: 12
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: waitingRow.modelData.downloadedLine
+                                text: waitingRow.entry.downloadedLine
                             }
 
                             SubtleButton {
@@ -958,7 +960,7 @@ Item {
                                 iconName: "delete"
                                 danger: true
                                 Accessible.name: qsTr("Remove from the queue")
-                                onClicked: root.cancel(waitingRow.modelData.jobId)
+                                onClicked: root.cancel(waitingRow.entry.jobId)
                             }
                         }
                     }
@@ -1000,31 +1002,33 @@ Item {
                     rowSpacing: 16
 
                     Repeater {
-                        model: readySection.rows
+                        model: root.model.readyList
 
                         T.AbstractButton {
                             id: readyCard
 
-                            required property var modelData
+                            required property var entry
                             readonly property real artHeight: Math.round(width * 9 / 16 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
 
                             width: readySection.cardWidth
                             height: artHeight + 10 + readyText.height
                             hoverEnabled: true
                             focusPolicy: Qt.TabFocus
-                            Accessible.name: modelData.name
-                            onClicked: root.play(modelData.jobId)
+                            Accessible.name: entry.name
+                            onClicked: root.play(entry.jobId)
 
                             function showMenu(x, y) {
                                 const at = readyCard.mapToItem(null, x, y)
-                                const items = [{ label: qsTr("Play offline"), icon: "play", action: () => root.play(readyCard.modelData.jobId) }]
-                                if (readyCard.modelData.metaId.length > 0 && readyCard.modelData.mediaType.length > 0)
+                                // Taken now: the card can be gone before an item is picked.
+                                const entry = readyCard.entry
+                                const items = [{ label: qsTr("Play offline"), icon: "play", action: () => root.play(entry.jobId) }]
+                                if (entry.metaId.length > 0 && entry.mediaType.length > 0)
                                     items.push({ label: qsTr("View details"), icon: "info",
-                                                 action: () => root.navigator.push({ name: "detail", type: readyCard.modelData.mediaType, id: readyCard.modelData.metaId }) })
-                                items.push({ label: qsTr("Show in folder"), icon: "folder", action: () => root.model.showInFolder(readyCard.modelData.jobId) })
+                                                 action: () => root.navigator.push({ name: "detail", type: entry.mediaType, id: entry.metaId }) })
+                                items.push({ label: qsTr("Show in folder"), icon: "folder", action: () => root.model.showInFolder(entry.jobId) })
                                 items.push({ separator: true })
                                 items.push({ label: qsTr("Delete from this PC"), icon: "delete", danger: true,
-                                             action: () => root.deleteOne(readyCard.modelData.jobId) })
+                                             action: () => root.deleteOne(entry.jobId) })
                                 root.contextMenu.openAt(at.x, at.y, items, false)
                             }
 
@@ -1041,8 +1045,8 @@ Item {
                                     width: parent.width
                                     height: readyCard.artHeight
                                     radius: 12
-                                    source: readyCard.modelData.artwork || ""
-                                    placeholder: readyCard.modelData.mediaType === "series" ? "series" : "movie"
+                                    source: readyCard.entry.artwork || ""
+                                    placeholder: readyCard.entry.mediaType === "series" ? "series" : "movie"
                                     zoom: readyCard.hovered ? 1.04 : 1
                                 }
 
@@ -1079,7 +1083,7 @@ Item {
                                     width: implicitWidth * fit
                                     height: implicitHeight * fit
                                     opacity: shown ? 1 : 0
-                                    source: readyCard.modelData.metaId.startsWith("tt") ? Artwork.metahubLogo(readyCard.modelData.metaId) : ""
+                                    source: readyCard.entry.metaId.startsWith("tt") ? Artwork.metahubLogo(readyCard.entry.metaId) : ""
                                     asynchronous: true
                                     mipmap: true
 
@@ -1122,20 +1126,20 @@ Item {
 
                                 // The quality, gold for 4K.
                                 Rectangle {
-                                    visible: readyCard.modelData.qualityBadge.length > 0
+                                    visible: readyCard.entry.qualityBadge.length > 0
                                     x: 8
                                     y: 8
                                     width: qualityText.implicitWidth + 14
                                     height: qualityText.implicitHeight + 6
                                     radius: 6
-                                    color: readyCard.modelData.qualityGold ? colors.gold : Qt.rgba(10 / 255, 12 / 255, 17 / 255, 0.8)
+                                    color: readyCard.entry.qualityGold ? colors.gold : Qt.rgba(10 / 255, 12 / 255, 17 / 255, 0.8)
 
                                     AppText {
                                         id: qualityText
 
                                         anchors.centerIn: parent
-                                        text: readyCard.modelData.qualityBadge
-                                        color: readyCard.modelData.qualityGold ? colors.goldInk : "#f4f6fb"
+                                        text: readyCard.entry.qualityBadge
+                                        color: readyCard.entry.qualityGold ? colors.goldInk : "#f4f6fb"
                                         font.family: HaloTheme.monoFamily
                                         font.pixelSize: 11
                                         font.weight: Font.DemiBold
@@ -1145,7 +1149,7 @@ Item {
                                 }
 
                                 Rectangle {
-                                    visible: readyCard.modelData.episodeLabel.length > 0
+                                    visible: readyCard.entry.episodeLabel.length > 0
                                     x: parent.width - width - 8
                                     y: 8
                                     width: episodeText.implicitWidth + 14
@@ -1157,7 +1161,7 @@ Item {
                                         id: episodeText
 
                                         anchors.centerIn: parent
-                                        text: readyCard.modelData.episodeLabel
+                                        text: readyCard.entry.episodeLabel
                                         color: "#f4f6fb"
                                         font.family: HaloTheme.monoFamily
                                         font.pixelSize: 11
@@ -1203,7 +1207,7 @@ Item {
                                         width: parent.width
                                         visible: !cardLogo.shown
                                         elide: Text.ElideRight
-                                        text: readyCard.modelData.name
+                                        text: readyCard.entry.name
                                         color: colors.text
                                         font.family: HaloTheme.sansFamily
                                         font.pixelSize: 15
@@ -1215,7 +1219,7 @@ Item {
                                         width: parent.width
                                         visible: text.length > 0
                                         elide: Text.ElideRight
-                                        text: readyCard.modelData.cardSub
+                                        text: readyCard.entry.cardSub
                                         color: colors.meta
                                         font.family: HaloTheme.sansFamily
                                         font.pixelSize: 13
@@ -1226,7 +1230,7 @@ Item {
                                         width: parent.width
                                         topPadding: 2
                                         elide: Text.ElideRight
-                                        text: readyCard.modelData.cardMeta
+                                        text: readyCard.entry.cardMeta
                                         color: colors.dim
                                         font.family: HaloTheme.monoFamily
                                         font.pixelSize: 12
