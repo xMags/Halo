@@ -6,9 +6,12 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QLoggingCategory>
 #include <QTimer>
+#include <QUrl>
 
 #include <algorithm>
+#include <cmath>
 
 namespace halo::core {
 
@@ -17,6 +20,20 @@ namespace {
 using Qt::Literals::StringLiterals::operator""_s;
 
 constexpr auto kKey = "outbox/watchStates";
+/// The longest name the server takes, in UTF-16 units as it counts them.
+constexpr qsizetype kMaxNameLength = 512;
+
+Q_LOGGING_CATEGORY(lcOutbox, "halo.outbox")
+
+/// The server will never take this body, however often it is sent.
+bool refusedOutright(const Error& error) {
+    return error.kind == ErrorKind::ServerStatus &&
+           (error.status == 400 || error.status == 413 || error.status == 422);
+}
+
+double nonNegative(double seconds) {
+    return std::isfinite(seconds) && seconds > 0.0 ? seconds : 0.0;
+}
 
 class SettledCall final : public HttpCall {
 public:
@@ -48,6 +65,31 @@ QList<WatchState> WatchOutbox::mergePending(const QList<WatchState>& pending,
         merged.remove(0, merged.size() - kMaxPending);
     }
     return merged;
+}
+
+WatchState WatchOutbox::uploadable(WatchState state) {
+    state.positionSec = nonNegative(state.positionSec);
+    state.durationSec = nonNegative(state.durationSec);
+    if (state.name.has_value()) {
+        QString name = state.name->trimmed();
+        if (name.size() > kMaxNameLength) {
+            // Never half a surrogate pair.
+            const qsizetype cut =
+                name.at(kMaxNameLength - 1).isHighSurrogate() ? kMaxNameLength - 1 : kMaxNameLength;
+            name.truncate(cut);
+        }
+        state.name = name.isEmpty() ? std::nullopt : std::optional(name);
+    }
+    if (state.poster.has_value()) {
+        const QUrl poster(*state.poster, QUrl::StrictMode);
+        const QString scheme = poster.scheme().toLower();
+        const bool web = poster.isValid() && !poster.host().isEmpty() &&
+                         (scheme == u"http"_s || scheme == u"https"_s);
+        if (!web) {
+            state.poster.reset();
+        }
+    }
+    return state;
 }
 
 QList<WatchState> WatchOutbox::withoutSettled(const QList<WatchState>& pending,
@@ -116,7 +158,11 @@ void WatchOutbox::clear() {
 Call WatchOutbox::report(HaloClient& client, const QList<WatchState>& states,
                          Reply<std::optional<QList<WatchState>>> reply) {
     stage(states);
-    const QList<WatchState> staged = pending();
+    QList<WatchState> staged = pending();
+    // Rows staged by an older build may hold values the server refuses.
+    for (WatchState& state : staged) {
+        state = uploadable(std::move(state));
+    }
     if (staged.isEmpty()) {
         QTimer::singleShot(
             0, [reply = std::move(reply)] { reply(std::optional<QList<WatchState>>()); });
@@ -130,6 +176,12 @@ Call WatchOutbox::report(HaloClient& client, const QList<WatchState>& states,
                 return;
             }
             if (!answer) {
+                if (refusedOutright(answer.error())) {
+                    qCWarning(lcOutbox)
+                        << "the server refused" << staged.size()
+                        << "watch rows; they are dropped:" << describe(answer.error());
+                    settle(staged);
+                }
                 reply(std::unexpected(std::move(answer.error())));
                 return;
             }
