@@ -58,6 +58,15 @@ HistoryModel::HistoryModel(AppData& data, QObject* parent) : QObject(parent), da
             &HistoryModel::scheduleRebuild);
     connect(&data_.library, &core::LibraryRepository::changed, this,
             &HistoryModel::scheduleRebuild);
+    // A removal under way belonged to the account that is ending: the next
+    // account neither hears how it ended nor waits for it.
+    connect(&data_, &AppData::accountEnding, this, [this] {
+        ++run_;
+        if (busy_) {
+            busy_ = false;
+            emit busyChanged();
+        }
+    });
     scheduleRebuild();
 }
 
@@ -189,7 +198,11 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
         run->removed.insert(row.videoId);
     }
     auto step = std::make_shared<std::function<void()>>();
-    const auto finish = [this](const QString& error) {
+    const quint64 turn = ++run_;
+    const auto finish = [this, turn](const QString& error) {
+        if (turn != run_) {
+            return;
+        }
         busy_ = false;
         emit busyChanged();
         scheduleRebuild();
@@ -200,7 +213,7 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
     // The run belongs to the account it started under: another one signed in
     // meanwhile must not receive the rest of it.
     const quint64 account = data_.watchStates.generation();
-    *step = [this, run, step, finish, account]() {
+    *step = [this, run, step, finish, account, turn]() {
         core::HaloClient* const current = data_.client();
         if (current == nullptr || account != data_.watchStates.generation()) {
             finish(tr("You are signed out."));
@@ -211,7 +224,11 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
         const bool last = run->next >= run->rows.size();
         static_cast<void>(current->putWatchStates(
             batch,
-            [this, run, step, finish, last, account](core::Result<QList<core::WatchState>> answer) {
+            [this, run, step, finish, last, account,
+             turn](core::Result<QList<core::WatchState>> answer) {
+                if (turn != run_) {
+                    return;
+                }
                 if (!answer.has_value()) {
                     finish(answer.error().message);
                     return;

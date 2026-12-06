@@ -1,14 +1,20 @@
 #include "FakeBrowser.h"
 #include "FakeTransport.h"
 #include "models/AppData.h"
+#include "models/HistoryModel.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
 
 using halo::app::AppData;
+using halo::app::HistoryModel;
 using halo::core::MemorySecretStore;
 using halo::core::SessionManager;
 using halo::core::WatchState;
@@ -66,6 +72,8 @@ private slots:
         QCOMPARE(pendingThen, QStringList{u"a"_s});
         // Nothing of that account is left for whoever signs in next.
         QVERIFY(data.outbox.pending().isEmpty());
+        // Answers still on their way reach their readers while they exist.
+        QTest::qWait(50);
     }
 
     // What playback reports as the account ends still reaches that account.
@@ -93,6 +101,48 @@ private slots:
             transport->requests.end(), [](const halo::core::HttpRequest& request) {
                 return request.method == "PUT" && request.body.contains("\"last\"");
             }));
+        QTest::qWait(50);
+    }
+
+    // One account's "Clear history" still under way when it signs out is let
+    // go: the next account neither waits for it nor hears how it ended.
+    void aRemovalUnderWayEndsWithItsAccount() {
+        const auto transport = std::make_shared<FakeTransport>();
+        transport->fallback = [](const halo::core::HttpRequest& request) {
+            const QJsonArray rows{QJsonObject{{u"videoId"_s, u"a"_s},
+                                              {u"itemId"_s, u"movie:a"_s},
+                                              {u"positionSec"_s, 10},
+                                              {u"durationSec"_s, 3000},
+                                              {u"watched"_s, false},
+                                              {u"updatedAt"_s, 100}}};
+            return request.url.path().endsWith(u"/watch-state"_s)
+                       ? FakeTransport::text(200, QJsonDocument(rows).toJson())
+                       : FakeTransport::text(404, {});
+        };
+        FakeBrowser browser;
+        SessionManager manager({u"https://halo.test"_s, transport,
+                                std::make_shared<MemorySecretStore>(), &browser, {}});
+        QSettings settings(dir_.filePath(u"data3.ini"_s), QSettings::IniFormat);
+        AppData data(manager, settings);
+        HistoryModel history(data);
+        QSignalSpy failed(&history, &HistoryModel::removalFailed);
+        manager.activate(SessionManager::Kind::Local);
+        QTRY_VERIFY(data.watchStates.loaded());
+
+        transport->hold = true;
+        history.clear();
+        QVERIFY(history.busy());
+        manager.signOut();
+        QVERIFY(!history.busy());
+
+        manager.activate(SessionManager::Kind::Local);
+        transport->release();
+        QTest::qWait(50);
+        QVERIFY(failed.isEmpty());
+        QVERIFY(!history.busy());
+        // The second account's own reads answer before their readers go.
+        manager.signOut();
+        QTest::qWait(50);
     }
 };
 
