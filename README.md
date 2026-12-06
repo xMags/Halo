@@ -110,11 +110,12 @@ That gives you one private source of truth without turning the server into a ban
 | Component | Current status | Implementation |
 | --- | --- | --- |
 | `apps/mobile` | Mobile client for Android and iOS, and a TV app for Android TV and Fire TV in the same Android APK. Browsing, playback, sync, settings, and durable downloads (phones and tablets) are implemented. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
-| `apps/desktop` | Windows client for x64 and ARM: browsing, search, playback, sync, settings, and offline downloads are implemented. | Tauri 2, React, TypeScript, Rust, WebView2, libmpv |
+| `apps/desktop-qt` | The next desktop client, replacing `apps/desktop`: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it needs an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
+| `apps/desktop` | The Windows client behind the 1.1.0 release, for x64 and ARM. It no longer gets updates and will be retired once the Qt client ships. | Tauri 2, React, TypeScript, Rust, WebView2, libmpv |
 | `apps/api` | Self-hosted API with local and OIDC authentication, SQLite persistence, addon resolution, and per-user synchronization. | Node.js 22, Hono, Drizzle ORM, SQLite |
 | `packages/core` | Shared Stremio protocol types, addon client, subtitle tools, and TypeScript API client. | TypeScript |
 
-Platform floors in the current native configuration are Android 8.0 (API 26) and iOS 15.1. The desktop host is Windows-specific today.
+Platform floors in the current native configuration are Android 8.0 (API 26) and iOS 15.1. The released desktop app is Windows-only; the Qt client also builds on Linux.
 
 ## Architecture
 
@@ -141,7 +142,8 @@ The API resolves installed addons and returns normalized results to authenticate
 
 ```text
 apps/api/             Hono API, authentication, SQLite schema, and addon fan-out
-apps/desktop/         Windows-first Tauri client with a native mpv host
+apps/desktop-qt/      Qt and C++ desktop client, the successor to apps/desktop
+apps/desktop/         Tauri client behind the 1.1.0 Windows release, no longer updated
 apps/mobile/          Compose Multiplatform client for Android and iOS
 packages/core/        Shared TypeScript addon and API contracts
 ```
@@ -214,7 +216,7 @@ docker run --name halo-api --init --restart unless-stopped `
 
 ## Client Development
 
-The current desktop and native-mobile clients ask for the Halo server URL on first use. Use `http://localhost:8787` from the Windows desktop client, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
+The desktop clients have their server built in when they are compiled, from `VITE_HALO_SERVER_URL` in the git-ignored `apps/desktop/.env.local` (see `apps/desktop/.env.example`); the Qt client also takes `HALO_SERVER_URL` from the environment. The native mobile client asks for the Halo server URL on first use. Use `http://localhost:8787` on the development machine, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
 
 ### Android
 
@@ -248,7 +250,28 @@ open Halo.xcodeproj
 
 See [`apps/mobile/README.md`](apps/mobile/README.md) for the native architecture, fixture servers, and test-suite requirements.
 
-### Windows desktop
+### Desktop (Qt)
+
+Requirements:
+
+- Qt 6.8 or newer (built against 6.10.3), CMake 3.25 or newer, Ninja and Git
+- Visual Studio with the C++ tools on Windows, or GCC and the Qt, libsecret and libmpv packages listed in the Qt client's README on Linux
+- mpv's `libmpv-2.dll` on Windows, as described in [`apps/desktop/vendor/README.md`](apps/desktop/vendor/README.md)
+
+Build, test and run on Windows:
+
+```powershell
+Set-Location apps/desktop-qt
+scripts\check.ps1
+$env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;$env:PATH"
+.\build\windows-msvc-release\halo-preview.exe
+```
+
+`HALO_QT_DIR` names the Qt kit when it is somewhere else. On Linux, run `scripts/check.sh`. `scripts/package.ps1` builds the Windows installer. See [`apps/desktop-qt/README.md`](apps/desktop-qt/README.md) for the layout, HDR, the self-tests and the smoke tests.
+
+### Windows desktop (Tauri, 1.1.0)
+
+This is the app behind the current release. It no longer gets updates.
 
 Requirements:
 
@@ -274,6 +297,13 @@ corepack pnpm -r typecheck
 corepack pnpm --filter @halo/api test
 ```
 
+Qt desktop client (builds with warnings as errors, then runs its Qt Test suites and `qmllint`):
+
+```powershell
+Set-Location apps/desktop-qt
+scripts\check.ps1
+```
+
 Native mobile project on Windows:
 
 ```powershell
@@ -287,6 +317,7 @@ Apple framework, host-bridge, and XCUITest verification require macOS or an iOS 
 
 ## Additional Documentation
 
+- [`apps/desktop-qt/README.md`](apps/desktop-qt/README.md): Qt desktop client layout, video and HDR, check runs and packaging
 - [`apps/mobile/README.md`](apps/mobile/README.md): native client architecture and platform verification
 - [`apps/mobile/fixtures/README.md`](apps/mobile/fixtures/README.md): local authentication and ranged-media fixtures
 

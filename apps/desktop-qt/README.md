@@ -1,19 +1,18 @@
 # Halo Preview (Qt)
 
-Qt 6 / QML / C++ desktop client, being built to replace the Tauri client in
-`apps/desktop`. It is signed-in only: there is no "without an account" mode.
+Qt 6 / QML / C++ desktop client, the successor to the Tauri client in
+`apps/desktop` (which no longer gets updates). Not released yet. It is
+signed-in only: there is no "without an account" mode.
 
-What works today: the video foundation (one window, mpv drawing into the Qt
-Quick scene), the theme and shared controls, the shell, the API client with the
-three ways of signing in (OIDC, local accounts, sign-in add-ons), Home, title
-pages, "See all", the sources sheet, the player (controls, audio and subtitle
-tracks, subtitles from the add-ons matched by the file's hash), Downloads
-(a C++ engine with range resume and a sealed request vault, offline playback),
-Library, History, Search (the reveal-once results board, library matches,
-recent searches, pasted links and ids) and Settings (account, theme,
-playback, add-ons, download folder). Not there yet: people, magnets, next
-episode autoplay, the subtitle style, Discord presence and the other items in
-`docs/halo-qt-plan.md` (kept out of git) under "not done".
+It covers Home, title pages, "See all", people pages, the sources sheet,
+the player (controls, audio and subtitle tracks, subtitles from the add-ons
+matched by the file's hash, the subtitle style, next episode, HDR), Downloads
+(a C++ engine with range resume and a sealed request vault, offline
+playback), Library, History, Search (the reveal-once results board, library
+matches, recent searches, pasted links, ids and magnets), Settings (account,
+theme, playback, add-ons, download folder), Discord presence, the three ways
+of signing in (OIDC, local accounts, sign-in add-ons) and an all-users
+installer. Windows x64 first; Linux builds as best effort.
 
 ## How video is shown
 
