@@ -9,6 +9,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <vector>
 
 namespace halo::testing {
 
@@ -27,6 +28,7 @@ public:
 
     QHash<QString, Route> routes;
     QStringList calls;
+    std::vector<halo::core::HttpRequest> requests;
 
     void json(const QString& url, const QJsonObject& body, int status = 200) {
         routes.insert(url, Route{status, QJsonDocument(body).toJson(QJsonDocument::Compact), false});
@@ -51,6 +53,7 @@ public:
         halo::core::HttpRequest request, halo::core::HttpCallback callback) override {
         const QString url = request.url.toString(QUrl::FullyEncoded);
         calls.append(url);
+        requests.push_back(request);
         auto call = std::make_shared<Call>();
         call->callback = std::move(callback);
         const auto found = routes.constFind(url);

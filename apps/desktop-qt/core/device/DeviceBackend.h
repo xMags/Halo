@@ -3,6 +3,8 @@
 #include "addons/AddonResolver.h"
 #include "api/Backend.h"
 #include "device/DeviceStore.h"
+#include "people/PeopleAnswers.h"
+#include "people/TmdbClient.h"
 
 #include <deque>
 #include <functional>
@@ -38,6 +40,14 @@ public:
         std::function<qint64()> now;
         /// New add-on ids; defaults to random UUIDs.
         std::function<QString()> newId;
+        /// The viewer's own TMDB key, for people search, person pages and id
+        /// lookups (the server answers those with its own token). Asked on
+        /// each call, so a key saved or removed applies at once; nothing
+        /// turns the features off.
+        std::function<std::optional<people::TmdbCredential>()> tmdbCredential;
+        /// Told when TMDB refuses the key (401), which turns the features off
+        /// until another key is saved.
+        std::function<void(const people::TmdbCredential&)> onTmdbRefused;
     };
 
     explicit DeviceBackend(Options options);
@@ -93,6 +103,14 @@ private:
     [[nodiscard]] Result<QList<addons::ResolvableAddon>> resolvable() const;
     [[nodiscard]] static AddonEntry toEntry(const StoredAddon& addon, int position);
 
+    /// The client for the saved key, or null when there is none or TMDB
+    /// refused it.
+    [[nodiscard]] const people::TmdbClient* tmdbClient();
+    /// The route's answer as the server would give it: its body on 200,
+    /// else the same error.
+    Call peopleCall(const std::function<void(const people::TmdbClient&, people::AnswerReply)>& answer,
+                    Reply<QJsonObject> reply);
+
     /// Runs `task` once every add-on change before it has finished; it calls
     /// the function it is given when it has.
     void exclusive(std::function<void(std::function<void()> done)> task);
@@ -102,6 +120,13 @@ private:
     addons::AddonResolver resolver_;
     std::function<qint64()> now_;
     std::function<QString()> newId_;
+    std::function<std::optional<people::TmdbCredential>()> tmdbCredential_;
+    std::function<void(const people::TmdbCredential&)> onTmdbRefused_;
+    /// One client per key, so its caches live as long as the key does.
+    std::optional<std::pair<QString, people::TmdbClient>> tmdb_;
+    /// The key TMDB refused, until another one is saved.
+    QString refusedKey_;
+    std::shared_ptr<HttpTransport> transport_;
     std::deque<std::function<void(std::function<void()>)>> addonQueue_;
     bool addonBusy_ = false;
     /// Lets a queued change see whether the backend is still there.
