@@ -508,6 +508,34 @@ private slots:
         QCOMPARE(offline.value(), (QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}));
     }
 
+    // Two quick changes: the server takes the first, the second fails and
+    // so does the read after it. The screen falls back to what the server
+    // took, not to the copy from before both.
+    void aSaveTheServerTookOutlivesAFailedSaveAfterIt() {
+        QSettings settings = makeSettings(u"s5d.ini"_s);
+        Account account;
+        qint64 clock = 0;
+        SyncedSettings synced(settings, account.source, [&clock] { return clock += 10; });
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 1}}));
+        synced.load();
+        QTRY_VERIFY_WITH_TIMEOUT(synced.loaded(), 3000);
+
+        // The first save's echo is older than the second change on screen.
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}, {u"b"_s, 2}}}, {u"updatedAt"_s, 20}}));
+        account.transport->queue.push_back(FakeTransport::networkFailure());
+        account.transport->queue.push_back(FakeTransport::networkFailure());
+        std::optional<Result<std::monostate>> first;
+        std::optional<Result<std::monostate>> second;
+        synced.update({{u"b"_s, 2}}, [&first](auto answer) { first.emplace(answer); });
+        synced.update({{u"c"_s, 3}}, [&second](auto answer) { second.emplace(answer); });
+        QTRY_VERIFY_WITH_TIMEOUT(first.has_value() && second.has_value(), 3000);
+        QVERIFY(first->has_value());
+        QVERIFY(!second->has_value());
+        QTRY_COMPARE_WITH_TIMEOUT(synced.value(), (QJsonObject{{u"a"_s, 1}, {u"b"_s, 2}}), 3000);
+    }
+
     void aChangeOfAccountForgetsEverythingAndDropsLateAnswers() {
         QSettings settings = makeSettings(u"s6.ini"_s);
         Account account;
