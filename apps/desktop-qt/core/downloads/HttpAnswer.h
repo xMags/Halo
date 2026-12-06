@@ -2,6 +2,7 @@
 
 #include "downloads/DownloadTypes.h"
 
+#include <QByteArray>
 #include <QString>
 #include <QtGlobal>
 
@@ -19,6 +20,30 @@ struct ContentRange {
 /// `bytes <start>-<end>/<total>`, and nothing for a header that is not one or
 /// contradicts itself.
 [[nodiscard]] std::optional<ContentRange> parseContentRange(const QString& value);
+
+/// The validator an answer names: a strong ETag, else Last-Modified, else
+/// nothing. Only these can stand behind a later resume.
+[[nodiscard]] QString validatorOf(const QByteArray& etag, const QByteArray& lastModified);
+
+/// What a ranged answer must match to continue a download.
+struct ExpectedRange {
+    /// The first byte asked for.
+    quint64 start = 0;
+    /// The size the download was saved at; 0 when none is known yet.
+    quint64 total = 0;
+    /// The validator the download was saved under; empty when none applies.
+    QString validator;
+};
+
+/// Whether a 206 continues the object asked for, exactly where it was asked
+/// to: its range starts at `start`, it carries as many bytes as the range
+/// says (when it states a `Content-Length`), it is the size the download was
+/// saved at (when one is known) and it names no other validator than the
+/// saved one (when both exist). A source that ignored `If-Range` and now
+/// serves another object fails here rather than being spliced onto the part.
+[[nodiscard]] bool continuesObject(const std::optional<ContentRange>& range,
+                                   const QByteArray& contentLength, const QString& freshValidator,
+                                   const ExpectedRange& expected);
 
 enum class Verdict { Ok, Permanent, Retryable };
 

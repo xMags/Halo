@@ -254,6 +254,27 @@ private slots:
         QVERIFY(!parseContentRange(QString()).has_value());
     }
 
+    void aRangedAnswerMustContinueTheSavedObject() {
+        const auto range = parseContentRange(u"bytes 100-199/1000"_s);
+        const ExpectedRange expected{100, 1000, u"\"v1\""_s};
+        QVERIFY(continuesObject(range, "100", u"\"v1\""_s, expected));
+        // No length and no validator in the answer say nothing against it.
+        QVERIFY(continuesObject(range, QByteArray(), QString(), expected));
+        QVERIFY(continuesObject(range, "100", u"\"v1\""_s, {100, 0, QString()}));
+        QVERIFY(!continuesObject(std::nullopt, "100", u"\"v1\""_s, expected));
+        QVERIFY(!continuesObject(range, "100", u"\"v1\""_s, {101, 1000, u"\"v1\""_s}));
+        QVERIFY(!continuesObject(range, "100", u"\"v1\""_s, {100, 999, u"\"v1\""_s}));
+        QVERIFY(!continuesObject(range, "99", u"\"v1\""_s, expected));
+        QVERIFY(!continuesObject(range, "100", u"\"v2\""_s, expected));
+    }
+
+    void onlyAStrongETagOrALastModifiedIsAValidator() {
+        QCOMPARE(validatorOf("\"a\"", "Tue, 01 Dec 2026 10:00:00 GMT"), u"\"a\""_s);
+        QCOMPARE(validatorOf("W/\"a\"", "Tue, 01 Dec 2026 10:00:00 GMT"),
+                 u"Tue, 01 Dec 2026 10:00:00 GMT"_s);
+        QCOMPARE(validatorOf("W/\"a\"", QByteArray()), QString());
+    }
+
     void statusesAreClassifiedForRetry() {
         QCOMPARE(classify(206).verdict, Verdict::Ok);
         QCOMPARE(classify(404).verdict, Verdict::Permanent);

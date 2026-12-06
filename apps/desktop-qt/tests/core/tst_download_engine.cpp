@@ -10,6 +10,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace halo::core::downloads;
 using halo::testing::TestHttpSource;
 using Qt::Literals::StringLiterals::operator""_s;
@@ -184,6 +186,95 @@ private slots:
         engine.resume(started->jobId);
         QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
         QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void aSourceThatIgnoresIfRangeForAnotherFileFailsTheResume() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.chunk = 16'000;
+        DownloadEngine engine(options(u"ifrange"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        // Another file of the same size, served by range despite If-Range.
+        QByteArray other = pattern(300'000);
+        std::ranges::reverse(other);
+        source.body = other;
+        source.etag = "\"v2\"";
+        source.ignoreIfRange = true;
+        source.chunk = 0;
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::InvalidRange));
+        QVERIFY(!QFileInfo::exists(engine.find(started->jobId)->target()));
+    }
+
+    void aResumeAnsweredAtAnotherSizeFailsEvenUnderTheSameValidator() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.chunk = 16'000;
+        DownloadEngine engine(options(u"size"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        source.body = pattern(320'000);
+        source.chunk = 0;
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::InvalidRange));
+    }
+
+    void aResumeThroughAnotherOriginContinuesWhenTheValidatorConfirmsIt() {
+        TestHttpSource first;
+        TestHttpSource second;
+        QVERIFY(first.listen() && second.listen());
+        second.body = pattern(300'000);
+        second.chunk = 16'000;
+        first.redirectPath = "/video.mkv";
+        first.redirectTo = second.url(u"/file"_s).toUtf8();
+        DownloadEngine engine(options(u"xorigin-ok"_s));
+        const auto started = startedOf(engine.start(request(first.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        second.chunk = 0;
+        const std::size_t before = second.seen.size();
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), second.body);
+        // One ranged request, confirmed by the validator: no whole-file one after it.
+        QCOMPARE(second.seen.size(), before + 1);
+        QVERIFY(second.seen.back().range.startsWith("bytes="));
+    }
+
+    void anUnconfirmedResumeThroughAnotherOriginTakesTheWholeFile() {
+        TestHttpSource first;
+        TestHttpSource second;
+        QVERIFY(first.listen() && second.listen());
+        second.body = pattern(300'000);
+        second.chunk = 16'000;
+        first.redirectPath = "/video.mkv";
+        first.redirectTo = second.url(u"/file"_s).toUtf8();
+        DownloadEngine engine(options(u"xorigin-new"_s));
+        const auto started = startedOf(engine.start(request(first.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->downloadedBytes > 40'000; }, 8000));
+        engine.pause(started->jobId);
+        // The other origin now names no validator but still serves the range.
+        second.etag.clear();
+        second.ignoreIfRange = true;
+        second.chunk = 0;
+        const std::size_t before = second.seen.size();
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), second.body);
+        QCOMPARE(second.seen.size(), before + 2);
+        QVERIFY(second.seen[before].range.startsWith("bytes="));
+        QVERIFY(second.seen.back().range.isEmpty());
     }
 
     void withoutAValidatorAPausedDownloadRestartsFromZero() {

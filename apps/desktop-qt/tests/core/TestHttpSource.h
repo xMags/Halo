@@ -29,6 +29,9 @@ public:
     QByteArray body;
     QByteArray etag = "\"v1\"";
     bool supportRanges = true;
+    /// Serve a range even when `If-Range` names another validator, as a
+    /// source that ignores the header would.
+    bool ignoreIfRange = false;
     /// Bytes sent per tick and the pause between ticks; 0 sends everything at once.
     int chunk = 0;
     int tickMs = 5;
@@ -114,7 +117,7 @@ private:
         qint64 from = 0;
         qint64 to = body.size() - 1;
         bool partial = false;
-        const bool rangeAllowed = entry.ifRange.isEmpty() || entry.ifRange == etag;
+        const bool rangeAllowed = ignoreIfRange || entry.ifRange.isEmpty() || entry.ifRange == etag;
         if (supportRanges && rangeAllowed && entry.range.startsWith("bytes=")) {
             const QList<QByteArray> bounds = entry.range.mid(6).split('-');
             from = bounds.value(0).toLongLong();
