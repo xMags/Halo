@@ -17,6 +17,7 @@ Item {
     id: root
 
     required property SearchModel model
+    required property AppSession session
     required property Navigator navigator
     required property Breakpoints breakpoints
 
@@ -782,6 +783,33 @@ Item {
                                     textFormat: Text.PlainText
                                 }
                             }
+                        }
+                    }
+
+                    // Without an account people search needs the viewer's own
+                    // TMDB key: say where it goes.
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: root.session.withoutAccount && !root.people
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Add a free TMDB key in")
+                            font.pixelSize: 13
+                            color: HaloTheme.palette.textTertiary
+                        }
+
+                        LinkButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Settings")
+                            onClicked: root.navigator.setRoot("settings")
+                        }
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("to also find actors, directors and writers, and open TVDB links.")
+                            font.pixelSize: 13
+                            color: HaloTheme.palette.textTertiary
                         }
                     }
                 }

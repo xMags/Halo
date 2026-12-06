@@ -9,11 +9,23 @@ Column {
     id: root
 
     required property SignInController controller
+    required property AppSession session
 
     readonly property int step: controller.step
     readonly property string accent: "#60cdff"
 
     spacing: 10
+
+    // Halo without an account could not get ready: said under its button.
+    property bool withoutAccountFailed: false
+
+    Connections {
+        target: root.session
+
+        function onWithoutAccountFailed() {
+            root.withoutAccountFailed = true
+        }
+    }
 
     // A session that ended takes the last person's details with it.
     Connections {
@@ -27,11 +39,12 @@ Column {
         }
     }
 
-    // Asking the server.
+    // Asking the server, or getting Halo ready on this PC.
     SignInStatus {
         anchors.horizontalCenter: parent.horizontalCenter
-        visible: root.step === SignInController.Discovering
-        text: qsTr("CONNECTING TO HALO")
+        visible: root.step === SignInController.Discovering || root.session.preparingWithoutAccount
+        text: root.session.preparingWithoutAccount ? qsTr("GETTING HALO READY ON THIS PC")
+                                                   : qsTr("CONNECTING TO HALO")
         spinner: true
     }
 
@@ -422,6 +435,46 @@ Column {
             width: parent.width
             text: qsTr("Try again")
             onClicked: root.controller.discover()
+        }
+    }
+
+    // Halo without an account: everything kept on this PC. From a resting
+    // step, never while credentials are on their way or a form is open.
+    Column {
+        width: parent.width
+        spacing: 10
+        visible: root.session.offersWithoutAccount && !root.session.preparingWithoutAccount
+                 && (root.step === SignInController.Discovering
+                     || root.step === SignInController.Unreachable
+                     || root.step === SignInController.Unsupported
+                     || root.step === SignInController.Local
+                     || root.step === SignInController.Browser
+                     || root.step === SignInController.Declined
+                     || root.step === SignInController.Expired)
+
+        SignInButton {
+            objectName: "withoutAccount"
+            width: parent.width
+            primary: false
+            text: root.session.withoutAccount ? qsTr("Back to Halo")
+                                              : qsTr("Continue without an account")
+            onClicked: {
+                root.withoutAccountFailed = false
+                if (root.session.withoutAccount)
+                    root.session.cancelSignIn()
+                else
+                    root.session.continueWithoutAccount()
+            }
+        }
+
+        Label {
+            width: parent.width
+            visible: root.withoutAccountFailed
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: qsTr("Halo couldn’t get ready on this PC. Try again.")
+            font.pixelSize: 13
+            color: "#ff99a4"
         }
     }
 

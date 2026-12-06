@@ -5,6 +5,7 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QTimer>
+#include <QUrl>
 
 #include <utility>
 
@@ -17,12 +18,14 @@ Q_LOGGING_CATEGORY(lcTmdbKey, "halo.tmdbkey")
 using Qt::Literals::StringLiterals::operator""_s;
 
 const QString kSecretKey = u"device-tmdb-key"_s;
+constexpr int kCheckTimeoutMilliseconds = 10'000;
 constexpr int kVersion = 1;
 
 }  // namespace
 
-TmdbKeyStore::TmdbKeyStore(std::shared_ptr<SecretStore> secrets, QObject* parent)
-    : QObject(parent), secrets_(std::move(secrets)) {}
+TmdbKeyStore::TmdbKeyStore(std::shared_ptr<SecretStore> secrets,
+                           std::shared_ptr<HttpTransport> transport, QObject* parent)
+    : QObject(parent), secrets_(std::move(secrets)), transport_(std::move(transport)) {}
 
 void TmdbKeyStore::load() {
     const quint64 before = changes_;
@@ -63,20 +66,65 @@ std::optional<people::TmdbCredential> TmdbKeyStore::usable() const {
     return refused_ ? std::nullopt : credential_;
 }
 
-void TmdbKeyStore::save(const QString& pasted, Reply<std::monostate> reply) {
+void TmdbKeyStore::save(const QString& pasted, std::function<void(SaveResult)> done) {
     const std::optional<people::TmdbCredential> parsed = people::parseTmdbCredential(pasted);
     if (!parsed.has_value()) {
-        QTimer::singleShot(0, [reply = std::move(reply)] {
-            reply(std::unexpected(Error{ErrorKind::InvalidResponse, u"not a TMDB key"_s}));
-        });
+        QTimer::singleShot(0, [done = std::move(done)] { done(SaveResult::NotAKey); });
         return;
     }
-    ++changes_;
-    credential_ = parsed;
-    refused_ = false;
-    status_ = Status::Working;
-    emit changed();
-    persist(std::move(reply));
+    // Asked before it is kept, so a key TMDB refuses never turns the
+    // features on. The answer's body is not needed.
+    HttpRequest request;
+    request.method = QByteArrayLiteral("GET");
+    request.headersOnly = true;
+    request.timeoutMilliseconds = kCheckTimeoutMilliseconds;
+    request.headers.append({QByteArrayLiteral("Accept"), QByteArrayLiteral("application/json")});
+    QByteArray url = QByteArrayLiteral("https://api.themoviedb.org/3/configuration");
+    if (parsed->kind == people::TmdbCredential::Kind::ReadToken) {
+        request.headers.append({QByteArrayLiteral("Authorization"), "Bearer " + parsed->value.toUtf8()});
+    } else {
+        url += "?api_key=" + QUrl::toPercentEncoding(parsed->value);
+    }
+    request.url = QUrl::fromEncoded(url);
+    QPointer<TmdbKeyStore> self(this);
+    static_cast<void>(transport_->send(
+        std::move(request), [self, credential = *parsed, done = std::move(done)](Result<HttpResponse> answer) {
+            if (self == nullptr) {
+                return;
+            }
+            if (!answer) {
+                done(SaveResult::Unreachable);
+                return;
+            }
+            if (answer->status == 401) {
+                done(SaveResult::Refused);
+                return;
+            }
+            if (answer->status < 200 || answer->status >= 300) {
+                done(SaveResult::Unreachable);
+                return;
+            }
+            const std::optional<people::TmdbCredential> previous = self->credential_;
+            const bool previousRefused = self->refused_;
+            ++self->changes_;
+            self->credential_ = credential;
+            self->refused_ = false;
+            self->persist([self, previous, previousRefused, done](Result<std::monostate> kept) {
+                if (self == nullptr) {
+                    return;
+                }
+                if (!kept) {
+                    // Nothing changed after all.
+                    self->credential_ = previous;
+                    self->refused_ = previousRefused;
+                    done(SaveResult::NotStored);
+                    return;
+                }
+                self->status_ = Status::Working;
+                emit self->changed();
+                done(SaveResult::Saved);
+            });
+        }));
 }
 
 void TmdbKeyStore::remove(Reply<std::monostate> reply) {

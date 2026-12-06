@@ -38,6 +38,7 @@
 #include "models/ScrubPreview.h"
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
+#include "models/TmdbKeyModel.h"
 #include "models/SourcesModel.h"
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
@@ -227,7 +228,7 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption smoke(
         QStringLiteral("smoke"),
         QStringLiteral("Check signing in against the server, one phase per launch: signin, "
-                       "restore, signout or none."),
+                       "restore, signout, device, devicemove or none."),
         QStringLiteral("phase"));
     const QCommandLineOption openTitle(
         QStringLiteral("open"),
@@ -427,7 +428,7 @@ int main(int argc, char* argv[]) {
     const auto protector = halo::platform::createDataProtector();
     // Halo without an account: its documents live in the app's local data
     // folder, and people search uses the viewer's own TMDB key.
-    halo::core::device::TmdbKeyStore tmdbKey(secrets);
+    halo::core::device::TmdbKeyStore tmdbKey(secrets, transport);
     halo::core::device::DeviceMode deviceMode(
         {QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
              QStringLiteral("/device"),
@@ -475,11 +476,20 @@ int main(int argc, char* argv[]) {
     halo::app::DeviceDataMove deviceDataMove(sessions, downloadEngine, settings);
     QObject::connect(&deviceDataMove, &halo::app::DeviceDataMove::moved, &appData,
                      &halo::app::AppData::reload);
+    QObject::connect(&deviceDataMove, &halo::app::DeviceDataMove::addonsNotMoved, &appSession,
+                     &halo::app::AppSession::reportAddonsNotMoved);
+    // A TMDB key saved, removed or refused turns people search on or off at once.
+    QObject::connect(&tmdbKey, &halo::core::device::TmdbKeyStore::changed, &appData, [&appData, &sessions] {
+        if (sessions.state() == halo::core::SessionManager::State::Device) {
+            appData.capabilities.refresh();
+        }
+    });
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);
     halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
+    halo::app::TmdbKeyModel tmdbKeyModel(tmdbKey, opener);
     // The account's profile picture, kept on this PC between launches.
     const QString accountPictureDirectory =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
@@ -571,6 +581,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("homeHeroLogo"), QVariant::fromValue(&homeHeroLogo)},
         {QStringLiteral("nextEpisode"), QVariant::fromValue(&nextEpisode)},
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
+        {QStringLiteral("tmdbKeyModel"), QVariant::fromValue(&tmdbKeyModel)},
         {QStringLiteral("accountPicture"), QVariant::fromValue(&accountPicture)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},

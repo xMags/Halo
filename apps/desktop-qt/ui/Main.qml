@@ -35,6 +35,7 @@ Window {
     required property HeroLogoJudge homeHeroLogo
     required property NextEpisode nextEpisode
     required property SettingsModel settingsModel
+    required property TmdbKeyModel tmdbKeyModel
     required property AccountPicture accountPicture
 
     // Takes a title off Continue watching by forgetting every video of it in
@@ -341,6 +342,7 @@ Window {
             anchors.fill: parent
             visible: !root.playerMode && !root.gallery && !root.session.showApp
             controller: root.signIn
+            session: root.session
             windowFrame: root.windowFrame
             titleBarShown: root.titleBarShown
         }
@@ -455,6 +457,7 @@ Window {
                     anchors.fill: parent
                     visible: root.navigator.section === "search" && root.navigator.screen.name === "search"
                     model: root.search
+                    session: root.session
                     navigator: root.navigator
                     breakpoints: appShell.breakpoints
 
@@ -496,6 +499,7 @@ Window {
                     visible: root.navigator.section === "settings" && root.navigator.screen.name === "settings"
                     model: root.settingsModel
                     session: root.session
+                    tmdbKey: root.tmdbKeyModel
                     accountPicture: root.accountPicture.url.toString()
                     theme: root.theme
                     navigator: root.navigator
@@ -561,6 +565,16 @@ Window {
                     dialogs: dialogs
                     contextMenu: contextMenu
                 }
+            }
+        }
+
+        // Something the session needs the person to read once, such as
+        // add-ons of this PC that could not move into the account.
+        Connections {
+            target: root.session
+
+            function onNotice(title, body) {
+                dialogs.show({ title: title, body: body, primary: qsTr("OK") }, () => {})
             }
         }
 

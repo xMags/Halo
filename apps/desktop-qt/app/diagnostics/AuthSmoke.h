@@ -95,6 +95,8 @@ private:
     QString phase_;
     app::AppSession& session_;
     app::SignInController& signIn_;
+    /// What a phase is still waiting for, said when it times out.
+    QString waitingFor_;
     Pages pages_;
     int browseStep_ = 0;
     double playedTo_ = 0.0;

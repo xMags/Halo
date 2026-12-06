@@ -11,6 +11,7 @@ Item {
     id: root
 
     required property SignInController controller
+    required property AppSession session
 
     readonly property int step: controller.step
     readonly property string accent: "#60cdff"
@@ -229,6 +230,7 @@ Item {
         SignInSteps {
             width: parent.width
             controller: root.controller
+            session: root.session
         }
 
         Item {

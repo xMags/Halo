@@ -3,6 +3,7 @@
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
 #include "models/AppData.h"
+#include "device/DeviceMode.h"
 #include "models/AppVolume.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
@@ -63,6 +64,9 @@ void AuthSmoke::poll() {
     elapsed_ += kTickMilliseconds;
     if (elapsed_ > kTimeoutMilliseconds) {
         QString detail = u"timed out at step %1"_s.arg(browseStep_);
+        if (!waitingFor_.isEmpty()) {
+            detail += u" waiting for %1"_s.arg(waitingFor_);
+        }
         // Playing phases say where playback had got to, so a slow start
         // reads apart from a step that never came.
         if (pages_.player != nullptr && pages_.tracks != nullptr) {
@@ -91,6 +95,102 @@ void AuthSmoke::poll() {
         }
         if (session_.showApp() && !session_.accountName().isEmpty()) {
             finish(true, u"as %1 (%2)"_s.arg(session_.accountName(), session_.accountLabel()));
+        }
+        return;
+    }
+    // Halo without an account, from a check profile with nothing in it: it
+    // starts, takes the fixture server's catalogs as an add-on of its own,
+    // and keeps a library entry on this PC.
+    if (phase_ == u"device"_s) {
+        core::device::DeviceMode* const device = pages_.data->session().device();
+        if (browseStep_ == 0) {
+            if (session_.withoutAccount() || session_.showApp()) {
+                finish(false, u"the check profile is not signed out"_s);
+                return;
+            }
+            if (signIn_.step() == SignInController::Step::Local ||
+                signIn_.step() == SignInController::Step::Unreachable) {
+                browseStep_ = 1;
+                session_.continueWithoutAccount();
+            }
+            return;
+        }
+        if (browseStep_ == 1) {
+            if (!session_.showApp() || !session_.withoutAccount() || !pages_.data->addons.loaded()) {
+                return;
+            }
+            QStringList urls;
+            for (const core::AddonEntry& addon : pages_.data->addons.addons().user) {
+                urls.append(addon.transportUrl.value_or(QString()));
+            }
+            urls.append(u"%1/dev/addons/catalogs/manifest.json"_s.arg(session_.serverUrl()));
+            browseStep_ = 2;
+            pages_.data->addons.setOwn(urls, [this](core::Result<std::monostate> done) {
+                if (!done) {
+                    finish(false, u"the fixture add-on was refused: %1"_s.arg(core::describe(done.error())));
+                    return;
+                }
+                core::LibraryItem item;
+                item.id = u"movie:tt9990001"_s;
+                item.type = u"movie"_s;
+                item.name = u"Device Film"_s;
+                item.addedAt = 1'700'000'000'000;
+                item.updatedAt = 1'700'000'000'000;
+                pages_.data->library.upsert({item}, [this](core::Result<std::monostate> kept) {
+                    if (!kept) {
+                        finish(false, u"the library entry was refused"_s);
+                        return;
+                    }
+                    browseStep_ = 3;
+                });
+            });
+            return;
+        }
+        if (browseStep_ == 3 && pages_.home != nullptr && pages_.home->rowCount() > 0 &&
+            device != nullptr && device->hasProfile()) {
+            finish(true, u"%1 add-ons, %2 home rows, library kept on this PC"_s
+                             .arg(pages_.data->addons.addons().user.size())
+                             .arg(pages_.home->rowCount()));
+        }
+        return;
+    }
+    // After `device`: Halo starts without an account again, signs in, and
+    // this PC's library entry ends up in the account, the PC's copy gone.
+    if (phase_ == u"devicemove"_s) {
+        core::device::DeviceMode* const device = pages_.data->session().device();
+        if (browseStep_ == 0) {
+            if (session_.showApp() && session_.withoutAccount()) {
+                browseStep_ = 1;
+                session_.startSignIn();
+            }
+            return;
+        }
+        if (browseStep_ == 1) {
+            if (signIn_.step() == SignInController::Step::Local && !session_.showApp()) {
+                browseStep_ = 2;
+                signIn_.submitLocal(u"admin"_s, u"fixture-pass"_s);
+            }
+            return;
+        }
+        waitingFor_ = u"app %1, device %2, profile %3, owner \"%4\", library %5"_s
+                          .arg(session_.showApp())
+                          .arg(session_.withoutAccount())
+                          .arg(device != nullptr && device->hasProfile())
+                          .arg(pages_.data->session().downloadOwner().left(8))
+                          .arg(pages_.data->library.contains(u"movie:tt9990001"_s));
+        // The fixture's own add-on (a loopback address) is one the server's
+        // guard refuses, so the PC keeps it, and only it, for a later try.
+        const bool recordsCleared =
+            device != nullptr &&
+            (!device->hasProfile() ||
+             device->store().state(core::device::DeviceCollection::Library) ==
+                 core::device::DocumentState::Missing);
+        if (session_.showApp() && !session_.withoutAccount() && recordsCleared &&
+            pages_.data->library.contains(u"movie:tt9990001"_s)) {
+            finish(true, u"signed in as %1; the PC's library moved into the account%2"_s.arg(
+                             session_.accountName(),
+                             device->hasProfile() ? u", an add-on the account refused stays on this PC"_s
+                                                  : QString()));
         }
         return;
     }
