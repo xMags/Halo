@@ -72,6 +72,18 @@ QImage decodeArtwork(const QByteArray& bytes, QSize requested, double alignY, QS
         size.height() > ArtworkImageProvider::kMaximumSide) {
         return fail(u"not a picture within bounds"_s);
     }
+    // A photo stored turned, with a note to turn it upright: the clip and the
+    // scaled size apply to the picture as stored, before it is turned, so a
+    // crop worked out here would cut the wrong shape. Such pictures are rare
+    // in artwork; it is read whole, upright, and cut afterwards.
+    if (reader.transformation() != QImageIOHandler::TransformationNone) {
+        const QImage whole = reader.read();
+        if (whole.isNull()) {
+            return fail(reader.errorString());
+        }
+        const QSize uprightFrame = frameFor(whole.size(), requested);
+        return areaScale(whole.copy(coverCrop(whole.size(), uprightFrame, alignY)), uprightFrame);
+    }
     const QSize frame = frameFor(size, requested);
     const QRect crop = coverCrop(size, frame, alignY);
     reader.setClipRect(crop);
