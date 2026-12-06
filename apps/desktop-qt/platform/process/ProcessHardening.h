@@ -27,10 +27,13 @@ namespace halo::platform {
 /// has no such policy). A failure leaves the process as it would have been.
 [[nodiscard]] std::optional<QString> refuseExtensionPoints();
 
-/// Writes a line about an unhandled exception or an unexpected termination
-/// to `record` before the process goes down. `record` must be safe to call
-/// from any thread and must not throw. Installed once; a second call
+/// Writes a line about an unexpected termination to `record` before the
+/// process goes down. `record` must be safe to call from any thread and must
+/// not throw. An unhandled exception (Windows) is appended to `crashFile`
+/// directly instead: it may come with a corrupt or locked heap, so that path
+/// allocates nothing and writes with plain system calls, in `record`'s line
+/// format. `crashFile`'s folder must exist. Installed once; a second call
 /// replaces the first.
-void installCrashRecorder(std::function<void(const QString&)> record);
+void installCrashRecorder(std::function<void(const QString&)> record, const QString& crashFile);
 
 }  // namespace halo::platform

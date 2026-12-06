@@ -197,6 +197,18 @@ halo_add_test(tst_sleep_inhibitor
     SOURCES instance/tst_sleep_inhibitor.cpp
     DEPENDS halo_platform_process)
 
+# A separate process that the crash recorder test lets fault.
+add_executable(crash_probe process/crash_probe.cpp)
+target_link_libraries(crash_probe PRIVATE halo_platform_process Qt6::Core)
+target_compile_features(crash_probe PRIVATE cxx_std_23)
+
+halo_add_test(tst_crash_recorder
+    SOURCES process/tst_crash_recorder.cpp
+    DEPENDS Qt6::Core)
+add_dependencies(tst_crash_recorder crash_probe)
+target_compile_definitions(tst_crash_recorder PRIVATE
+    HALO_CRASH_PROBE="$<TARGET_FILE:crash_probe>")
+
 halo_add_test(tst_instance
     SOURCES instance/tst_instance.cpp
     DEPENDS halo_platform_instance)
