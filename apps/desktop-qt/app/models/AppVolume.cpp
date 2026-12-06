@@ -11,7 +11,6 @@ AppVolume::AppVolume(mpv::MpvPlayer& player, QObject* parent) : QObject(parent),
     volume_ = static_cast<int>(std::lround(player_.volume()));
     poll_.setInterval(1000);
     connect(&poll_, &QTimer::timeout, this, &AppVolume::follow);
-    poll_.start();
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, &AppVolume::follow);
     connect(&player_, &mpv::MpvPlayer::volumeChanged, this, [this] {
         if (!usesMixer_) {
@@ -19,6 +18,20 @@ AppVolume::AppVolume(mpv::MpvPlayer& player, QObject* parent) : QObject(parent),
             emit changed();
         }
     });
+}
+
+void AppVolume::setFollowing(bool following) {
+    if (following == poll_.isActive()) {
+        return;
+    }
+    if (following) {
+        poll_.start();
+        // Caught up at once: the mixer may have moved while nothing looked.
+        follow();
+    } else {
+        poll_.stop();
+    }
+    emit followingChanged();
 }
 
 void AppVolume::follow() {
