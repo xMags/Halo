@@ -101,7 +101,10 @@ DeviceBackend::DeviceBackend(Options options)
                        : std::function<qint64()>([] { return QDateTime::currentMSecsSinceEpoch(); })),
       newId_(options.newId ? std::move(options.newId) : std::function<QString()>([] {
           return QUuid::createUuid().toString(QUuid::WithoutBraces);
-      })) {}
+      })),
+      tmdbCredential_(std::move(options.tmdbCredential)),
+      onTmdbRefused_(std::move(options.onTmdbRefused)),
+      transport_(std::move(options.transport)) {}
 
 DeviceBackend::~DeviceBackend() {
     *alive_ = false;
@@ -610,28 +613,84 @@ Call DeviceBackend::putSettings(const QJsonObject& value, qint64 updatedAt,
 
 // ------------------------------------------------------ People and lookups
 
+const people::TmdbClient* DeviceBackend::tmdbClient() {
+    const std::optional<people::TmdbCredential> credential =
+        tmdbCredential_ ? tmdbCredential_() : std::nullopt;
+    if (!credential.has_value() || credential->value == refusedKey_) {
+        return nullptr;
+    }
+    if (!tmdb_.has_value() || tmdb_->first != credential->value) {
+        people::TmdbClient client({*credential, transport_, now_,
+                                   [this, alive = alive_, refused = *credential] {
+                                       if (!*alive) {
+                                           return;
+                                       }
+                                       refusedKey_ = refused.value;
+                                       if (onTmdbRefused_) {
+                                           onTmdbRefused_(refused);
+                                       }
+                                   }});
+        tmdb_.emplace(credential->value, std::move(client));
+    }
+    return &tmdb_->second;
+}
+
+Call DeviceBackend::peopleCall(
+    const std::function<void(const people::TmdbClient&, people::AnswerReply)>& answer,
+    Reply<QJsonObject> reply) {
+    const people::TmdbClient* client = tmdbClient();
+    if (client == nullptr) {
+        return failLater(std::move(reply), apiError(404, u"not_available"_s));
+    }
+    auto group = std::make_shared<CallGroup>();
+    answer(*client, [group, reply = std::move(reply)](people::RouteAnswer result) {
+        if (group->cancelled()) {
+            reply(std::unexpected(cancelled()));
+            return;
+        }
+        if (result.status == 200) {
+            reply(std::move(result.body));
+            return;
+        }
+        const QJsonValue message = result.body.value(u"error"_s);
+        reply(std::unexpected(
+            apiError(result.status, message.isString() ? message.toString() : u"lookup failed"_s)));
+    });
+    return group;
+}
+
+/// People search and id lookups work while a key is saved that TMDB has not
+/// refused; magnets need an account's debrid service.
 Call DeviceBackend::getCapabilities(Reply<QJsonObject> reply) {
-    // Magnets need an account's debrid service.
-    return answerLater<QJsonObject>(std::move(reply), QJsonObject{{u"people"_s, false},
-                                                                  {u"lookup"_s, false},
+    const bool usable = tmdbClient() != nullptr;
+    return answerLater<QJsonObject>(std::move(reply), QJsonObject{{u"people"_s, usable},
+                                                                  {u"lookup"_s, usable},
                                                                   {u"magnets"_s, false},
                                                                   {u"magnetsCachedOnly"_s, true}});
 }
 
 Call DeviceBackend::searchPeople(const QString& query, Reply<QJsonObject> reply) {
-    static_cast<void>(query);
-    return failLater(std::move(reply), apiError(404, u"not_available"_s));
+    return peopleCall(
+        [query](const people::TmdbClient& client, people::AnswerReply done) {
+            people::peopleSearchAnswer(client, query, std::move(done));
+        },
+        std::move(reply));
 }
 
 Call DeviceBackend::getPerson(qint64 tmdbId, Reply<QJsonObject> reply) {
-    static_cast<void>(tmdbId);
-    return failLater(std::move(reply), apiError(404, u"not_available"_s));
+    return peopleCall(
+        [tmdbId](const people::TmdbClient& client, people::AnswerReply done) {
+            people::personAnswer(client, QString::number(tmdbId), std::move(done));
+        },
+        std::move(reply));
 }
 
 Call DeviceBackend::lookup(const QString& source, const QString& id, Reply<QJsonObject> reply) {
-    static_cast<void>(source);
-    static_cast<void>(id);
-    return failLater(std::move(reply), apiError(404, u"not_available"_s));
+    return peopleCall(
+        [source, id](const people::TmdbClient& client, people::AnswerReply done) {
+            people::lookupAnswer(client, source, id, std::move(done));
+        },
+        std::move(reply));
 }
 
 }  // namespace halo::core::device

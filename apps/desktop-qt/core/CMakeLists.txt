@@ -65,10 +65,16 @@ halo_add_library(halo_core
         discord/PresenceService.h
         discord/PresencePolicy.cpp
         discord/PresencePolicy.h
+        people/ClosestPeople.cpp
+        people/ClosestPeople.h
+        people/PeopleAnswers.cpp
+        people/PeopleAnswers.h
         people/PeopleReaders.cpp
         people/PeopleReaders.h
         people/PeopleRows.cpp
         people/PeopleRows.h
+        people/TmdbClient.cpp
+        people/TmdbClient.h
         magnets/MagnetPolicy.cpp
         magnets/MagnetPolicy.h
         magnets/MagnetReaders.cpp
