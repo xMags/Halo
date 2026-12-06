@@ -31,9 +31,10 @@ namespace halo::platform {
 /// process goes down. `record` must be safe to call from any thread and must
 /// not throw. An unhandled exception (Windows) is appended to `crashFile`
 /// directly instead: it may come with a corrupt or locked heap, so that path
-/// allocates nothing and writes with plain system calls, in `record`'s line
-/// format. `crashFile`'s folder must exist. Installed once; a second call
-/// replaces the first.
+/// allocates nothing and opens nothing: `crashFile` is opened here and held
+/// for the rest of the run, and the line is written to it with one system
+/// call, in `record`'s line format. `crashFile`'s folder must exist.
+/// Installed once; a second call replaces the first.
 void installCrashRecorder(std::function<void(const QString&)> record, const QString& crashFile);
 
 }  // namespace halo::platform
