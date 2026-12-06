@@ -223,7 +223,8 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `library` | Adds a title to the library, finds it, removes it; plays one into the history, finds it, forgets it |
 | `search` | Searches for a known title, then reads a magnet and a web link as cards |
 | `volume` | Plays, sets the volume slider to 40 and reads the Windows mixer session back (Windows only) |
-| `paging` | Opens the first pageable Home row as a "See all" grid and pages it to the end (`HALO_SMOKE_TITLES` sets how many titles it must reach) |
+| `paging` | Opens the first pageable Home row as a "See all" grid and pages it to the end (`HALO_SMOKE_TITLES` sets how many titles it must reach). Needs `dev:fixtures --passthrough`: the canned catalogs ignore `skip` and never page |
+| `playheaders` | Plays `HALO_SMOKE_URL` with a stream's own request headers; point it at a local server that records what it is sent, and check there that `X-Halo-Check` arrived |
 | `playerror` | Plays a file that cannot be opened and checks the player reports why |
 | `playstatus` | Offers a small video link (`HALO_SMOKE_URL`) and checks it is held back as a "not ready" status clip |
 | `scrub` | Plays and checks a hover-preview frame arrives from the second mpv instance |
