@@ -8,7 +8,9 @@ import Halo.Ui
 // Five posters fanned on the halo ring, mirror-image about the centre one.
 // Neighbours sit 112 px out from the centre poster, the outer pair 204 px,
 // each pair at the same height so the arc dips symmetrically. A poster that
-// fails to load keeps its dark card.
+// fails to load keeps its dark card. Everything here is tilted, so nothing
+// lands on the screen's pixels one to one: every picture and layer is
+// filtered, which keeps the edges and corners smooth instead of stepped.
 Item {
     id: root
 
@@ -32,6 +34,7 @@ Item {
         PixelAlign.enabled: true
         border.color: "#8060cdff"
         layer.enabled: true
+        layer.smooth: true
         layer.effect: MultiEffect {
             autoPaddingEnabled: true
             shadowEnabled: true
@@ -64,6 +67,7 @@ Item {
                 PixelAlign.enabled: true
                 border.color: "#1affffff"
                 layer.enabled: true
+                layer.smooth: true
                 layer.effect: MultiEffect {
                     autoPaddingEnabled: true
                     shadowEnabled: true
@@ -77,6 +81,7 @@ Item {
             ArtImage {
                 anchors.fill: parent
                 radius: 12
+                scaled: true
                 source: "https://images.metahub.space/poster/medium/" + poster.modelData.id + "/img"
             }
 
