@@ -142,6 +142,13 @@ Item {
     Shortcut { sequence: "Space"; enabled: root.visible; onActivated: { root.poke(); root.player.togglePause() } }
     Shortcut { sequence: "Left"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(-10) } }
     Shortcut { sequence: "Right"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(10) } }
+    // The mixer's level is followed only while the player is on screen.
+    Binding {
+        target: root.appVolume
+        property: "following"
+        value: root.visible
+    }
+
     Shortcut { sequence: "Up"; enabled: root.visible; onActivated: { root.poke(); root.appVolume.step(5) } }
     Shortcut { sequence: "Down"; enabled: root.visible; onActivated: { root.poke(); root.appVolume.step(-5) } }
     Shortcut { sequence: "M"; enabled: root.visible; onActivated: root.player.muted = !root.player.muted }
