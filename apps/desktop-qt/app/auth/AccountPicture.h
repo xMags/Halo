@@ -3,10 +3,13 @@
 #include "auth/AppSession.h"
 
 #include <QByteArray>
+#include <QFutureWatcher>
 #include <QObject>
 #include <QString>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
+
+#include <memory>
 
 namespace halo::app {
 
@@ -19,7 +22,9 @@ namespace halo::app {
 /// from the account and that version, so a restart, or the same picture
 /// again, asks the network for nothing. The bytes come from the server and
 /// are untrusted: they are kept only when they are a picture within bounds.
-/// Only the current picture is kept. GUI thread only.
+/// Only the current picture is kept, and none once the session is signed
+/// out. GUI thread only; a fetched picture is checked on the global thread
+/// pool, since checking it means decoding it.
 class AccountPicture : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -53,7 +58,10 @@ private:
     /// The file for this account's picture of `version`, whatever its format.
     [[nodiscard]] QString baseNameFor(const QString& accountId, const QString& version) const;
     [[nodiscard]] QString findKept(const QString& baseName) const;
-    void keep(const QByteArray& bytes, const QString& baseName);
+    /// Checks `bytes` on the thread pool, then keeps them if they are a
+    /// picture and still the one wanted.
+    void check(QByteArray bytes, const QString& baseName);
+    void keep(const QByteArray& bytes, const QString& format, const QString& baseName);
     void show(const QString& path);
     /// Deletes every kept picture but `path`.
     void forgetOthers(const QString& path) const;
@@ -65,6 +73,9 @@ private:
     QString wanted_;
     /// Bumped on every account change, so a late answer is dropped.
     quint64 generation_ = 0;
+    /// The picture being checked; replaced (and its answer dropped) by the
+    /// next one.
+    std::unique_ptr<QFutureWatcher<QString>> checking_;
 };
 
 }  // namespace halo::app

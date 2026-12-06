@@ -248,6 +248,7 @@ halo_add_test(tst_app_area_scale
 halo_add_test(tst_app_account_picture
     SOURCES app/tst_account_picture.cpp
     DEPENDS halo_app)
+target_include_directories(tst_app_account_picture PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
 
 halo_add_test(tst_app_local_pictures GUI
     SOURCES app/tst_local_pictures.cpp
