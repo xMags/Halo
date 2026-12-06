@@ -1271,6 +1271,14 @@ void DownloadEngine::fetchSubtitle(const QString& jobId, const SubtitleRequest& 
         request.setRawHeader(it.key().toUtf8(), it.value().toUtf8());
     }
     QNetworkReply* const reply = network_.get(request);
+    // Stopped as soon as it is too big, not once it has all arrived: a
+    // source that never stops sending would otherwise grow the process
+    // without bound, since the timeout only fires when nothing moves.
+    connect(reply, &QNetworkReply::downloadProgress, this, [reply](qint64 received, qint64 total) {
+        if (received > kMaximumSubtitleBytes || total > kMaximumSubtitleBytes) {
+            reply->abort();
+        }
+    });
     const QPointer<DownloadEngine> self(this);
     connect(reply, &QNetworkReply::finished, this, [self, reply, jobId, subtitle] {
         reply->deleteLater();
