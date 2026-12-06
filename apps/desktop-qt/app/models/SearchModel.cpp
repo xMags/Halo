@@ -880,8 +880,28 @@ void SearchModel::renderMagnet() {
     emit pastedChanged();
 }
 
+void SearchModel::forgetMagnet() {
+    // Its answer, if one is still coming, is dropped by the generation.
+    ++magnetGeneration_;
+    magnetPoll_.stop();
+    if (magnetCall_) {
+        magnetCall_->cancel();
+        magnetCall_.reset();
+    }
+    magnetHash_.clear();
+    magnetName_.clear();
+    magnetRequest_.reset();
+    magnetCard_.reset();
+    magnetPhase_ = core::MagnetPhase::Unavailable;
+}
+
 void SearchModel::classifyPasted(const QString& trimmed) {
     const core::SearchInput input = core::classifySearchInput(trimmed);
+    // Whatever replaced a magnet in the box, it stops being asked about: its
+    // polls would otherwise put its card back over the new text.
+    if (input.kind != core::SearchInput::Kind::Magnet) {
+        forgetMagnet();
+    }
     QVariantMap card;
     switch (input.kind) {
     case core::SearchInput::Kind::Text:
