@@ -8,9 +8,13 @@ import Halo.Ui
 // Five posters fanned on the halo ring, mirror-image about the centre one.
 // Neighbours sit 112 px out from the centre poster, the outer pair 204 px,
 // each pair at the same height so the arc dips symmetrically. A poster that
-// fails to load keeps its dark card. Everything here is tilted, so nothing
-// lands on the screen's pixels one to one: every picture and layer is
-// filtered, which keeps the edges and corners smooth instead of stepped.
+// fails to load keeps its dark card.
+//
+// Everything here is tilted, so nothing lands on the screen's pixels one to
+// one. What is seen is drawn directly, where the scene graph smooths edges
+// at any angle: the posters as `tilted` art, the cards and the ring as plain
+// rectangles. A layer's edge is cut hard once it is turned, so the shadows
+// and the glow come from hidden copies just inside what covers them.
 Item {
     id: root
 
@@ -22,25 +26,44 @@ Item {
         { id: "tt1375666", rotation: 12, x: 860, y: 213, width: 172, height: 258, z: 1 }
     ]
 
-    Rectangle {
+    Item {
         x: 412
         y: 220
         width: 660
         height: 200
-        radius: 100
         rotation: -10
-        color: "transparent"
-        border.width: PixelAlign.pixels(2)
-        PixelAlign.enabled: true
-        border.color: "#8060cdff"
-        layer.enabled: true
-        layer.smooth: true
-        layer.effect: MultiEffect {
+
+        // The glow's source: a thinner line down the middle of the ring.
+        Rectangle {
+            id: ringGlow
+
+            anchors.fill: parent
+            anchors.margins: 0.5
+            radius: 99.5
+            color: "transparent"
+            border.width: 1
+            border.color: "#8060cdff"
+            visible: false
+        }
+
+        MultiEffect {
+            anchors.fill: parent
+            anchors.margins: 0.5
+            source: ringGlow
             autoPaddingEnabled: true
             shadowEnabled: true
             shadowColor: "#524cc2ff"
             shadowBlur: 1
             blurMax: 50
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 100
+            color: "transparent"
+            border.width: 2
+            border.color: "#8060cdff"
+            antialiasing: true
         }
     }
 
@@ -59,29 +82,42 @@ Item {
             height: modelData.height
             rotation: modelData.rotation
 
+            // The shadow's source, a pixel inside the card that covers it.
+            Rectangle {
+                id: shadowShape
+
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: 11
+                color: "#1a1c22"
+                visible: false
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                anchors.margins: 1
+                source: shadowShape
+                autoPaddingEnabled: true
+                shadowEnabled: true
+                shadowColor: "#99000000"
+                shadowBlur: 1
+                shadowVerticalOffset: 28
+                blurMax: 60
+            }
+
             Rectangle {
                 anchors.fill: parent
                 radius: 12
                 color: "#1a1c22"
-                border.width: PixelAlign.pixels(1)
-                PixelAlign.enabled: true
+                border.width: 1
                 border.color: "#1affffff"
-                layer.enabled: true
-                layer.smooth: true
-                layer.effect: MultiEffect {
-                    autoPaddingEnabled: true
-                    shadowEnabled: true
-                    shadowColor: "#99000000"
-                    shadowBlur: 1
-                    shadowVerticalOffset: 28
-                    blurMax: 60
-                }
+                antialiasing: true
             }
 
             ArtImage {
                 anchors.fill: parent
                 radius: 12
-                scaled: true
+                tilted: true
                 source: "https://images.metahub.space/poster/medium/" + poster.modelData.id + "/img"
             }
 
