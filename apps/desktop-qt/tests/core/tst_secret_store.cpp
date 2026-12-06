@@ -1,11 +1,14 @@
+#include "secrets/PiecedSecretStore.h"
 #include "secrets/SecretStore.h"
 
+#include <QCryptographicHash>
 #include <QTest>
 #include <QUuid>
 
 using halo::core::ErrorKind;
 using halo::core::KeychainSecretStore;
 using halo::core::MemorySecretStore;
+using halo::core::PiecedSecretStore;
 using halo::core::Result;
 using halo::core::SecretStore;
 using Qt::Literals::StringLiterals::operator""_s;
@@ -41,6 +44,45 @@ void exercise(SecretStore& store, const QString& key) {
     QVERIFY(run<std::monostate>([&](auto reply) { store.remove(key, reply); }).has_value());
 }
 
+/// A store whose writes fail for keys that contain `refused`.
+class RefusingStore final : public SecretStore {
+public:
+    explicit RefusingStore(std::shared_ptr<SecretStore> inner) : inner_(std::move(inner)) {}
+    QString refused;
+
+    [[nodiscard]] bool persistent() const override { return true; }
+    void read(const QString& key, halo::core::Reply<std::optional<QByteArray>> reply) override {
+        inner_->read(key, std::move(reply));
+    }
+    void write(const QString& key, const QByteArray& value,
+               halo::core::Reply<std::monostate> reply) override {
+        if (!refused.isEmpty() && key.contains(refused)) {
+            reply(std::unexpected(halo::core::Error{ErrorKind::Storage, u"refused"_s}));
+            return;
+        }
+        inner_->write(key, value, std::move(reply));
+    }
+    void remove(const QString& key, halo::core::Reply<std::monostate> reply) override {
+        inner_->remove(key, std::move(reply));
+    }
+
+private:
+    std::shared_ptr<SecretStore> inner_;
+};
+
+QByteArray large(char fill, int size = 50) {
+    QByteArray value(size, fill);
+    value[0] = '{';
+    return value;
+}
+
+/// Where the first piece of `value` is kept under `key`.
+QString firstPiece(const QString& key, const QByteArray& value) {
+    const QByteArray digest =
+        QCryptographicHash::hash(value, QCryptographicHash::Sha256).toHex().left(16);
+    return key + u'#' + QString::fromLatin1(digest) + u".0"_s;
+}
+
 }  // namespace
 
 class SecretStoreTest : public QObject {
@@ -51,6 +93,106 @@ private slots:
         MemorySecretStore store;
         QVERIFY(!store.persistent());
         exercise(store, u"session"_s);
+    }
+
+    // Small values pass as they are; large ones are cut into pieces of 16.
+    void piecesKeepAndForgetLikeOneEntry() {
+        const auto memory = std::make_shared<MemorySecretStore>();
+        PiecedSecretStore store(memory, 16);
+        exercise(store, u"session"_s);
+
+        using Value = std::optional<QByteArray>;
+        const QByteArray value = large('a');
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"session"_s, value, reply); })
+                    .has_value());
+        QCOMPARE(run<Value>([&](auto reply) { store.read(u"session"_s, reply); }).value(),
+                 Value(value));
+        // Each entry it made is within the limit.
+        const Value piece =
+            run<Value>([&](auto reply) { memory->read(firstPiece(u"session"_s, value), reply); })
+                .value();
+        QVERIFY(piece.has_value());
+        QCOMPARE(piece->size(), 16);
+
+        QVERIFY(run<std::monostate>([&](auto reply) { store.remove(u"session"_s, reply); })
+                    .has_value());
+        QVERIFY(!run<Value>([&](auto reply) { store.read(u"session"_s, reply); }).value());
+        QVERIFY(!run<Value>([&](auto reply) {
+                     memory->read(firstPiece(u"session"_s, value), reply);
+                 }).value());
+    }
+
+    // A new value's pieces never overwrite the current one's, and the
+    // replaced pieces go once the new header is down.
+    void replacingALargeValueLeavesNoOldPieces() {
+        using Value = std::optional<QByteArray>;
+        const auto memory = std::make_shared<MemorySecretStore>();
+        PiecedSecretStore store(memory, 16);
+        const QByteArray first = large('a');
+        const QByteArray second = large('b', 70);
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"s"_s, first, reply); })
+                    .has_value());
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"s"_s, second, reply); })
+                    .has_value());
+        QCOMPARE(run<Value>([&](auto reply) { store.read(u"s"_s, reply); }).value(), Value(second));
+        QVERIFY(!run<Value>([&](auto reply) { memory->read(firstPiece(u"s"_s, first), reply); })
+                     .value());
+        // Back to a small value: no pieces at all.
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"s"_s, "small", reply); })
+                    .has_value());
+        QVERIFY(!run<Value>([&](auto reply) { memory->read(firstPiece(u"s"_s, second), reply); })
+                     .value());
+    }
+
+    // A write that fails part-way keeps the value it was replacing.
+    void anInterruptedWriteKeepsTheValueBefore() {
+        using Value = std::optional<QByteArray>;
+        const auto refusing = std::make_shared<RefusingStore>(std::make_shared<MemorySecretStore>());
+        PiecedSecretStore store(refusing, 16);
+        const QByteArray first = large('a');
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"s"_s, first, reply); })
+                    .has_value());
+        refusing->refused = u".2"_s;
+        QVERIFY(!run<std::monostate>([&](auto reply) { store.write(u"s"_s, large('b'), reply); })
+                     .has_value());
+        QCOMPARE(run<Value>([&](auto reply) { store.read(u"s"_s, reply); }).value(), Value(first));
+    }
+
+    // Pieces that do not add up are an error, never another value.
+    void aDamagedPieceIsAnError() {
+        using Value = std::optional<QByteArray>;
+        const auto memory = std::make_shared<MemorySecretStore>();
+        PiecedSecretStore store(memory, 16);
+        const QByteArray value = large('a');
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"s"_s, value, reply); })
+                    .has_value());
+        QVERIFY(run<std::monostate>([&](auto reply) {
+                    memory->write(firstPiece(u"s"_s, value), QByteArray(16, 'z'), reply);
+                }).has_value());
+        const auto read = run<Value>([&](auto reply) { store.read(u"s"_s, reply); });
+        QVERIFY(!read.has_value());
+        QCOMPARE(read.error().kind, ErrorKind::Storage);
+    }
+
+    // A value well over Windows' 2560-byte limit reaches the real store.
+    void theSystemStoreKeepsAValueLargerThanOneEntry() {
+        using Value = std::optional<QByteArray>;
+        const QString service =
+            u"HaloPreviewTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        const auto system = std::make_shared<KeychainSecretStore>(service);
+        PiecedSecretStore store(system);
+        const QByteArray value = large('x', 6000);
+        const auto written =
+            run<std::monostate>([&](auto reply) { store.write(u"session"_s, value, reply); });
+        PiecedSecretStore reopened(std::make_shared<KeychainSecretStore>(service));
+        const auto read = run<Value>([&](auto reply) { reopened.read(u"session"_s, reply); });
+        QVERIFY(run<std::monostate>([&](auto reply) { store.remove(u"session"_s, reply); })
+                    .has_value());
+        if (!system->persistent()) {
+            QSKIP("this machine has no credential service; the store fell back to memory");
+        }
+        QVERIFY(written.has_value());
+        QCOMPARE(read.value(), Value(value));
     }
 
     // The real credential store, under a throwaway service name that is
