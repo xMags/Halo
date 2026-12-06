@@ -1,5 +1,6 @@
 #include "discord/PresencePolicy.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 using namespace halo::core::discord;
@@ -107,6 +108,24 @@ private slots:
         QVERIFY(activity->details.toUtf8().size() <= kMaximumTextBytes);
         QVERIFY(!activity->details.contains(u'\n'));
         QVERIFY(serializeClearActivity(42).contains(u"\"activity\":null"_s));
+    }
+
+    // A title of any length is cut in one pass, whole characters only.
+    void aVeryLongTitleIsCutQuickly() {
+        QString title;
+        for (int index = 0; index < 25'000; ++index) {
+            title += u"ab"_s + QString::fromUcs4(U"\U0001F600");
+        }
+        QElapsedTimer clock;
+        clock.start();
+        const auto activity = buildActivity(media(title), snapshot(), 2000);
+        QVERIFY(clock.elapsed() < 1000);
+        QVERIFY(activity.has_value());
+        const QByteArray bytes = activity->details.toUtf8();
+        QVERIFY(bytes.size() <= kMaximumTextBytes);
+        QVERIFY(bytes.size() > kMaximumTextBytes - 4);
+        QVERIFY(title.startsWith(activity->details));
+        QVERIFY(!activity->details.back().isHighSurrogate());
     }
 
     void aRefusedPosterRetriesWithTheHaloArtworkThenWithoutAny() {
