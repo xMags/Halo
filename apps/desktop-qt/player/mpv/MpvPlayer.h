@@ -151,6 +151,9 @@ private:
     bool muted_ = false;
     bool fill_ = false;
     QString playbackError_;
+    /// Whether `playbackError_` says the source stopped short (an early end
+    /// of file), which playing again clears.
+    bool stoppedShort_ = false;
     double speed_ = 1.0;
     QString hwdec_;
     int videoWidth_ = 0;

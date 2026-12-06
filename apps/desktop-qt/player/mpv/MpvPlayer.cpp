@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace halo::mpv {
@@ -174,6 +175,7 @@ void MpvPlayer::drainEvents() {
             applyProperty(*static_cast<const mpv_event_property*>(event->data));
             break;
         case MPV_EVENT_FILE_LOADED:
+            stoppedShort_ = false;
             if (!playbackError_.isEmpty()) {
                 playbackError_.clear();
                 emit playbackErrorChanged();
@@ -255,6 +257,12 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         assign(speed_, number(1.0), &MpvPlayer::speedChanged);
     } else if (std::strcmp(property.name, "eof-reached") == 0) {
         if (!flag()) {
+            // Playing again (a seek back reconnects the stream): the cut it
+            // was stopped at is over, so its message goes.
+            if (std::exchange(stoppedShort_, false) && !playbackError_.isEmpty()) {
+                playbackError_.clear();
+                emit playbackErrorChanged();
+            }
             return;
         }
         if (playedToTheEnd(position_, duration_)) {
@@ -263,6 +271,7 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         }
         // The source stopped sending before the end: the picture holds where
         // it stopped, and the viewer is told so rather than moved on.
+        stoppedShort_ = true;
         playbackError_ = tr("The source stopped sending the video before its end.");
         emit playbackErrorChanged();
     } else if (std::strcmp(property.name, "hwdec-current") == 0) {
@@ -328,6 +337,7 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
     // Replaced for every file: the mpv handle is shared. Each line is appended
     // as one item, which takes the value as it is (setting the whole list would
     // split a value at its commas). The commands run in order.
+    stoppedShort_ = false;
     if (!playbackError_.isEmpty()) {
         playbackError_.clear();
         emit playbackErrorChanged();
