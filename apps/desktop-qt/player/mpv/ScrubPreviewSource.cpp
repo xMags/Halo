@@ -5,6 +5,7 @@
 #include <QMetaObject>
 #include <QPointer>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -162,10 +163,30 @@ ScrubPreviewSource::ScrubPreviewSource(std::shared_ptr<const MpvApi> api, QObjec
 
 ScrubPreviewSource::~ScrubPreviewSource() {
     close();
-    for (std::thread& thread : threads_) {
-        if (thread.joinable()) {
-            thread.join();
+    for (Worker& worker : workers_) {
+        if (worker.thread.joinable()) {
+            worker.thread.join();
         }
+    }
+}
+
+void ScrubPreviewSource::joinExited() {
+    std::vector<quint64> exited;
+    {
+        const std::lock_guard lock(mutex_);
+        exited.swap(state_.exited);
+    }
+    // Each has returned from its last call into this object, so the joins
+    // wait for no work.
+    for (const quint64 generation : exited) {
+        const auto worker = std::ranges::find(workers_, generation, &Worker::generation);
+        if (worker == workers_.end()) {
+            continue;
+        }
+        if (worker->thread.joinable()) {
+            worker->thread.join();
+        }
+        workers_.erase(worker);
     }
 }
 
@@ -197,6 +218,7 @@ void ScrubPreviewSource::close() {
 }
 
 quint64 ScrubPreviewSource::request(double seconds) {
+    joinExited();
     std::unique_lock lock(mutex_);
     const quint64 id = ++state_.latestId;
     const auto refuse = [this, id] {
@@ -212,9 +234,11 @@ quint64 ScrubPreviewSource::request(double seconds) {
     const quint64 generation = state_.generation;
     if (state_.worker != generation) {
         state_.worker = generation;
-        threads_.emplace_back([this, generation, source = state_.source, headers = state_.headers] {
-            runWorker(generation, source, headers);
-        });
+        workers_.push_back(
+            {generation,
+             std::thread([this, generation, source = state_.source, headers = state_.headers] {
+                 runWorker(generation, source, headers);
+             })});
     }
     wake_.notify_all();
     return id;
@@ -247,6 +271,7 @@ std::optional<ScrubPreviewSource::Pending> ScrubPreviewSource::nextRequest(quint
 
 void ScrubPreviewSource::workerExited(quint64 generation, bool failed) {
     const std::lock_guard lock(mutex_);
+    state_.exited.push_back(generation);
     if (failed) {
         state_.failed = generation;
     }

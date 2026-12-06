@@ -67,6 +67,12 @@ private:
         std::optional<quint64> failed;
         quint64 latestId = 0;
         std::optional<Pending> pending;
+        /// Workers that have finished and wait to be joined.
+        std::vector<quint64> exited;
+    };
+    struct Worker {
+        quint64 generation = 0;
+        std::thread thread;
     };
     class Instance;
 
@@ -77,14 +83,17 @@ private:
     void workerExited(quint64 generation, bool failed);
     void deliver(quint64 id, ScrubFrame frame);
     void failPendingLocked();
+    /// Joins the workers that have finished (GUI thread): each video scrubbed
+    /// starts one, and a long session would otherwise keep them all.
+    void joinExited();
 
     std::shared_ptr<const MpvApi> api_;
     std::mutex mutex_;
     std::condition_variable wake_;
     State state_;
-    /// Workers of retired generations may still be shutting down; all are
-    /// joined by the destructor.
-    std::vector<std::thread> threads_;
+    /// Workers of retired generations may still be shutting down. Finished
+    /// ones are joined as the next starts; the destructor joins the rest.
+    std::vector<Worker> workers_;
 };
 
 }  // namespace halo::mpv
