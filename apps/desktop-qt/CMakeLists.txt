@@ -20,8 +20,9 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 # A libmpv shared library to copy beside the executable after the build
 # (Windows: libmpv-2.dll). Defaults to the copy the Tauri app vendors, when it
-# is there. Without one the app looks for libmpv on the system search path,
-# or at the path in the HALO_LIBMPV environment variable.
+# is there. Without one the app loads libmpv from the path in the HALO_LIBMPV
+# environment variable (ignored when the app runs as administrator), and
+# outside Windows from the system search path.
 set(_halo_vendored_mpv "${CMAKE_CURRENT_SOURCE_DIR}/../desktop/vendor/mpv/libmpv-2.dll")
 if(WIN32 AND EXISTS "${_halo_vendored_mpv}")
     set(_halo_default_mpv "${_halo_vendored_mpv}")
