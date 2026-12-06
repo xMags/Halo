@@ -77,6 +77,8 @@ signals:
 private:
     [[nodiscard]] core::WatchState snapshot(bool final) const;
     void stage(bool final);
+    /// Seeks to the saved position once the file and its length are known.
+    void resumeOnce();
 
     /// Opens the file in the player and announces it.
     void open(const QString& url, const QStringList& headerLines, const QString& filename);
@@ -96,6 +98,8 @@ private:
     QString localSubtitle_;
     bool active_ = false;
     bool seeked_ = false;
+    /// The current file is in (its `fileLoaded` came); its length may not be.
+    bool fileIn_ = false;
     QString title_;
     QString subtitle_;
     QString itemId_;

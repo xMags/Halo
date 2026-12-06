@@ -30,28 +30,38 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
     // for an account that is going away.
     connect(&data_, &AppData::accountEnding, this, [this] { stop(); });
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
-        // Picks up where the viewer left off, once, when the file is in.
-        // A saved position at or past the end (a different cut of the film)
-        // is not resumed.
-        const bool inside =
-            player_.duration() <= 0.0 || resumeAt_ < player_.duration() - kResumeMinimumSeconds;
         if (active_ && !localSubtitle_.isEmpty()) {
             // The subtitle saved with this download, chosen when the video is in.
             static_cast<void>(
                 player_.commandAsync({u"sub-add"_s, localSubtitle_, u"select"_s, u"Downloaded"_s}));
             localSubtitle_.clear();
         }
-        if (active_ && !seeked_ && resumeAt_ > kResumeMinimumSeconds && inside) {
-            seeked_ = true;
-            player_.seekAbsolute(resumeAt_);
-        }
+        fileIn_ = true;
+        resumeOnce();
     });
+    // The length can be learned after the file is in.
+    connect(&player_, &mpv::MpvPlayer::durationChanged, this, &PlaybackSession::resumeOnce);
     connect(&player_, &mpv::MpvPlayer::endReached, this, [this] {
         if (active_) {
             stage(true);
             data_.reportWatchStates({});
         }
     });
+}
+
+// Picks up where the viewer left off, once, when the file is in and its
+// length is known. A saved position at or past the end (a different cut of
+// the film) is not resumed, and that can only be judged against the length:
+// a seek past the end would end the video at once and count it as watched.
+void PlaybackSession::resumeOnce() {
+    const double duration = player_.duration();
+    if (!active_ || seeked_ || !fileIn_ || resumeAt_ <= kResumeMinimumSeconds || duration <= 0.0) {
+        return;
+    }
+    seeked_ = true;
+    if (resumeAt_ < duration - kResumeMinimumSeconds) {
+        player_.seekAbsolute(resumeAt_);
+    }
 }
 
 void PlaybackSession::retry() {
@@ -98,6 +108,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
         resumeAt_ = saved->positionSec;
     }
     seeked_ = false;
+    fileIn_ = false;
     active_ = true;
     // What the add-on says this stream needs; a saved file has no stream.
     const QJsonObject stream = QJsonObject::fromVariantMap(source.value(u"stream"_s).toMap());
