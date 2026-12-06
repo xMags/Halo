@@ -672,6 +672,29 @@ private slots:
         QCOMPARE(account.transport->requests.size(), size_t{2});
     }
 
+    // Signed out with a title still on its way: whoever asked is told, and
+    // asks again afterwards instead of waiting for good.
+    void aResetAnswersEveryoneStillWaiting() {
+        Account account;
+        MetaCache cache(account.source);
+        account.transport->hold = true;
+        account.transport->queue.push_back(FakeTransport::json(200, {{u"meta"_s, QJsonObject{}}}));
+        std::optional<Result<QJsonObject>> first;
+        std::optional<Result<QJsonObject>> second;
+        cache.get(u"movie"_s, u"tt1"_s, [&first](auto answer) { first.emplace(answer); });
+        cache.get(u"movie"_s, u"tt1"_s, [&second](auto answer) { second.emplace(answer); });
+        cache.reset();
+        QTRY_VERIFY(first.has_value() && second.has_value());
+        QCOMPARE(first->error().kind, ErrorKind::Cancelled);
+        QCOMPARE(second->error().kind, ErrorKind::Cancelled);
+        account.transport->release();
+        // A new request goes out: nothing of the old one is waited on.
+        account.transport->queue.push_back(FakeTransport::json(200, {{u"meta"_s, QJsonObject{}}}));
+        QVERIFY(run<QJsonObject>([&](auto reply) {
+                    cache.get(u"movie"_s, u"tt1"_s, reply);
+                }).has_value());
+    }
+
     void addonsAreReadAndTheOwnListIsReplaced() {
         Account account;
         AddonRepository addons(account.source);
