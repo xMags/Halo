@@ -112,6 +112,28 @@ Window {
         QCOMPARE(index(), 0);
     }
 
+    // A backdrop that cannot be loaded (this engine has no picture provider
+    // at all) leaves its slide without a picture instead of holding it back.
+    void aBackdropThatFailsDoesNotHoldTheCarousel() {
+        hero_->setProperty(
+            "titles",
+            QVariantList{QVariantMap{{u"type"_s, u"movie"_s},
+                                     {u"id"_s, u"tt7"_s},
+                                     {u"name"_s, u"Seven"_s},
+                                     {u"background"_s, u"https://art.test/seven.jpg"_s}},
+                         QVariantMap{{u"type"_s, u"movie"_s},
+                                     {u"id"_s, u"tt8"_s},
+                                     {u"name"_s, u"Eight"_s},
+                                     {u"background"_s, u"https://art.test/eight.jpg"_s}}});
+        QTRY_VERIFY(hero_->property("slideReady").toBool());
+        QTRY_VERIFY(hero_->property("slideShown").toBool());
+        // The next slide's backdrop fails behind the first: it still comes in.
+        press(Qt::Key_Right);
+        QCOMPARE(index(), 1);
+        QTRY_VERIFY(hero_->property("slideReady").toBool());
+        QTRY_VERIFY(hero_->property("slideShown").toBool());
+    }
+
     void showsWhenTheTitleIsSaved() {
         // Signed in, with a server that keeps whatever library it is sent.
         transport_->queue.push_back(halo::testing::FakeTransport::json(
