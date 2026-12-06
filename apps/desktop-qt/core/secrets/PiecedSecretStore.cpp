@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QList>
+#include <QLoggingCategory>
 
 #include <algorithm>
 #include <optional>
@@ -12,6 +13,8 @@ namespace halo::core {
 namespace {
 
 using Qt::Literals::StringLiterals::operator""_s;
+
+Q_LOGGING_CATEGORY(lcPieces, "halo.secrets")
 
 /// How a header starts. No session starts so (they are JSON), and a value
 /// that does is split like a large one, so it is never read as a header.
@@ -133,14 +136,74 @@ void removePieces(std::shared_ptr<SecretStore> inner, QString key, Header header
     });
 }
 
+/// Starts the first request waiting for `key`; when it answers, it leaves
+/// the line and the next one starts.
+void startFirst(const std::shared_ptr<PiecedSecretStore::Lines>& lines, const QString& key) {
+    const auto line = lines->waiting.constFind(key);
+    if (line == lines->waiting.cend() || line->empty()) {
+        return;
+    }
+    const PiecedSecretStore::Turn turn = line->front();
+    turn([lines, key] {
+        const auto own = lines->waiting.find(key);
+        if (own == lines->waiting.end()) {
+            return;
+        }
+        own->pop_front();
+        if (own->empty()) {
+            lines->waiting.erase(own);
+            return;
+        }
+        startFirst(lines, key);
+    });
+}
+
+/// Answers with `reply`, then lets the next request for the key start.
+template <typename T>
+Reply<T> thenNext(Reply<T> reply, std::function<void()> done) {
+    return [reply = std::move(reply), done = std::move(done)](Result<T> answer) {
+        reply(std::move(answer));
+        done();
+    };
+}
+
 }  // namespace
 
 PiecedSecretStore::PiecedSecretStore(std::shared_ptr<SecretStore> inner, qsizetype pieceBytes)
     : inner_(std::move(inner)), pieceBytes_(std::max<qsizetype>(1, pieceBytes)) {}
 
+void PiecedSecretStore::inTurn(const QString& key, Turn turn) {
+    std::deque<Turn>& line = lines_->waiting[key];
+    line.push_back(std::move(turn));
+    if (line.size() == 1) {
+        startFirst(lines_, key);
+    }
+}
+
 void PiecedSecretStore::read(const QString& key, Reply<std::optional<QByteArray>> reply) {
-    inner_->read(key, [inner = inner_, key,
-                       reply = std::move(reply)](Result<std::optional<QByteArray>> entry) mutable {
+    inTurn(key, [inner = inner_, key, reply = std::move(reply)](std::function<void()> done) {
+        readNow(inner, key, thenNext(reply, std::move(done)));
+    });
+}
+
+void PiecedSecretStore::write(const QString& key, const QByteArray& value,
+                              Reply<std::monostate> reply) {
+    inTurn(key, [inner = inner_, key, value, pieceBytes = pieceBytes_,
+                 reply = std::move(reply)](std::function<void()> done) {
+        writeNow(inner, key, value, pieceBytes, thenNext(reply, std::move(done)));
+    });
+}
+
+void PiecedSecretStore::remove(const QString& key, Reply<std::monostate> reply) {
+    inTurn(key, [inner = inner_, key, reply = std::move(reply)](std::function<void()> done) {
+        removeNow(inner, key, thenNext(reply, std::move(done)));
+    });
+}
+
+void PiecedSecretStore::readNow(const std::shared_ptr<SecretStore>& inner, const QString& key,
+                                Reply<std::optional<QByteArray>> reply) {
+    inner->read(key, [inner, key,
+                      reply = std::move(reply)](Result<std::optional<QByteArray>> entry) mutable {
         if (!entry || !entry->has_value()) {
             reply(std::move(entry));
             return;
@@ -158,11 +221,12 @@ void PiecedSecretStore::read(const QString& key, Reply<std::optional<QByteArray>
     });
 }
 
-void PiecedSecretStore::write(const QString& key, const QByteArray& value,
-                              Reply<std::monostate> reply) {
+void PiecedSecretStore::writeNow(const std::shared_ptr<SecretStore>& inner, const QString& key,
+                                 const QByteArray& value, qsizetype pieceBytes,
+                                 Reply<std::monostate> reply) {
     // What is there now: its pieces are removed once the new value is down.
-    inner_->read(key, [inner = inner_, key, value, pieceBytes = pieceBytes_,
-                       reply = std::move(reply)](Result<std::optional<QByteArray>> current) mutable {
+    inner->read(key, [inner, key, value, pieceBytes,
+                      reply = std::move(reply)](Result<std::optional<QByteArray>> current) mutable {
         std::optional<Header> before;
         if (current && current->has_value()) {
             before = decodeHeader(**current);
@@ -177,7 +241,12 @@ void PiecedSecretStore::write(const QString& key, const QByteArray& value,
                 return;
             }
             removePieces(inner, key, *before, 0, std::monostate{},
-                         [done = std::move(done)](Result<std::monostate>) {
+                         [done = std::move(done)](Result<std::monostate> removed) {
+                             if (!removed) {
+                                 qCWarning(lcPieces).noquote()
+                                     << "A replaced secret left pieces behind:"
+                                     << removed.error().message;
+                             }
                              done(std::monostate{});
                          });
         };
@@ -225,9 +294,10 @@ void PiecedSecretStore::write(const QString& key, const QByteArray& value,
     });
 }
 
-void PiecedSecretStore::remove(const QString& key, Reply<std::monostate> reply) {
-    inner_->read(key, [inner = inner_, key,
-                       reply = std::move(reply)](Result<std::optional<QByteArray>> current) mutable {
+void PiecedSecretStore::removeNow(const std::shared_ptr<SecretStore>& inner, const QString& key,
+                                  Reply<std::monostate> reply) {
+    inner->read(key, [inner, key,
+                      reply = std::move(reply)](Result<std::optional<QByteArray>> current) mutable {
         std::optional<Header> pieces;
         if (current && current->has_value()) {
             pieces = decodeHeader(**current);
