@@ -2,6 +2,7 @@
 
 #include "api/Bounded.h"
 #include "magnets/MagnetReaders.h"
+#include "people/PeopleReaders.h"
 #include "people/PeopleRows.h"
 #include "rules/SearchResults.h"
 #include "search/SearchInput.h"
@@ -426,33 +427,13 @@ void SearchModel::askPeople() {
             }
             Session& current = *session_;
             current.peopleDone = true;
+            const core::PeopleSearch found =
+                answer.has_value() ? core::readPeopleSearch(*answer) : core::PeopleSearch{};
             if (answer.has_value()) {
-                current.people.clear();
-                for (const QJsonValue& value : answer->value(u"people"_s).toArray()) {
-                    const QJsonObject row = value.toObject();
-                    core::PersonSummary person;
-                    person.tmdbId =
-                        core::boundedCast<qint64>(row.value(u"tmdbId"_s).toDouble()).value_or(0);
-                    person.name = row.value(u"name"_s).toString();
-                    if (person.tmdbId <= 0 || person.name.isEmpty()) {
-                        continue;
-                    }
-                    person.knownFor = row.value(u"knownFor"_s).toString();
-                    // Photos only from TMDB's own image host.
-                    const QString photo = row.value(u"photo"_s).toString();
-                    if (photo.startsWith(u"https://image.tmdb.org/t/p/"_s)) {
-                        person.photo = photo;
-                    }
-                    person.popularity = row.value(u"popularity"_s).toDouble();
-                    for (const QJsonValue& title : row.value(u"knownForTitles"_s).toArray()) {
-                        person.knownForTitles.append(title.toString());
-                    }
-                    current.people.append(person);
-                }
+                current.people = found.people;
             }
             // A misspelling is read, from here on, by the name the server corrected it to.
-            const QString corrected =
-                answer.has_value() ? answer->value(u"corrected"_s).toString() : QString();
+            const QString corrected = found.corrected.value_or(QString());
             const auto named = core::exactNamePerson(
                 current.people, corrected.isEmpty() ? current.query : corrected);
             if (named.has_value()) {
@@ -483,20 +464,10 @@ void SearchModel::askCredits(qint64 tmdbId) {
             current.creditsPending = false;
             // No answer reads as no films: the add-ons' results stand as they are.
             if (answer.has_value()) {
-                QList<core::PersonCredit> credits;
-                for (const QJsonValue& value : answer->value(u"credits"_s).toArray()) {
-                    const QJsonObject row = value.toObject();
-                    core::PersonCredit credit;
-                    credit.type = row.value(u"type"_s).toString();
-                    credit.imdbId = row.value(u"imdbId"_s).toString();
-                    credit.name = row.value(u"name"_s).toString();
-                    const QString year = row.value(u"year"_s).toString();
-                    credit.year = year.isEmpty() ? std::nullopt : std::optional(year);
-                    const QString poster = row.value(u"poster"_s).toString();
-                    credit.poster = poster.isEmpty() ? std::nullopt : std::optional(poster);
-                    credits.append(credit);
-                }
-                current.credits = core::creditTitles(credits);
+                const std::optional<core::PersonDetail> person = core::readPerson(*answer);
+                current.credits =
+                    core::creditTitles(person.has_value() ? person->credits
+                                                          : QList<core::PersonCredit>());
             }
             evaluate();
             if (current.revealed) {

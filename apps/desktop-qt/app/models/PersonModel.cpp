@@ -1,6 +1,7 @@
 #include "models/PersonModel.h"
 
-#include <QJsonArray>
+#include "people/PeopleReaders.h"
+
 #include <QJsonObject>
 
 namespace halo::app {
@@ -8,19 +9,6 @@ namespace halo::app {
 namespace {
 
 using Qt::Literals::StringLiterals::operator""_s;
-
-const QString kTmdbImages = u"https://image.tmdb.org/t/p/"_s;
-
-/// Images only from TMDB's own host; anything else is left out.
-QString imageOf(const QJsonValue& value) {
-    const QString url = value.toString();
-    return url.startsWith(kTmdbImages) ? url : QString();
-}
-
-std::optional<QString> optionalText(const QJsonValue& value) {
-    const QString text = value.toString();
-    return text.isEmpty() ? std::nullopt : std::optional(text);
-}
 
 struct FilterChip {
     core::FilmographyFilter filter;
@@ -70,41 +58,20 @@ void PersonModel::open(qint64 tmdbId) {
             return;
         }
         loading_ = false;
-        const QJsonObject person =
-            answer.has_value() ? answer->value(u"person"_s).toObject() : QJsonObject();
-        if (!answer.has_value() || person.value(u"name"_s).toString().isEmpty()) {
+        const std::optional<core::PersonDetail> person =
+            answer.has_value() ? core::readPerson(*answer) : std::nullopt;
+        if (!person.has_value()) {
             error_ = answer.has_value() ? tr("The server does not know this person.")
                                         : answer.error().message;
             rebuild();
             return;
         }
-        name_ = person.value(u"name"_s).toString();
-        photo_ = imageOf(person.value(u"photo"_s));
-        department_ = person.value(u"knownFor"_s).toString();
-        biography_ = person.value(u"biography"_s).toString();
-        partial_ = answer->value(u"partial"_s).toBool();
-        QSet<QString> seen;
-        for (const QJsonValue& value : answer->value(u"credits"_s).toArray()) {
-            const QJsonObject row = value.toObject();
-            core::PersonCredit credit;
-            credit.type = row.value(u"type"_s).toString();
-            credit.imdbId = row.value(u"imdbId"_s).toString();
-            credit.name = row.value(u"name"_s).toString();
-            if ((credit.type != u"movie"_s && credit.type != u"series"_s) ||
-                credit.imdbId.isEmpty() || credit.name.isEmpty() ||
-                seen.contains(credit.type + u':' + credit.imdbId)) {
-                continue;
-            }
-            seen.insert(credit.type + u':' + credit.imdbId);
-            credit.year = optionalText(row.value(u"year"_s));
-            const QString poster = imageOf(row.value(u"poster"_s));
-            credit.poster = poster.isEmpty() ? std::nullopt : std::optional(poster);
-            for (const QJsonValue& role : row.value(u"roles"_s).toArray()) {
-                credit.roles.append(role.toString());
-            }
-            credit.popularity = row.value(u"popularity"_s).toDouble();
-            credits_.append(credit);
-        }
+        name_ = person->name;
+        photo_ = person->photo.value_or(QString());
+        department_ = person->knownFor;
+        biography_ = person->biography.value_or(QString());
+        partial_ = person->partial;
+        credits_ = person->credits;
         rebuild();
     });
 }
