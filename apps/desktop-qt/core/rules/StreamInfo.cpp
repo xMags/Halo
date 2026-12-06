@@ -1,5 +1,6 @@
 #include "rules/StreamInfo.h"
 
+#include "api/Bounded.h"
 #include "api/Json.h"
 
 #include <QRegularExpression>
@@ -180,7 +181,7 @@ std::optional<qint64> wholeBytes(std::optional<double> value) {
     if (!value.has_value() || !std::isfinite(*value) || *value <= 0.0) {
         return std::nullopt;
     }
-    return static_cast<qint64>(std::floor(*value + 0.5));
+    return boundedCast<qint64>(std::floor(*value + 0.5));
 }
 
 std::optional<double> matchSize(const QString& text) {

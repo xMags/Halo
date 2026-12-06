@@ -1,3 +1,4 @@
+#include "api/Bounded.h"
 #include "rules/NextVideo.h"
 #include "rules/Ranking.h"
 #include "rules/SearchResults.h"
@@ -8,6 +9,9 @@
 
 #include <QJsonArray>
 #include <QTest>
+
+#include <cmath>
+#include <limits>
 
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
@@ -215,6 +219,34 @@ private slots:
             QVERIFY2(hasIdentifyingFilename(info) == entry.value(u"identifying"_s).toBool(),
                      name.constData());
         }
+    }
+
+    // A size no file has is no size, never a negative one.
+    void aSizeBeyondAnyFileIsDropped() {
+        const StreamInfo info = parseStreamInfo(
+            QJsonObject{{u"name"_s, u"Add-on"_s},
+                        {u"title"_s, u"Film.mkv\n10000000000000000000 GB"_s}});
+        QVERIFY(!info.sizeBytes.has_value() || *info.sizeBytes > 0);
+        const StreamInfo hinted = parseStreamInfo(QJsonObject{
+            {u"name"_s, u"Add-on"_s},
+            {u"behaviorHints"_s, QJsonObject{{u"videoSize"_s, 1e30}}}});
+        QVERIFY(!hinted.sizeBytes.has_value() || *hinted.sizeBytes > 0);
+    }
+
+    void numbersAreCastOnlyWhenTheyFit() {
+        using halo::core::boundedCast;
+        QCOMPARE(boundedCast<int>(42.9), std::optional(42));
+        QCOMPARE(boundedCast<int>(-42.9), std::optional(-42));
+        QCOMPARE(boundedCast<int>(2147483647.0), std::optional(2147483647));
+        QVERIFY(!boundedCast<int>(2147483648.0).has_value());
+        QVERIFY(!boundedCast<int>(1e12).has_value());
+        QCOMPARE(boundedCast<int>(-2147483648.0), std::optional(-2147483647 - 1));
+        QVERIFY(!boundedCast<qint64>(1e19).has_value());
+        QVERIFY(!boundedCast<qint64>(9223372036854775808.0).has_value());
+        QVERIFY(!boundedCast<quint64>(-1.0).has_value());
+        QVERIFY(!boundedCast<quint64>(1e30).has_value());
+        QVERIFY(!boundedCast<int>(std::nan("")).has_value());
+        QVERIFY(!boundedCast<int>(std::numeric_limits<double>::infinity()).has_value());
     }
 
     void tiers() {

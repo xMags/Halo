@@ -1,5 +1,6 @@
 #include "models/HomeModel.h"
 
+#include "api/Bounded.h"
 #include "browse/CatalogPaging.h"
 #include "art/ArtworkUrl.h"
 #include "browse/DetailFacts.h"
@@ -29,7 +30,7 @@ QString requestKey(const core::ContinueNextRequest& request) {
 
 /// `mm:ss`, or `h:mm:ss` from an hour, as the Tauri app's `formatClock`.
 QString clockOf(double seconds) {
-    const auto total = static_cast<qint64>(std::max(0.0, std::floor(seconds)));
+    const qint64 total = core::boundedCast<qint64>(std::max(0.0, std::floor(seconds))).value_or(0);
     const qint64 hours = total / 3600;
     const QString minutes = u"%1"_s.arg(total % 3600 / 60, 2, 10, QChar(u'0'));
     const QString secs = u"%1"_s.arg(total % 60, 2, 10, QChar(u'0'));

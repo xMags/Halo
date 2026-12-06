@@ -1,5 +1,6 @@
 #include "models/NextEpisode.h"
 
+#include "api/Bounded.h"
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 
@@ -12,7 +13,7 @@ namespace {
 using Qt::Literals::StringLiterals::operator""_s;
 
 std::optional<int> numberOf(const QJsonValue& value) {
-    return value.isDouble() ? std::optional(static_cast<int>(value.toDouble())) : std::nullopt;
+    return value.isDouble() ? core::boundedCast<int>(value.toDouble()) : std::nullopt;
 }
 
 }  // namespace

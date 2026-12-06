@@ -1,5 +1,6 @@
 #include "models/SearchModel.h"
 
+#include "api/Bounded.h"
 #include "magnets/MagnetReaders.h"
 #include "people/PeopleRows.h"
 #include "rules/SearchResults.h"
@@ -142,7 +143,8 @@ QList<QPair<QString, qint64>> SearchModel::readRecent() const {
         const QJsonObject row = value.toObject();
         const QString term = row.value(u"term"_s).toString();
         if (!term.isEmpty()) {
-            entries.append({term, static_cast<qint64>(row.value(u"at"_s).toDouble())});
+            entries.append(
+                {term, core::boundedCast<qint64>(row.value(u"at"_s).toDouble()).value_or(0)});
         }
     }
     return entries;
@@ -417,7 +419,8 @@ void SearchModel::askPeople() {
                 for (const QJsonValue& value : answer->value(u"people"_s).toArray()) {
                     const QJsonObject row = value.toObject();
                     core::PersonSummary person;
-                    person.tmdbId = static_cast<qint64>(row.value(u"tmdbId"_s).toDouble());
+                    person.tmdbId =
+                        core::boundedCast<qint64>(row.value(u"tmdbId"_s).toDouble()).value_or(0);
                     person.name = row.value(u"name"_s).toString();
                     if (person.tmdbId <= 0 || person.name.isEmpty()) {
                         continue;

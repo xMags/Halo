@@ -1,5 +1,6 @@
 #include "history/HistoryRows.h"
 
+#include "api/Bounded.h"
 #include "api/Types.h"
 
 #include <QHash>
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace halo::core {
 
@@ -70,7 +72,8 @@ QString formatTimeLeft(double positionSec, double durationSec) {
     if (remaining < 60.0) {
         return u"under a min left"_s;
     }
-    const int minutes = static_cast<int>(std::lround(remaining / 60.0));
+    const int minutes = boundedCast<int>(std::round(remaining / 60.0))
+                            .value_or(std::numeric_limits<int>::max());
     if (minutes < 60) {
         return u"%1 min left"_s.arg(minutes);
     }

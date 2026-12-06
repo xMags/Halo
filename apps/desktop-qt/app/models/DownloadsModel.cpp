@@ -1,5 +1,6 @@
 #include "models/DownloadsModel.h"
 
+#include "api/Bounded.h"
 #include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
 #include "downloads/DownloadsPresentation.h"
@@ -476,8 +477,10 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
     request.media.filename = hints.value(u"filename"_s).isString()
                                  ? std::optional(hints.value(u"filename"_s).toString())
                                  : std::nullopt;
-    if (hints.value(u"videoSize"_s).isDouble() && hints.value(u"videoSize"_s).toDouble() > 0) {
-        request.media.videoSize = static_cast<quint64>(hints.value(u"videoSize"_s).toDouble());
+    if (const std::optional<quint64> size =
+            core::boundedCast<quint64>(hints.value(u"videoSize"_s).toDouble());
+        hints.value(u"videoSize"_s).isDouble() && size.has_value() && *size > 0) {
+        request.media.videoSize = *size;
     }
     request.media.streamName = optionalText(source, u"file"_s);
     request.source.url = source.value(u"url"_s).toString();

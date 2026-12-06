@@ -215,8 +215,9 @@ constexpr LanguageTag kLanguageTags[] = {
     {u"NL", u"Dutch"},
 };
 
+/// Never cast: a size or a length from an add-on can make this any number.
 QString whole(double value) {
-    return QString::number(static_cast<qint64>(std::llround(value)));
+    return QString::number(std::round(value), 'f', 0);
 }
 
 QString dimensions(QualityTier tier, const std::optional<Quality>& quality) {
