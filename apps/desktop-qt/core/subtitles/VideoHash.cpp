@@ -1,5 +1,7 @@
 #include "subtitles/VideoHash.h"
 
+#include "downloads/Redirect.h"
+
 #include <QRegularExpression>
 
 #include <array>
@@ -136,12 +138,8 @@ public:
           headers_(std::move(headers)) {}
 
     void start() {
-        HttpRequest probe = ranged(QUrl(url_), 0, 0, headers_);
-        probe.headersOnly = true;
-        probeCall_ = transport_.send(std::move(probe),
-                                     [self = shared_from_this()](Result<HttpResponse> answer) {
-                                         self->probed(std::move(answer));
-                                     });
+        current_ = QUrl(url_);
+        sendProbe();
     }
 
     void cancel() override {
@@ -155,6 +153,22 @@ public:
     }
 
 private:
+    /// The stream's headers, until a hop has left the play link's origin.
+    [[nodiscard]] Headers carried() const { return crossedOrigin_ ? Headers{} : headers_; }
+
+    /// Asks for the first byte. Redirects are followed here, hop by hop: a
+    /// debrid play link sends the player to the file on its CDN's own host,
+    /// and the stream's headers must not go along to it.
+    void sendProbe() {
+        HttpRequest probe = ranged(current_, 0, 0, carried());
+        probe.headersOnly = true;
+        probe.followRedirects = false;
+        probeCall_ = transport_.send(std::move(probe),
+                                     [self = shared_from_this()](Result<HttpResponse> answer) {
+                                         self->probed(std::move(answer));
+                                     });
+    }
+
     void probed(Result<HttpResponse> answer) {
         if (cancelled_) {
             reply_(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
@@ -162,6 +176,22 @@ private:
         }
         if (!answer) {
             reply_(std::unexpected(std::move(answer.error())));
+            return;
+        }
+        if (downloads::isRedirectStatus(answer->status)) {
+            const auto target = downloads::nextRedirectTarget(
+                current_, QString::fromLatin1(answer->header("location")), hops_);
+            if (!target) {
+                reply_(std::unexpected(
+                    Error{ErrorKind::InvalidResponse,
+                          u"Cannot follow the redirect from %1"_s.arg(current_.toString()),
+                          answer->status}));
+                return;
+            }
+            crossedOrigin_ = crossedOrigin_ || !target->sameOrigin;
+            current_ = target->url;
+            ++hops_;
+            sendProbe();
             return;
         }
         // "bytes 0-0/123456"
@@ -181,11 +211,12 @@ private:
                 Error{ErrorKind::Unsupported, u"File too small to hash (%1 bytes)"_s.arg(size)}));
             return;
         }
-        const QUrl source = answer->finalUrl.isEmpty() ? QUrl(url_) : answer->finalUrl;
+        // A transport that followed a redirect itself names where it ended.
+        const QUrl source = answer->finalUrl.isEmpty() ? current_ : answer->finalUrl;
         // The stream's headers stay with the host they were meant for: a
         // redirect to another origin gets none of them.
         const QUrl first(url_);
-        const bool sameOrigin = source.scheme() == first.scheme() &&
+        const bool sameOrigin = !crossedOrigin_ && source.scheme() == first.scheme() &&
                                 source.host() == first.host() && source.port() == first.port();
         chunks_ = std::make_shared<ChunkReads>(transport_, source, size, std::move(reply_),
                                                sameOrigin ? headers_ : Headers{});
@@ -199,6 +230,10 @@ private:
     std::shared_ptr<HttpCall> probeCall_;
     std::shared_ptr<ChunkReads> chunks_;
     bool cancelled_ = false;
+    /// Where the probe is asking now.
+    QUrl current_;
+    int hops_ = 0;
+    bool crossedOrigin_ = false;
 };
 
 }  // namespace
