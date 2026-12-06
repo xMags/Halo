@@ -1,6 +1,7 @@
 #include "downloads/DownloadEngine.h"
 
 #include "downloads/Containment.h"
+#include "downloads/FileSync.h"
 #include "downloads/HttpAnswer.h"
 #include "downloads/Naming.h"
 #include "downloads/Redirect.h"
@@ -1191,7 +1192,15 @@ void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
 
 void DownloadEngine::complete(Transfer& transfer) {
     Record& record = records_[transfer.jobId];
-    transfer.part.flush();
+    // The last buffered bytes must reach the disk before the file is named
+    // done: a write that fails here (a drive removed, a disk full) would
+    // otherwise leave zeros at its end.
+    if (transfer.part.isOpen() && !syncFile(transfer.part)) {
+        const QStorageInfo storage(record.rootPath);
+        fail(transfer, storage.isValid() && storage.bytesAvailable() <= 0 ? Failure::StorageFull
+                                                                          : Failure::Unknown);
+        return;
+    }
     transfer.part.close();
     const QString part = record.partPath();
     const QString target = record.target();

@@ -440,11 +440,20 @@ void SegmentedRun::saveTable() {
 }
 
 void SegmentedRun::finalize() {
+    // The last buffered bytes reach the disk before the table that vouches
+    // for them goes. When they cannot (a drive removed, a disk full), the
+    // run fails and the table from the last save stays, so a retry fetches
+    // again what never landed instead of keeping zeros.
+    if (!syncFile(part_)) {
+        const QStorageInfo storage(QFileInfo(config_.partPath).absolutePath());
+        fail(storage.isValid() && storage.bytesAvailable() <= 0 ? Failure::StorageFull
+                                                                : Failure::Unknown);
+        return;
+    }
     ended_ = true;
     stall_.stop();
     scheduleTimer_.stop();
     sidecarTimer_.stop();
-    static_cast<void>(syncFile(part_));
     const QString table = tablePath(config_.partPath);
     QFile::remove(table);
     QFile::remove(tableTempPath(table));
