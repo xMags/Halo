@@ -7,6 +7,8 @@
 
 #include <algorithm>
 
+#include <utility>
+
 namespace halo::core {
 
 namespace {
@@ -396,7 +398,16 @@ void MetaCache::reset() {
     ++generation_;
     entries_.clear();
     order_.clear();
-    inFlight_.clear();
+    // Everyone still waiting is told, so nothing waits for good on an answer
+    // the generation will now drop.
+    const auto waiting = std::exchange(inFlight_, {});
+    QTimer::singleShot(0, this, [waiting] {
+        for (const QList<Reply<QJsonObject>>& replies : waiting) {
+            for (const Reply<QJsonObject>& reply : replies) {
+                reply(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+            }
+        }
+    });
 }
 
 }  // namespace halo::core

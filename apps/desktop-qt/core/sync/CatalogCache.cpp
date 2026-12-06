@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QTimer>
 
+#include <utility>
+
 namespace halo::core {
 
 namespace {
@@ -114,7 +116,16 @@ void CatalogCache::reset() {
     entries_.clear();
     failures_.clear();
     order_.clear();
-    inFlight_.clear();
+    // Everyone still waiting is told, so nothing waits for good on an answer
+    // the generation will now drop.
+    const auto waiting = std::exchange(inFlight_, {});
+    QTimer::singleShot(0, this, [waiting] {
+        for (const QList<Reply<QJsonArray>>& replies : waiting) {
+            for (const Reply<QJsonArray>& reply : replies) {
+                reply(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+            }
+        }
+    });
     emit changed();
 }
 

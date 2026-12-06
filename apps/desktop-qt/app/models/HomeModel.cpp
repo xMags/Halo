@@ -175,6 +175,13 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
     }
     stillsAsked_.insert(key);
     data_.metas.get(type, metaId, [this, key, metaId, videoId](core::Result<QJsonObject> answer) {
+        if (!answer && answer.error().kind == core::ErrorKind::Cancelled) {
+            // The cache was reset (the account changed): asked again when
+            // the rows are built next, as if never asked.
+            stillsAsked_.remove(key);
+            scheduleRebuild();
+            return;
+        }
         if (!answer) {
             // Asked again on the next visit; the card settles on its poster
             // meanwhile rather than waiting.
