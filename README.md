@@ -37,7 +37,7 @@
 </div>
 
 <p align="center">
-  <img src=".github/screenshots/desktop-home.png" alt="The new Halo desktop app on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
+  <img src=".github/screenshots/desktop-home-qt.png" alt="The new Halo desktop app on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
 </p>
 
 <p align="center"><sub>The new Halo desktop app on Windows, in development, shown with the fixture server's sample data.</sub></p>
