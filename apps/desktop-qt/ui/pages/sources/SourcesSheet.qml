@@ -76,6 +76,42 @@ Item {
     }
 
     Keys.onEscapePressed: navigator.closeSheet()
+    // Tab stays among the sheet's own controls: the page under it is hidden
+    // from the eye, so it must be from the keyboard too, or Enter there would
+    // act on something nobody can see.
+    Keys.onTabPressed: event => {
+        moveFocus(true)
+        event.accepted = true
+    }
+    Keys.onBacktabPressed: event => {
+        moveFocus(false)
+        event.accepted = true
+    }
+
+    function holds(item) {
+        for (let up = item.parent; up; up = up.parent) {
+            if (up === root)
+                return true
+        }
+        return false
+    }
+
+    /// The next control of the sheet's along the focus chain, wrapping
+    /// round past everything outside it.
+    function moveFocus(forward) {
+        const start = Window.activeFocusItem
+        let item = start
+        // Bounded: the chain is finite, but never trust it to come back.
+        for (let step = 0; item && step < 2000; ++step) {
+            item = item.nextItemInFocusChain(forward)
+            if (!item || item === start)
+                return
+            if (holds(item) && item.visible && item.enabled) {
+                item.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+                return
+            }
+        }
+    }
 
     function play(source) {
         root.sourceChosen(source, root.subject)
