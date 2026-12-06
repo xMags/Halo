@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QLoggingCategory>
+#include <QTimer>
 
 #include <utility>
 
@@ -42,7 +43,8 @@ SessionManager::SessionManager(Options options, QObject* parent)
       store_(std::move(options.store)),
       local_(std::make_shared<LocalAuth>(transport_, store_, options.clock)),
       oidc_(std::make_shared<OidcAuth>(transport_, store_, *options.opener, options.clock)),
-      addons_(installedSignInAddons({transport_, store_, options.opener})) {}
+      addons_(installedSignInAddons({transport_, store_, options.opener})),
+      device_(options.device) {}
 
 SessionManager::~SessionManager() = default;
 
@@ -81,8 +83,37 @@ struct SessionManager::RestoreRun {
     Reply<bool> reply;
 };
 
+Backend* SessionManager::backend() noexcept {
+    switch (state_) {
+    case State::SignedIn:
+        return client_.get();
+    case State::Device:
+        return device_ != nullptr ? device_->backend() : nullptr;
+    case State::Starting:
+    case State::SignedOut:
+        break;
+    }
+    return nullptr;
+}
+
 void SessionManager::restore(Reply<bool> reply) {
     auto run = std::make_shared<RestoreRun>(RestoreRun{std::move(reply)});
+    if (device_ == nullptr) {
+        readSavedServer(run);
+        return;
+    }
+    // The device's documents are read first: a signed-in start may still
+    // have data of Halo without an account to move into the account.
+    device_->open([this, run](Result<bool> opened) {
+        if (!opened) {
+            qCWarning(lcSession) << "the data of Halo without an account could not be read:"
+                                 << describe(opened.error());
+        }
+        readSavedServer(run);
+    });
+}
+
+void SessionManager::readSavedServer(const std::shared_ptr<RestoreRun>& run) {
     store_->read(
         QString::fromLatin1(kServerKey), [this, run](Result<std::optional<QByteArray>> saved) {
             // Not knowing which server the saved sessions are for is no
@@ -165,13 +196,53 @@ void SessionManager::tryAddon(const std::shared_ptr<RestoreRun>& run, std::size_
 
 void SessionManager::finishRestore(const std::shared_ptr<RestoreRun>& run, bool found) {
     if (!found) {
-        state_ = State::SignedOut;
-        emit stateChanged();
+        if (device_ != nullptr && device_->hasProfile()) {
+            enterDevice();
+            // A first start may have had no network for the built-in add-ons.
+            device_->topUpAddons([](Result<std::monostate>) {});
+        } else {
+            state_ = State::SignedOut;
+            emit stateChanged();
+        }
     }
     run->reply(found);
 }
 
+void SessionManager::enterDevice() {
+    kind_ = Kind::None;
+    addonMode_.clear();
+    accountId_.clear();
+    client_.reset();
+    state_ = State::Device;
+    emit stateChanged();
+    emit downloadOwnerChanged();
+}
+
+void SessionManager::continueWithoutAccount(Reply<std::monostate> reply) {
+    if (device_ == nullptr || device_->backend() == nullptr) {
+        QTimer::singleShot(0, [reply = std::move(reply)] {
+            reply(std::unexpected(
+                Error{ErrorKind::Unsupported, u"Halo without an account is not available"_s}));
+        });
+        return;
+    }
+    device_->start([this, reply = std::move(reply)](Result<std::monostate> started) {
+        if (!started) {
+            reply(std::move(started));
+            return;
+        }
+        if (state_ != State::SignedIn) {
+            enterDevice();
+        }
+        reply(std::monostate{});
+    });
+}
+
 void SessionManager::activate(Kind kind, const QString& addonMode) {
+    // Leaving Halo without an account: what plays reports to the device first.
+    if (state_ == State::Device) {
+        emit ending();
+    }
     kind_ = kind;
     addonMode_ = kind == Kind::Addon ? addonMode : QString();
     bindClient();
@@ -232,7 +303,7 @@ void SessionManager::endSession() {
 }
 
 void SessionManager::signOut() {
-    if (state_ == State::SignedIn) {
+    if (state_ == State::SignedIn || state_ == State::Device) {
         emit ending();
     }
     const auto forgotten = [](Result<std::monostate> done) {
@@ -264,6 +335,9 @@ void SessionManager::signOut() {
 }
 
 QString SessionManager::downloadOwner() const {
+    if (state_ == State::Device) {
+        return device_ != nullptr ? device_->downloadOwner() : QString();
+    }
     switch (kind_) {
     case Kind::Oidc:
         return oidc_->session().has_value() ? oidc_->session()->downloadOwner : QString();

@@ -156,7 +156,11 @@ void SignInController::discover() {
 // gone, nor keep the last person's password in its fields; and the server
 // is asked again, since it may sign in differently by now.
 void SignInController::sessionChanged() {
-    const bool signedIn = session_.manager().state() == core::SessionManager::State::SignedIn;
+    // Halo without an account counts as in use too: its sign-in page opens
+    // over the app and keeps its place.
+    const core::SessionManager::State state = session_.manager().state();
+    const bool signedIn = state == core::SessionManager::State::SignedIn ||
+                          state == core::SessionManager::State::Device;
     const bool ended = signedIn_ && !signedIn;
     const bool began = !signedIn_ && signedIn;
     signedIn_ = signedIn;

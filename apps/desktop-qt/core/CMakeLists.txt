@@ -49,10 +49,14 @@ halo_add_library(halo_core
         browse/CatalogPaging.h
         device/DeviceBackend.cpp
         device/DeviceBackend.h
+        device/DeviceMode.cpp
+        device/DeviceMode.h
         device/DeviceRecords.cpp
         device/DeviceRecords.h
         device/DeviceStore.cpp
         device/DeviceStore.h
+        device/TmdbKeyStore.cpp
+        device/TmdbKeyStore.h
         diagnostics/CrashLog.cpp
         diagnostics/CrashLog.h
         search/SearchInput.cpp

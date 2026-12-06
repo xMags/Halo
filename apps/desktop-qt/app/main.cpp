@@ -7,6 +7,8 @@
 #include "auth/DesktopUrlOpener.h"
 #include "auth/ServerAddress.h"
 #include "auth/SessionManager.h"
+#include "device/DeviceMode.h"
+#include "device/TmdbKeyStore.h"
 #include "auth/SignInController.h"
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/CrashLog.h"
@@ -419,8 +421,25 @@ int main(int argc, char* argv[]) {
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
                      [keychain] { keychain->waitUntilIdle(kSecretsQuitWaitMilliseconds); });
     halo::app::DesktopUrlOpener opener;
+    // Seals what must not sit on disk in the clear: download requests and
+    // the add-on list of Halo without an account.
+    const auto protector = halo::platform::createDataProtector();
+    // Halo without an account: its documents live in the app's local data
+    // folder, and people search uses the viewer's own TMDB key.
+    halo::core::device::TmdbKeyStore tmdbKey(secrets);
+    halo::core::device::DeviceMode deviceMode(
+        {QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+             QStringLiteral("/device"),
+         protector.get(),
+         transport,
+         [&tmdbKey] { return tmdbKey.usable(); },
+         [&tmdbKey](const halo::core::people::TmdbCredential& refused) {
+             tmdbKey.markRefused(refused);
+         },
+         {}});
+    tmdbKey.load();
     halo::core::SessionManager sessions(
-        {serverUrl.value_or(QString()), transport, secrets, &opener, {}});
+        {serverUrl.value_or(QString()), transport, secrets, &opener, {}, &deviceMode});
     halo::app::AppSession appSession(sessions);
     halo::app::AppData appData(sessions, settings);
     // Whoever signs in next starts at Home, not on the last account's pages.
@@ -431,7 +450,6 @@ int main(int argc, char* argv[]) {
     halo::app::CatalogPager catalogPager(appData);
     // Downloads: the engine keeps its index and sealed requests in the app's
     // data folder and the videos in the person's Videos folder.
-    const auto protector = halo::platform::createDataProtector();
     halo::core::downloads::DownloadEngine::Options downloadOptions;
     downloadOptions.dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     const QString defaultFolder =
