@@ -213,7 +213,14 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
     // The run belongs to the account it started under: another one signed in
     // meanwhile must not receive the rest of it.
     const quint64 account = data_.watchStates.generation();
-    *step = [this, run, step, finish, account, turn]() {
+    // The step holds itself only weakly: a strong hold would keep it, and
+    // everything it captures, alive for good. What keeps it alive is the
+    // caller below and then each request still on its way.
+    *step = [this, run, weakStep = std::weak_ptr(step), finish, account, turn]() {
+        const std::shared_ptr<std::function<void()>> step = weakStep.lock();
+        if (step == nullptr) {
+            return;
+        }
         core::HaloClient* const current = data_.client();
         if (current == nullptr || account != data_.watchStates.generation()) {
             finish(tr("You are signed out."));
