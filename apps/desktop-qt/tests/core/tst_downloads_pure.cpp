@@ -249,6 +249,9 @@ private slots:
         QVERIFY(!parseContentRange(u"bytes 200-100/1000"_s).has_value());
         QVERIFY(!parseContentRange(u"bytes 0-1000/1000"_s).has_value());
         QVERIFY(!parseContentRange(u"bytes 0-1/0"_s).has_value());
+        // A number past 64 bits is refused, not read as 0.
+        QVERIFY(!parseContentRange(u"bytes 99999999999999999999-5/10"_s).has_value());
+        QVERIFY(!parseContentRange(u"bytes 0-99999999999999999999/10"_s).has_value());
         QVERIFY(!parseContentRange(u"bytes */1000"_s).has_value());
         QVERIFY(!parseContentRange(u"items 0-1/10"_s).has_value());
         QVERIFY(!parseContentRange(QString()).has_value());
