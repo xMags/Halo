@@ -38,6 +38,12 @@ public:
     [[nodiscard]] static QList<WatchState> mergePending(const QList<WatchState>& pending,
                                                         const QList<WatchState>& incoming);
 
+    /// `state` as the server accepts it, so one row can never fail a whole
+    /// report: a blank name and a poster that is not a web address are left
+    /// out, a long name is cut to the 512 characters allowed, and a position
+    /// or length that is not a number reads as zero.
+    [[nodiscard]] static WatchState uploadable(WatchState state);
+
     /// `pending` without the rows `sent` covered. A row staged again since,
     /// with a newer time, stays.
     [[nodiscard]] static QList<WatchState> withoutSettled(const QList<WatchState>& pending,
@@ -53,7 +59,9 @@ public:
 
     /// Stages `states`, sends everything staged and settles what the server
     /// accepted: a report that fails therefore goes out with the next one
-    /// instead of being lost. An empty report just sends what is waiting.
+    /// instead of being lost. Rows the server refuses outright (400, 413,
+    /// 422) are dropped instead, since sending them again cannot succeed and
+    /// would hold back every row staged after them. An empty report just sends what is waiting.
     /// The answer is the server's list of watch states, or nothing when
     /// nothing was staged and no request was made. The outbox must outlive
     /// the call.

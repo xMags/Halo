@@ -11,6 +11,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <cmath>
+
 using namespace halo::core;
 using halo::testing::FakeTransport;
 using Qt::Literals::StringLiterals::operator""_s;
@@ -150,6 +152,46 @@ private slots:
         QCOMPARE(answer->error().kind, ErrorKind::Cancelled);
         QCOMPARE(videos(outbox.pending()), QStringList{u"a"_s});
         QCOMPARE(outbox.pending().front().positionSec, 9.0);
+    }
+
+    void rowsAreSentAsTheServerTakesThem() {
+        WatchState state = row(u"a"_s, 5, 200);
+        state.name = u"  "_s;
+        state.poster = u"/poster.jpg"_s;
+        WatchState cleaned = WatchOutbox::uploadable(state);
+        QVERIFY(!cleaned.name.has_value());
+        QVERIFY(!cleaned.poster.has_value());
+
+        state.name = QString(600, u'x');
+        state.poster = u"https://img.test/p.jpg"_s;
+        state.positionSec = std::nan("");
+        state.durationSec = -4;
+        cleaned = WatchOutbox::uploadable(state);
+        QCOMPARE(cleaned.name->size(), qsizetype{512});
+        QCOMPARE(cleaned.poster, std::optional(u"https://img.test/p.jpg"_s));
+        QCOMPARE(cleaned.positionSec, 0.0);
+        QCOMPARE(cleaned.durationSec, 0.0);
+
+        // A name cut at the limit never keeps half of a character.
+        state.name = QString(511, u'x') + QString::fromUcs4(U"\U0001F600");
+        QCOMPARE(WatchOutbox::uploadable(state).name->size(), qsizetype{511});
+    }
+
+    void rowsTheServerRefusesOutrightAreDroppedOthersKept() {
+        QSettings settings = makeSettings(u"outbox6.ini"_s);
+        WatchOutbox outbox(settings);
+        Account account;
+        account.transport->queue.push_back(FakeTransport::text(503, "down"));
+        static_cast<void>(run<std::optional<QList<WatchState>>>([&](auto reply) {
+            static_cast<void>(outbox.report(account.client, {row(u"a"_s, 5, 200)}, reply));
+        }));
+        QCOMPARE(videos(outbox.pending()), QStringList{u"a"_s});
+
+        account.transport->queue.push_back(FakeTransport::text(400, "bad row"));
+        const auto refused = run<std::optional<QList<WatchState>>>(
+            [&](auto reply) { static_cast<void>(outbox.report(account.client, {}, reply)); });
+        QVERIFY(!refused.has_value());
+        QVERIFY(outbox.pending().isEmpty());
     }
 
     void anEmptyReportWithNothingWaitingSendsNothing() {
