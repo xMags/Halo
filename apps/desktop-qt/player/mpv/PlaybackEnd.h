@@ -20,4 +20,35 @@ inline constexpr double kEndToleranceShare = 0.02;
     return durationSeconds <= 0.0 || positionSeconds >= durationSeconds - tolerance;
 }
 
+/// How far playback must move on from a resume point before that point
+/// counts as inside the file.
+inline constexpr double kResumeConfirmSeconds = 2.0;
+
+/// Whether playback has moved on from the resume point `targetSeconds`.
+[[nodiscard]] constexpr bool resumeConfirmed(double positionSeconds, double targetSeconds) {
+    return positionSeconds >= targetSeconds + kResumeConfirmSeconds;
+}
+
+/// What mpv's end of file means.
+enum class FileEnd {
+    /// The video played out.
+    PlayedOut,
+    /// The source stopped sending before the end.
+    StoppedShort,
+    /// A resume point saved from another copy of the video lies past this
+    /// one's end (or its length was not known when it was sought): the video
+    /// was not watched, it starts from the beginning.
+    PastTheEnd,
+};
+
+/// `resumeUnconfirmed`: a resume seek was made and playback has not moved on
+/// from its point (see `resumeConfirmed`).
+[[nodiscard]] constexpr FileEnd fileEnd(double positionSeconds, double durationSeconds,
+                                        bool resumeUnconfirmed) {
+    if (!playedToTheEnd(positionSeconds, durationSeconds)) {
+        return FileEnd::StoppedShort;
+    }
+    return resumeUnconfirmed ? FileEnd::PastTheEnd : FileEnd::PlayedOut;
+}
+
 }  // namespace halo::mpv

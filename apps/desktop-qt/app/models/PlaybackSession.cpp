@@ -69,7 +69,7 @@ void PlaybackSession::resumeOnce() {
     case core::ResumeStep::Wait:
         return;
     case core::ResumeStep::Seek:
-        player_.seekAbsolute(resumeAt_);
+        player_.resumeFrom(resumeAt_);
         break;
     case core::ResumeStep::Skip:
         break;

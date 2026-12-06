@@ -241,6 +241,9 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
 
     if (std::strcmp(property.name, "time-pos") == 0) {
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
+        if (resumeTarget_.has_value() && resumeConfirmed(position_, *resumeTarget_)) {
+            resumeTarget_.reset();
+        }
     } else if (std::strcmp(property.name, "duration") == 0) {
         assign(duration_, number(0.0), &MpvPlayer::durationChanged);
     } else if (std::strcmp(property.name, "demuxer-cache-time") == 0) {
@@ -265,9 +268,18 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
             }
             return;
         }
-        if (playedToTheEnd(position_, duration_)) {
+        switch (fileEnd(position_, duration_, resumeTarget_.has_value())) {
+        case FileEnd::PlayedOut:
             emit endReached();
             return;
+        case FileEnd::PastTheEnd:
+            resumeTarget_.reset();
+            seekAbsolute(0.0);
+            // `keep-open` paused it at the end.
+            setPaused(false);
+            return;
+        case FileEnd::StoppedShort:
+            break;
         }
         // The source stopped sending before the end: the picture holds where
         // it stopped, and the viewer is told so rather than moved on.
@@ -338,6 +350,7 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
     // as one item, which takes the value as it is (setting the whole list would
     // split a value at its commas). The commands run in order.
     stoppedShort_ = false;
+    resumeTarget_.reset();
     if (!playbackError_.isEmpty()) {
         playbackError_.clear();
         emit playbackErrorChanged();
@@ -367,6 +380,7 @@ void MpvPlayer::setSeekPending(bool pending) {
 }
 
 void MpvPlayer::stop() {
+    resumeTarget_.reset();
     static_cast<void>(commandAsync({QStringLiteral("stop")}));
 }
 
@@ -375,13 +389,20 @@ void MpvPlayer::togglePause() {
 }
 
 void MpvPlayer::seekRelative(double seconds) {
+    resumeTarget_.reset();
     static_cast<void>(commandAsync(
         {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("relative")}));
 }
 
 void MpvPlayer::seekAbsolute(double seconds) {
+    resumeTarget_.reset();
     static_cast<void>(commandAsync(
         {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("absolute")}));
+}
+
+void MpvPlayer::resumeFrom(double seconds) {
+    seekAbsolute(seconds);
+    resumeTarget_ = seconds;
 }
 
 void MpvPlayer::setPaused(bool paused) {

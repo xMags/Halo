@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 namespace halo::mpv {
 
@@ -95,6 +96,11 @@ public:
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void seekRelative(double seconds);
     Q_INVOKABLE void seekAbsolute(double seconds);
+    /// Seeks to where the viewer left off. The point may lie past this
+    /// file's end (it was saved from another copy, or the length is not known
+    /// yet): if the file ends before playback moves on from it, it starts
+    /// again from the beginning instead of counting as played out.
+    void resumeFrom(double seconds);
 
     /// Reads any mpv property as text; empty when it has no value. A quick
     /// in-memory read, safe on the GUI thread.
@@ -154,6 +160,8 @@ private:
     /// Whether `playbackError_` says the source stopped short (an early end
     /// of file), which playing again clears.
     bool stoppedShort_ = false;
+    /// The point of a resume seek until playback has moved on from it.
+    std::optional<double> resumeTarget_;
     double speed_ = 1.0;
     QString hwdec_;
     int videoWidth_ = 0;
