@@ -37,10 +37,10 @@
 </div>
 
 <p align="center">
-  <img src=".github/screenshots/desktop-home.png" alt="Halo on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
+  <img src=".github/screenshots/desktop-home.png" alt="The new Halo desktop app on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
 </p>
 
-<p align="center"><sub>Halo on Windows, shown with the fixture server's sample data.</sub></p>
+<p align="center"><sub>The new Halo desktop app on Windows, in development, shown with the fixture server's sample data.</sub></p>
 
 ## Download
 
@@ -55,6 +55,7 @@ Halo 1.1.0 is available for Windows (x64 and ARM) and Android.
 Release notes, checksums and every earlier version are on the [releases page](https://github.com/xMags/Halo/releases); the newest one is always at [releases/latest](https://github.com/xMags/Halo/releases/latest).
 
 - **Windows:** the installer is not code-signed, so SmartScreen may warn before it runs. Choose "More info", then "Run anyway". It installs for all users, so Windows asks for permission. Video plays through mpv's official `libmpv` build ([source](https://github.com/shinchiro/mpv-winbuild-cmake)), GPL like Halo itself.
+- **Windows 1.1.0 is the last of the old desktop app.** It stays available, but it gets no more updates or fixes, and its code has left this repository. The next Windows release is the new Qt desktop app shown above.
 - **Android:** open the APK and allow installs from your browser or file manager when asked. It is signed with Halo's own key, not distributed through a store.
 - **iOS:** there is no packaged build yet; see [Client Development](#client-development) to build it yourself.
 
@@ -99,7 +100,7 @@ That gives you one private source of truth without turning the server into a ban
 - Download media to Windows, Android or iOS for offline playback, with durable background transfers that resume after a restart.
 - On Windows, each title gets its own folder in your downloads, with its logo and art saved beside the video so finished downloads look right offline.
 - Adapt the native mobile interface across phones, tablets, portrait, and landscape layouts.
-- Watch on Android TV and Fire TV with the remote alone, signing in by scanning a QR code with your phone.
+- Watch on Android TV and Fire TV with the remote alone, signing in by scanning a QR code with your phone (in progress).
 - Keep administrator-managed provider transport URLs out of non-admin responses through opaque addon identifiers.
 
 > [!NOTE]
@@ -109,13 +110,13 @@ That gives you one private source of truth without turning the server into a ban
 
 | Component | Current status | Implementation |
 | --- | --- | --- |
-| `apps/mobile` | Mobile client for Android and iOS, and a TV app for Android TV and Fire TV in the same Android APK. Browsing, playback, sync, settings, and durable downloads (phones and tablets) are implemented. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
-| `apps/desktop-qt` | The next desktop client, replacing `apps/desktop`: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it needs an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
-| `apps/desktop` | The Windows client behind the 1.1.0 release, for x64 and ARM. It no longer gets updates and will be retired once the Qt client ships. | Tauri 2, React, TypeScript, Rust, WebView2, libmpv |
+| `apps/mobile` | Mobile client for Android and iOS: browsing, playback, sync, settings, and durable downloads (phones and tablets) are implemented. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
+| Android TV | A TV app for Android TV and Fire TV, in the same Android APK as the mobile client. In progress. | Kotlin, Compose Multiplatform, libmpv |
+| `apps/desktop-qt` | The desktop client, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it needs an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
 | `apps/api` | Self-hosted API with local and OIDC authentication, SQLite persistence, addon resolution, and per-user synchronization. | Node.js 22, Hono, Drizzle ORM, SQLite |
 | `packages/core` | Shared Stremio protocol types, addon client, subtitle tools, and TypeScript API client. | TypeScript |
 
-Platform floors in the current native configuration are Android 8.0 (API 26) and iOS 15.1. The released desktop app is Windows-only; the Qt client also builds on Linux.
+Platform floors in the current native configuration are Android 8.0 (API 26) and iOS 15.1. The desktop app targets Windows first and also builds on Linux.
 
 ## Architecture
 
@@ -142,9 +143,8 @@ The API resolves installed addons and returns normalized results to authenticate
 
 ```text
 apps/api/             Hono API, authentication, SQLite schema, and addon fan-out
-apps/desktop-qt/      Qt and C++ desktop client, the successor to apps/desktop
-apps/desktop/         Tauri client behind the 1.1.0 Windows release, no longer updated
-apps/mobile/          Compose Multiplatform client for Android and iOS
+apps/desktop-qt/      Qt and C++ desktop client with a native mpv player
+apps/mobile/          Compose Multiplatform client for Android, iOS and Android TV
 packages/core/        Shared TypeScript addon and API contracts
 ```
 
@@ -216,7 +216,7 @@ docker run --name halo-api --init --restart unless-stopped `
 
 ## Client Development
 
-The desktop clients have their server built in when they are compiled, from `VITE_HALO_SERVER_URL` in the git-ignored `apps/desktop/.env.local` (see `apps/desktop/.env.example`); the Qt client also takes `HALO_SERVER_URL` from the environment. The native mobile client asks for the Halo server URL on first use. Use `http://localhost:8787` on the development machine, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
+The desktop app has its server built in when it is compiled, from `HALO_SERVER_URL` in the git-ignored `apps/desktop-qt/.env.local` (copy [`apps/desktop-qt/.env.example`](apps/desktop-qt/.env.example)); an environment variable of the same name overrides it at run time. The native mobile client asks for the Halo server URL on first use. Use `http://localhost:8787` on the development machine, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
 
 ### Android
 
@@ -250,13 +250,15 @@ open Halo.xcodeproj
 
 See [`apps/mobile/README.md`](apps/mobile/README.md) for the native architecture, fixture servers, and test-suite requirements.
 
-### Desktop (Qt)
+### Desktop
+
+The desktop app is Qt Quick over a native mpv player: no webview, no Electron, and media decoding never happens in a browser engine.
 
 Requirements:
 
 - Qt 6.8 or newer (built against 6.10.3), CMake 3.25 or newer, Ninja and Git
 - Visual Studio with the C++ tools on Windows, or GCC and the Qt, libsecret and libmpv packages listed in the Qt client's README on Linux
-- mpv's `libmpv-2.dll` on Windows, as described in [`apps/desktop/vendor/README.md`](apps/desktop/vendor/README.md)
+- mpv's official `libmpv-2.dll` build on Windows, placed as described in [`apps/desktop-qt/vendor/README.md`](apps/desktop-qt/vendor/README.md)
 
 Build, test and run on Windows:
 
@@ -268,25 +270,6 @@ $env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;$env:PATH"
 ```
 
 `HALO_QT_DIR` names the Qt kit when it is somewhere else. On Linux, run `scripts/check.sh`. `scripts/package.ps1` builds the Windows installer. See [`apps/desktop-qt/README.md`](apps/desktop-qt/README.md) for the layout, HDR, the self-tests and the smoke tests.
-
-### Windows desktop (Tauri, 1.1.0)
-
-This is the app behind the current release. It no longer gets updates.
-
-Requirements:
-
-- Node.js 22 and Corepack
-- Rust stable toolchain
-- Microsoft C++ Build Tools and WebView2
-- mpv's official `libmpv-2.dll` build described in [`apps/desktop/vendor/README.md`](apps/desktop/vendor/README.md), which also covers the ARM build
-
-Place the libmpv DLL in the documented vendor directory, then run:
-
-```powershell
-corepack pnpm --filter @halo/desktop dev
-```
-
-The desktop app uses a Tauri/WebView2 interface over a Rust-owned native mpv playback surface. It is not Electron, and media decoding does not happen inside the webview.
 
 ## Development Checks
 
