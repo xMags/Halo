@@ -159,7 +159,14 @@ std::optional<WatchState> WatchStateRepository::forVideo(const QString& videoId)
     return *found;
 }
 
-void WatchStateRepository::adopt(QList<WatchState> states) {
+void WatchStateRepository::adopt(QList<WatchState> states, quint64 askedAt) {
+    if (askedAt != generation_) {
+        return;
+    }
+    take(std::move(states));
+}
+
+void WatchStateRepository::take(QList<WatchState> states) {
     states_ = std::move(states);
     loaded_ = true;
     emit changed();
@@ -181,7 +188,7 @@ void WatchStateRepository::refresh(Reply<std::monostate> reply) {
                 finish(reply, std::unexpected(std::move(answer.error())));
                 return;
             }
-            adopt(std::move(*answer));
+            take(std::move(*answer));
             finish(reply, std::monostate{});
         }));
 }

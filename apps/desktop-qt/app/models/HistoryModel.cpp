@@ -157,7 +157,8 @@ void HistoryModel::removeTitle(const QString& itemId) {
 }
 
 int HistoryModel::titleCount(const QString& itemId) const {
-    return static_cast<int>(std::ranges::count(data_.watchStates.all(), itemId, &core::WatchState::itemId));
+    return static_cast<int>(
+        std::ranges::count(data_.watchStates.all(), itemId, &core::WatchState::itemId));
 }
 
 void HistoryModel::clear() {
@@ -196,9 +197,12 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
             emit removalFailed(error);
         }
     };
-    *step = [this, run, step, finish]() {
+    // The run belongs to the account it started under: another one signed in
+    // meanwhile must not receive the rest of it.
+    const quint64 account = data_.watchStates.generation();
+    *step = [this, run, step, finish, account]() {
         core::HaloClient* const current = data_.client();
-        if (current == nullptr) {
+        if (current == nullptr || account != data_.watchStates.generation()) {
             finish(tr("You are signed out."));
             return;
         }
@@ -206,7 +210,8 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
         run->next += batch.size();
         const bool last = run->next >= run->rows.size();
         static_cast<void>(current->putWatchStates(
-            batch, [this, run, step, finish, last](core::Result<QList<core::WatchState>> answer) {
+            batch,
+            [this, run, step, finish, last, account](core::Result<QList<core::WatchState>> answer) {
                 if (!answer.has_value()) {
                     finish(answer.error().message);
                     return;
@@ -220,7 +225,7 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
                         return run->removed.contains(state.videoId);
                     });
                 // The list is adopted either way: it is what the server holds.
-                data_.watchStates.adopt(*answer);
+                data_.watchStates.adopt(*answer, account);
                 finish(echoed
                            ? tr("Your Halo server cannot remove history yet. Nothing was lost; it "
                                 "needs updating first.")

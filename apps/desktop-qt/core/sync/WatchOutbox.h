@@ -47,6 +47,8 @@ public:
     [[nodiscard]] QList<WatchState> pending() const;
     /// Call once the backend has accepted `sent`.
     void settle(const QList<WatchState>& sent);
+    /// Forgets everything staged, as when the account changes. A report
+    /// still in flight then settles nothing and answers `Cancelled`.
     void clear();
 
     /// Stages `states`, sends everything staged and settles what the server
@@ -62,6 +64,9 @@ private:
     void write(const QList<WatchState>& states);
 
     QSettings& settings_;
+    /// Moves on with every `clear`: the rows a report sent belong to the
+    /// account they were staged under.
+    quint64 epoch_ = 0;
 };
 
 }  // namespace halo::core

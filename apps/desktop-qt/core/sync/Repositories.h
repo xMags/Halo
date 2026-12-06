@@ -74,14 +74,21 @@ public:
     [[nodiscard]] bool loaded() const noexcept { return loaded_; }
 
     void refresh(Reply<std::monostate> reply = nullptr);
-    /// Takes the server's list as it came back from a report.
-    void adopt(QList<WatchState> states);
+    /// Which account the list belongs to: it changes with every `reset`.
+    /// Read it when asking the server, and hand it to `adopt`.
+    [[nodiscard]] quint64 generation() const noexcept { return generation_; }
+    /// Takes the server's list as it came back from a report asked for at
+    /// `askedAt`. An answer for an account that has since signed out is
+    /// dropped, so it never replaces the next account's list.
+    void adopt(QList<WatchState> states, quint64 askedAt);
     void reset();
 
 signals:
     void changed();
 
 private:
+    void take(QList<WatchState> states);
+
     ClientSource client_;
     QList<WatchState> states_;
     bool loaded_ = false;
