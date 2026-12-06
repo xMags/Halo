@@ -452,7 +452,8 @@ int main(int argc, char* argv[]) {
     halo::app::PlaybackSession playback(appData, player);
     halo::core::SubtitleMemory subtitleMemory(settings);
     halo::app::PlayerTracks tracks(appData, player, subtitleMemory, prefs);
-    QObject::connect(&playback, &halo::app::PlaybackSession::started, &tracks,
+    // Every file, so a pasted link never inherits the last video's subtitles.
+    QObject::connect(&playback, &halo::app::PlaybackSession::opened, &tracks,
                      &halo::app::PlayerTracks::loadExternal);
     halo::app::SourcesModel sourcesModel(appData, prefs);
     // The title page's "Ways to watch" asks for the same list, apart from the sheet.

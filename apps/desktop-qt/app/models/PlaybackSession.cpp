@@ -155,9 +155,10 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
 void PlaybackSession::open(const QString& url, const QStringList& headerLines,
                            const QString& filename) {
     player_.loadFile(url, headerLines);
+    const QString type = subject_.value(u"type"_s).toString();
+    emit opened(type, videoId_, url, filename, headerLines, itemId_);
     if (!itemId_.isEmpty() && !videoId_.isEmpty()) {
-        emit started(subject_.value(u"type"_s).toString(), videoId_, url, filename, headerLines,
-                     itemId_);
+        emit started(type, videoId_, url, filename, headerLines, itemId_);
     }
 }
 
