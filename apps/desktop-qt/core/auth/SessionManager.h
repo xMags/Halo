@@ -113,6 +113,10 @@ public:
 
 signals:
     void stateChanged();
+    /// The signed-in session is about to end (signed out, or ended by the
+    /// server). The client and its session are still there, so whatever must
+    /// reach the account first (the last watched position) can be sent now.
+    void ending();
     /// The signed-in person's id became known (or was forgotten).
     void accountIdChanged();
     /// The session ended on the server's say (not the person's): the

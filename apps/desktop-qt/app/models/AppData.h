@@ -42,15 +42,21 @@ public:
 
 signals:
     /// The account is going away (signed out, or ended by the server), sent
-    /// before any of its data is forgotten: playback stops here, so its last
-    /// position is not staged into the next account's outbox.
+    /// while its client still works and before any of its data is
+    /// forgotten: playback stops here and reports its last position to that
+    /// account, never into the next account's outbox.
     void accountEnding();
 
 private:
     void start();
     void stop();
+    /// Says `accountEnding` once per session: as the session starts to end
+    /// when the manager says so, or at the latest as its data is forgotten.
+    void announceEnding();
 
     core::SessionManager& manager_;
+    /// Whether this session's `accountEnding` has been said.
+    bool endingAnnounced_ = false;
 };
 
 }  // namespace halo::app

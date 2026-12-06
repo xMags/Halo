@@ -189,6 +189,9 @@ void SessionManager::bindClient() {
 }
 
 void SessionManager::endSession() {
+    if (state_ == State::SignedIn) {
+        emit ending();
+    }
     const auto forgotten = [](Result<std::monostate> done) {
         if (!done) {
             qCWarning(lcSession) << "could not forget the session:" << describe(done.error());
@@ -218,6 +221,9 @@ void SessionManager::endSession() {
 }
 
 void SessionManager::signOut() {
+    if (state_ == State::SignedIn) {
+        emit ending();
+    }
     const auto forgotten = [](Result<std::monostate> done) {
         if (!done) {
             qCWarning(lcSession) << "could not sign out cleanly:" << describe(done.error());
