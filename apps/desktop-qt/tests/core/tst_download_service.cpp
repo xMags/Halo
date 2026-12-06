@@ -170,6 +170,14 @@ private slots:
         QCOMPARE(again.list(account_).size(), 1);
     }
 
+    void aNewFolderIsSeenAtOnce() {
+        DownloadService service(options(u"s6"_s));
+        const QString folder = dir_.filePath(u"s6-elsewhere"_s);
+        QVERIFY(service.setDownloadRoot(folder));
+        QCOMPARE(service.downloadRoot(), folder);
+        QVERIFY(service.approvedRoots().contains(folder));
+    }
+
     void readsFromManyThreadsAtOnceAreSafe() {
         TestHttpSource source;
         QVERIFY(source.listen());

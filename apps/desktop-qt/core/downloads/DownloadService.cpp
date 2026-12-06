@@ -76,9 +76,13 @@ void DownloadService::postToEngine(std::function<void(DownloadEngine&)> work) {
 }
 
 bool DownloadService::setDownloadRoot(const QString& root) {
-    const bool changedRoot =
-        onEngine<bool>([&root](DownloadEngine& engine) { return engine.setDownloadRoot(root); });
-    return changedRoot;
+    return onEngine<bool>([this, &root](DownloadEngine& engine) {
+        const bool changedRoot = engine.setDownloadRoot(root);
+        // The folders are read from the copy: it must name the new one now,
+        // not after the next download event.
+        publish();
+        return changedRoot;
+    });
 }
 
 QString DownloadService::downloadRoot() const {
