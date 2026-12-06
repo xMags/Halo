@@ -210,8 +210,10 @@ void DownloadsModel::present() {
 QString DownloadsModel::accountKey() const {
     // Downloads belong to the signed-in session's partition, which the session
     // keeps, so they are there before the server has answered (or with no
-    // network at all). Without an account there is none, and nothing is saved.
-    if (data_.session().state() != core::SessionManager::State::SignedIn) {
+    // network at all). Halo without an account has its own partition.
+    const core::SessionManager::State state = data_.session().state();
+    if (state != core::SessionManager::State::SignedIn &&
+        state != core::SessionManager::State::Device) {
         return {};
     }
     return data_.session().downloadOwner();

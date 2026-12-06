@@ -6,6 +6,7 @@
 #include "auth/OidcAuth.h"
 #include "auth/SignInAddon.h"
 #include "auth/UrlOpener.h"
+#include "device/DeviceMode.h"
 #include "net/HttpTransport.h"
 #include "secrets/SecretStore.h"
 
@@ -41,6 +42,8 @@ public:
         Starting,
         SignedOut,
         SignedIn,
+        /// Halo used without an account: the device backend answers.
+        Device,
     };
 
     /// Which kind of sign-in the session runs under.
@@ -54,6 +57,9 @@ public:
         /// Outlives the manager.
         UrlOpener* opener = nullptr;
         LocalAuth::Clock clock;
+        /// Halo without an account; outlives the manager. Null leaves the
+        /// mode out.
+        device::DeviceMode* device = nullptr;
     };
 
     explicit SessionManager(Options options, QObject* parent = nullptr);
@@ -71,8 +77,11 @@ public:
 
     /// The signed-in account's client; null while signed out.
     [[nodiscard]] HaloClient* client() noexcept { return client_.get(); }
-    /// What answers the app's pages for this session; null while signed out.
-    [[nodiscard]] Backend* backend() noexcept { return client_.get(); }
+    /// What answers the app's pages: the account's client, or the device
+    /// backend without an account; null while neither is in use.
+    [[nodiscard]] Backend* backend() noexcept;
+    /// Halo without an account, when this build has it.
+    [[nodiscard]] device::DeviceMode* device() noexcept { return device_; }
 
     // The sign-in methods, for the sign-in page to drive. After one of them
     // succeeds, `activate` binds the client to it.
@@ -84,8 +93,13 @@ public:
     }
 
     /// Looks for a saved session of any kind and binds the client to it.
-    /// Answers whether one was found.
+    /// Answers whether one was found. Without one, Halo continues without an
+    /// account when it was last used that way here (the state is `Device`).
     void restore(Reply<bool> reply);
+
+    /// Starts (or resumes) Halo without an account; answers once the
+    /// built-in add-ons are in.
+    void continueWithoutAccount(Reply<std::monostate> reply);
 
     /// Called after a sign-in succeeded (its session is already saved).
     void activate(Kind kind, const QString& addonMode = {});
@@ -128,11 +142,13 @@ signals:
 private:
     struct RestoreRun;
 
+    void readSavedServer(const std::shared_ptr<RestoreRun>& run);
     void forgetForeignSessions(const std::shared_ptr<RestoreRun>& run, std::size_t addonIndex);
     void tryOidc(const std::shared_ptr<RestoreRun>& run);
     void tryLocal(const std::shared_ptr<RestoreRun>& run);
     void tryAddon(const std::shared_ptr<RestoreRun>& run, std::size_t addonIndex);
     void finishRestore(const std::shared_ptr<RestoreRun>& run, bool found);
+    void enterDevice();
 
     [[nodiscard]] TokenProvider* tokens() const;
     void bindClient();
@@ -149,6 +165,7 @@ private:
     QString addonMode_;
     QString accountId_;
     std::unique_ptr<HaloClient> client_;
+    device::DeviceMode* device_ = nullptr;
 };
 
 }  // namespace halo::core

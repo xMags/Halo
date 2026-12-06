@@ -25,6 +25,12 @@ class AppSession : public QObject {
     Q_PROPERTY(QString accountName READ accountName NOTIFY accountChanged FINAL)
     /// The mono caption under the name, such as `ADMIN · HALO ACCOUNT`.
     Q_PROPERTY(QString accountLabel READ accountLabel NOTIFY accountChanged FINAL)
+    /// Halo is used without an account: everything is kept on this PC.
+    Q_PROPERTY(bool withoutAccount READ withoutAccount NOTIFY showAppChanged FINAL)
+    /// The sign-in page is open over Halo without an account.
+    Q_PROPERTY(bool signingIn READ signingIn NOTIFY showAppChanged FINAL)
+    /// Whether this build offers Halo without an account.
+    Q_PROPERTY(bool offersWithoutAccount READ offersWithoutAccount CONSTANT FINAL)
 
 public:
     explicit AppSession(core::SessionManager& manager, QObject* parent = nullptr);
@@ -36,6 +42,9 @@ public:
     [[nodiscard]] QString accountName() const { return accountName_; }
     [[nodiscard]] QString accountLabel() const { return accountLabel_; }
     [[nodiscard]] const std::optional<core::Me>& me() const noexcept { return me_; }
+    [[nodiscard]] bool withoutAccount() const;
+    [[nodiscard]] bool signingIn() const noexcept { return signingIn_; }
+    [[nodiscard]] bool offersWithoutAccount() const;
 
     /// Holds the app back while the sign-in page shows its last moment.
     void setHolding(bool holding);
@@ -43,6 +52,12 @@ public:
     /// Looks for a saved session. Call once at start.
     Q_INVOKABLE void restore();
     Q_INVOKABLE void signOut();
+    /// Starts (or resumes) Halo without an account.
+    Q_INVOKABLE void continueWithoutAccount();
+    /// Opens the sign-in page over Halo without an account.
+    Q_INVOKABLE void startSignIn();
+    /// Leaves the sign-in page for Halo without an account, as it was.
+    Q_INVOKABLE void cancelSignIn();
 
     /// Reads the signed-in account (name, caption, and the id that names its
     /// downloads); called after a sign-in and after a restore. Asked again,
@@ -55,6 +70,8 @@ signals:
     void accountChanged();
     /// The session ended on the server's say, not the person's.
     void endedByServer();
+    /// Halo without an account could not start; `message` says why.
+    void withoutAccountFailed(const QString& message);
 
 private:
     core::SessionManager& manager_;
@@ -62,6 +79,8 @@ private:
     QString accountName_;
     QString accountLabel_;
     bool holding_ = false;
+    bool signingIn_ = false;
+    bool startingWithoutAccount_ = false;
     quint64 generation_ = 0;
     /// Asks for the account again after a failed attempt.
     QTimer retry_;

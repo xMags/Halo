@@ -3,6 +3,7 @@
 #include "auth/AccountLabel.h"
 
 #include <QLoggingCategory>
+#include <QPointer>
 
 #include <algorithm>
 
@@ -45,6 +46,9 @@ AppSession::AppSession(core::SessionManager& manager, QObject* parent)
     retry_.setSingleShot(true);
     connect(&retry_, &QTimer::timeout, this, &AppSession::loadAccount);
     connect(&manager_, &core::SessionManager::stateChanged, this, [this] {
+        if (manager_.state() != core::SessionManager::State::Device) {
+            signingIn_ = false;
+        }
         if (manager_.state() != core::SessionManager::State::SignedIn) {
             ++generation_;
             retry_.stop();
@@ -60,7 +64,57 @@ AppSession::AppSession(core::SessionManager& manager, QObject* parent)
 }
 
 bool AppSession::showApp() const {
-    return manager_.state() == core::SessionManager::State::SignedIn && !holding_;
+    if (holding_) {
+        return false;
+    }
+    return manager_.state() == core::SessionManager::State::SignedIn ||
+           (manager_.state() == core::SessionManager::State::Device && !signingIn_);
+}
+
+bool AppSession::withoutAccount() const {
+    return manager_.state() == core::SessionManager::State::Device;
+}
+
+bool AppSession::offersWithoutAccount() const {
+    return manager_.device() != nullptr;
+}
+
+void AppSession::continueWithoutAccount() {
+    if (startingWithoutAccount_) {
+        return;
+    }
+    startingWithoutAccount_ = true;
+    QPointer<AppSession> self(this);
+    manager_.continueWithoutAccount([self](core::Result<std::monostate> started) {
+        if (self == nullptr) {
+            return;
+        }
+        self->startingWithoutAccount_ = false;
+        if (!started) {
+            qCWarning(lcSession) << "Halo without an account could not start:"
+                                 << core::describe(started.error());
+            emit self->withoutAccountFailed(started.error().message);
+            return;
+        }
+        self->signingIn_ = false;
+        emit self->showAppChanged();
+    });
+}
+
+void AppSession::startSignIn() {
+    if (!withoutAccount() || signingIn_) {
+        return;
+    }
+    signingIn_ = true;
+    emit showAppChanged();
+}
+
+void AppSession::cancelSignIn() {
+    if (!signingIn_) {
+        return;
+    }
+    signingIn_ = false;
+    emit showAppChanged();
 }
 
 bool AppSession::starting() const {

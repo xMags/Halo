@@ -26,8 +26,16 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
     connect(&manager_, &core::SessionManager::ending, this, &AppData::announceEnding);
     connect(&manager_, &core::SessionManager::stateChanged, this, [this] {
         const core::SessionManager::State previous = std::exchange(last_, manager_.state());
-        switch (manager_.state()) {
-        case core::SessionManager::State::SignedIn:
+        const auto inUse = [](core::SessionManager::State state) {
+            return state == core::SessionManager::State::SignedIn ||
+                   state == core::SessionManager::State::Device;
+        };
+        if (inUse(manager_.state())) {
+            // From Halo without an account into an account, or back: nothing
+            // one backend loaded may show under the other.
+            if (inUse(previous) && previous != manager_.state()) {
+                stop(true);
+            }
             // Progress kept from before belongs to the restored session. A
             // sign-in from the sign-in page may be another account: progress
             // that names its account waits until this one is known (see
@@ -38,16 +46,15 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
             }
             claimOutbox();
             start();
-            break;
-        case core::SessionManager::State::SignedOut:
-            stop(previous == core::SessionManager::State::SignedIn);
-            break;
-        case core::SessionManager::State::Starting:
-            break;
+            return;
+        }
+        if (manager_.state() == core::SessionManager::State::SignedOut) {
+            stop(inUse(previous));
         }
     });
     connect(&manager_, &core::SessionManager::downloadOwnerChanged, this, [this] {
-        if (manager_.state() != core::SessionManager::State::SignedIn) {
+        if (manager_.state() != core::SessionManager::State::SignedIn &&
+            manager_.state() != core::SessionManager::State::Device) {
             return;
         }
         claimOutbox();
