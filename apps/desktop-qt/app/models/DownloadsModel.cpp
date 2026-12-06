@@ -303,15 +303,22 @@ void DownloadsModel::saveArtwork(const core::downloads::Record& record) {
         return;
     }
     artworkTried_.insert(record.jobId);
+    // Picture bytes are untrusted: no more than this is read, they must
+    // decode, and they are saved re-encoded and scaled down, never as
+    // received.
+    constexpr qint64 kMaxBytes = 8LL * 1024 * 1024;
     QNetworkRequest request(url);
     request.setTransferTimeout(20'000);
     QNetworkReply* const reply = artwork_.get(request);
+    // Stopped as soon as it is known to be too large, not once it is all in.
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
+        if (received > kMaxBytes || total > kMaxBytes) {
+            reply->abort();
+        }
+    });
     const QPointer<DownloadsModel> self(this);
     connect(reply, &QNetworkReply::finished, this, [self, reply, saved, jobId = record.jobId] {
         reply->deleteLater();
-        // Picture bytes are untrusted: they must decode, and are saved
-        // re-encoded and scaled down, never as received.
-        constexpr qint64 kMaxBytes = 8LL * 1024 * 1024;
         if (!self || reply->error() != QNetworkReply::NoError || reply->size() > kMaxBytes) {
             return;
         }
