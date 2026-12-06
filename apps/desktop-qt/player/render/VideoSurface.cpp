@@ -159,6 +159,11 @@ QSGNode* VideoSurface::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* /*
             createVideoRenderer(*target, player_->handle(), relay_, unsupported);
         if (!renderer) {
             failed_ = true;
+            // The last texture went with the old node (after a lost device,
+            // say): nothing that reads this item as a texture is handed it.
+            if (provider_ != nullptr) {
+                provider_->setTexture(nullptr);
+            }
             reportError(unsupported);
             return nullptr;
         }
