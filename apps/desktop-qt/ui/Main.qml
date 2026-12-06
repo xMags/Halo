@@ -393,12 +393,22 @@ Window {
                     contextMenu: contextMenu
                     breakpoints: appShell.breakpoints
 
+                    // Back to the visit the title was opened for (from the
+                    // player, a person, another page) keeps what is loaded
+                    // and where the page was scrolled to.
                     Connections {
                         target: root.navigator
                         function onScreenChanged() {
                             const screen = root.navigator.screen
-                            if (screen.name === "detail")
-                                root.detail.open(screen.type, screen.id)
+                            if (screen.name !== "detail" || root.navigator.entry === detailPage.openedEntry)
+                                return
+                            detailPage.openedEntry = root.navigator.entry
+                            root.detail.open(screen.type, screen.id)
+                            // A visit come back to after another title shows
+                            // the season it was left on.
+                            const season = root.navigator.kept("season")
+                            if (season !== undefined)
+                                root.detail.showSeason(season)
                         }
                     }
                 }
