@@ -155,12 +155,16 @@ Item {
     Shortcut { sequence: "F"; enabled: root.visible; onActivated: root.windowFrame.toggleFullscreen() }
     // Fill the window with the picture, cropping what does not fit.
     Shortcut { sequence: "Z"; enabled: root.visible; onActivated: root.player.fill = !root.player.fill }
-    // Escape peels one layer: the panel first, then fullscreen.
+    // Escape peels one layer: a row opened in the panel first, then the
+    // panel, then fullscreen.
     Shortcut {
         sequence: "Escape"
         enabled: root.visible && (root.panelOpen || root.windowFrame.fullscreen)
         onActivated: {
-            if (root.panelOpen)
+            const panel = panelLoader.item as PlaybackPanel
+            if (panel && panel.expandedRow.length > 0)
+                panel.expandedRow = ""
+            else if (root.panelOpen)
                 root.panelTab = ""
             else
                 root.windowFrame.fullscreen = false
@@ -929,6 +933,8 @@ Item {
 
     // ── The Playback panel ────────────────────────────────────────────────
     Loader {
+        id: panelLoader
+
         anchors.fill: parent
         anchors.topMargin: root.topInset
         active: root.panelOpen
