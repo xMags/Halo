@@ -110,6 +110,9 @@ public:
     /// Searches `text` now, without waiting for the pause (Enter, a recent
     /// search, a suggestion): the term also joins the recent searches.
     Q_INVOKABLE void submit(const QString& text);
+    /// Enter in the box: the top match shown for exactly what the box holds
+    /// opens, as the hint beside it says; any other text is searched now.
+    Q_INVOKABLE void accept(const QString& text);
     /// Asks every catalog again for the same words.
     Q_INVOKABLE void retry();
     /// Empties the box and the results.

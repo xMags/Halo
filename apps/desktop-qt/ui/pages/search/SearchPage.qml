@@ -371,7 +371,7 @@ Item {
                             if (root.hasPasted)
                                 root.model.openPasted()
                             else
-                                root.model.submit(text)
+                                root.model.accept(text)
                         }
                         Keys.onEscapePressed: event => {
                             if (text.length === 0) {

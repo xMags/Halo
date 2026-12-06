@@ -228,6 +228,18 @@ void SearchModel::submit(const QString& text) {
     restartSearch();
 }
 
+void SearchModel::accept(const QString& text) {
+    const QString type = cachedTop_.value(u"type"_s).toString();
+    const bool shown = filter_ == All || type == (filter_ == Movies ? u"movie"_s : u"series"_s);
+    if (session_ && session_->revealed && !cachedTop_.isEmpty() && shown &&
+        fieldText(text) == text_ && session_->query == query().trimmed()) {
+        rememberTerm(query());
+        emit openTitle(type, cachedTop_.value(u"id"_s).toString());
+        return;
+    }
+    submit(text);
+}
+
 QString SearchModel::fieldText(const QString& text) {
     if (text.size() <= kFieldMaximumLength) {
         return text;
