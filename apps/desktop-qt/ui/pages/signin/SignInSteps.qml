@@ -126,7 +126,6 @@ Column {
             width: parent.width
             label: qsTr("Server address")
             placeholder: "https://your-server.example"
-            text: root.controller.lastServer
             onAccepted: customUser.focusField()
         }
 
@@ -175,6 +174,10 @@ Column {
         onVisibleChanged: {
             if (!visible)
                 return
+            // Filled once, not bound: a binding would put the remembered
+            // server back over what was typed at every step of a sign-in.
+            if (customServer.text.length === 0)
+                customServer.text = root.controller.lastServer
             if (customServer.text.length === 0)
                 customServer.focusField()
             else
