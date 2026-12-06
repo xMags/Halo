@@ -69,7 +69,7 @@ void LocalAuth::restore(Reply<bool> reply) {
                      if (saved->has_value()) {
                          session_ = read(**saved);
                      }
-                     ++generation_;
+                     endSessionRefresh();
                      reply(session_.has_value());
                  });
 }
@@ -135,7 +135,7 @@ void LocalAuth::signIn(const QString& serverUrl, const QString& username, const 
                       return;
                   }
                   session_ = Session{serverUrl, token->token, token->expiresAt, {}};
-                  ++generation_;
+                  endSessionRefresh();
                   persist();
                   reply(std::monostate{});
               });
@@ -143,9 +143,9 @@ void LocalAuth::signIn(const QString& serverUrl, const QString& username, const 
 
 void LocalAuth::signOut(Reply<std::monostate> reply) {
     session_.reset();
-    ++generation_;
-    // A refresh still in flight belongs to the session that just ended; its
-    // answer is dropped by the generation check.
+    endSessionRefresh();
+    // A refresh still in flight belonged to the session that just ended: its
+    // waiters were cancelled and its answer is dropped by the generation check.
     store_->remove(QString::fromLatin1(kSecretKey), std::move(reply));
 }
 
@@ -204,6 +204,10 @@ void LocalAuth::startRefresh() {
                   // still the saved one: after a sign-out, or a sign-in as someone
                   // else, a late answer must neither bring the old session back
                   // nor end the new one.
+                  // Its waiters were answered when the session ended.
+                  if (generation != generation_) {
+                      return;
+                  }
                   const bool stillCurrent = generation == generation_ && session_.has_value() &&
                                             session_->token == current.token &&
                                             session_->serverUrl == current.serverUrl;
@@ -237,6 +241,13 @@ void LocalAuth::startRefresh() {
                   }
                   finishRefresh(std::unexpected(std::move(token.error())));
               });
+}
+
+void LocalAuth::endSessionRefresh() {
+    ++generation_;
+    if (refreshing_) {
+        finishRefresh(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+    }
 }
 
 void LocalAuth::finishRefresh(Result<std::optional<QString>> answer) {
