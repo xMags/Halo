@@ -1,5 +1,6 @@
 #include "downloads/DownloadEngine.h"
 
+#include "downloads/Adoption.h"
 #include "downloads/Containment.h"
 #include "downloads/FileSync.h"
 #include "downloads/HttpAnswer.h"
@@ -695,6 +696,61 @@ void DownloadEngine::remove(const QString& jobId) {
     emit removed(jobId);
     for (const QString& id : restored) {
         announce(records_.value(id));
+    }
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::adoptAccount(const QString& from, const QString& to) {
+    if (from.isEmpty() || to.isEmpty() || from == to) {
+        return;
+    }
+    // What the disk says about the records on either side, read before the
+    // plan: which folders are away, and which finished files are there.
+    const QStringList roots = approvedRoots();
+    QSet<QString> unreachable;
+    QSet<QString> playable;
+    for (const Record& record : std::as_const(records_)) {
+        if (record.accountKey != from && record.accountKey != to) {
+            continue;
+        }
+        // The download folder it lives in: an unplugged or sleeping drive
+        // takes the whole folder away, not one file.
+        QString folder = record.rootPath;
+        for (const QString& root : roots) {
+            if (record.rootPath == root || record.rootPath.startsWith(root + u'/')) {
+                folder = root;
+                break;
+            }
+        }
+        if (!QFileInfo::exists(folder)) {
+            unreachable.insert(record.jobId);
+        } else if (record.status == Status::Done && playableFile(record.jobId).has_value()) {
+            playable.insert(record.jobId);
+        }
+    }
+    const AdoptionPlan plan = planAdoption(records_.values(), from, to, unreachable, playable);
+    for (const QString& jobId : plan.rekey) {
+        Record& record = records_[jobId];
+        record.accountKey = to;
+        touch(record);
+    }
+    // Forgotten records are stopped before they go, and their files stay.
+    for (const QString& jobId : plan.forget) {
+        if (active_ && active_->jobId == jobId) {
+            stopTransfer(true);
+        }
+        records_.remove(jobId);
+        removeRequest(jobId);
+    }
+    for (const QString& jobId : plan.discard) {
+        discard(jobId);
+    }
+    save();
+    for (const QString& jobId : plan.forget + plan.discard) {
+        emit removed(jobId);
+    }
+    for (const QString& jobId : plan.rekey) {
+        announce(records_.value(jobId));
     }
     QTimer::singleShot(0, this, &DownloadEngine::pump);
 }

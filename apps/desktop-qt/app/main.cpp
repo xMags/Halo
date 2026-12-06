@@ -4,6 +4,7 @@
 #include "art/LocalPictures.h"
 #include "auth/AccountPicture.h"
 #include "auth/AppSession.h"
+#include "auth/DeviceDataMove.h"
 #include "auth/DesktopUrlOpener.h"
 #include "auth/ServerAddress.h"
 #include "auth/SessionManager.h"
@@ -469,6 +470,11 @@ int main(int argc, char* argv[]) {
     downloadOptions.protector = protector.get();
     halo::core::downloads::DownloadService downloadEngine(downloadOptions);
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
+    // This PC's data of Halo without an account moves into the account
+    // signed in to, downloads included.
+    halo::app::DeviceDataMove deviceDataMove(sessions, downloadEngine, settings);
+    QObject::connect(&deviceDataMove, &halo::app::DeviceDataMove::moved, &appData,
+                     &halo::app::AppData::reload);
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);

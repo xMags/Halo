@@ -97,6 +97,17 @@ void AppData::start() {
     endingAnnounced_ = false;
 }
 
+void AppData::reload() {
+    if (manager_.backend() == nullptr) {
+        return;
+    }
+    addons.refresh();
+    library.refresh();
+    watchStates.refresh();
+    settings.load();
+    capabilities.refresh();
+}
+
 void AppData::announceEnding() {
     if (std::exchange(endingAnnounced_, true)) {
         return;

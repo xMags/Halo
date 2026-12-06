@@ -62,6 +62,8 @@ qt_add_qml_module(halo_app
         auth/AppSession.cpp
         auth/AppSession.h
         auth/DesktopUrlOpener.h
+        auth/DeviceDataMove.cpp
+        auth/DeviceDataMove.h
         auth/SignInController.cpp
         auth/SignInController.h
         diagnostics/AuthSmoke.cpp
