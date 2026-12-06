@@ -12,8 +12,16 @@ std::optional<ContentRange> parseContentRange(const QString& value) {
     if (!match.hasMatch()) {
         return std::nullopt;
     }
-    const ContentRange range{match.captured(1).toULongLong(), match.captured(2).toULongLong(),
-                             match.captured(3).toULongLong()};
+    // A number too large to hold refuses the header; it is not read as 0.
+    bool startOk = false;
+    bool endOk = false;
+    bool totalOk = false;
+    const ContentRange range{match.captured(1).toULongLong(&startOk),
+                             match.captured(2).toULongLong(&endOk),
+                             match.captured(3).toULongLong(&totalOk)};
+    if (!startOk || !endOk || !totalOk) {
+        return std::nullopt;
+    }
     if (range.end < range.start || range.total == 0 || range.end >= range.total) {
         return std::nullopt;
     }
