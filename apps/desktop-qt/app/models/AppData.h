@@ -40,6 +40,12 @@ public:
     /// removed. The server's list replaces ours.
     void reportWatchStates(const QList<core::WatchState>& states);
 
+signals:
+    /// The account is going away (signed out, or ended by the server), sent
+    /// before any of its data is forgotten: playback stops here, so its last
+    /// position is not staged into the next account's outbox.
+    void accountEnding();
+
 private:
     void start();
     void stop();
