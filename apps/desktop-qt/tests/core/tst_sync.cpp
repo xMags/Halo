@@ -385,9 +385,36 @@ private slots:
         synced.load();
         QTRY_VERIFY_WITH_TIMEOUT(synced.loaded(), 3000);
         account.transport->queue.push_back(FakeTransport::text(500, "no"));
-        // The read that follows the failure brings the server's truth back.
+        // The read that follows the failure brings the server's truth back,
+        // although it is older than the change that was not saved.
         account.transport->queue.push_back(FakeTransport::json(
-            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 99999999999999.0}}));
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 1}}));
+        const auto saved =
+            run<std::monostate>([&](auto reply) { synced.update({{u"b"_s, 2}}, reply); });
+        QVERIFY(!saved.has_value());
+        QTRY_COMPARE_WITH_TIMEOUT(synced.value(), (QJsonObject{{u"a"_s, 1}}), 3000);
+
+        // The refused field is not carried into the next save.
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}}, {u"updatedAt"_s, 2}}));
+        QVERIFY(run<std::monostate>([&](auto reply) {
+                    synced.update({{u"c"_s, 3}}, reply);
+                }).has_value());
+        const QJsonObject lastBody =
+            QJsonDocument::fromJson(account.transport->requests.back().body).object();
+        QCOMPARE(lastBody.value(u"value"_s).toObject(), (QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}));
+    }
+
+    void aFailedSaveThatCannotReadTheServerFallsBackToTheMirror() {
+        QSettings settings = makeSettings(u"s5b.ini"_s);
+        Account account;
+        SyncedSettings synced(settings, account.source);
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 1}}));
+        synced.load();
+        QTRY_VERIFY_WITH_TIMEOUT(synced.loaded(), 3000);
+        account.transport->queue.push_back(FakeTransport::networkFailure());
+        account.transport->queue.push_back(FakeTransport::networkFailure());
         const auto saved =
             run<std::monostate>([&](auto reply) { synced.update({{u"b"_s, 2}}, reply); });
         QVERIFY(!saved.has_value());

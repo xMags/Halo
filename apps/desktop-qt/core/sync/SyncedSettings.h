@@ -52,7 +52,11 @@ public:
     /// Merges `patch` into the settings, saves them and answers with what was
     /// saved. A `null` in the patch clears that preference. The merge is
     /// visible at once, so quick successive updates build on each other. Fails
-    /// when the settings were never read.
+    /// when the settings were never read. A save that fails reads the server
+    /// again and takes what it holds (or the mirror, when it cannot be
+    /// reached) over the change that was not saved, once no other save is
+    /// still on its way.
+
     void update(const QJsonObject& patch, Reply<std::monostate> reply);
 
     /// Forgets everything: the account changed.
@@ -63,6 +67,9 @@ signals:
     void loadedChanged();
 
 private:
+    /// Reads from the server. `afterFailedSave` takes the answer even over a
+    /// newer local value: that value is what the server refused.
+    void read(bool afterFailedSave);
     void remember(const SettingsPayload& payload);
     [[nodiscard]] std::optional<SettingsPayload> mirror() const;
     void settle(bool loaded);
@@ -74,6 +81,8 @@ private:
     bool loaded_ = false;
     /// Bumped on every change of account, so an answer for the previous one is dropped.
     quint64 generation_ = 0;
+    /// Saves sent and not yet answered.
+    int saving_ = 0;
 };
 
 }  // namespace halo::core
