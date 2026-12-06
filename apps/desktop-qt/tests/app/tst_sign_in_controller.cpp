@@ -164,6 +164,38 @@ private slots:
         }
     }
 
+    void signingOutStartsThePageOverForTheNextSignIn() {
+        Rig rig(path(u"g2.ini"_s));
+        const auto signIn = [&rig] {
+            rig.transport->queue.push_back(FakeTransport::json(200, token()));
+            rig.transport->queue.push_back(FakeTransport::json(200, me()));
+            rig.transport->queue.push_back(FakeTransport::json(
+                200,
+                {{u"global"_s,
+                  QJsonArray{QJsonObject{{u"id"_s, u"a"_s}, {u"manifest"_s, QJsonObject{}}}}},
+                 {u"user"_s, QJsonArray()}}));
+            rig.controller.submitLocal(u"kenneth"_s, u"pw"_s);
+            QTRY_VERIFY_WITH_TIMEOUT(rig.session.showApp(),
+                                     SignInController::kSignedInDwellMilliseconds + 3000);
+        };
+        rig.answerConfig({{u"mode"_s, u"local"_s}});
+        QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::Local, 3000);
+        signIn();
+        QCOMPARE(rig.controller.step(), Step::SignedIn);
+
+        QSignalSpy cleared(&rig.controller, &SignInController::formsCleared);
+        rig.transport->queue.push_back(FakeTransport::json(200, {{u"mode"_s, u"local"_s}}));
+        rig.session.signOut();
+        QCOMPARE(cleared.count(), 1);
+        QVERIFY(rig.controller.accountName().isEmpty());
+        // The server is asked again, and its form comes back.
+        QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::Local, 3000);
+        QVERIFY(!rig.session.showApp());
+
+        signIn();
+        QCOMPARE(rig.controller.step(), Step::SignedIn);
+    }
+
     void aFirstSignInInstallsTheDefaultAddons() {
         Rig rig(path(u"h.ini"_s));
         rig.answerConfig({{u"mode"_s, u"local"_s}});
