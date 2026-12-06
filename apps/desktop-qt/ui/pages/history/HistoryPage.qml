@@ -129,7 +129,11 @@ Item {
                     text: qsTr("Clear history…")
                     danger: true
                     enabled: root.model.canClear
-                    onClicked: root.askClear()
+                    onClicked: {
+                        // Out of the way of the question it asks.
+                        moreMenu.close()
+                        root.askClear()
+                    }
                 }
             }
         }
