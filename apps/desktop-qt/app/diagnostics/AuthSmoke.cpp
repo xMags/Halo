@@ -62,7 +62,25 @@ void AuthSmoke::finish(bool passed, const QString& detail) {
 void AuthSmoke::poll() {
     elapsed_ += kTickMilliseconds;
     if (elapsed_ > kTimeoutMilliseconds) {
-        finish(false, u"timed out at step %1"_s.arg(browseStep_));
+        QString detail = u"timed out at step %1"_s.arg(browseStep_);
+        // Playing phases say where playback had got to, so a slow start
+        // reads apart from a step that never came.
+        if (pages_.player != nullptr && pages_.tracks != nullptr) {
+            detail += u" (at %1 s, %2 subtitles, add-ons %3, error \"%4\")"_s
+                          .arg(pages_.player->position(), 0, 'f', 1)
+                          .arg(pages_.tracks->subtitles().size())
+                          .arg(pages_.tracks->addonState(), pages_.player->playbackError());
+            detail += u", of %1 s, eof %2"_s.arg(pages_.player->duration(), 0, 'f', 1)
+                          .arg(pages_.player->propertyString("eof-reached"));
+            detail += u", %1%2%3"_s.arg(pages_.player->paused() ? u"paused"_s : u"playing"_s,
+                                        pages_.player->buffering() ? u", buffering"_s : QString(),
+                                        pages_.player->seekPending() ? u", seeking"_s : QString());
+            if (pages_.playback != nullptr && !pages_.playback->notReady().isEmpty()) {
+                detail += u", held back: %1"_s.arg(
+                    pages_.playback->notReady().value(u"title"_s).toString());
+            }
+        }
+        finish(false, detail);
         return;
     }
 
