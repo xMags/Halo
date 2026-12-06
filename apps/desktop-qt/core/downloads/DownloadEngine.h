@@ -127,6 +127,15 @@ private:
     struct Transfer;
 
     void load();
+    /// What reading the index found.
+    enum class IndexRead { Missing, Held, Unreadable, Read };
+    /// Reads the index into `records`, trying `attempts` times to open it.
+    /// An index that opens but cannot be understood is set aside.
+    IndexRead readIndex(QList<Record>& records, int attempts);
+    /// While the index is held, takes it in as soon as it can be opened, so
+    /// a save adds to the downloads it lists instead of replacing them.
+    /// False while it is still held.
+    bool takeHeldIndex();
     void save();
     void touch(Record& record);
     void announce(const Record& record);
@@ -169,6 +178,10 @@ private:
     std::unique_ptr<Transfer> active_;
     QTimer durable_;
     bool dirty_ = false;
+    /// The index is there but could not be opened at launch (another
+    /// program holds it): it is not saved over until it has been read, or
+    /// the downloads it lists would be lost.
+    bool indexHeld_ = false;
     quint64 sequence_ = 0;
 };
 

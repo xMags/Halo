@@ -21,6 +21,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStorageInfo>
+#include <QThread>
 
 #include <algorithm>
 
@@ -242,15 +243,23 @@ bool DownloadEngine::writeRequest(const QString& jobId, const SourceRequest& req
     return file.commit();
 }
 
-void DownloadEngine::load() {
+DownloadEngine::IndexRead DownloadEngine::readIndex(QList<Record>& records, int attempts) {
+    constexpr int kOpenRetryMs = 100;
     QFile file(indexPath());
     if (!file.exists()) {
-        return;
+        return IndexRead::Missing;
     }
-    QJsonObject index;
-    if (file.open(QIODevice::ReadOnly)) {
-        index = QJsonDocument::fromJson(file.readAll()).object();
+    // Another program (a backup or sync tool, a scanner) may hold the file
+    // for a moment. That is not damage: it is waited for, and never replaced.
+    bool opened = file.open(QIODevice::ReadOnly);
+    for (int attempt = 1; !opened && attempt < attempts; ++attempt) {
+        QThread::msleep(kOpenRetryMs);
+        opened = file.open(QIODevice::ReadOnly);
     }
+    if (!opened) {
+        return IndexRead::Held;
+    }
+    const QJsonObject index = QJsonDocument::fromJson(file.readAll()).object();
     file.close();
     if (index.value(u"version"_s).toInt() != kIndexVersion) {
         qCWarning(lcDownloads) << "the download index is unreadable or of another version";
@@ -258,9 +267,8 @@ void DownloadEngine::load() {
         const QString aside = indexPath() + u".unreadable"_s;
         QFile::remove(aside);
         QFile::rename(indexPath(), aside);
-        return;
+        return IndexRead::Unreadable;
     }
-    QStringList finishing;
     for (const QJsonValue& value : index.value(u"entries"_s).toArray()) {
         std::optional<Record> record = Record::fromJson(value.toObject());
         if (!record || !isSafeFileName(record->fileName) ||
@@ -271,10 +279,49 @@ void DownloadEngine::load() {
         if (record->status == Status::Downloading) {
             record->status = record->explicitPause ? Status::Paused : Status::Queued;
         }
-        if (record->pendingDeletion) {
-            finishing.append(record->jobId);
+        records.append(*record);
+    }
+    return IndexRead::Read;
+}
+
+bool DownloadEngine::takeHeldIndex() {
+    QList<Record> found;
+    const IndexRead read = readIndex(found, 1);
+    if (read == IndexRead::Held) {
+        return false;
+    }
+    indexHeld_ = false;
+    // What this run did wins over what the file says about the same job.
+    for (const Record& record : std::as_const(found)) {
+        if (!records_.contains(record.jobId)) {
+            records_.insert(record.jobId, record);
+            announce(record);
         }
-        records_.insert(record->jobId, *record);
+    }
+    qCInfo(lcDownloads) << "the download index could be read again;" << found.size()
+                        << "downloads taken in";
+    return true;
+}
+
+void DownloadEngine::load() {
+    constexpr int kOpenAttempts = 5;
+    QList<Record> found;
+    const IndexRead read = readIndex(found, kOpenAttempts);
+    if (read == IndexRead::Held) {
+        qCWarning(lcDownloads) << "the download index cannot be opened; it is read again "
+                                  "before anything is saved over it";
+        indexHeld_ = true;
+        return;
+    }
+    if (read != IndexRead::Read) {
+        return;
+    }
+    QStringList finishing;
+    for (const Record& record : std::as_const(found)) {
+        if (record.pendingDeletion) {
+            finishing.append(record.jobId);
+        }
+        records_.insert(record.jobId, record);
     }
     for (const QString& jobId : finishing) {
         // A removal a previous run began but did not finish.
@@ -300,6 +347,9 @@ void DownloadEngine::load() {
 }
 
 void DownloadEngine::save() {
+    if (indexHeld_ && !takeHeldIndex()) {
+        return;
+    }
     dirty_ = false;
     QJsonArray entries;
     QList<Record> sorted = records_.values();
