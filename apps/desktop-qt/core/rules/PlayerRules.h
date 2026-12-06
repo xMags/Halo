@@ -58,4 +58,27 @@ struct DecodedPicture {
 /// first. Nothing while there is no picture to describe.
 [[nodiscard]] std::optional<QualityMedal> classifyVideoQuality(const DecodedPicture& picture);
 
+/// What to do about a saved position while a video opens.
+enum class ResumeStep {
+    /// Not yet: the length may still come.
+    Wait,
+    /// Seek to the saved position.
+    Seek,
+    /// Never for this video: nothing worth resuming, a saved position at or
+    /// past the end (another cut of the film), or the viewer has moved on.
+    Skip,
+};
+
+/// Positions this close to the start, or to the end, are not resumed.
+inline constexpr double kResumeMarginSeconds = 5.0;
+
+/// Whether to resume at `savedAt` in a video that is in. The length
+/// (`duration`, 0 when unknown) is waited for, because only against it can a
+/// saved position past the end be told apart, and a seek there would end the
+/// video at once and count it as watched. A stream that never reports one
+/// (`lengthWaitOver`) is resumed anyway. Once the viewer has played or sought
+/// past the start (`position`), their place wins.
+[[nodiscard]] ResumeStep resumeStep(double savedAt, double duration, double position,
+                                    bool lengthWaitOver);
+
 }  // namespace halo::core

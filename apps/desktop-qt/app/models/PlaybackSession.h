@@ -36,8 +36,9 @@ public:
     /// How often the position is staged and sent.
     static constexpr int kStageMilliseconds = 5000;
     static constexpr int kReportMilliseconds = 20000;
-    /// Positions this close to the start are not worth resuming.
-    static constexpr double kResumeMinimumSeconds = 5.0;
+    /// How long a saved position waits for the video's length once the file
+    /// is in, before it is resumed without it.
+    static constexpr int kLengthWaitMilliseconds = 3000;
 
     /// The download folders, resolved, that a saved file must lie in.
     using SavedRoots = std::function<QStringList()>;
@@ -77,7 +78,7 @@ signals:
 private:
     [[nodiscard]] core::WatchState snapshot(bool final) const;
     void stage(bool final);
-    /// Seeks to the saved position once the file and its length are known.
+    /// Seeks to the saved position once, when `core::resumeStep` says so.
     void resumeOnce();
 
     /// Opens the file in the player and announces it.
@@ -100,6 +101,9 @@ private:
     bool seeked_ = false;
     /// The current file is in (its `fileLoaded` came); its length may not be.
     bool fileIn_ = false;
+    /// Bounds the wait for the length; `lengthWaitOver_` once it has run out.
+    QTimer lengthWait_;
+    bool lengthWaitOver_ = false;
     QString title_;
     QString subtitle_;
     QString itemId_;

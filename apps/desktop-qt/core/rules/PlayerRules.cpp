@@ -90,4 +90,14 @@ std::optional<QualityMedal> classifyVideoQuality(const DecodedPicture& picture) 
     return medal;
 }
 
+ResumeStep resumeStep(double savedAt, double duration, double position, bool lengthWaitOver) {
+    if (savedAt <= kResumeMarginSeconds || position > kResumeMarginSeconds) {
+        return ResumeStep::Skip;
+    }
+    if (duration <= 0.0) {
+        return lengthWaitOver ? ResumeStep::Seek : ResumeStep::Wait;
+    }
+    return savedAt < duration - kResumeMarginSeconds ? ResumeStep::Seek : ResumeStep::Skip;
+}
+
 }  // namespace halo::core
