@@ -7,7 +7,7 @@ import Halo.Ui
 
 // The card of the sign-in page: dark frosted glass with the brand, the
 // headline and, below, whatever the current step offers.
-Rectangle {
+Item {
     id: root
 
     required property SignInController controller
@@ -16,28 +16,35 @@ Rectangle {
     readonly property string accent: "#60cdff"
 
     height: column.implicitHeight + 56
-    radius: 28
-    border.width: PixelAlign.pixels(1)
-    PixelAlign.enabled: true
-    border.color: "#1affffff"
-    gradient: Gradient {
-        GradientStop {
-            position: 0
-            color: "#c71a1c23"
+
+    // The glass and its shadow, drawn through a layer on their own: the
+    // writing on the card stays out of it, since a layer is sampled again
+    // where it lands and at a fractional screen scale that blurs text.
+    Rectangle {
+        anchors.fill: parent
+        radius: 28
+        border.width: PixelAlign.pixels(1)
+        PixelAlign.enabled: true
+        border.color: "#1affffff"
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: "#c71a1c23"
+            }
+            GradientStop {
+                position: 1
+                color: "#d6121419"
+            }
         }
-        GradientStop {
-            position: 1
-            color: "#d6121419"
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            autoPaddingEnabled: true
+            shadowEnabled: true
+            shadowColor: "#8c000000"
+            shadowBlur: 1
+            shadowVerticalOffset: 40
+            blurMax: 90
         }
-    }
-    layer.enabled: true
-    layer.effect: MultiEffect {
-        autoPaddingEnabled: true
-        shadowEnabled: true
-        shadowColor: "#8c000000"
-        shadowBlur: 1
-        shadowVerticalOffset: 40
-        blurMax: 90
     }
 
     Column {
