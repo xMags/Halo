@@ -18,7 +18,7 @@ no build orchestration on purpose.
 | `packages/core` | Addon protocol client, addon resolvers shared by the API and the on-device backend, subtitle utils (OpenSubtitles hash, srt→vtt, languages), typed API client and `DeviceBackend`; Search's rules (`search/`: the reveal-once board and pasted-input classifier), people and TMDB (`people/`) and magnet readers and card policy (`magnets/`) | `pnpm --filter @halo/core typecheck` + `pnpm --filter @halo/core test` |
 | `apps/api` | Hono + Drizzle/better-sqlite3 sync backend | `pnpm --filter @halo/api test` (vitest), then curl |
 | `apps/mobile` | Compose Multiplatform client (iOS-first, Android kept compiling) over libmpv, plus an Android TV / Fire TV app in the same APK (`androidMain/.../tv/`). Standalone Gradle project outside the pnpm workspace; its `README.md` is the guide | `.\gradlew.bat :composeApp:compileCommonMainKotlinMetadata` and `:composeApp:compileTestKotlinIosSimulatorArm64` (Apple framework and XCUITests need macOS) |
-| `apps/desktop-qt` | The desktop client: Qt 6 / QML / C++ over libmpv (Windows x64 first, Linux best effort), signed-in only, device-local downloads. CMake project outside the pnpm workspace, one library per folder (`core/`, `player/`, `platform/`, `app/`, `ui/`); its `README.md` is the guide. Not released yet: Windows 1.1.0 was the retired Tauri app, whose code left the repository on 2026-12-06 and gets no fixes | `scripts\check.ps1` (build with warnings as errors, Qt Test suites, `qmllint`; needs `vendor/mpv/libmpv-2.dll`, see `vendor/README.md`) |
+| `apps/desktop-qt` | The desktop client: Qt 6 / QML / C++ over libmpv (Windows x64 first, Linux best effort), signed in or without an account, device-local downloads. CMake project outside the pnpm workspace, one library per folder (`core/`, `player/`, `platform/`, `app/`, `ui/`); its `README.md` is the guide. Not released yet: Windows 1.1.0 was the retired Tauri app, whose code left the repository on 2026-12-06 and gets no fixes | `scripts\check.ps1` (build with warnings as errors, Qt Test suites, `qmllint`; needs `vendor/mpv/libmpv-2.dll`, see `vendor/README.md`) |
 
 Dev: `pnpm dev` (api :8787, needs `apps/api/.env` from `.env.example`).
 Search's rules are written three times, in `@halo/core` (the API), in Kotlin
@@ -30,8 +30,14 @@ tests. Change a rule in all three, with a case in the vectors.
 
 People search, person pages and IMDb/TVDB lookups need TMDB: the API reads
 `TMDB_READ_TOKEN` (`apps/api/.env.example`; unset turns them off), and Halo
-without an account (mobile only; the desktop app needs an account) uses the
-viewer's own key, kept in the device's secure storage and never synced.
+without an account uses the viewer's own key, kept in the device's secure
+storage and never synced.
+
+Halo without an account answers on the device with the server's own rules,
+also written three times: `DeviceBackend` and the addon resolvers in
+`@halo/core`, the Kotlin port in `apps/mobile` (`device/`), and the C++ port in
+`apps/desktop-qt` (`core/addons/`, `core/device/`, TMDB in `core/people/`).
+Change resolution, record validation or merging in all three.
 
 Client work against a disposable server: `pnpm --filter @halo/api dev:fixtures`
 runs the real API on :18790 in local mode (`admin`/`fixture-pass`) over an
@@ -55,9 +61,12 @@ environment, which beats the built-in one. Check runs (`--smoke`,
 
 ## Architecture invariants
 
-- **Desktop is a thin client over mpv, Stremio-style.** The Qt app
-  (`apps/desktop-qt`) is signed-in only: `HaloClient` (`core/api/`) and all
-  resolution goes through the fat-server endpoints. Each folder is one
+- **Desktop is a thin client over mpv, Stremio-style.** Signed in, the Qt app
+  (`apps/desktop-qt`) goes through `HaloClient` (`core/api/`) and the
+  fat-server endpoints for all resolution; without an account, `DeviceBackend`
+  (`core/device/`) answers the same `Backend` interface on the PC, and pages
+  never tell the two apart. Signing in moves the PC's data and downloads into
+  the account (`AccountMove`, `DownloadEngine::adoptAccount`). Each folder is one
   library with its own include root, so a lower layer cannot reach a higher
   one; types reach QML only through `app/qml/ForeignTypes.h`. The video is an
   item in the Qt Quick scene (`player/render/VideoSurface`): mpv draws through

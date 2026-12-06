@@ -106,13 +106,23 @@ rule itself is tested in `tst_segment_table`.
 | a_file_is_missing_only_when_its_folder_is_there_without_it | not ported: the Qt engine reports no "missing file" state of its own; `playableFile` is empty for a file that is gone |
 | download_settings_are_read_set_aside_or_left_alone_at_launch | not ported: the folder choice is a `QSettings` value read once in `main.cpp` |
 
-## Not ported on purpose (the Qt app is signed-in only and starts with no Tauri data)
+## Adoption at sign-in (`Adoption.cpp`, `tests/core/tst_adoption.cpp`)
 
-- adoption between accounts (`adoption_*`, `a_finished_copy_on_a_drive_that_is_away_*`,
-  `a_re_download_in_progress_ranks_as_its_finished_backup`,
-  `a_copy_that_plays_now_beats_a_re_download_backed_by_a_finished_one`,
-  `adopting_into_the_same_partition_changes_nothing`,
-  `deleting_a_backup_spares_every_file_its_replacement_owns`)
+Ported with Halo without an account, one for one: `adoption_moves_every_download_without_a_duplicate`,
+`adoption_keeps_the_finished_copy_of_a_duplicate`, `adoption_discards_a_losing_downloads_backup_with_it`,
+`adoption_never_deletes_a_copy_on_a_drive_it_cannot_reach`,
+`a_finished_copy_on_a_drive_that_is_away_still_beats_an_unfinished_one`,
+`a_re_download_in_progress_ranks_as_its_finished_backup`,
+`a_copy_that_plays_now_beats_a_re_download_backed_by_a_finished_one` and
+`adopting_into_the_same_partition_changes_nothing` keep their names in camel case. The Qt
+engine has no "missing" state, so a finished record whose file is gone ranks as unfinished
+(`aFinishedCopyWhoseFileIsGoneRanksAsUnfinished`), and
+`signingInMovesTheDevicesDownloadsAndKeepsOneCopyOfADuplicate` (`tst_download_engine.cpp`)
+runs it through the engine.
+
+## Not ported on purpose (the Qt app starts with no Tauri data)
+
+- `deleting_a_backup_spares_every_file_its_replacement_owns`
 - relocation of existing files to a new default folder (`default_folder.rs`, `relocate.rs`)
 - logo and art sidecars (`sidecar.rs`)
 
