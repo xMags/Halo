@@ -79,6 +79,8 @@ void SourcesModel::load(const QVariantMap& subject) {
     coldRevealed_ = false;
     availability_.clear();
     failedNames_.clear();
+    answered_ = 0;
+    failed_ = 0;
     loading_ = true;
     filter_ = 0;
     present();
