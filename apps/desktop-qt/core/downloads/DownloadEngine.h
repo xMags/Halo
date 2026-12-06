@@ -136,6 +136,9 @@ private:
     /// a save adds to the downloads it lists instead of replacing them.
     /// False while it is still held.
     bool takeHeldIndex();
+    /// Finishes what a previous run left half done among `jobIds`, already
+    /// in `records_`: removals it began, and files kept for a replacement.
+    void settleLeftovers(const QStringList& jobIds);
     void save();
     void touch(Record& record);
     void announce(const Record& record);
