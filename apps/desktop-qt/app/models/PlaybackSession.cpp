@@ -24,6 +24,9 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, QObject*
     reportTimer_.setInterval(kReportMilliseconds);
     connect(&stageTimer_, &QTimer::timeout, this, [this] { stage(false); });
     connect(&reportTimer_, &QTimer::timeout, this, [this] { data_.reportWatchStates({}); });
+    // Nothing plays on behind the sign-in page, and nothing more is staged
+    // for an account that is going away.
+    connect(&data_, &AppData::accountEnding, this, [this] { stop(); });
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
         // Picks up where the viewer left off, once, when the file is in.
         // A saved position at or past the end (a different cut of the film)

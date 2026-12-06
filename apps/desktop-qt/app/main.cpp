@@ -412,6 +412,9 @@ int main(int argc, char* argv[]) {
         {serverUrl.value_or(QString()), transport, secrets, &opener, {}});
     halo::app::AppSession appSession(sessions);
     halo::app::AppData appData(sessions, settings);
+    // Whoever signs in next starts at Home, not on the last account's pages.
+    QObject::connect(&appData, &halo::app::AppData::accountEnding, &navigator,
+                     &halo::app::Navigator::reset);
     halo::app::HomeModel homeModel(appData);
     halo::app::DetailModel detailModel(appData);
     halo::app::CatalogPager catalogPager(appData);

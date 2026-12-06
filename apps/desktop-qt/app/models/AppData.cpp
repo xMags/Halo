@@ -51,6 +51,7 @@ void AppData::start() {
 }
 
 void AppData::stop() {
+    emit accountEnding();
     addons.reset();
     library.reset();
     watchStates.reset();
