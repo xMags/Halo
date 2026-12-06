@@ -8,9 +8,11 @@
 #include <QJsonObject>
 #include <QSet>
 #include <QTimer>
+#include <QUrl>
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace halo::app {
 
@@ -89,7 +91,8 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
         adding_.remove(id);
         if (status < 0 && index >= 0 && index < externals_.size()) {
             externals_[index].trackId = 0;
-            emit notice(tr("Could not load this subtitle. You can retry it or choose another variant."));
+            emit notice(
+                tr("Could not load this subtitle. You can retry it or choose another variant."));
         }
         refresh();
     });
@@ -255,9 +258,10 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
         if (!languageOrder[external.addonId].contains(external.language)) {
             languageOrder[external.addonId].append(external.language);
         }
-        variants[key].append(QVariantMap{{u"id"_s, kExternalBase + static_cast<int>(index)},
-                                         {u"key"_s, external.key},
-                                         {u"selected"_s, selected.contains(static_cast<int>(index))}});
+        variants[key].append(
+            QVariantMap{{u"id"_s, kExternalBase + static_cast<int>(index)},
+                        {u"key"_s, external.key},
+                        {u"selected"_s, selected.contains(static_cast<int>(index))}});
     }
     for (const QString& addonId : addonOrder) {
         QStringList languages = languageOrder.value(addonId);
@@ -289,15 +293,40 @@ void PlayerTracks::selectAudio(int id) {
 }
 
 void PlayerTracks::addExternal(int index) {
-    const External& external = externals_.at(index);
-    // `sub-add` makes a new track every call, so it runs once per subtitle;
-    // later choices switch to the track it made. The add-on's id rides in the
-    // track title: its URLs change on every fetch, so they are no identity.
-    const quint64 id = player_.commandAsync(
-        {u"sub-add"_s, external.url, u"select"_s, external.key, external.language});
-    if (id != 0) {
-        adding_.insert(id, index);
+    const QString key = externals_.at(index).key;
+    if (fetching_.contains(key)) {
+        return;
     }
+    fetching_.insert(key);
+    const quint64 generation = generation_;
+    files_.fetch(
+        QUrl(externals_.at(index).url), [this, generation, key](std::optional<QString> path) {
+            if (generation != generation_) {
+                return;
+            }
+            fetching_.remove(key);
+            // The list may have been read again meanwhile: the add-on's id finds it.
+            const auto found = std::ranges::find(externals_, key, &External::key);
+            if (found == externals_.end()) {
+                return;
+            }
+            if (!path.has_value()) {
+                emit notice(tr(
+                    "Could not load this subtitle. You can retry it or choose another variant."));
+                refresh();
+                return;
+            }
+            // `sub-add` makes a new track every call, so it runs once per subtitle;
+            // later choices switch to the track it made. The add-on's id rides in
+            // the track title: its URLs change on every fetch, so they are no
+            // identity.
+            const QString flag = wantedExternal_ == key ? u"select"_s : u"auto"_s;
+            const quint64 id =
+                player_.commandAsync({u"sub-add"_s, *path, flag, found->key, found->language});
+            if (id != 0) {
+                adding_.insert(id, static_cast<int>(std::distance(externals_.begin(), found)));
+            }
+        });
 }
 
 void PlayerTracks::setDelay(double seconds) {
@@ -319,7 +348,8 @@ void PlayerTracks::setSubtitleDelay(double seconds) {
 
 void PlayerTracks::setAudioDelay(double seconds) {
     const double rounded = delayOf(seconds);
-    static_cast<void>(player_.setPropertyString("audio-delay", QByteArray::number(rounded, 'f', 2)));
+    static_cast<void>(
+        player_.setPropertyString("audio-delay", QByteArray::number(rounded, 'f', 2)));
     if (audioDelay_ != rounded) {
         audioDelay_ = rounded;
         emit delayChanged();
@@ -426,11 +456,13 @@ bool PlayerTracks::applyRemembered(bool externalsToo) {
 }
 
 void PlayerTracks::chooseSubtitle(int id) {
+    wantedExternal_.clear();
     if (id >= kExternalBase) {
         const int index = id - kExternalBase;
         if (index < 0 || index >= externals_.size()) {
             return;
         }
+        wantedExternal_ = externals_.at(index).key;
         if (externals_.at(index).trackId != 0) {
             static_cast<void>(
                 player_.setPropertyString("sid", QByteArray::number(externals_.at(index).trackId)));
@@ -461,6 +493,9 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     }
     externals_.clear();
     adding_.clear();
+    fetching_.clear();
+    wantedExternal_.clear();
+    files_.cancelAll();
     hashMatched_ = false;
     core::HaloClient* const client = data_.client();
     const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();

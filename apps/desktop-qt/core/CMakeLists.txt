@@ -121,6 +121,8 @@ halo_add_library(halo_core
         rules/StatusVideo.h
         rules/StreamInfo.cpp
         rules/StreamInfo.h
+        subtitles/SubtitleFiles.cpp
+        subtitles/SubtitleFiles.h
         subtitles/SubtitleMemory.cpp
         subtitles/SubtitleMemory.h
         subtitles/Languages.cpp

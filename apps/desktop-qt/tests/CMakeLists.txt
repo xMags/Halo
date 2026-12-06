@@ -125,6 +125,10 @@ halo_add_test(tst_core_download_engine
     SOURCES core/tst_download_engine.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_subtitle_files
+    SOURCES core/tst_subtitle_files.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_segment_plan
     SOURCES core/tst_segment_plan.cpp
     DEPENDS halo_core)
