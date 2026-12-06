@@ -88,6 +88,11 @@ halo_add_test(tst_core_people_rows
     DEPENDS halo_core)
 target_compile_definitions(tst_core_people_rows PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
 
+# The people readers bound, clean and refuse what a server sends.
+halo_add_test(tst_core_people_readers
+    SOURCES core/tst_people_readers.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_magnets
     SOURCES core/tst_magnets.cpp
     DEPENDS halo_core)
