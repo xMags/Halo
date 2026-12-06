@@ -67,6 +67,24 @@ private slots:
         QCOMPARE(rig.model.pasted().value(u"kind"_s).toString(), u"magnet"_s);
     }
 
+    void theNextAccountStartsWithAnEmptySearch() {
+        Rig rig(path(u"e.ini"_s));
+        rig.manager.activate(SessionManager::Kind::Local);
+        rig.model.submit(u"the matrix"_s);
+        QVERIFY(!rig.model.idle());
+        rig.manager.signOut();
+        QVERIFY(rig.model.text().isEmpty());
+        QVERIFY(rig.model.idle());
+        QVERIFY(rig.model.pasted().isEmpty());
+
+        // A pasted link's card goes too.
+        rig.manager.activate(SessionManager::Kind::Local);
+        rig.model.setText(u"https://cdn.test/film.mkv"_s);
+        QVERIFY(!rig.model.pasted().isEmpty());
+        rig.manager.signOut();
+        QVERIFY(rig.model.pasted().isEmpty());
+    }
+
     void theBoxHoldsNoMoreThanTheLongestLink() {
         Rig rig(path(u"d.ini"_s));
         rig.model.setText(QString(SearchModel::kFieldMaximumLength + 10, u'x'));

@@ -78,6 +78,13 @@ SearchModel::SearchModel(AppData& data, QSettings& settings, QObject* parent)
         }
     });
     connect(&data_.library, &core::LibraryRepository::changed, this, &SearchModel::rebuildView);
+    // Nothing of one account's search is shown to the next: the box, the
+    // results and a pasted link's card go, and answers still coming are
+    // dropped by the generations.
+    connect(&data_, &AppData::accountEnding, this, [this] {
+        ++lookupGeneration_;
+        clear();
+    });
 }
 
 SearchModel::~SearchModel() {
