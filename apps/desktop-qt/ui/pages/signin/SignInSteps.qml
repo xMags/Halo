@@ -15,6 +15,18 @@ Column {
 
     spacing: 10
 
+    // A session that ended takes the last person's details with it.
+    Connections {
+        target: root.controller
+
+        function onFormsCleared() {
+            localUser.text = ""
+            localPassword.text = ""
+            customUser.text = ""
+            customPassword.text = ""
+        }
+    }
+
     // Asking the server.
     SignInStatus {
         anchors.horizontalCenter: parent.horizontalCenter

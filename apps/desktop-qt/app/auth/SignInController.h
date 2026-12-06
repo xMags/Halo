@@ -109,6 +109,8 @@ public:
 signals:
     void stepChanged();
     void authUrlChanged();
+    /// The session the page last saw ended: the forms empty their fields.
+    void formsCleared();
 
 private:
     /// A step to rest at after a form is closed or a wait is cancelled.
@@ -131,6 +133,8 @@ private:
     [[nodiscard]] Resting settled(const Resting& resting) const;
     void finish(quint64 attempt, core::SessionManager::Kind kind, const QString& addonMode);
     void failedBrowser(const core::SignInFailure& failure);
+    /// Follows the session: when it ends, the page starts over.
+    void sessionChanged();
     [[nodiscard]] core::SignInAddon* addon() const;
 
     AppSession& session_;
@@ -154,6 +158,8 @@ private:
     std::optional<Resting> discovered_;
     quint64 attempt_ = 0;
     quint64 discovery_ = 0;
+    /// Whether the session was signed in when it last changed.
+    bool signedIn_ = false;
     core::Call call_;
 };
 

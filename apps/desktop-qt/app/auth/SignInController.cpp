@@ -55,7 +55,10 @@ SignInController::SignInController(AppSession& session,
       transport_(std::move(transport)),
       opener_(opener),
       settings_(settings),
-      callbackPort_(callbackPort) {}
+      callbackPort_(callbackPort) {
+    connect(&session_.manager(), &core::SessionManager::stateChanged, this,
+            &SignInController::sessionChanged);
+}
 
 SignInController::~SignInController() = default;
 
@@ -146,6 +149,31 @@ void SignInController::discover() {
             emit stepChanged();
         }
     }));
+}
+
+// A session that ends (signed out here, or ended by the server) brings the
+// page back. It must not stay on "You're all set" for an account that is
+// gone, nor keep the last person's password in its fields; and the server
+// is asked again, since it may sign in differently by now.
+void SignInController::sessionChanged() {
+    const bool signedIn = session_.manager().state() == core::SessionManager::State::SignedIn;
+    const bool ended = signedIn_ && !signedIn;
+    signedIn_ = signedIn;
+    if (!ended) {
+        return;
+    }
+    ++attempt_;
+    if (call_ != nullptr) {
+        call_->cancel();
+        call_.reset();
+    }
+    session_.setHolding(false);
+    accountName_.clear();
+    accountLabel_.clear();
+    authUrl_.clear();
+    emit authUrlChanged();
+    emit formsCleared();
+    discover();
 }
 
 void SignInController::openCustom() {
