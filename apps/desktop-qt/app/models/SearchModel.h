@@ -5,6 +5,7 @@
 #include "models/AppData.h"
 #include "people/PeopleRows.h"
 #include "search/SearchBoard.h"
+#include "search/SearchInput.h"
 
 #include <QElapsedTimer>
 #include <QHash>
@@ -73,6 +74,10 @@ public:
 
     /// A catalog's answer so far.
     enum class Phase { Pending, Done, Failed };
+
+    /// The most the search box holds: the longest web link it reads
+    /// (`core::kSearchWebLinkMaxLength`).
+    static constexpr int kFieldMaximumLength = core::kSearchWebLinkMaxLength;
 
     /// `data` and `settings` outlive this.
     SearchModel(AppData& data, QSettings& settings, QObject* parent = nullptr);
@@ -182,6 +187,10 @@ private:
     void rebuildView();
     void classifyPasted(const QString& trimmed);
     void rememberTerm(const QString& term);
+    /// `text` cut to what the box holds, never splitting a surrogate pair.
+    [[nodiscard]] static QString fieldText(const QString& text);
+    /// What the catalogs are asked: the box's text cut to a query's length.
+    [[nodiscard]] QString query() const;
     void writeRecent(const QList<QPair<QString, qint64>>& entries);
     [[nodiscard]] QList<QPair<QString, qint64>> readRecent() const;
     [[nodiscard]] QList<core::SearchTitle> libraryMatches(const QString& query) const;
