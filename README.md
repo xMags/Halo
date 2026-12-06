@@ -112,7 +112,7 @@ That gives you one private source of truth without turning the server into a ban
 | --- | --- | --- |
 | `apps/mobile` | Mobile client for Android and iOS: browsing, playback, sync, settings, and durable downloads (phones and tablets) are implemented. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
 | Android TV | A TV app for Android TV and Fire TV, in the same Android APK as the mobile client. In progress. | Kotlin, Compose Multiplatform, libmpv |
-| `apps/desktop-qt` | The desktop client, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it needs an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
+| `apps/desktop-qt` | The desktop client, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it works with or without an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
 | `apps/api` | Self-hosted API with local and OIDC authentication, SQLite persistence, addon resolution, and per-user synchronization. | Node.js 22, Hono, Drizzle ORM, SQLite |
 | `packages/core` | Shared Stremio protocol types, addon client, subtitle tools, and TypeScript API client. | TypeScript |
 

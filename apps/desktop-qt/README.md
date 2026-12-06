@@ -1,8 +1,12 @@
 # Halo Preview (Qt)
 
 Qt 6 / QML / C++ desktop client, the successor to the retired Tauri client
-(Windows 1.1.0, whose code has left the repository). Not released yet. It is
-signed-in only: there is no "without an account" mode.
+(Windows 1.1.0, whose code has left the repository). Not released yet. It
+works signed in, or without an account: then the add-on list (its links
+sealed with the system's data protection), library, watch history and
+settings live in the app's local data folder (`device/`), add-ons are asked
+directly, and people search uses the viewer's own TMDB key. Signing in moves
+all of it, downloads included, into the account.
 
 It covers Home, title pages, "See all", people pages, the sources sheet,
 the player (controls, audio and subtitle tracks, subtitles from the add-ons
@@ -230,6 +234,8 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `scrub` | Plays and checks a hover-preview frame arrives from the second mpv instance |
 | `addons` | As the admin, removes an add-on installed for everyone and installs it again |
 | `settings` | Turns a synced setting off, reads it back from the server, restores it |
+| `device` | From a signed-out check profile: continues without an account, adds the fixture catalogs as its own add-on and keeps a library entry on this PC |
+| `devicemove` | After `device`: opens the sign-in page over Halo without an account, signs in as `admin`, and checks the entry moved into the account. The fixture add-on is a loopback address the server refuses, so it alone stays on the PC |
 
 `--open <section>` (or `<type:id>`) and `--search <text>` open a page for
 `--snapshot`. `--check <action>` shows a state no other check run reaches:
