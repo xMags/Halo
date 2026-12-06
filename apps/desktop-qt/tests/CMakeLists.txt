@@ -27,6 +27,14 @@ halo_add_test(tst_core_tmdb
     DEPENDS halo_core)
 target_compile_definitions(tst_core_tmdb PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
 
+halo_add_test(tst_core_adoption
+    SOURCES core/tst_adoption.cpp
+    DEPENDS halo_core)
+
+halo_add_test(tst_core_account_move
+    SOURCES core/tst_account_move.cpp core/FakeTransport.h core/RouteTransport.h
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_halo_client
     SOURCES core/tst_halo_client.cpp
     DEPENDS halo_core)

@@ -54,6 +54,9 @@ public:
     void pause(const QString& jobId);
     void resume(const QString& jobId);
     void remove(const QString& jobId);
+    /// Moves one partition's downloads into another (`DownloadEngine::adoptAccount`)
+    /// and waits until it is done.
+    void adoptAccount(const QString& from, const QString& to);
 
     [[nodiscard]] std::optional<QString> playableFile(const QString& jobId) const;
 

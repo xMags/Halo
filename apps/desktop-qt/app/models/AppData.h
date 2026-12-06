@@ -39,6 +39,10 @@ public:
     core::CatalogCache catalogs;
     core::WatchOutbox outbox;
 
+    /// Reads everything again, as when data reached the backend from elsewhere
+    /// (this PC's data moved into the account).
+    void reload();
+
     /// Reports watch progress through the outbox: staged on this PC first,
     /// everything staged is sent, and only what the server accepted is
     /// removed. The server's list replaces ours.

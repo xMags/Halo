@@ -149,6 +149,41 @@ private slots:
         QVERIFY(protector_.forgotten.first().startsWith("SEALED:"));
     }
 
+    void signingInMovesTheDevicesDownloadsAndKeepsOneCopyOfADuplicate() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        DownloadEngine engine(options(u"adopt"_s));
+        const auto device = u"device-partition"_s;
+        const auto ownFilm = startedOf(engine.start(request(source.url(), u"tt1"_s), account_));
+        QVERIFY(ownFilm.has_value());
+        QVERIFY(waitForStatus(engine, ownFilm->jobId, Status::Done));
+        StartRequest duplicate = request(source.url(), u"tt1"_s);
+        duplicate.media.filename = u"Test.Film.720p.mkv"_s;
+        const auto deviceCopy = startedOf(engine.start(duplicate, device));
+        QVERIFY(deviceCopy.has_value());
+        QVERIFY(waitForStatus(engine, deviceCopy->jobId, Status::Done));
+        StartRequest other = request(source.url(), u"tt2"_s);
+        other.media.title = u"Other Film"_s;
+        const auto deviceOnly = startedOf(engine.start(other, device));
+        QVERIFY(deviceOnly.has_value());
+        QVERIFY(waitForStatus(engine, deviceOnly->jobId, Status::Done));
+        const QString losingFile = engine.find(deviceCopy->jobId)->target();
+        QVERIFY(QFileInfo::exists(losingFile));
+
+        QSignalSpy removed(&engine, &DownloadEngine::removed);
+        engine.adoptAccount(device, account_);
+        // Both copies of tt1 were finished: the account keeps its own, and the
+        // device's goes with its file. The device's other film moves over.
+        QVERIFY(!engine.find(deviceCopy->jobId).has_value());
+        QVERIFY(!QFileInfo::exists(losingFile));
+        QCOMPARE(removed.count(), 1);
+        QCOMPARE(engine.find(deviceOnly->jobId)->accountKey, account_);
+        QCOMPARE(engine.list(account_).size(), 2);
+        QVERIFY(engine.list(device).isEmpty());
+        QVERIFY(engine.playableFile(deviceOnly->jobId).has_value());
+    }
+
     void aPausedDownloadResumesByRangeAndIfRange() {
         TestHttpSource source;
         QVERIFY(source.listen());

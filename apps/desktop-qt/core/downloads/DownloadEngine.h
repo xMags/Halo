@@ -121,6 +121,14 @@ public:
     /// A finished download's file, when it is still there.
     [[nodiscard]] std::optional<QString> playableFile(const QString& jobId) const;
 
+    /// Moves the downloads made without an account (`from`) to the account
+    /// they now belong to (`to`), when someone signs in. Files and sealed
+    /// requests stay where they are; only the owner changes. Where both
+    /// already hold the same video, one copy stays (see `planAdoption`) and
+    /// the other goes like any removed download, or is forgotten with its
+    /// files kept when its drive is away.
+    void adoptAccount(const QString& from, const QString& to);
+
 signals:
     void changed(const QString& jobId);
     void removed(const QString& jobId);

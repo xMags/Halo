@@ -47,6 +47,8 @@ halo_add_library(halo_core
         api/Types.h
         browse/CatalogPaging.cpp
         browse/CatalogPaging.h
+        device/AccountMove.cpp
+        device/AccountMove.h
         device/DeviceBackend.cpp
         device/DeviceBackend.h
         device/DeviceMode.cpp
@@ -97,6 +99,8 @@ halo_add_library(halo_core
         browse/SourcePresentation.cpp
         browse/SourcePresentation.h
         browse/HomeRows.h
+        downloads/Adoption.cpp
+        downloads/Adoption.h
         downloads/Containment.cpp
         downloads/Containment.h
         downloads/DataProtector.h

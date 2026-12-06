@@ -145,6 +145,13 @@ void DownloadService::remove(const QString& jobId) {
     postToEngine([jobId](DownloadEngine& engine) { engine.remove(jobId); });
 }
 
+void DownloadService::adoptAccount(const QString& from, const QString& to) {
+    static_cast<void>(onEngine<bool>([&from, &to](DownloadEngine& engine) {
+        engine.adoptAccount(from, to);
+        return true;
+    }));
+}
+
 std::optional<QString> DownloadService::playableFile(const QString& jobId) const {
     return onEngine<std::optional<QString>>(
         [&jobId](DownloadEngine& engine) { return engine.playableFile(jobId); });
