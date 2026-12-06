@@ -91,6 +91,20 @@ void AppWindowWin::show() {
     window_->requestActivate();
 }
 
+void AppWindowWin::bringForward() {
+    if (!window_) {
+        return;
+    }
+    const HWND handle = asWindowHandle(id_);
+    // Restored to the size and place it had, maximised included.
+    ShowWindow(handle, IsIconic(handle) != FALSE ? SW_RESTORE : SW_SHOW);
+    // Allowed because the second launch handed over its right to do so
+    // (`ActivationServer::notify`); otherwise Windows flashes the taskbar
+    // button instead.
+    SetForegroundWindow(handle);
+    window_->requestActivate();
+}
+
 void AppWindowWin::showOffScreen() {
     if (!window_) {
         return;

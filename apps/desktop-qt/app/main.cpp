@@ -593,11 +593,7 @@ int main(int argc, char* argv[]) {
     if (activation.has_value()) {
         // A second launch asks this one to come forward.
         QObject::connect(&*activation, &halo::platform::ActivationServer::activationRequested,
-                         interfaceWindow, [&appWindow, interfaceWindow] {
-                             appWindow->show();
-                             interfaceWindow->raise();
-                             interfaceWindow->requestActivate();
-                         });
+                         interfaceWindow, [&appWindow] { appWindow->bringForward(); });
     }
     // Every way of closing ends here. `exit`, not `quit`: Qt 6's `quit` first
     // asks each window to close, and the window turns that request back into

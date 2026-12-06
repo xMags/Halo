@@ -23,6 +23,7 @@ public:
     void attach(QWindow& window) override;
     void show() override;
     void showOffScreen() override;
+    void bringForward() override;
     [[nodiscard]] bool maximized() const override;
     [[nodiscard]] bool fullscreen() const override;
     [[nodiscard]] bool drawsTitleBar() const override { return true; }

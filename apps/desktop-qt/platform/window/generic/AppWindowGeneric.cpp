@@ -41,6 +41,16 @@ void AppWindowGeneric::show() {
     }
 }
 
+void AppWindowGeneric::bringForward() {
+    if (!window_) {
+        return;
+    }
+    window_->setWindowStates(window_->windowStates() & ~Qt::WindowMinimized);
+    window_->show();
+    window_->raise();
+    window_->requestActivate();
+}
+
 void AppWindowGeneric::showOffScreen() {
     if (!window_) {
         return;

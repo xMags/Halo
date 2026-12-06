@@ -50,6 +50,9 @@ public:
     /// focus from anything, for check runs nobody needs to see. It is never
     /// activated afterwards.
     virtual void showOffScreen() = 0;
+    /// Brings a shown window back to the front, restoring it when it is
+    /// minimised, as a second launch of the app asks.
+    virtual void bringForward() = 0;
 
     [[nodiscard]] virtual bool maximized() const = 0;
     [[nodiscard]] virtual bool fullscreen() const = 0;
