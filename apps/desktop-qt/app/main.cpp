@@ -42,6 +42,7 @@
 #include "process/ProcessHardening.h"
 #include "process/SleepInhibitor.h"
 #include "protect/DataProtectorFactory.h"
+#include "secrets/PiecedSecretStore.h"
 #include "secrets/SecretStore.h"
 #include "subtitles/SubtitleMemory.h"
 #include "sync/LocalPrefs.h"
@@ -404,11 +405,13 @@ int main(int argc, char* argv[]) {
     }
 
     const auto transport = std::make_shared<halo::core::NetworkTransport>();
-    const auto secrets = std::make_shared<halo::core::KeychainSecretStore>(profileName);
+    const auto keychain = std::make_shared<halo::core::KeychainSecretStore>(profileName);
+    // A session larger than one credential entry holds is kept in pieces.
+    const auto secrets = std::make_shared<halo::core::PiecedSecretStore>(keychain);
     // A session just forgotten must not be left behind by a request to the
     // credential service that had not finished when the window closed.
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
-                     [secrets] { secrets->waitUntilIdle(kSecretsQuitWaitMilliseconds); });
+                     [keychain] { keychain->waitUntilIdle(kSecretsQuitWaitMilliseconds); });
     halo::app::DesktopUrlOpener opener;
     halo::core::SessionManager sessions(
         {serverUrl.value_or(QString()), transport, secrets, &opener, {}});

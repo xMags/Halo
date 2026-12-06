@@ -105,6 +105,8 @@ halo_add_library(halo_core
         net/HttpTransport.h
         net/NetworkTransport.cpp
         net/NetworkTransport.h
+        secrets/PiecedSecretStore.cpp
+        secrets/PiecedSecretStore.h
         secrets/SecretStore.cpp
         secrets/SecretStore.h
         rules/RequestHeaders.cpp
