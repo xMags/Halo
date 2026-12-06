@@ -6,8 +6,8 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QSize>
 #include <QSignalSpy>
+#include <QSize>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -128,6 +128,28 @@ private slots:
         });
         QVERIFY(!answer.has_value());
         QCOMPARE(videos(outbox.pending()), QStringList{u"a"_s});
+    }
+
+    void aReportAnsweredAfterTheAccountChangedSettlesNothing() {
+        QSettings settings = makeSettings(u"outbox5.ini"_s);
+        WatchOutbox outbox(settings);
+        Account account;
+        account.transport->hold = true;
+        account.transport->fallback = [](const HttpRequest& request) {
+            return FakeTransport::text(200, request.body);
+        };
+        std::optional<Result<std::optional<QList<WatchState>>>> answer;
+        static_cast<void>(outbox.report(account.client, {row(u"a"_s, 5, 200)},
+                                        [&answer](auto result) { answer.emplace(result); }));
+        // Signed out, and the next account staged a row of its own.
+        outbox.clear();
+        outbox.stage({row(u"a"_s, 9, 100)});
+        account.transport->release();
+        QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), 3000);
+        QVERIFY(!answer->has_value());
+        QCOMPARE(answer->error().kind, ErrorKind::Cancelled);
+        QCOMPARE(videos(outbox.pending()), QStringList{u"a"_s});
+        QCOMPARE(outbox.pending().front().positionSec, 9.0);
     }
 
     void anEmptyReportWithNothingWaitingSendsNothing() {
@@ -519,6 +541,20 @@ private slots:
                 }).has_value());
         QCOMPARE(addons.addons().user.size(), 1);
         QCOMPARE(addons.addons().global.size(), 1);
+    }
+
+    void aReportedListFromBeforeAChangeOfAccountIsNotAdopted() {
+        Account account;
+        WatchStateRepository states(account.source);
+        const quint64 askedAt = states.generation();
+        states.adopt({row(u"a"_s, 5, 200)}, askedAt);
+        QCOMPARE(videos(states.all()), QStringList{u"a"_s});
+        states.reset();
+        states.adopt({row(u"b"_s, 5, 200)}, askedAt);
+        QVERIFY(states.all().isEmpty());
+        QVERIFY(!states.loaded());
+        states.adopt({row(u"c"_s, 5, 200)}, states.generation());
+        QCOMPARE(videos(states.all()), QStringList{u"c"_s});
     }
 
     void watchStatesAreReadAndLookedUpByVideo() {

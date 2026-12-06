@@ -67,12 +67,14 @@ void AppData::reportWatchStates(const QList<core::WatchState>& states) {
     if (current == nullptr) {
         return;
     }
-    static_cast<void>(outbox.report(
-        *current, states, [this](core::Result<std::optional<QList<core::WatchState>>> answer) {
-            if (answer && answer->has_value()) {
-                watchStates.adopt(std::move(**answer));
-            }
-        }));
+    const quint64 askedAt = watchStates.generation();
+    static_cast<void>(
+        outbox.report(*current, states,
+                      [this, askedAt](core::Result<std::optional<QList<core::WatchState>>> answer) {
+                          if (answer && answer->has_value()) {
+                              watchStates.adopt(std::move(**answer), askedAt);
+                          }
+                      }));
 }
 
 }  // namespace halo::app

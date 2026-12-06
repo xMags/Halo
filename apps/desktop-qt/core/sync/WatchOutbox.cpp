@@ -1,6 +1,7 @@
 #include "sync/WatchOutbox.h"
 
 #include "api/Codec.h"
+#include "error/Error.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -108,6 +109,7 @@ void WatchOutbox::settle(const QList<WatchState>& sent) {
 }
 
 void WatchOutbox::clear() {
+    ++epoch_;
     write({});
 }
 
@@ -120,8 +122,13 @@ Call WatchOutbox::report(HaloClient& client, const QList<WatchState>& states,
             0, [reply = std::move(reply)] { reply(std::optional<QList<WatchState>>()); });
         return std::make_shared<SettledCall>();
     }
+    const quint64 epoch = epoch_;
     return client.putWatchStates(
-        staged, [this, staged, reply = std::move(reply)](Result<QList<WatchState>> answer) {
+        staged, [this, staged, epoch, reply = std::move(reply)](Result<QList<WatchState>> answer) {
+            if (epoch != epoch_) {
+                reply(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+                return;
+            }
             if (!answer) {
                 reply(std::unexpected(std::move(answer.error())));
                 return;
