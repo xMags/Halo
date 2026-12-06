@@ -1,0 +1,2 @@
+# GitHub language stats: the Qt app's headers are C++, not C.
+apps/desktop-qt/**/*.h linguist-language=C++
