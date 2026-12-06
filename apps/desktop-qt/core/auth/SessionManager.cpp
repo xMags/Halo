@@ -1,5 +1,6 @@
 #include "auth/SessionManager.h"
 
+#include <QCryptographicHash>
 #include <QLoggingCategory>
 
 #include <utility>
@@ -20,6 +21,16 @@ constexpr auto kServerKey = "session.server";
 template <typename T>
 std::shared_ptr<TokenProvider> borrowed(T& provider) {
     return std::shared_ptr<TokenProvider>(&provider, [](TokenProvider*) {});
+}
+
+/// The download partition of one account on one server: a hash, so the
+/// download index names no account. Earlier builds keyed downloads by exactly
+/// this, which keeps what they saved reachable.
+QString downloadOwnerOf(const QString& serverUrl, const QString& accountId) {
+    return QString::fromLatin1(
+        QCryptographicHash::hash((serverUrl + u':' + accountId).toUtf8(),
+                                 QCryptographicHash::Sha256)
+            .toHex());
 }
 
 }  // namespace
@@ -269,7 +280,24 @@ QString SessionManager::downloadOwner() const {
     return {};
 }
 
+void SessionManager::setAccountId(const QString& id) {
+    if (accountId_ == id) {
+        return;
+    }
+    accountId_ = id;
+    emit accountIdChanged();
+    if (id.isEmpty() || state_ != State::SignedIn) {
+        return;
+    }
+    // The id the server just vouched for names the downloads, and the session
+    // keeps that name for starts that cannot ask.
+    setDownloadOwner(downloadOwnerOf(serverUrl(), id));
+}
+
 void SessionManager::setDownloadOwner(const QString& downloadOwner) {
+    if (downloadOwner == this->downloadOwner()) {
+        return;
+    }
     switch (kind_) {
     case Kind::Oidc:
         oidc_->setDownloadOwner(downloadOwner);
@@ -284,6 +312,9 @@ void SessionManager::setDownloadOwner(const QString& downloadOwner) {
         break;
     case Kind::None:
         break;
+    }
+    if (this->downloadOwner() == downloadOwner) {
+        emit downloadOwnerChanged();
     }
 }
 

@@ -8,7 +8,6 @@
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
 
-#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
@@ -66,7 +65,8 @@ DownloadsModel::DownloadsModel(DownloadService& engine, AppData& data, QObject* 
     connect(&engine_, &DownloadService::changed, this, [this] { reload(); });
     connect(&engine_, &DownloadService::removed, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
-    connect(&data_.session(), &core::SessionManager::accountIdChanged, this, [this] { reload(); });
+    connect(&data_.session(), &core::SessionManager::downloadOwnerChanged, this,
+            [this] { reload(); });
     sampler_.setInterval(kThroughputSampleMilliseconds);
     connect(&sampler_, &QTimer::timeout, this, &DownloadsModel::sample);
     reload();
@@ -208,19 +208,13 @@ void DownloadsModel::present() {
 }
 
 QString DownloadsModel::accountKey() const {
-    // The account is the server and the person on it; without a signed-in
-    // account there is none, and nothing can be saved.
+    // Downloads belong to the signed-in session's partition, which the session
+    // keeps, so they are there before the server has answered (or with no
+    // network at all). Without an account there is none, and nothing is saved.
     if (data_.session().state() != core::SessionManager::State::SignedIn) {
         return {};
     }
-    const QString account = data_.session().accountId();
-    if (account.isEmpty()) {
-        return {};
-    }
-    return QString::fromLatin1(
-        QCryptographicHash::hash((data_.session().serverUrl() + u':' + account).toUtf8(),
-                                 QCryptographicHash::Sha256)
-            .toHex());
+    return data_.session().downloadOwner();
 }
 
 int DownloadsModel::rowCount(const QModelIndex& parent) const {
@@ -466,7 +460,11 @@ void DownloadsModel::reload() {
 QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& source, bool replace) {
     const QString key = accountKey();
     if (key.isEmpty()) {
-        return tr("Sign in before downloading.");
+        // Signed in, the partition is named once the server has said who is
+        // signed in; a session from an older build waits for that.
+        return data_.session().state() == core::SessionManager::State::SignedIn
+                   ? tr("Halo needs to reach your server once before it can download.")
+                   : tr("Sign in before downloading.");
     }
     const QJsonObject stream = QJsonObject::fromVariantMap(source.value(u"stream"_s).toMap());
     const QJsonObject hints = stream.value(u"behaviorHints"_s).toObject();

@@ -96,18 +96,15 @@ public:
     /// own (a video's hash is read from the file's host with it).
     [[nodiscard]] std::shared_ptr<HttpTransport> transport() const { return transport_; }
 
-    /// The signed-in person's id on the server, once known (it names their
-    /// downloads); empty before.
+    /// The signed-in person's id on the server, once the server has said it
+    /// this run; empty before. Setting it also names the session's downloads
+    /// (see `downloadOwner`).
     [[nodiscard]] const QString& accountId() const noexcept { return accountId_; }
-    void setAccountId(const QString& id) {
-        if (accountId_ != id) {
-            accountId_ = id;
-            emit accountIdChanged();
-        }
-    }
+    void setAccountId(const QString& id);
 
-    /// The opaque partition of this session's downloads; empty until one
-    /// has been derived.
+    /// The opaque partition of this session's downloads, saved with the
+    /// session so a start without the network still finds them; empty until
+    /// the account's id has been known once.
     [[nodiscard]] QString downloadOwner() const;
     void setDownloadOwner(const QString& downloadOwner);
 
@@ -119,6 +116,9 @@ signals:
     void ending();
     /// The signed-in person's id became known (or was forgotten).
     void accountIdChanged();
+    /// The session's download partition changed (named, or the session
+    /// that had one ended).
+    void downloadOwnerChanged();
     /// The session ended on the server's say (not the person's): the
     /// provider refused the refresh, or there was no way to refresh.
     void sessionEnded();

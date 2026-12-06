@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 namespace halo::app {
@@ -43,8 +44,10 @@ public:
     Q_INVOKABLE void restore();
     Q_INVOKABLE void signOut();
 
-    /// Reads the signed-in account (name, caption); called after a sign-in
-    /// and after a restore.
+    /// Reads the signed-in account (name, caption, and the id that names its
+    /// downloads); called after a sign-in and after a restore. Asked again,
+    /// less and less often, until the server answers: a start without the
+    /// network learns the account once the network is back.
     void loadAccount();
 
 signals:
@@ -60,6 +63,9 @@ private:
     QString accountLabel_;
     bool holding_ = false;
     quint64 generation_ = 0;
+    /// Asks for the account again after a failed attempt.
+    QTimer retry_;
+    int failedAttempts_ = 0;
 };
 
 }  // namespace halo::app
