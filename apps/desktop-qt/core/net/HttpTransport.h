@@ -29,6 +29,10 @@ struct HttpRequest {
     qint64 maxBodyBytes = 0;
     /// Overrides the transport's total timeout when above zero.
     int timeoutMilliseconds = 0;
+    /// When false, a redirect is not followed: it is the answer, status and
+    /// `Location` header, for a caller that follows hops itself and decides
+    /// what each carries. The default follows redirects within the origin.
+    bool followRedirects = true;
 };
 
 struct HttpResponse {

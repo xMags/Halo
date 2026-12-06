@@ -51,6 +51,10 @@ std::shared_ptr<HttpCall> NetworkTransport::send(HttpRequest request, HttpCallba
     for (const auto& [key, value] : request.headers) {
         networkRequest.setRawHeader(key, value);
     }
+    if (!request.followRedirects) {
+        networkRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                                    QNetworkRequest::ManualRedirectPolicy);
+    }
 
     QNetworkReply* const reply =
         manager_.sendCustomRequest(networkRequest, request.method, request.body);

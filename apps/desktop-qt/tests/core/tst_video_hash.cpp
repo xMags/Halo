@@ -1,4 +1,6 @@
 #include "FakeTransport.h"
+#include "TestHttpSource.h"
+#include "net/NetworkTransport.h"
 #include "subtitles/VideoHash.h"
 #include "vectors.h"
 
@@ -168,6 +170,35 @@ private slots:
         QCOMPARE(home.requests.size(), size_t{3});
         for (const HttpRequest& request : home.requests) {
             QVERIFY(hasHeader(request));
+        }
+    }
+
+    // Over the app's real transport: a debrid play link answers with a
+    // redirect to the file on the CDN's own host.
+    void aPlayLinkThatRedirectsToAnotherHostIsHashedThere() {
+        halo::testing::TestHttpSource link;
+        halo::testing::TestHttpSource cdn;
+        QVERIFY(link.listen() && cdn.listen());
+        cdn.body.resize(4 * kVideoHashChunkBytes);
+        for (qsizetype index = 0; index < cdn.body.size(); ++index) {
+            cdn.body[index] = static_cast<char>(index % 251);
+        }
+        link.redirectPath = "/play";
+        link.redirectTo = cdn.url(u"/file.mkv"_s).toUtf8();
+        NetworkTransport transport;
+        const QList<QPair<QByteArray, QByteArray>> headers{{"X-Halo-Check", "yes"}};
+        const auto hashed = run<VideoHash>([&](auto reply) {
+            static_cast<void>(computeVideoHash(transport, link.url(u"/play"_s), reply, headers));
+        });
+        QVERIFY2(hashed.has_value(), qPrintable(hashed ? QString() : hashed.error().message));
+        const VideoHash expected = computeVideoHashFromChunks(
+            cdn.body.size(), QByteArrayView(cdn.body).first(kVideoHashChunkBytes),
+            QByteArrayView(cdn.body).last(kVideoHashChunkBytes));
+        QCOMPARE(hashed->hash, expected.hash);
+        // The stream's headers went to the play link's host only.
+        QCOMPARE(link.seen.front().headers.value("x-halo-check"), QByteArray("yes"));
+        for (const auto& seen : cdn.seen) {
+            QVERIFY(!seen.headers.contains("x-halo-check"));
         }
     }
 
