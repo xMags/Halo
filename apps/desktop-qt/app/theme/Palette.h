@@ -12,18 +12,18 @@ namespace halo::app {
 /// The two colour schemes of the app.
 enum class ColorScheme { Dark, Light };
 
-/// One CSS custom property of the Tauri client's `tokens.css` and the
-/// property here that carries its value.
+/// One colour token: its short name (the custom property of the retired Tauri
+/// client's `tokens.css` it came from) and the property here that carries it.
 struct PaletteToken {
     const char* cssName;
     const char* property;
 };
 
-/// Every colour of one scheme, under a descriptive name. The values are the
-/// Tauri client's tokens (`apps/desktop/src/styles/tokens.css`); a test keeps
-/// the two equal. Immutable: a theme switch swaps the whole object.
+/// Every colour of one scheme, under a descriptive name: the app's design
+/// tokens. Immutable: a theme switch swaps the whole object.
 ///
-/// Generated once from that file, then kept by hand.
+/// Generated once from the retired Tauri client's `tokens.css`, then kept by
+/// hand; this file is now where they are set.
 class Palette final : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(HaloPalette)
@@ -107,8 +107,8 @@ class Palette final : public QObject {
 public:
     explicit Palette(ColorScheme scheme, QObject* parent = nullptr);
 
-    /// The CSS name of every colour property, for the test that compares
-    /// this palette with `tokens.css`.
+    /// Every colour token with the property that carries it, for the test
+    /// that checks each holds a colour.
     [[nodiscard]] static std::span<const PaletteToken> tokens() noexcept;
 
 private:

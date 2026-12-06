@@ -19,11 +19,11 @@ endif()
 qt_standard_project_setup(REQUIRES 6.8)
 
 # A libmpv shared library to copy beside the executable after the build
-# (Windows: libmpv-2.dll). Defaults to the copy the Tauri app vendors, when it
-# is there. Without one the app loads libmpv from the path in the HALO_LIBMPV
-# environment variable (ignored when the app runs as administrator), and
-# outside Windows from the system search path.
-set(_halo_vendored_mpv "${CMAKE_CURRENT_SOURCE_DIR}/../desktop/vendor/mpv/libmpv-2.dll")
+# (Windows: libmpv-2.dll). Defaults to vendor/mpv/libmpv-2.dll (see
+# vendor/README.md), when it is there. Without one the app loads libmpv from
+# the path in the HALO_LIBMPV environment variable (ignored when the app runs
+# as administrator), and outside Windows from the system search path.
+set(_halo_vendored_mpv "${CMAKE_CURRENT_SOURCE_DIR}/vendor/mpv/libmpv-2.dll")
 if(WIN32 AND EXISTS "${_halo_vendored_mpv}")
     set(_halo_default_mpv "${_halo_vendored_mpv}")
 else()
@@ -32,15 +32,15 @@ endif()
 set(HALO_MPV_LIBRARY "${_halo_default_mpv}" CACHE FILEPATH
     "libmpv shared library to copy beside the executable")
 
-# The Halo server this build signs in to. Defaults to the one the Tauri app is
-# built for (apps/desktop/.env.local), when that file is there; the
-# HALO_SERVER_URL environment variable overrides it at run time.
+# The Halo server this build signs in to. Defaults to HALO_SERVER_URL in the
+# git-ignored .env.local (from .env.example), when that file is there; the
+# environment variable of the same name overrides it at run time.
 set(_halo_server_default "")
-set(_halo_tauri_env "${CMAKE_CURRENT_SOURCE_DIR}/../desktop/.env.local")
-if(EXISTS "${_halo_tauri_env}")
-    file(STRINGS "${_halo_tauri_env}" _halo_server_line REGEX "^VITE_HALO_SERVER_URL=")
+set(_halo_local_env "${CMAKE_CURRENT_SOURCE_DIR}/.env.local")
+if(EXISTS "${_halo_local_env}")
+    file(STRINGS "${_halo_local_env}" _halo_server_line REGEX "^HALO_SERVER_URL=")
     if(_halo_server_line)
-        string(REGEX REPLACE "^VITE_HALO_SERVER_URL=" "" _halo_server_default "${_halo_server_line}")
+        string(REGEX REPLACE "^HALO_SERVER_URL=" "" _halo_server_default "${_halo_server_line}")
         string(STRIP "${_halo_server_default}" _halo_server_default)
     endif()
 endif()

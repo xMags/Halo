@@ -1,2 +1,4 @@
 build/
 CMakeUserPresets.json
+vendor/mpv/
+vendor/mpv-arm64/
