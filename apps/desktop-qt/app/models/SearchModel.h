@@ -182,6 +182,9 @@ private:
     void pollMagnet();
     /// Stops everything a pasted magnet set going and forgets it.
     void forgetMagnet();
+    /// Stops asking about the magnet: no more polls, and an answer still on
+    /// its way is dropped.
+    void dropMagnetCall();
     void askCredits(qint64 tmdbId);
     void ask(int slotIndex);
     void answered(quint64 generation, int slotIndex, core::Result<QJsonObject> answer);
@@ -218,6 +221,11 @@ private:
     core::Call magnetCall_;
     QTimer magnetPoll_;
     quint64 magnetGeneration_ = 0;
+    /// A cancelled magnet's forget is on its way, so "Start again" waits for
+    /// it: sent at once, the add could reach the server first and be undone.
+    bool magnetForgetting_ = false;
+    bool askAfterForget_ = false;
+    quint64 magnetForgetTurn_ = 0;
     std::optional<core::MagnetCard> magnetCard_;
     QString statusText_;
     bool statusSpinner_ = false;

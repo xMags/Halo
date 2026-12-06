@@ -18,6 +18,24 @@ using halo::testing::FakeBrowser;
 using halo::testing::FakeTransport;
 using Qt::Literals::StringLiterals::operator""_s;
 
+namespace {
+
+QJsonObject downloadingMagnet() {
+    return {{u"id"_s, u"mg_a"_s},          {u"state"_s, u"downloading"_s},
+            {u"reason"_s, QJsonValue()},   {u"name"_s, u"x"_s},
+            {u"sizeBytes"_s, 0},           {u"progress"_s, 0.38},
+            {u"identified"_s, QJsonValue()}};
+}
+
+/// Polls for the magnet `mg_a` so far.
+qsizetype magnetPolls(const FakeTransport& transport) {
+    return std::ranges::count_if(transport.requests, [](const auto& request) {
+        return request.method == "GET" && request.url.path().endsWith(u"/magnets/mg_a"_s);
+    });
+}
+
+}  // namespace
+
 class SearchModelTest : public QObject {
     Q_OBJECT
 
@@ -127,6 +145,89 @@ private slots:
         QTest::qWait(2500);
         QCOMPARE(rig.model.pasted(), cancelled);
         QCOMPARE(polls(), 1);
+        rig.manager.signOut();
+        QTest::qWait(50);
+    }
+
+    // The server stops offering magnets while a poll is on its way: its
+    // answer does not put the downloading card back over "unavailable".
+    void aMagnetNoLongerOfferedDropsItsPoll() {
+        Rig rig(path(u"g.ini"_s));
+        bool offered = true;
+        rig.transport->fallback = [&offered](const halo::core::HttpRequest& request) {
+            const QString path = request.url.path();
+            if (path.endsWith(u"/capabilities"_s)) {
+                return FakeTransport::json(
+                    200, {{u"magnets"_s, QJsonObject{{u"enabled"_s, offered}}}});
+            }
+            if (path.contains(u"/magnets"_s)) {
+                return FakeTransport::json(200, downloadingMagnet());
+            }
+            return FakeTransport::text(404, {});
+        };
+        rig.manager.activate(SessionManager::Kind::Local);
+        QTRY_VERIFY(rig.data.capabilities.capabilities().magnets);
+        rig.model.setText(u"magnet:?xt=urn:btih:"_s + QString(40, u'a'));
+        QTRY_COMPARE(rig.model.pasted().value(u"action"_s).toString(), u"cancel"_s);
+
+        // A poll goes out and its answer is held; then the server says no.
+        const auto polls = [&rig] { return magnetPolls(*rig.transport); };
+        rig.transport->hold = true;
+        QTRY_COMPARE_WITH_TIMEOUT(polls(), 1, 5000);
+        rig.transport->hold = false;
+        offered = false;
+        rig.data.capabilities.refresh();
+        QTRY_VERIFY(!rig.data.capabilities.capabilities().magnets);
+        const QVariantMap unavailable = rig.model.pasted();
+        QVERIFY(unavailable.value(u"action"_s).toString() != u"cancel"_s);
+        rig.transport->release();
+        QTest::qWait(50);
+        QCOMPARE(rig.model.pasted(), unavailable);
+        rig.manager.signOut();
+        QTest::qWait(50);
+    }
+
+    // "Start again" right after Cancel waits for the server to forget the
+    // cancelled request, so the forget cannot undo the new one.
+    void startingAgainWaitsForTheCancelToLand() {
+        Rig rig(path(u"h.ini"_s));
+        rig.transport->fallback = [](const halo::core::HttpRequest& request) {
+            const QString path = request.url.path();
+            if (path.endsWith(u"/capabilities"_s)) {
+                return FakeTransport::json(
+                    200, {{u"magnets"_s, QJsonObject{{u"enabled"_s, true}}}});
+            }
+            if (request.method == "DELETE") {
+                return FakeTransport::text(204, {});
+            }
+            if (path.contains(u"/magnets"_s)) {
+                return FakeTransport::json(200, downloadingMagnet());
+            }
+            return FakeTransport::text(404, {});
+        };
+        const auto adds = [&rig] {
+            return std::ranges::count_if(rig.transport->requests, [](const auto& request) {
+                return request.method == "POST" && request.url.path().endsWith(u"/magnets"_s);
+            });
+        };
+        rig.manager.activate(SessionManager::Kind::Local);
+        QTRY_VERIFY(rig.data.capabilities.capabilities().magnets);
+        rig.model.setText(u"magnet:?xt=urn:btih:"_s + QString(40, u'a'));
+        QTRY_COMPARE(rig.model.pasted().value(u"action"_s).toString(), u"cancel"_s);
+        QCOMPARE(adds(), 1);
+
+        // Cancel: the forget is held on its way.
+        rig.transport->hold = true;
+        rig.model.openPasted();
+        QCOMPARE(rig.model.pasted().value(u"action"_s).toString(), u"retry"_s);
+        rig.transport->hold = false;
+        // Start again: nothing is added until the forget has landed.
+        rig.model.openPasted();
+        QTest::qWait(50);
+        QCOMPARE(adds(), 1);
+        rig.transport->release();
+        QTRY_COMPARE(adds(), 2);
+        QTRY_COMPARE(rig.model.pasted().value(u"action"_s).toString(), u"cancel"_s);
         rig.manager.signOut();
         QTest::qWait(50);
     }
