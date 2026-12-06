@@ -29,7 +29,9 @@ namespace halo::core::downloads {
 ///    of one call (a few file checks and one small write). Never call them
 ///    from the engine's own thread.
 ///
-/// `changed` and `removed` arrive on the thread this object lives in. The
+/// `changed` and `removed` are emitted on the engine thread, after the copy is
+/// refreshed: connect them with a receiver or context object so they arrive
+/// queued on that object's thread. The
 /// destructor stops the engine (its index is saved) and joins the thread.
 class DownloadService : public QObject {
     Q_OBJECT
