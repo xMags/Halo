@@ -30,10 +30,23 @@ Push-Location $root
 try {
     cmake --preset $preset
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    cmake --build --preset $preset
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # Keep going past a failed target, so one locked or broken target still
+    # leaves every test that did build to run.
+    cmake --build --preset $preset -- -k 0
+    $built = $LASTEXITCODE
+    $build = Join-Path $root "build\$preset"
+    $running = Get-Process -Name halo-preview -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($build, [StringComparison]::OrdinalIgnoreCase) }
     ctest --preset $preset
-    exit $LASTEXITCODE
+    $tested = $LASTEXITCODE
+    if ($built -ne 0) {
+        if ($running) {
+            Write-Host "halo-preview.exe was not relinked: Halo Preview is running from this build (process $($running.Id -join ', ')). Close it and run the checks again." -ForegroundColor Red
+        }
+        Write-Host "The build failed: the tests above ran on what did build." -ForegroundColor Red
+        exit $built
+    }
+    exit $tested
 } finally {
     Pop-Location
 }
