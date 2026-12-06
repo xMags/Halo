@@ -32,6 +32,7 @@ halo_add_library(halo_core
         api/Codec.h
         api/HaloClient.cpp
         api/HaloClient.h
+        api/Bounded.h
         api/Json.cpp
         api/Json.h
         api/TokenProvider.h

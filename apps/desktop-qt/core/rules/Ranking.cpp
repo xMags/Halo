@@ -1,5 +1,6 @@
 #include "rules/Ranking.h"
 
+#include "api/Bounded.h"
 #include "api/Json.h"
 
 #include <QJsonArray>
@@ -226,7 +227,11 @@ std::optional<SourceRank> readSourceRank(const QJsonValue& value) {
     for (const SourceFit candidate :
          {SourceFit::Fits, SourceFit::ExceedsScreen, SourceFit::OverBudget}) {
         if (fit == fitName(candidate)) {
-            return SourceRank{static_cast<int>(rank.toDouble()), candidate};
+            const std::optional<int> place = boundedCast<int>(rank.toDouble());
+            if (!place.has_value()) {
+                return std::nullopt;
+            }
+            return SourceRank{*place, candidate};
         }
     }
     return std::nullopt;

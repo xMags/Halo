@@ -1,5 +1,7 @@
 #include "api/Json.h"
 
+#include "api/Bounded.h"
+
 #include <QJsonParseError>
 
 #include <cmath>
@@ -63,7 +65,7 @@ std::optional<qint64> optionalInteger(const QJsonObject& object, const QString& 
     if (!number.has_value()) {
         return std::nullopt;
     }
-    return static_cast<qint64>(std::llround(*number));
+    return boundedCast<qint64>(std::round(*number));
 }
 
 bool booleanOr(const QJsonObject& object, const QString& key, bool fallback) {

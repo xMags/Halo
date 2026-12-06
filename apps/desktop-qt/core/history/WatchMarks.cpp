@@ -1,5 +1,7 @@
 #include "history/WatchMarks.h"
 
+#include "api/Bounded.h"
+
 #include <algorithm>
 
 namespace halo::core {
@@ -32,7 +34,7 @@ WatchState rowBase(const WatchMarkTarget& target, const std::optional<WatchState
 
 std::optional<int> numberOf(const QJsonObject& video, const QString& key) {
     const QJsonValue value = video.value(key);
-    return value.isDouble() ? std::optional(static_cast<int>(value.toDouble())) : std::nullopt;
+    return value.isDouble() ? boundedCast<int>(value.toDouble()) : std::nullopt;
 }
 
 }  // namespace
