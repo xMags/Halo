@@ -29,6 +29,11 @@ Item {
     /// where Qt places the frame a fraction of a pixel off, which filtering
     /// would turn into blur.
     property bool scaled: false
+    /// Drawn at an angle (a fanned poster), where no pixel of the picture
+    /// can land on one of the screen's: it is fetched at twice the frame's
+    /// pixels and filtered down, which keeps its detail, and all four sides
+    /// are smoothed, not only the corners, so its edges do not step.
+    property bool tilted: false
     /// The picture is drawn by `shaders/rounded_picture.frag`, straight from
     /// its own pixels; elsewhere (no shader compiler in the build) it is
     /// rounded through `RoundedClip`'s layer, which samples it a second time.
@@ -58,6 +63,14 @@ Item {
     /// and averaged to (`image://art`), so it lands on the screen one to one.
     readonly property int deviceWidth: Math.max(1, Math.round(width * pixelRatio))
     readonly property int deviceHeight: Math.max(1, Math.round(height * pixelRatio))
+    /// The size the picture is fetched at: the frame's pixels, or twice
+    /// them when `tilted`.
+    readonly property int fetchWidth: tilted ? deviceWidth * 2 : deviceWidth
+    readonly property int fetchHeight: tilted ? deviceHeight * 2 : deviceHeight
+    // What lies under the picture is drawn through `RoundedClip`'s layer,
+    // whose edge is cut hard once it is turned; a tilted frame drops it
+    // when its picture has fully arrived, so only the smoothed edge shows.
+    readonly property bool underlayShown: !(tilted && exactCorners && picture.shown && picture.opacity >= 1)
     /// Each link as sized for the frame (`Artwork.cardUrl`), then as the
     /// add-on gave it, should the sized copy fail.
     readonly property list<string> sources: {
@@ -65,7 +78,7 @@ Item {
         for (const url of [root.source, root.fallback]) {
             if (url.length === 0)
                 continue
-            const sized = Artwork.cardUrl(url, root.deviceWidth)
+            const sized = Artwork.cardUrl(url, root.fetchWidth)
             links.push(sized)
             if (sized !== url)
                 links.push(url)
@@ -88,23 +101,24 @@ Item {
         // that stretch to fill a row sit at fractional positions, and a
         // picture drawn between pixels blends each of its pixels into two.
         PixelAlign.enabled: true
-        smooth: root.scaled || root.zoom !== 1
+        smooth: root.scaled || root.tilted || root.zoom !== 1
 
         Rectangle {
             anchors.fill: parent
+            visible: root.underlayShown
             color: HaloTheme.palette.placeholderArtStart
         }
 
         Image {
             anchors.fill: parent
-            visible: root.placeholder.length === 0
+            visible: root.underlayShown && root.placeholder.length === 0
             source: HaloTheme.palette.placeholderStripe
             fillMode: Image.PreserveAspectCrop
         }
 
         Rectangle {
             anchors.fill: parent
-            visible: root.placeholder.length > 0
+            visible: root.underlayShown && root.placeholder.length > 0
             // A gradient stop is not an item, so it cannot find the theme by
             // itself: it reads this item's.
             gradient: Gradient {
@@ -182,14 +196,14 @@ Item {
 
             anchors.fill: parent
             source: root.current.length > 0
-                    ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + "/" + encodeURIComponent(root.current)
+                    ? "image://art/" + root.fetchWidth + "x" + root.fetchHeight + "/" + encodeURIComponent(root.current)
                     : ""
             // A new size (the window crossing a breakpoint) decodes again;
             // the old picture stays up until the new one is ready.
             retainWhileLoading: true
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            smooth: root.scaled || root.zoom !== 1
+            smooth: root.scaled || root.tilted || root.zoom !== 1
             scale: root.zoom
             // Fades in over the skeleton rather than popping.
             opacity: shown ? 1 : 0
@@ -231,6 +245,9 @@ Item {
         property real radius: root.radius
         property real pixelRatio: root.pixelRatio
         property real zoom: root.zoom
+        /// Device pixels of soft edge along the straight sides: none for a
+        /// frame on whole pixels, one for a tilted one.
+        property real edge: root.tilted ? 1 : 0
         /// What `PreserveAspectCrop` would show of the picture, for the
         /// moment a picture of another size is still up (`retainWhileLoading`);
         /// all of it once the frame-sized one is in.
