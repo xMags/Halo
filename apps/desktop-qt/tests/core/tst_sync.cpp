@@ -111,7 +111,7 @@ private slots:
             return FakeTransport::text(200, request.body);
         };
         const auto answer = run<std::optional<QList<WatchState>>>([&](auto reply) {
-            static_cast<void>(outbox.report(account.client, {row(u"b"_s, 5, 200)}, reply));
+            static_cast<void>(outbox.report(account.source, {row(u"b"_s, 5, 200)}, reply));
         });
         QVERIFY(answer.has_value());
         QVERIFY(answer->has_value());
@@ -126,7 +126,7 @@ private slots:
         Account account;
         account.transport->queue.push_back(FakeTransport::networkFailure());
         const auto answer = run<std::optional<QList<WatchState>>>([&](auto reply) {
-            static_cast<void>(outbox.report(account.client, {row(u"a"_s, 5, 200)}, reply));
+            static_cast<void>(outbox.report(account.source, {row(u"a"_s, 5, 200)}, reply));
         });
         QVERIFY(!answer.has_value());
         QCOMPARE(videos(outbox.pending()), QStringList{u"a"_s});
@@ -141,7 +141,7 @@ private slots:
             return FakeTransport::text(200, request.body);
         };
         std::optional<Result<std::optional<QList<WatchState>>>> answer;
-        static_cast<void>(outbox.report(account.client, {row(u"a"_s, 5, 200)},
+        static_cast<void>(outbox.report(account.source, {row(u"a"_s, 5, 200)},
                                         [&answer](auto result) { answer.emplace(result); }));
         // Signed out, and the next account staged a row of its own.
         outbox.clear();
@@ -183,15 +183,62 @@ private slots:
         Account account;
         account.transport->queue.push_back(FakeTransport::text(503, "down"));
         static_cast<void>(run<std::optional<QList<WatchState>>>([&](auto reply) {
-            static_cast<void>(outbox.report(account.client, {row(u"a"_s, 5, 200)}, reply));
+            static_cast<void>(outbox.report(account.source, {row(u"a"_s, 5, 200)}, reply));
         }));
         QCOMPARE(videos(outbox.pending()), QStringList{u"a"_s});
 
         account.transport->queue.push_back(FakeTransport::text(400, "bad row"));
         const auto refused = run<std::optional<QList<WatchState>>>(
-            [&](auto reply) { static_cast<void>(outbox.report(account.client, {}, reply)); });
+            [&](auto reply) { static_cast<void>(outbox.report(account.source, {}, reply)); });
         QVERIFY(!refused.has_value());
         QVERIFY(outbox.pending().isEmpty());
+    }
+
+    // One row the server will not take never costs the rows it does take.
+    void onlyTheRowsRefusedOnTheirOwnAreDropped() {
+        QSettings settings = makeSettings(u"outbox7.ini"_s);
+        WatchOutbox outbox(settings);
+        Account account;
+        // The server refuses any request that carries the row for "bad".
+        account.transport->fallback = [](const HttpRequest& request) {
+            return request.body.contains("\"bad\"") ? FakeTransport::text(422, "bad row")
+                                                      : FakeTransport::text(200, request.body);
+        };
+        outbox.stage({row(u"a"_s, 5, 100), row(u"bad"_s, 5, 110), row(u"c"_s, 5, 120),
+                      row(u"d"_s, 5, 130)});
+        const auto answer = run<std::optional<QList<WatchState>>>(
+            [&](auto reply) { static_cast<void>(outbox.report(account.source, {}, reply)); });
+        QVERIFY(answer.has_value());
+        QVERIFY(outbox.pending().isEmpty());
+        // Every good row reached the server.
+        QStringList sent;
+        for (const HttpRequest& request : account.transport->requests) {
+            if (request.body.contains("\"bad\"")) {
+                continue;
+            }
+            for (const QString& video : {u"a"_s, u"c"_s, u"d"_s}) {
+                if (request.body.contains("\"" + video.toLatin1() + "\"")) {
+                    sent.append(video);
+                }
+            }
+        }
+        sent.sort();
+        QCOMPARE(sent, (QStringList{u"a"_s, u"c"_s, u"d"_s}));
+    }
+
+    // A network failure part-way keeps what was not accepted yet.
+    void aFailureWhileSplittingKeepsTheRowsNotSent() {
+        QSettings settings = makeSettings(u"outbox8.ini"_s);
+        WatchOutbox outbox(settings);
+        Account account;
+        outbox.stage({row(u"a"_s, 5, 100), row(u"b"_s, 5, 110)});
+        account.transport->queue.push_back(FakeTransport::text(413, "too large"));
+        account.transport->queue.push_back(FakeTransport::text(200, "[]"));
+        account.transport->queue.push_back(FakeTransport::networkFailure());
+        const auto answer = run<std::optional<QList<WatchState>>>(
+            [&](auto reply) { static_cast<void>(outbox.report(account.source, {}, reply)); });
+        QVERIFY(!answer.has_value());
+        QCOMPARE(videos(outbox.pending()), QStringList{u"b"_s});
     }
 
     void anEmptyReportWithNothingWaitingSendsNothing() {
@@ -199,7 +246,7 @@ private slots:
         WatchOutbox outbox(settings);
         Account account;
         const auto answer = run<std::optional<QList<WatchState>>>(
-            [&](auto reply) { static_cast<void>(outbox.report(account.client, {}, reply)); });
+            [&](auto reply) { static_cast<void>(outbox.report(account.source, {}, reply)); });
         QVERIFY(answer.has_value());
         QVERIFY(!answer->has_value());
         QCOMPARE(account.transport->requests.size(), size_t{0});

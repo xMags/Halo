@@ -64,13 +64,12 @@ void AppData::stop() {
 }
 
 void AppData::reportWatchStates(const QList<core::WatchState>& states) {
-    core::HaloClient* const current = manager_.client();
-    if (current == nullptr) {
+    if (manager_.client() == nullptr) {
         return;
     }
     const quint64 askedAt = watchStates.generation();
     static_cast<void>(
-        outbox.report(*current, states,
+        outbox.report([this] { return manager_.client(); }, states,
                       [this, askedAt](core::Result<std::optional<QList<core::WatchState>>> answer) {
                           if (answer && answer->has_value()) {
                               watchStates.adopt(std::move(**answer), askedAt);

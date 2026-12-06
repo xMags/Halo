@@ -2,10 +2,12 @@
 
 #include "api/HaloClient.h"
 #include "api/Types.h"
+#include "sync/ClientSource.h"
 
 #include <QList>
 #include <QSettings>
 
+#include <memory>
 #include <optional>
 
 namespace halo::core {
@@ -59,16 +61,24 @@ public:
 
     /// Stages `states`, sends everything staged and settles what the server
     /// accepted: a report that fails therefore goes out with the next one
-    /// instead of being lost. Rows the server refuses outright (400, 413,
-    /// 422) are dropped instead, since sending them again cannot succeed and
-    /// would hold back every row staged after them. An empty report just sends what is waiting.
-    /// The answer is the server's list of watch states, or nothing when
-    /// nothing was staged and no request was made. The outbox must outlive
-    /// the call.
-    Call report(HaloClient& client, const QList<WatchState>& states,
+    /// instead of being lost. When the server refuses a report outright
+    /// (400, 413, 422), its rows are sent again in halves, so the rows it
+    /// takes are kept and only a row it refuses on its own is dropped:
+    /// sending that one again cannot succeed and would hold back every row
+    /// staged after it. An empty report just sends what is waiting.
+    /// The answer is the server's list of watch states after the last request
+    /// it accepted, or nothing when nothing was staged and no request was
+    /// made. `client` is asked again before every request, since a report
+    /// can outlive a session. The outbox must outlive the call.
+    Call report(ClientSource client, const QList<WatchState>& states,
                 Reply<std::optional<QList<WatchState>>> reply);
 
 private:
+    struct Sending;
+    class SendingCall;
+
+    /// Sends the next batch of `sending`, or answers once none is left.
+    void sendNext(const std::shared_ptr<Sending>& sending);
     void write(const QList<WatchState>& states);
 
     QSettings& settings_;

@@ -155,7 +155,39 @@ void WatchOutbox::clear() {
     write({});
 }
 
-Call WatchOutbox::report(HaloClient& client, const QList<WatchState>& states,
+/// One report: the batches still to send, and what the sent ones came to.
+struct WatchOutbox::Sending {
+    ClientSource client;
+    quint64 epoch = 0;
+    /// Still to send, in order. A refused batch comes back as its halves.
+    QList<QList<WatchState>> batches;
+    /// The server's answer to the last batch it accepted.
+    std::optional<QList<WatchState>> answer;
+    /// Why the last refused row was refused, for a report where every row was.
+    std::optional<Error> refusal;
+    Reply<std::optional<QList<WatchState>>> reply;
+    /// The request in flight. Not owned: the request owns this report, so
+    /// the report lives as long as something is still coming for it.
+    std::weak_ptr<HttpCall> current;
+    bool cancelled = false;
+};
+
+class WatchOutbox::SendingCall final : public HttpCall {
+public:
+    explicit SendingCall(std::shared_ptr<Sending> sending) : sending_(std::move(sending)) {}
+
+    void cancel() override {
+        sending_->cancelled = true;
+        if (const Call current = sending_->current.lock()) {
+            current->cancel();
+        }
+    }
+
+private:
+    std::shared_ptr<Sending> sending_;
+};
+
+Call WatchOutbox::report(ClientSource client, const QList<WatchState>& states,
                          Reply<std::optional<QList<WatchState>>> reply) {
     stage(states);
     QList<WatchState> staged = pending();
@@ -168,25 +200,65 @@ Call WatchOutbox::report(HaloClient& client, const QList<WatchState>& states,
             0, [reply = std::move(reply)] { reply(std::optional<QList<WatchState>>()); });
         return std::make_shared<SettledCall>();
     }
-    const quint64 epoch = epoch_;
-    return client.putWatchStates(
-        staged, [this, staged, epoch, reply = std::move(reply)](Result<QList<WatchState>> answer) {
-            if (epoch != epoch_) {
-                reply(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+    auto sending = std::make_shared<Sending>();
+    sending->client = std::move(client);
+    sending->epoch = epoch_;
+    sending->batches.append(std::move(staged));
+    sending->reply = std::move(reply);
+    sendNext(sending);
+    return std::make_shared<SendingCall>(sending);
+}
+
+void WatchOutbox::sendNext(const std::shared_ptr<Sending>& sending) {
+    // The rows belong to the account they were staged under.
+    HaloClient* const client = sending->client ? sending->client() : nullptr;
+    if (sending->cancelled || sending->epoch != epoch_ || client == nullptr) {
+        // Answered from the event loop, like every reply.
+        QTimer::singleShot(0, [sending] {
+            sending->reply(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+        });
+        return;
+    }
+    if (sending->batches.isEmpty()) {
+        if (sending->answer.has_value()) {
+            sending->reply(std::move(sending->answer));
+        } else {
+            sending->reply(std::unexpected(sending->refusal.value_or(
+                Error{ErrorKind::ServerStatus, u"the server refused every row"_s})));
+        }
+        return;
+    }
+    const QList<WatchState> batch = sending->batches.takeFirst();
+    sending->current = client->putWatchStates(
+        batch, [this, sending, batch](Result<QList<WatchState>> answer) {
+            if (sending->cancelled || sending->epoch != epoch_) {
+                sending->reply(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
                 return;
             }
-            if (!answer) {
-                if (refusedOutright(answer.error())) {
-                    qCWarning(lcOutbox)
-                        << "the server refused" << staged.size()
-                        << "watch rows; they are dropped:" << describe(answer.error());
-                    settle(staged);
-                }
-                reply(std::unexpected(std::move(answer.error())));
+            if (answer) {
+                settle(batch);
+                sending->answer = std::move(*answer);
+                sendNext(sending);
                 return;
             }
-            settle(staged);
-            reply(std::optional<QList<WatchState>>(std::move(*answer)));
+            if (!refusedOutright(answer.error())) {
+                // Worth sending again later: what is left stays staged.
+                sending->reply(std::unexpected(std::move(answer.error())));
+                return;
+            }
+            if (batch.size() == 1) {
+                qCWarning(lcOutbox) << "the server refused the watch row for"
+                                    << batch.front().videoId
+                                    << "; it is dropped:" << describe(answer.error());
+                settle(batch);
+                sending->refusal = std::move(answer.error());
+            } else {
+                // Which rows does it refuse? Each half is tried on its own.
+                const qsizetype half = batch.size() / 2;
+                sending->batches.prepend(batch.mid(half));
+                sending->batches.prepend(batch.first(half));
+            }
+            sendNext(sending);
         });
 }
 
