@@ -364,7 +364,7 @@ void OidcAuth::restore(Reply<bool> reply) {
                      if (saved->has_value()) {
                          session_ = read(**saved);
                      }
-                     ++generation_;
+                     endSessionRefresh();
                      reply(session_.has_value());
                  });
 }
@@ -387,7 +387,7 @@ Call OidcAuth::signIn(const AuthConfig& config, quint16 callbackPort,
         *transport_, opener_, config, callbackPort, std::move(onOpened), now_,
         [this](Session session) {
             session_ = std::move(session);
-            ++generation_;
+            endSessionRefresh();
             persist();
         },
         std::move(reply));
@@ -397,7 +397,7 @@ Call OidcAuth::signIn(const AuthConfig& config, quint16 callbackPort,
 
 void OidcAuth::signOut(Reply<std::monostate> reply) {
     const std::optional<Session> ended = std::exchange(session_, std::nullopt);
-    ++generation_;
+    endSessionRefresh();
     store_->remove(QString::fromLatin1(kSecretKey), std::move(reply));
     if (!ended.has_value()) {
         return;
@@ -427,7 +427,7 @@ void OidcAuth::signOut(Reply<std::monostate> reply) {
 
 void OidcAuth::clear(Reply<std::monostate> reply) {
     session_.reset();
-    ++generation_;
+    endSessionRefresh();
     store_->remove(QString::fromLatin1(kSecretKey), std::move(reply));
 }
 
@@ -473,6 +473,10 @@ void OidcAuth::refresh(TokenCallback callback) {
             // still the saved one (same refresh token): after a sign-out, or
             // a sign-in as someone else, a late answer must neither bring
             // the old session back nor end the new one.
+            // Its waiters were answered when the session ended.
+            if (generation != generation_) {
+                return;
+            }
             const bool stillCurrent = generation == generation_ && session_.has_value() &&
                                       session_->refreshToken == current.refreshToken;
             const auto currentToken = [this]() -> std::optional<QString> {
@@ -504,6 +508,13 @@ void OidcAuth::refresh(TokenCallback callback) {
             }
             finishRefresh(std::unexpected(std::move(tokens.error().error)));
         }));
+}
+
+void OidcAuth::endSessionRefresh() {
+    ++generation_;
+    if (refreshing_) {
+        finishRefresh(std::unexpected(Error{ErrorKind::Cancelled, u"cancelled"_s}));
+    }
 }
 
 void OidcAuth::finishRefresh(Result<std::optional<QString>> answer) {

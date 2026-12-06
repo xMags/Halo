@@ -85,6 +85,10 @@ public:
 private:
     void persist();
     void finishRefresh(Result<std::optional<QString>> answer);
+    /// The saved session changed or ended: a refresh still in flight was asked
+    /// for the old one, so its waiters get `Cancelled` (never the next
+    /// session's token) and the next refresh starts a request of its own.
+    void endSessionRefresh();
 
     std::shared_ptr<HttpTransport> transport_;
     std::shared_ptr<SecretStore> store_;

@@ -193,14 +193,18 @@ private slots:
         rig.transport->hold = true;
         rig.transport->queue.push_back(
             FakeTransport::json(200, tokenBody(u"t2"_s, kNow + 30 * kDay)));
-        std::optional<Result<Token>> answer;
-        rig.auth.refresh([&answer](Result<Token> result) { answer.emplace(std::move(result)); });
+        std::vector<Result<Token>> answers;
+        rig.auth.refresh([&answers](Result<Token> result) { answers.push_back(std::move(result)); });
         const auto signedOut = run<std::monostate>([&](auto reply) { rig.auth.signOut(reply); });
         QVERIFY(signedOut.has_value());
+        // The waiter asked for the ended session: it is told so at once, and
+        // never handed whatever token comes next.
+        QCOMPARE(answers.size(), size_t{1});
+        QCOMPARE(answers.front().error().kind, ErrorKind::Cancelled);
         rig.transport->release();
-        QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), 3000);
+        QTest::qWait(50);
         QVERIFY(!rig.auth.session().has_value());
-        QVERIFY(!answer->value().has_value());
+        QCOMPARE(answers.size(), size_t{1});
     }
 
     void withoutASessionThereIsNoToken() {

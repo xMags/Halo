@@ -75,6 +75,10 @@ private:
     void persist();
     void startRefresh();
     void finishRefresh(Result<std::optional<QString>> answer);
+    /// The saved session changed or ended: a refresh still in flight was asked
+    /// for the old one, so its waiters get `Cancelled` (never the next
+    /// session's token) and the next refresh starts a request of its own.
+    void endSessionRefresh();
     /// Posts `body` to `path` on `serverUrl` and reads a session token.
     void postToken(const QString& serverUrl, const QString& path, const QByteArray& body,
                    const std::optional<QString>& bearer, Reply<LocalSessionToken> reply);

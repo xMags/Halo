@@ -352,6 +352,22 @@ private slots:
         QCOMPARE(rig.transport->requests.size(), size_t{1});
     }
 
+    void aRefreshInFlightAtSignOutIsCancelledAndItsAnswerDropped() {
+        Rig rig;
+        rig.signedIn();
+        rig.transport->hold = true;
+        rig.transport->queue.push_back(FakeTransport::json(200, tokens(u"a2"_s, u"r2"_s)));
+        std::vector<Result<Token>> answers;
+        rig.auth.refresh([&answers](Result<Token> answer) { answers.push_back(std::move(answer)); });
+        rig.auth.clear([](Result<std::monostate>) {});
+        QCOMPARE(answers.size(), size_t{1});
+        QCOMPARE(answers.front().error().kind, ErrorKind::Cancelled);
+        rig.transport->release();
+        QTest::qWait(50);
+        QCOMPARE(answers.size(), size_t{1});
+        QVERIFY(!rig.auth.session().has_value());
+    }
+
     void signingOutRevokesAndEndsTheBrowserSession() {
         Rig rig;
         rig.signedIn();
