@@ -56,6 +56,10 @@ public:
 
 signals:
     void changed();
+    /// Any video is being opened from `url`, a pasted link or magnet file
+    /// too (its ids are then empty): what belonged to the last one is over.
+    void opened(const QString& type, const QString& videoId, const QString& url,
+                const QString& filename, const QStringList& headerLines, const QString& itemId);
     /// A video with an identity started playing from `url`: its subtitles can be asked for.
     void started(const QString& type, const QString& videoId, const QString& url,
                  const QString& filename, const QStringList& headerLines, const QString& itemId);
