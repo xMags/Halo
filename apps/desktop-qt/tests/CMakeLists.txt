@@ -259,6 +259,11 @@ halo_add_test(tst_app_data
     DEPENDS halo_app halo_appplugin)
 target_include_directories(tst_app_data PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
 
+halo_add_test(tst_app_search_model
+    SOURCES app/tst_search_model.cpp
+    DEPENDS halo_app halo_appplugin)
+target_include_directories(tst_app_search_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
 halo_add_test(tst_app_entry_list
     SOURCES app/tst_entry_list.cpp
     DEPENDS halo_app halo_appplugin)

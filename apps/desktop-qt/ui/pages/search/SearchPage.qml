@@ -351,7 +351,7 @@ Item {
                         height: parent.height
                         verticalAlignment: TextInput.AlignVCenter
                         clip: true
-                        maximumLength: 500
+                        maximumLength: 2048
                         selectByMouse: true
                         color: HaloTheme.palette.textPrimary
                         selectionColor: HaloTheme.palette.accentFill

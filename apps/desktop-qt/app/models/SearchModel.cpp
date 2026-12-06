@@ -186,15 +186,18 @@ void SearchModel::setFilter(int filter) {
     rebuildView();
 }
 
+// The box keeps what was typed or pasted, up to the longest link it reads:
+// a signed link or a magnet with a long name must be read whole. Only what
+// the catalogs are asked is cut to a query's length (`query`).
 void SearchModel::setText(const QString& text) {
-    const QString capped = core::cappedQuery(text);
-    if (text_ == capped) {
+    const QString kept = fieldText(text);
+    if (text_ == kept) {
         return;
     }
-    text_ = capped;
+    text_ = kept;
     emit textChanged();
-    classifyPasted(capped.trimmed());
-    if (!pasted_.isEmpty() || !core::isSearchableQuery(capped)) {
+    classifyPasted(kept.trimmed());
+    if (!pasted_.isEmpty() || !core::isSearchableQuery(query())) {
         debounce_.stop();
         stopSearch();
         return;
@@ -203,17 +206,32 @@ void SearchModel::setText(const QString& text) {
 }
 
 void SearchModel::submit(const QString& text) {
-    if (text_ != text) {
-        text_ = core::cappedQuery(text);
+    if (const QString kept = fieldText(text); text_ != kept) {
+        text_ = kept;
         emit textChanged();
         classifyPasted(text_.trimmed());
     }
-    if (!pasted_.isEmpty() || !core::isSearchableQuery(text_)) {
+    if (!pasted_.isEmpty() || !core::isSearchableQuery(query())) {
         return;
     }
     debounce_.stop();
-    rememberTerm(text_);
+    rememberTerm(query());
     restartSearch();
+}
+
+QString SearchModel::fieldText(const QString& text) {
+    if (text.size() <= kFieldMaximumLength) {
+        return text;
+    }
+    qsizetype length = kFieldMaximumLength;
+    if (text.at(length - 1).isHighSurrogate()) {
+        length -= 1;
+    }
+    return text.left(length);
+}
+
+QString SearchModel::query() const {
+    return core::cappedQuery(text_);
 }
 
 void SearchModel::stopSearch() {
@@ -325,7 +343,7 @@ QVariantMap SearchModel::capabilities() const {
 }
 
 void SearchModel::retry() {
-    if (!core::isSearchableQuery(text_)) {
+    if (!core::isSearchableQuery(query())) {
         return;
     }
     data_.addons.refresh();
@@ -333,11 +351,11 @@ void SearchModel::retry() {
 }
 
 void SearchModel::restartSearch() {
-    const QString query = text_.trimmed();
-    if (!core::isSearchableQuery(query) || !pasted_.isEmpty()) {
+    const QString asked = query().trimmed();
+    if (!core::isSearchableQuery(asked) || !pasted_.isEmpty()) {
         return;
     }
-    begin(query);
+    begin(asked);
 }
 
 void SearchModel::begin(const QString& query) {
