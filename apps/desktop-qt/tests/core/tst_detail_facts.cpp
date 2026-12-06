@@ -6,7 +6,8 @@
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
 
-// The cases of apps/desktop/tests/detailFacts.test.ts, episodePages and format helpers.
+// The cases of the retired Tauri client's tests/detailFacts.test.ts, episodePages
+// and format helpers.
 class DetailFactsTest : public QObject {
     Q_OBJECT
 

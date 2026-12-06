@@ -8,7 +8,7 @@
 namespace halo::core {
 
 /// How the title page draws a title's logo, from
-/// `apps/desktop/src/browse/detail/heroLogoPolicy.ts`. On the light page a
+/// the retired Tauri client's `src/browse/detail/heroLogoPolicy.ts`. On the light page a
 /// light logo would vanish, so it is drawn in the page's ink, or the name is
 /// shown instead when the logo is a picture rather than a mark.
 

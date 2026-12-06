@@ -25,7 +25,7 @@ struct WatchMarkTarget {
 /// the add-on's runtime stands in, and with neither the duration stays 0,
 /// which every reader takes as "length unknown". It is never invented. The
 /// row is always strictly newer than the one it replaces. The same rules as
-/// `apps/desktop/src/browse/watchMarks.ts`.
+/// the retired Tauri client's `src/browse/watchMarks.ts`.
 [[nodiscard]] WatchState watchedRow(const WatchMarkTarget& target,
                                     const std::optional<WatchState>& existing,
                                     std::optional<double> runtimeSec, qint64 now);

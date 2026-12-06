@@ -9,7 +9,7 @@ namespace {
 using halo::core::DecodedPicture;
 using halo::core::SubtitleFormat;
 
-/// The cases of `apps/desktop/tests/playerLogic.test.ts`, one for one.
+/// The cases of the retired Tauri client's `tests/playerLogic.test.ts`, one for one.
 class PlayerRulesTest : public QObject {
     Q_OBJECT
 

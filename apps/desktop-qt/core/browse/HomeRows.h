@@ -17,7 +17,7 @@ namespace halo::core {
 /// Pure builders for Home's rows and the navigation pane's shortcuts, ported
 /// from the native WinUI Halo Desktop (`ContinueShelfPolicy` and
 /// `HomeStatePolicy`) so both desktop clients pick the same titles from the
-/// same data. The same rules as `apps/desktop/src/home/homeRows.ts`.
+/// same data. The same rules as the retired Tauri client's `src/home/homeRows.ts`.
 
 /// The most cards the continue shelf shows, and the most lookups one pass asks for.
 inline constexpr int kContinueCardLimit = 8;

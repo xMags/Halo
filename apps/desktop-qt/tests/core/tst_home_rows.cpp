@@ -6,7 +6,7 @@
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
 
-// The cases of apps/desktop/tests/homeRows.test.ts, catalogLanguage.test.ts and
+// The cases of the retired Tauri client's tests/homeRows.test.ts, catalogLanguage.test.ts and
 // catalogPaging.test.ts, for the C++ app.
 
 namespace {

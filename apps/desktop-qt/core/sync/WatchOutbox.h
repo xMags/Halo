@@ -24,7 +24,7 @@ namespace halo::core {
 /// Rows keep the `updatedAt` of the moment they were watched, so a row sent
 /// late still loses to anything newer the account already has. The outbox
 /// belongs to one backend (an account): it is cleared whenever the account
-/// changes. The same rules as `apps/desktop/src/player/watchOutbox.ts`.
+/// changes. The same rules as the retired Tauri client's `src/player/watchOutbox.ts`.
 class WatchOutbox {
 public:
     /// Far more videos than one sitting leaves unsent; a bound against a

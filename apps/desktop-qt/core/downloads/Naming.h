@@ -7,7 +7,7 @@ namespace halo::core::downloads {
 /// Names for files the engine writes. Everything here is derived from
 /// add-on-supplied text, so each value is reduced to a single safe file name
 /// component before it reaches the filesystem. The same rules as
-/// `apps/desktop/src-tauri/src/downloads/naming.rs`.
+/// the retired Tauri client's `src-tauri/src/downloads/naming.rs`.
 
 inline constexpr int kMaxStemChars = 80;
 inline constexpr int kMaxLanguageChars = 24;
