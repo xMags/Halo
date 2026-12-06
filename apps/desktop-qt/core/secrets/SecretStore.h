@@ -57,7 +57,8 @@ private:
 /// Service on Linux), under one service name. When the platform has no such
 /// service (a Linux desktop without a keyring), it falls back to memory for
 /// the rest of the run and says so through `persistent`; it never writes a
-/// plain file.
+/// plain file. Any other failure (on Windows, a value over 2560 bytes) fails
+/// that one request and changes nothing else.
 class KeychainSecretStore final : public SecretStore {
 public:
     /// `service` names this app's entries, such as `HaloPreview`.

@@ -64,6 +64,32 @@ private slots:
         }
     }
 
+    // One write the service refuses fails by itself: it is not reported as
+    // saved, and the store keeps using the system for everything after it.
+    void aRefusedWriteFailsAloneAndTheStoreStaysPersistent() {
+#ifndef Q_OS_WIN
+        QSKIP("the size limit that makes the service refuse a write is Windows'");
+#else
+        using Value = std::optional<QByteArray>;
+        const QString service =
+            u"HaloPreviewTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        KeychainSecretStore store(service);
+        const QString key = u"session"_s;
+        const QByteArray tooLarge(4096, 'x');
+        const auto refused =
+            run<std::monostate>([&](auto reply) { store.write(key, tooLarge, reply); });
+        QVERIFY(!refused.has_value());
+        QVERIFY(store.persistent());
+        QVERIFY(
+            run<std::monostate>([&](auto reply) { store.write(key, "small", reply); }).has_value());
+        // Another store over the same service reads it: it reached the system.
+        KeychainSecretStore reopened(service);
+        const Result<Value> read = run<Value>([&](auto reply) { reopened.read(key, reply); });
+        QVERIFY(run<std::monostate>([&](auto reply) { store.remove(key, reply); }).has_value());
+        QCOMPARE(read.value(), Value("small"));
+#endif
+    }
+
     // Two service names keep two entries under the same key: a check run's
     // session never becomes the person's own.
     void twoServicesNeverShareAnEntry() {
