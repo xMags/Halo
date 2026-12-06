@@ -3,6 +3,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
+#include <QTimer>
 
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
@@ -35,6 +36,14 @@ private:
         lastRequest = socket->readAll();
         const QString path = QString::fromLatin1(lastRequest.split(' ').value(1));
         if (path == u"/hang"_s) {
+            return;
+        }
+        if (path == u"/trickle"_s) {
+            // A byte every 50 ms: the transfer never stalls, and never ends soon.
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: 400\r\nConnection: close\r\n\r\n");
+            auto* const timer = new QTimer(socket);  // NOLINT(cppcoreguidelines-owning-memory)
+            connect(timer, &QTimer::timeout, socket, [socket] { socket->write("x"); });
+            timer->start(50);
             return;
         }
         QByteArray body;
@@ -150,6 +159,17 @@ private slots:
         NetworkTransport transport;
         auto request = get(server.url(u"/hang"_s));
         request.timeoutMilliseconds = 300;
+        const auto answer = send(transport, request);
+        QVERIFY(!answer.has_value());
+        QCOMPARE(answer.error().kind, ErrorKind::Network);
+    }
+
+    void aServerThatTricklesBytesStillTimesOut() {
+        TestServer server;
+        QVERIFY(server.listen());
+        NetworkTransport transport;
+        auto request = get(server.url(u"/trickle"_s));
+        request.timeoutMilliseconds = 500;
         const auto answer = send(transport, request);
         QVERIFY(!answer.has_value());
         QCOMPARE(answer.error().kind, ErrorKind::Network);

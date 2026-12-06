@@ -46,8 +46,10 @@ NetworkTransport::~NetworkTransport() = default;
 
 std::shared_ptr<HttpCall> NetworkTransport::send(HttpRequest request, HttpCallback callback) {
     QNetworkRequest networkRequest(request.url);
-    networkRequest.setTransferTimeout(request.timeoutMilliseconds > 0 ? request.timeoutMilliseconds
-                                                                     : kTimeoutMilliseconds);
+    const int timeout =
+        request.timeoutMilliseconds > 0 ? request.timeoutMilliseconds : kTimeoutMilliseconds;
+    // Qt's own timeout only notices a transfer that stops moving.
+    networkRequest.setTransferTimeout(timeout);
     for (const auto& [key, value] : request.headers) {
         networkRequest.setRawHeader(key, value);
     }
@@ -78,19 +80,24 @@ std::shared_ptr<HttpCall> NetworkTransport::send(HttpRequest request, HttpCallba
             reply->abort();
         });
     }
-    if (request.maxBodyBytes > 0) {
-        connect(reply, &QNetworkReply::downloadProgress, this,
-                [reply, deliver, limit = request.maxBodyBytes](qint64 received, qint64) {
-                    if (received <= limit) {
-                        return;
-                    }
-                    deliver(std::unexpected(
-                        Error{ErrorKind::InvalidResponse,
-                              QStringLiteral("the answer is longer than the %1 bytes asked for")
-                                  .arg(limit)}));
-                    reply->abort();
-                });
-    }
+    // The whole request, start to end: a server sending a byte now and then
+    // never trips the transfer timeout above.
+    QTimer::singleShot(timeout, reply, [reply, deliver] {
+        deliver(std::unexpected(
+            Error{ErrorKind::Network, QStringLiteral("the request took too long")}));
+        reply->abort();
+    });
+    const qint64 limit = request.maxBodyBytes > 0 ? request.maxBodyBytes : kMaxBodyBytes;
+    connect(reply, &QNetworkReply::downloadProgress, this,
+            [reply, deliver, limit](qint64 received, qint64) {
+                if (received <= limit) {
+                    return;
+                }
+                deliver(std::unexpected(
+                    Error{ErrorKind::InvalidResponse,
+                          QStringLiteral("the answer is longer than %1 bytes").arg(limit)}));
+                reply->abort();
+            });
     connect(reply, &QNetworkReply::finished, this, [reply, deliver = std::move(deliver)] {
         reply->deleteLater();
         if (reply->error() == QNetworkReply::OperationCanceledError) {
