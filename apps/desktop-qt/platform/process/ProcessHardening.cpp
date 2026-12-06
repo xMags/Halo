@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <exception>
 #include <mutex>
+#include <utility>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -71,13 +72,13 @@ void note(const QString& message) {
 
 #ifdef Q_OS_WIN
 
-/// Where the exception filter appends its line, set once at install. The
-/// filter may run on a corrupt or locked heap, so it allocates nothing: the
-/// path is kept here ready, the line is built in `line()`, and the file is
-/// written with plain Win32 calls.
-std::array<wchar_t, 4096>& crashFilePath() {
-    static std::array<wchar_t, 4096> path{};
-    return path;
+/// Where the exception filter appends its line, opened at install. The
+/// filter may run on a corrupt or locked heap, so it allocates nothing and
+/// opens nothing (opening a file by its path allocates inside Windows): the
+/// line is built in `line()` and written to this handle with one `WriteFile`.
+HANDLE& crashFileHandle() {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    return file;
 }
 
 /// The line being written. One at a time: `startRecording` admits one.
@@ -178,20 +179,14 @@ void writePlace(LineWriter& out, const void* address) {
 
 /// Appends the line, as `CrashLog::record` writes one: a UTC time, a space,
 /// the message, and a line end, in one write.
-void appendLine(LineWriter& out) {
-    if (crashFilePath().front() == L'\0') {
-        return;
-    }
-    const HANDLE file = CreateFileW(crashFilePath().data(), FILE_APPEND_DATA,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+void appendLine(const LineWriter& out) {
+    const HANDLE file = crashFileHandle();
     if (file == INVALID_HANDLE_VALUE) {
         return;
     }
     DWORD written = 0;
     static_cast<void>(
         WriteFile(file, out.data(), static_cast<DWORD>(out.size()), &written, nullptr));
-    CloseHandle(file);
 }
 
 LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
@@ -262,13 +257,16 @@ void installCrashRecorder(std::function<void(const QString&)> record, const QStr
     }
     std::set_terminate(onTerminate);
 #ifdef Q_OS_WIN
-    // Kept ready, so the filter never builds it; a path too long for the
-    // buffer leaves the filter writing nothing rather than somewhere else.
-    std::array<wchar_t, 4096>& path = crashFilePath();
-    path.fill(L'\0');
+    // Open for the whole run, appending only. Others may read, write and
+    // rename it: `CrashLog` moves a full log aside, after which a line from
+    // the filter lands at the end of the log that was moved.
     const QString native = QDir::toNativeSeparators(crashFile);
-    if (native.size() < static_cast<qsizetype>(path.size())) {
-        native.toWCharArray(path.data());
+    const HANDLE file = CreateFileW(reinterpret_cast<LPCWSTR>(native.utf16()), FILE_APPEND_DATA,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                    nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE before = std::exchange(crashFileHandle(), file);
+    if (before != INVALID_HANDLE_VALUE) {
+        CloseHandle(before);
     }
     SetUnhandledExceptionFilter(onUnhandledException);
 #else
