@@ -2,6 +2,10 @@
 
 #include <QLocalSocket>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
 namespace halo::platform {
 
 ActivationServer::ActivationServer(QString name, QObject* parent)
@@ -24,6 +28,13 @@ bool ActivationServer::listen() {
 }
 
 bool ActivationServer::notify(const QString& name, int timeoutMilliseconds) {
+#ifdef Q_OS_WIN
+    // This launch was just started by the person, so it may take the
+    // foreground; handed on, the running app may come forward instead of
+    // only flashing its taskbar button. Which process that is is not known
+    // here, hence any.
+    AllowSetForegroundWindow(ASFW_ANY);
+#endif
     QLocalSocket socket;
     socket.connectToServer(name);
     const bool connected = socket.waitForConnected(timeoutMilliseconds);
