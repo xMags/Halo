@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 
 using halo::core::MemorySecretStore;
 using halo::core::Result;
@@ -26,6 +27,36 @@ Result<T> run(Start start) {
     static_cast<void>(QTest::qWaitFor([&result] { return result.has_value(); }, 3000));
     return std::move(result).value();
 }
+
+/// A store whose credential service fails to read one key.
+class UnreadableKeyStore final : public halo::core::SecretStore {
+public:
+    explicit UnreadableKeyStore(std::shared_ptr<MemorySecretStore> inner, QString unreadable)
+        : inner_(std::move(inner)), unreadable_(std::move(unreadable)) {}
+
+    [[nodiscard]] bool persistent() const override { return true; }
+    void read(const QString& key, halo::core::Reply<std::optional<QByteArray>> reply) override {
+        if (key == unreadable_) {
+            QTimer::singleShot(0, [reply = std::move(reply)] {
+                reply(std::unexpected(
+                    halo::core::Error{halo::core::ErrorKind::Storage, u"refused"_s}));
+            });
+            return;
+        }
+        inner_->read(key, std::move(reply));
+    }
+    void write(const QString& key, const QByteArray& value,
+               halo::core::Reply<std::monostate> reply) override {
+        inner_->write(key, value, std::move(reply));
+    }
+    void remove(const QString& key, halo::core::Reply<std::monostate> reply) override {
+        inner_->remove(key, std::move(reply));
+    }
+
+private:
+    std::shared_ptr<MemorySecretStore> inner_;
+    QString unreadable_;
+};
 
 QJsonObject tokenBody(const QString& token, qint64 expiresAt) {
     return {{u"token"_s, token}, {u"expiresAt"_s, static_cast<double>(expiresAt)}};
@@ -117,6 +148,29 @@ private slots:
                      rig.store->read(u"session.server"_s, reply);
                  }).value(),
                  std::optional<QByteArray>(kServer.toUtf8()));
+    }
+
+    void aServerThatCannotBeReadForgetsNothing() {
+        Rig rig;
+        const QByteArray oidc =
+            QJsonDocument(QJsonObject{{u"clientId"_s, u"c"_s},
+                                      {u"tokenEndpoint"_s, u"https://idp/token"_s},
+                                      {u"accessToken"_s, u"a"_s},
+                                      {u"refreshToken"_s, u"r"_s},
+                                      {u"expiresAt"_s, static_cast<double>(kNow + kDay)}})
+                .toJson();
+        QVERIFY(run<std::monostate>([&](auto reply) {
+                    rig.store->write(u"session.oidc"_s, oidc, reply);
+                }).has_value());
+        const auto store = std::make_shared<UnreadableKeyStore>(rig.store, u"session.server"_s);
+        SessionManager sessions(SessionManager::Options{kServer, rig.transport, store, &rig.browser,
+                                                        [] { return kNow; }});
+        QVERIFY(!run<bool>([&](auto reply) { sessions.restore(reply); }).value());
+        QCOMPARE(sessions.state(), SessionManager::State::SignedOut);
+        QCOMPARE(run<std::optional<QByteArray>>([&](auto reply) {
+                     rig.store->read(u"session.oidc"_s, reply);
+                 }).value(),
+                 std::optional<QByteArray>(oidc));
     }
 
     void aSessionSavedForThisServerIsKept() {

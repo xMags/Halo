@@ -74,6 +74,16 @@ void SessionManager::restore(Reply<bool> reply) {
     auto run = std::make_shared<RestoreRun>(RestoreRun{std::move(reply)});
     store_->read(
         QString::fromLatin1(kServerKey), [this, run](Result<std::optional<QByteArray>> saved) {
+            // Not knowing which server the saved sessions are for is no
+            // reason to delete them: none is restored this time, and the next
+            // start asks again.
+            if (!saved) {
+                qCWarning(lcSession) << "the saved server could not be read; no session is "
+                                        "restored:"
+                                     << describe(saved.error());
+                finishRestore(run, false);
+                return;
+            }
             const bool sameServer =
                 saved && saved->has_value() && QString::fromUtf8(**saved) == builtInServerUrl_;
             if (sameServer) {
