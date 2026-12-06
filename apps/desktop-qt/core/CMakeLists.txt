@@ -47,6 +47,12 @@ halo_add_library(halo_core
         api/Types.h
         browse/CatalogPaging.cpp
         browse/CatalogPaging.h
+        device/DeviceBackend.cpp
+        device/DeviceBackend.h
+        device/DeviceRecords.cpp
+        device/DeviceRecords.h
+        device/DeviceStore.cpp
+        device/DeviceStore.h
         diagnostics/CrashLog.cpp
         diagnostics/CrashLog.h
         search/SearchInput.cpp
