@@ -1,4 +1,5 @@
 #include "mpv/MpvPlayer.h"
+#include "mpv/PlaybackEnd.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -253,9 +254,17 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
     } else if (std::strcmp(property.name, "speed") == 0) {
         assign(speed_, number(1.0), &MpvPlayer::speedChanged);
     } else if (std::strcmp(property.name, "eof-reached") == 0) {
-        if (flag()) {
-            emit endReached();
+        if (!flag()) {
+            return;
         }
+        if (playedToTheEnd(position_, duration_)) {
+            emit endReached();
+            return;
+        }
+        // The source stopped sending before the end: the picture holds where
+        // it stopped, and the viewer is told so rather than moved on.
+        playbackError_ = tr("The source stopped sending the video before its end.");
+        emit playbackErrorChanged();
     } else if (std::strcmp(property.name, "hwdec-current") == 0) {
         assign(hwdec_, text(), &MpvPlayer::hwdecChanged);
     } else if (std::strcmp(property.name, "video-params/dw") == 0) {

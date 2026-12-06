@@ -125,6 +125,8 @@ signals:
     void firstFrameReadyChanged();
     void seekPendingChanged();
     void fileLoaded();
+    /// The video played out to its end. A stream cut short ends with a
+    /// `playbackError` instead.
     void endReached();
     /// `status` is mpv's error code: 0 or more on success, negative on failure.
     void commandFinished(quint64 id, int status);

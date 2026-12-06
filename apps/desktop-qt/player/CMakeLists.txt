@@ -13,6 +13,7 @@ halo_add_library(halo_player
         mpv/ScrubPreviewSource.h
         mpv/MpvPlayer.cpp
         mpv/MpvPlayer.h
+        mpv/PlaybackEnd.h
 )
 target_include_directories(halo_player PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/mpv/include")
