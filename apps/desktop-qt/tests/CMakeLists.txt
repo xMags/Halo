@@ -18,6 +18,10 @@ halo_add_test(tst_core_addons
     SOURCES core/tst_addons.cpp core/RouteTransport.h
     DEPENDS halo_core)
 
+halo_add_test(tst_core_device_backend
+    SOURCES core/tst_device_backend.cpp core/RouteTransport.h
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_halo_client
     SOURCES core/tst_halo_client.cpp
     DEPENDS halo_core)
