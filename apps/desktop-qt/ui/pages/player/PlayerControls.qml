@@ -9,9 +9,9 @@ import Halo.Ui
 // (`player.css`). At the top the way back and what is playing, with the
 // picture's quality medal at the right; at the bottom the chips that open the
 // Playback panel (subtitles, audio, speed) beside the key hints, the seek
-// bar, and the transport row. They show while the pointer moves, while
-// paused, while scrubbing and while the panel is open, and fade after three
-// seconds. A click on the video pauses (after a beat, so a double click can
+// bar, and the transport row. They show while the pointer moves or rests on
+// them, while paused, while scrubbing and while the panel is open, and fade
+// after three seconds. A click on the video pauses (after a beat, so a double click can
 // mean fullscreen instead), or closes the panel when it is open.
 Item {
     id: root
@@ -53,8 +53,12 @@ Item {
     /// Asks to leave the player for the sources.
     signal backRequested()
 
+    // A pointer resting on the controls, or dragging the volume, keeps them:
+    // only the picture's own area times out.
     readonly property bool controlsShown: pinned || player.paused || hideTimer.running || seekBar.pressed
                                           || seekBar.previewing || panelOpen
+                                          || topBarHover.hovered || bottomBarHover.hovered
+                                          || volumeSlider.pressed
     readonly property string speedLabel: {
         const speed = player.speed
         return (speed % 1 === 0 ? speed.toString() : speed.toFixed(2).replace(/0$/, "")) + "×"
@@ -381,6 +385,10 @@ Item {
             episodeName: root.episodeName
             canGoBack: root.canGoBack
             onBackRequested: root.backRequested()
+
+            HoverHandler {
+                id: topBarHover
+            }
         }
 
         Column {
@@ -390,6 +398,10 @@ Item {
             anchors.leftMargin: 26
             anchors.rightMargin: 26
             anchors.bottomMargin: 22
+
+            HoverHandler {
+                id: bottomBarHover
+            }
 
             // The chips that open the panel, and the keys at the right.
             Item {
@@ -611,6 +623,8 @@ Item {
                     }
 
                     Slider {
+                        id: volumeSlider
+
                         anchors.verticalCenter: parent.verticalCenter
                         width: 96 + 20
                         leftPadding: 10
