@@ -4,6 +4,7 @@
 #include <QStringList>
 
 #include <array>
+#include <atomic>
 #include <cstdlib>
 #include <exception>
 #include <mutex>
@@ -28,14 +29,31 @@ std::function<void(const QString&)>& recorder() {
     return record;
 }
 
+/// Set while a crash is being written. A fault in the middle of writing it
+/// (which comes back through the same handler, on the same thread) or a
+/// second crash on another thread must not wait for the first: the dying
+/// process would hang instead of ending. Only the first is written.
+std::atomic_flag& recording() {
+    static std::atomic_flag flag;
+    return flag;
+}
+
+/// Claims the right to write the crash; false when one is already being written.
+bool startRecording() {
+    return !recording().test_and_set();
+}
+
 void note(const QString& message) {
-    const std::scoped_lock lock(recorderLock());
-    if (recorder()) {
+    const std::unique_lock lock(recorderLock(), std::try_to_lock);
+    if (lock.owns_lock() && recorder()) {
         recorder()(message);
     }
 }
 
 [[noreturn]] void onTerminate() {
+    if (!startRecording()) {
+        std::abort();
+    }
     QString what = u"std::terminate called"_s;
     if (const std::exception_ptr active = std::current_exception()) {
         try {
@@ -71,6 +89,10 @@ QString placeOf(const void* address) {
 }
 
 LONG WINAPI onUnhandledException(EXCEPTION_POINTERS* info) {
+    // Before anything is allocated: a fault in here comes back to this filter.
+    if (!startRecording()) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     const EXCEPTION_RECORD* const record = info != nullptr ? info->ExceptionRecord : nullptr;
     if (record != nullptr) {
         // The frames above the handler: the system's dispatcher first, then
