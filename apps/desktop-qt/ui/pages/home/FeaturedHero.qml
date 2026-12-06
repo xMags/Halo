@@ -54,10 +54,11 @@ Item {
     readonly property int deviceHeight: Math.max(1, Math.round(frame.height * pixelRatio))
     /// The current title's backdrop link.
     readonly property string wanted: current ? current.background || current.poster || "" : ""
-    /// The current slide is in: its backdrop (if it has one) is in front and
-    /// its logo has settled. Its text waits for this, then rises in.
+    /// The current slide is in: its backdrop (if it has one) is in front, or
+    /// failed to load and the slide goes without, and its logo has settled.
+    /// Its text waits for this, then rises in.
     readonly property bool slideReady: current !== null && logo.settled
-                                       && (wanted.length === 0 || (front.link === wanted && front.shown))
+                                       && (wanted.length === 0 || (front.link === wanted && front.settled))
     readonly property BackdropSlot front: frontIsA ? slotA : slotB
     /// The current slide's text has risen: its time on screen has begun.
     readonly property bool slideShown: current !== null && risenFor === current.id
@@ -138,7 +139,7 @@ Item {
     // The slot behind comes to the front once it holds the current backdrop.
     function promoteBackdrop() {
         const back = frontIsA ? slotB : slotA
-        if (back.link === wanted && back.shown)
+        if (back.link === wanted && back.settled)
             frontIsA = !frontIsA
     }
 
@@ -149,6 +150,9 @@ Item {
         property string link: ""
         /// A picture of `link` is ready.
         readonly property bool shown: link.length > 0 && status === Image.Ready
+        /// `link` is done loading, with a picture or without one: a backdrop
+        /// that cannot be had must not hold the carousel up.
+        readonly property bool settled: shown || (link.length > 0 && status === Image.Error)
 
         anchors.fill: parent
         visible: !root.exact
@@ -161,7 +165,7 @@ Item {
         cache: true
         // Exactly the frame's pixels: the nearest one is the right one.
         smooth: !root.exact
-        onShownChanged: root.promoteBackdrop()
+        onSettledChanged: root.promoteBackdrop()
 
         Behavior on opacity {
             NumberAnimation {
