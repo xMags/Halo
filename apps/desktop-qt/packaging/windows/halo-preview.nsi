@@ -30,6 +30,7 @@ ManifestDPIAware true
 
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 Name "${APP_NAME}"
 OutFile "${OUT_FILE}"
@@ -44,6 +45,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_ICON "${ICON_FILE}"
 !define MUI_UNICON "${ICON_FILE}"
 !define MUI_ABORTWARNING
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE OwnFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\bin\${APP_EXE}"
@@ -58,6 +60,16 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
+FunctionEnd
+
+; The app gets a folder of its own: a chosen folder such as D:\Apps gets
+; "Halo Preview" inside it, so the uninstaller never empties a folder that
+; holds anything else.
+Function OwnFolder
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 != "${APP_NAME}"
+    StrCpy $INSTDIR "$INSTDIR\${APP_NAME}"
+  ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -85,8 +97,11 @@ SectionEnd
 Section "Uninstall"
   SetShellVarContext all
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
-  ; Only the folder this installer made; the person's own data lives elsewhere.
-  RMDir /r "$INSTDIR"
+  ; Only what this installer put there; the person's own data lives
+  ; elsewhere. The folder itself goes only once it is empty.
+  RMDir /r "$INSTDIR\bin"
+  Delete "$INSTDIR\uninstall.exe"
+  RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
   DeleteRegKey HKLM "Software\HaloPreview"
 SectionEnd
