@@ -13,9 +13,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 namespace halo::app {
 
@@ -309,22 +311,35 @@ void SearchModel::openPasted() {
         case core::MagnetCardAction::Cancel:
             if (magnetRequest_.has_value()) {
                 if (core::HaloClient* const client = data_.client()) {
-                    static_cast<void>(client->forgetMagnet(magnetRequest_->id,
-                                                           [](core::Result<std::monostate>) {}));
+                    const quint64 turn = ++magnetForgetTurn_;
+                    magnetForgetting_ = true;
+                    const QPointer<SearchModel> self(this);
+                    static_cast<void>(client->forgetMagnet(
+                        magnetRequest_->id, [self, turn](core::Result<std::monostate>) {
+                            if (!self || turn != self->magnetForgetTurn_) {
+                                return;
+                            }
+                            self->magnetForgetting_ = false;
+                            if (std::exchange(self->askAfterForget_, false)) {
+                                self->askMagnet(self->magnetHash_, self->magnetName_);
+                            }
+                        }));
                 }
             }
             // An answer already on its way would start the polling again
             // and show the card downloading: it is dropped.
-            ++magnetGeneration_;
-            if (magnetCall_) {
-                magnetCall_->cancel();
-                magnetCall_.reset();
-            }
-            magnetPoll_.stop();
+            dropMagnetCall();
             magnetPhase_ = core::MagnetPhase::Stopped;
             renderMagnet();
             break;
         case core::MagnetCardAction::Retry: {
+            if (magnetForgetting_) {
+                // Asked again once the server has forgotten the last one.
+                askAfterForget_ = true;
+                magnetPhase_ = core::MagnetPhase::Checking;
+                renderMagnet();
+                break;
+            }
             const QString hash = magnetHash_;
             magnetHash_.clear();
             askMagnet(hash, magnetName_);
@@ -901,7 +916,7 @@ void SearchModel::renderMagnet() {
     emit pastedChanged();
 }
 
-void SearchModel::forgetMagnet() {
+void SearchModel::dropMagnetCall() {
     // Its answer, if one is still coming, is dropped by the generation.
     ++magnetGeneration_;
     magnetPoll_.stop();
@@ -909,6 +924,11 @@ void SearchModel::forgetMagnet() {
         magnetCall_->cancel();
         magnetCall_.reset();
     }
+}
+
+void SearchModel::forgetMagnet() {
+    dropMagnetCall();
+    askAfterForget_ = false;
     magnetHash_.clear();
     magnetName_.clear();
     magnetRequest_.reset();
@@ -950,10 +970,12 @@ void SearchModel::classifyPasted(const QString& trimmed) {
         break;
     case core::SearchInput::Kind::Magnet:
         if (!data_.capabilities.capabilities().magnets) {
+            // A poll still on its way would put the downloading card back.
+            dropMagnetCall();
+            askAfterForget_ = false;
             magnetHash_.clear();
             magnetPhase_ = core::MagnetPhase::Unavailable;
             magnetRequest_.reset();
-            magnetPoll_.stop();
             renderMagnet();
             card = pasted_;
             break;
