@@ -13,7 +13,7 @@
 
 namespace halo::core {
 
-/// Pure helpers of the title page, from `apps/desktop/src/browse/detail/*.ts`,
+/// Pure helpers of the title page, from the retired Tauri client's `src/browse/detail/*.ts`,
 /// `format.ts` and `playableVideo.ts`. Titles and videos are the add-on's JSON.
 
 /// `S02E04` for a season and an episode; nothing when either is missing.

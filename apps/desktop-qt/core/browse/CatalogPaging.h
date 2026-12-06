@@ -14,7 +14,7 @@ namespace halo::core {
 /// time (Cinemeta about 50 titles), and the next page is asked for with the
 /// `skip` extra: how many titles the add-on has handed over so far. Only a
 /// catalog that declares `skip` takes it; any other is one page. The same
-/// rules as `apps/desktop/src/browse/catalogPaging.ts`.
+/// rules as the retired Tauri client's `src/browse/catalogPaging.ts`.
 
 /// Where a "See all" grid gets more titles, and how many the add-on has sent.
 struct CatalogPaging {

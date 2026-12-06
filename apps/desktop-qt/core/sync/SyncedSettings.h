@@ -16,7 +16,7 @@ namespace halo::core {
 
 /// The account's synced preferences, last write wins by `updatedAt`, with a
 /// local mirror so the player can honour them when the server is
-/// unreachable. The same rules as `apps/desktop/src/settings/syncedSettings.ts`.
+/// unreachable. The same rules as the retired Tauri client's `src/settings/syncedSettings.ts`.
 ///
 /// A save replaces the whole settings document, so a patch must land on
 /// settings that were really read (from the server or the mirror): patching

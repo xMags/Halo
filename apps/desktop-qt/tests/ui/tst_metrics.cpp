@@ -12,7 +12,7 @@
 using Qt::Literals::StringLiterals::operator""_s;
 
 // The sizes and rules of the shared controls and components, held to the
-// values of the Tauri client's style sheets (`apps/desktop/src/styles/`).
+// values of the retired Tauri client's style sheets (`src/styles/`).
 class MetricsTest : public QObject {
     Q_OBJECT
 

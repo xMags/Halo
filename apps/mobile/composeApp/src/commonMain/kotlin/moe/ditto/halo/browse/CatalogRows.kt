@@ -98,7 +98,7 @@ private fun kindLabels(type: String): Pair<String, String> = when (type) {
 
 /**
  * How a catalog shelf is labelled, the desktop app's `catalogShelfLabels`
- * (`apps/desktop/src/home/homeRows.ts`); keep the two in step. The catalog's
+ * (`apps/desktop-qt/core/browse/HomeRows.cpp`); keep the two in step. The catalog's
  * name with its kind ("Popular Movies"), and the addon it comes from as the
  * mono line beside it ("CINEMETA"). A name that already says its kind is kept
  * as it is, one ending on a plural noun takes the kind in front ("Latest Movie

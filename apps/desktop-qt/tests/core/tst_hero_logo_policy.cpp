@@ -29,7 +29,7 @@ bool near(std::optional<double> actual, double expected) {
 
 }  // namespace
 
-// The cases of apps/desktop/tests/heroLogoPolicy.test.ts.
+// The cases of the retired Tauri client's tests/heroLogoPolicy.test.ts.
 class HeroLogoPolicyTest : public QObject {
     Q_OBJECT
 

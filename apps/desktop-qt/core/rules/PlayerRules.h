@@ -6,7 +6,7 @@
 
 namespace halo::core {
 
-/// The player's small decisions, as `apps/desktop/src/player/playerLogic.ts`
+/// The player's small decisions, as the retired Tauri client's `src/player/playerLogic.ts`
 /// makes them: what kind of subtitle a track is and which appearance
 /// controls can change it, and the quality medal for the decoded picture.
 

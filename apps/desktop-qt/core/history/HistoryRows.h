@@ -15,7 +15,7 @@ namespace halo::core {
 /// video (each episode of a show on its own line), read from the synced watch
 /// history only. The saved library only lends a name or poster to rows
 /// written before they carried their own. The same rules as
-/// `apps/desktop/src/history/historyRows.ts`.
+/// the retired Tauri client's `src/history/historyRows.ts`.
 
 struct HistoryEntry {
     QString itemId;

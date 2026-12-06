@@ -1,6 +1,6 @@
 # Download tests: Rust to C++
 
-Every test of the Tauri app's download engine (`apps/desktop/src-tauri/src/downloads*`)
+Every test of the Tauri app's download engine (`src-tauri/src/downloads*`, removed from the repository)
 and where its counterpart is here. "Not ported" always has a reason. All C++ tests
 live in `apps/desktop-qt/tests/core/` and run with `scripts/check.ps1` or `scripts/check.sh`.
 

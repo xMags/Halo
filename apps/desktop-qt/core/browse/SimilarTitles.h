@@ -24,7 +24,7 @@ struct GenreCatalog {
 /// title's own genre: its leading genre if any add-on can filter by it, else
 /// the next one. A catalog that lists its genres only answers for those, and
 /// one that needs another extra as well cannot be asked by genre alone. The
-/// same rule as `apps/desktop/src/browse/similarTitles.ts`.
+/// same rule as the retired Tauri client's `src/browse/similarTitles.ts`.
 [[nodiscard]] std::optional<GenreCatalog> pickGenreCatalog(const QList<AddonEntry>& addons,
                                                            const QString& type,
                                                            const QStringList& genres);

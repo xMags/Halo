@@ -7,7 +7,7 @@
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
 
-// The rules of apps/desktop/tests/signIn.test.ts, for the C++ app.
+// The rules of the retired Tauri client's tests/signIn.test.ts, for the C++ app.
 class SignInRulesTest : public QObject {
     Q_OBJECT
 
