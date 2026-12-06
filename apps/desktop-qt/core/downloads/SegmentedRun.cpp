@@ -238,8 +238,11 @@ void SegmentedRun::onHeaders(Connection& connection) {
     }
     const Segment* segment = table_.get(connection.key);
     const auto range = parseContentRange(QString::fromLatin1(reply->rawHeader("Content-Range")));
-    if (segment == nullptr || !range || range->start != segment->position ||
-        range->total != config_.total) {
+    // Every connection must continue the same object exactly where it asked.
+    if (segment == nullptr ||
+        !continuesObject(range, reply->rawHeader("Content-Length"),
+                         validatorOf(reply->rawHeader("ETag"), reply->rawHeader("Last-Modified")),
+                         {segment->position, config_.total, config_.validator})) {
         fail(Failure::InvalidRange);
         return;
     }

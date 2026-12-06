@@ -818,36 +818,52 @@ void DownloadEngine::onHeaders(Transfer& transfer) {
         return;
     }
 
+    const auto startOver = [&transfer, &record] {
+        transfer.part.resize(0);
+        transfer.part.seek(0);
+        transfer.offset = 0;
+        record.downloadedBytes = 0;
+        transfer.rate->reset(transfer.clock.elapsed(), 0);
+    };
+    const QString validator =
+        validatorOf(reply->rawHeader("ETag"), reply->rawHeader("Last-Modified"));
     quint64 total = 0;
     if (status == 206) {
         const auto range =
             parseContentRange(QString::fromLatin1(reply->rawHeader("Content-Range")));
-        if (!range || range->start != transfer.offset) {
+        // A resume must continue the saved object; a fresh start only needs
+        // the range it asked for.
+        const bool resuming = transfer.offset > 0;
+        const QString saved = resuming ? record.validator.value_or(QString()) : QString();
+        const ExpectedRange expected{transfer.offset, resuming ? record.totalBytes : 0, saved};
+        if (!continuesObject(range, reply->rawHeader("Content-Length"), validator, expected)) {
             transfer.superseded = true;
             reply->abort();
             fail(transfer, Failure::InvalidRange);
+            return;
+        }
+        // Resolver links redirect to the debrid host's own origin, so a resume
+        // of them crosses one. A ranged answer from there that does not name
+        // the saved validator may describe another object: take the whole
+        // file from the original link instead.
+        if (resuming && transfer.crossOrigin && (saved.isEmpty() || validator != saved)) {
+            transfer.superseded = true;
+            reply->abort();
+            startOver();
+            transfer.crossOrigin = false;
+            transfer.hops = 0;
+            transfer.url = QUrl(transfer.source.url);
+            send(transfer);
             return;
         }
         total = range->total;
     } else {
         // The whole file, whatever was asked for: start over.
         if (transfer.offset > 0) {
-            transfer.part.resize(0);
-            transfer.part.seek(0);
-            transfer.offset = 0;
-            record.downloadedBytes = 0;
-            transfer.rate->reset(transfer.clock.elapsed(), 0);
+            startOver();
         }
         const QByteArray length = reply->rawHeader("Content-Length");
         total = length.isEmpty() ? 0 : length.toULongLong();
-    }
-    // Only a strong ETag or a Last-Modified can stand behind a later resume.
-    QString validator;
-    const QByteArray etag = reply->rawHeader("ETag");
-    if (!etag.isEmpty() && !etag.startsWith("W/")) {
-        validator = QString::fromLatin1(etag);
-    } else if (const QByteArray modified = reply->rawHeader("Last-Modified"); !modified.isEmpty()) {
-        validator = QString::fromLatin1(modified);
     }
     record.totalBytes = total != 0 ? total : record.totalBytes;
     record.validator = validator.isEmpty() ? std::nullopt : std::optional(validator);

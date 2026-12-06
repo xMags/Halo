@@ -20,6 +20,31 @@ std::optional<ContentRange> parseContentRange(const QString& value) {
     return range;
 }
 
+QString validatorOf(const QByteArray& etag, const QByteArray& lastModified) {
+    if (!etag.isEmpty() && !etag.startsWith("W/")) {
+        return QString::fromLatin1(etag);
+    }
+    return QString::fromLatin1(lastModified);
+}
+
+bool continuesObject(const std::optional<ContentRange>& range, const QByteArray& contentLength,
+                     const QString& freshValidator, const ExpectedRange& expected) {
+    if (!range || range->start != expected.start) {
+        return false;
+    }
+    if (expected.total != 0 && range->total != expected.total) {
+        return false;
+    }
+    // A length that cannot be read says nothing; one that can must match.
+    bool readable = false;
+    const quint64 length = contentLength.trimmed().toULongLong(&readable);
+    if (readable && length != range->end - range->start + 1) {
+        return false;
+    }
+    return expected.validator.isEmpty() || freshValidator.isEmpty() ||
+           freshValidator == expected.validator;
+}
+
 Classified classify(int status) {
     if (status == 200 || status == 206) {
         return {Verdict::Ok, Failure::Unknown};
