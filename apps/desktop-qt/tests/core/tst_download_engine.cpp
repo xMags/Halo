@@ -10,6 +10,10 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 #include <algorithm>
 
 using namespace halo::core::downloads;
@@ -837,6 +841,46 @@ private slots:
         QVERIFY(QFileInfo::exists(dataDir + u"/downloads-index.json.unreadable"_s));
         QCOMPARE(readAll(dataDir + u"/downloads-index.json.unreadable"_s),
                  QByteArray("this is not json"));
+    }
+
+    void anIndexAnotherProgramHoldsIsNeverSavedOver() {
+#ifndef Q_OS_WIN
+        QSKIP("holding a file shut against other programs is a Windows lock");
+#else
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        const QString name = u"held-index"_s;
+        QString jobId;
+        {
+            DownloadEngine engine(options(name));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+            jobId = started->jobId;
+        }
+        const QString index = options(name).dataDir + u"/downloads-index.json"_s;
+        // No sharing at all, as a program that holds the file open does.
+        const HANDLE held = CreateFileW(reinterpret_cast<LPCWSTR>(index.utf16()), GENERIC_READ,
+                                        0, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(held != INVALID_HANDLE_VALUE);
+        QString otherId;
+        {
+            DownloadEngine engine(options(name));
+            QVERIFY(engine.list(account_).isEmpty());
+            QVERIFY(!QFileInfo::exists(index + u".unreadable"_s));
+            // The other program lets go; the next save reads the file first.
+            CloseHandle(held);
+            const auto other =
+                startedOf(engine.start(request(source.url(u"/other.mkv"_s), u"tt2"_s), account_));
+            QVERIFY(other.has_value());
+            otherId = other->jobId;
+            QVERIFY(waitForStatus(engine, otherId, Status::Done));
+            QVERIFY(engine.find(jobId).has_value());
+        }
+        DownloadEngine engine(options(name));
+        QVERIFY(engine.find(jobId).has_value());
+        QVERIFY(engine.find(otherId).has_value());
+#endif
     }
 
     void aMissingIndexStartsEmptyWithoutSettingAnythingAside() {
