@@ -74,7 +74,7 @@ Item {
         id: folderPicker
 
         title: qsTr("Choose where videos are saved")
-        currentFolder: "file:///" + root.model.downloadFolder
+        currentFolder: root.model.downloadFolderUrl
         onAccepted: root.model.setDownloadFolder(selectedFolder)
     }
 
@@ -750,16 +750,28 @@ Item {
 
                 Row2 {
                     label: qsTr("Size")
-                    hint: qsTr("%1 %").arg(root.model.subtitleScale)
+                    hint: qsTr("%1 %").arg(Math.round(subtitleSize.value))
                     enabled: root.model.ready
 
+                    // Saved once a drag ends, not at every step of it (each
+                    // save is a request to the server); a key press is one
+                    // step and is saved at once.
                     Slider {
+                        id: subtitleSize
+
                         width: 220
                         from: 50
                         to: 200
                         stepSize: 5
                         value: root.model.subtitleScale
-                        onMoved: root.model.setSubtitleScale(Math.round(value))
+                        onMoved: {
+                            if (!pressed)
+                                root.model.setSubtitleScale(Math.round(value))
+                        }
+                        onPressedChanged: {
+                            if (!pressed && Math.round(value) !== root.model.subtitleScale)
+                                root.model.setSubtitleScale(Math.round(value))
+                        }
                     }
                 }
 
@@ -789,7 +801,8 @@ Item {
 
                     SubtitlePreview {
                         width: 320
-                        scalePercent: root.model.subtitleScale
+                        // Follows the slider while it is dragged, before it is saved.
+                        scalePercent: Math.round(subtitleSize.value)
                         outlineStep: root.model.subtitleOutline
                         shadow: root.model.subtitleShadow
                         family: root.model.subtitleFont

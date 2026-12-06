@@ -56,6 +56,8 @@ class SettingsModel : public QObject {
     /// The admin of this server may install add-ons for everyone.
     Q_PROPERTY(bool isAdmin READ isAdmin NOTIFY changed FINAL)
     Q_PROPERTY(QString downloadFolder READ downloadFolder NOTIFY downloadFolderChanged FINAL)
+    /// The same folder as a file address, for a folder picker to start in.
+    Q_PROPERTY(QUrl downloadFolderUrl READ downloadFolderUrl NOTIFY downloadFolderChanged FINAL)
     Q_PROPERTY(QString version READ version CONSTANT FINAL)
     Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed FINAL)
     /// The server's status from the last `probeServer()`: `checking`,
@@ -90,6 +92,9 @@ public:
     [[nodiscard]] QVariantList addons() const;
     [[nodiscard]] bool isAdmin() const;
     [[nodiscard]] QString downloadFolder() const { return engine_.downloadRoot(); }
+    /// Made by `QUrl` rather than by joining strings, so a path that starts
+    /// with a slash or holds `#` or `%` stays the same folder.
+    [[nodiscard]] QUrl downloadFolderUrl() const { return QUrl::fromLocalFile(downloadFolder()); }
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString serverUrl() const;
     [[nodiscard]] QString serverState() const { return serverState_; }
