@@ -487,6 +487,7 @@ Window {
                     visible: root.navigator.section === "addons" && root.navigator.screen.name === "addons"
                     model: root.settingsModel
                     breakpoints: appShell.breakpoints
+                    dialogs: dialogs
                 }
 
                 SettingsPage {
