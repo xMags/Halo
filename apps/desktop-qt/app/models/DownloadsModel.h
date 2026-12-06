@@ -2,6 +2,7 @@
 
 #include "downloads/DownloadService.h"
 #include "models/AppData.h"
+#include "models/EntryListModel.h"
 
 #include <QAbstractListModel>
 #include <QSet>
@@ -44,6 +45,14 @@ class DownloadsModel : public QAbstractListModel {
     /// filter), `summary`, `statusLine`, `peak`, `bars`, `storage`,
     /// `readyHeadline`, `empty` and `noMatches`.
     Q_PROPERTY(QVariantMap page READ page NOTIFY pageChanged FINAL)
+    /// The same four sections of `page` as lists whose rows keep their
+    /// identity, for the page's cards: a card is updated in place as its
+    /// download moves, never rebuilt, so presses, hover, focus and open menus
+    /// survive the progress ticks. Each row's map is its `entry` role.
+    Q_PROPERTY(QObject* attentionList READ attentionList CONSTANT FINAL)
+    Q_PROPERTY(QObject* runningList READ runningList CONSTANT FINAL)
+    Q_PROPERTY(QObject* waitingList READ waitingList CONSTANT FINAL)
+    Q_PROPERTY(QObject* readyList READ readyList CONSTANT FINAL)
 
 public:
     enum Role {
@@ -81,6 +90,10 @@ public:
     [[nodiscard]] bool hasTransfers() const;
     [[nodiscard]] bool allPaused() const;
     [[nodiscard]] QVariantMap page() const { return page_; }
+    [[nodiscard]] QObject* attentionList() { return &attentionList_; }
+    [[nodiscard]] QObject* runningList() { return &runningList_; }
+    [[nodiscard]] QObject* waitingList() { return &waitingList_; }
+    [[nodiscard]] QObject* readyList() { return &readyList_; }
     /// Stops every transfer that moves, or restarts the ones "Pause all" stopped.
     Q_INVOKABLE void togglePauseAll();
     /// Deletes every download of the account, finished ones included.
@@ -139,6 +152,10 @@ private:
     std::unique_ptr<QSortFilterProxyModel> shown_;
     int active_ = 0;
     QVariantMap page_;
+    EntryListModel attentionList_{QStringLiteral("jobId"), this};
+    EntryListModel runningList_{QStringLiteral("jobId"), this};
+    EntryListModel waitingList_{QStringLiteral("jobId"), this};
+    EntryListModel readyList_{QStringLiteral("jobId"), this};
     /// The last minute's throughput, megabytes per second, oldest first.
     QList<double> throughput_;
     QTimer sampler_;

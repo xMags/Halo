@@ -199,6 +199,10 @@ void DownloadsModel::present() {
         {u"noMatches"_s, any && attention.isEmpty() && running.isEmpty() && waiting.isEmpty() &&
                              ready.isEmpty()},
     };
+    attentionList_.setEntries(attention);
+    runningList_.setEntries(running);
+    waitingList_.setEntries(waiting);
+    readyList_.setEntries(ready);
     emit pageChanged();
 }
 
