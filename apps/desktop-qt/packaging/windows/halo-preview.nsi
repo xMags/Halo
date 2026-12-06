@@ -66,7 +66,9 @@ FunctionEnd
 
 ; The app gets a folder of its own: a chosen folder such as D:\Apps gets
 ; "Halo Preview" inside it, so the uninstaller never empties a folder that
-; holds anything else.
+; holds anything else. Run when the folder page is left, so the page after it
+; shows the real folder, and again as the install starts, for a silent
+; install (/S /D=...) that shows no pages.
 Function OwnFolder
   ${GetFileName} "$INSTDIR" $0
   ${If} $0 != "${APP_NAME}"
@@ -85,6 +87,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Install"
+  Call OwnFolder
   SetShellVarContext all
   SetOutPath "$INSTDIR"
   File /r "${SOURCE_DIR}\*"
@@ -106,8 +109,16 @@ Section "Uninstall"
   SetShellVarContext all
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   ; Only what this installer put there; the person's own data lives
-  ; elsewhere. The folder itself goes only once it is empty.
-  RMDir /r "$INSTDIR\bin"
+  ; elsewhere. The folder itself goes only once it is empty. The app's
+  ; files are removed whole only from a folder of its own: an install made
+  ; before that rule may sit straight in a shared folder, whose bin is not
+  ; all the app's.
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 == "${APP_NAME}"
+    RMDir /r "$INSTDIR\bin"
+  ${Else}
+    DetailPrint "Kept $INSTDIR\bin: it is not in a folder of the app's own."
+  ${EndIf}
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
