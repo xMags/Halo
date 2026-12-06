@@ -3,11 +3,13 @@
 #include "api/HaloClient.h"
 #include "models/AppData.h"
 #include "mpv/MpvPlayer.h"
+#include "subtitles/SubtitleFiles.h"
 #include "subtitles/SubtitleMemory.h"
 #include "sync/LocalPrefs.h"
 
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
@@ -164,6 +166,14 @@ private:
     QList<External> externals_;
     /// Add-on subtitles whose `sub-add` is still running, by command id.
     QHash<quint64, int> adding_;
+    /// Add-on subtitles being fetched, by their add-on id.
+    QSet<QString> fetching_;
+    /// The add-on subtitle chosen last; one fetched after another was chosen
+    /// joins the list without taking over.
+    QString wantedExternal_;
+    /// Fetches add-on subtitles away from mpv, which would send them the
+    /// stream's headers.
+    core::SubtitleFiles files_;
     quint64 generation_ = 0;
     core::Call call_;
     QVariantList audio_;
