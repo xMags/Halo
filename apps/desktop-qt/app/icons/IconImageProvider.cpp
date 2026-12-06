@@ -31,7 +31,7 @@ QImage transparentImage(const QSize& size) {
 /// A single-colour SVG icon, in `colour`.
 QImage renderIcon(const QString& path, const QColor& colour, const QSize& size) {
     // Only names made of plain characters reach the file system.
-    static const QRegularExpression validPath(QStringLiteral("^[a-z]+/[A-Za-z0-9]+$"));
+    static const QRegularExpression validPath(QStringLiteral("^[a-z]+/[A-Za-z0-9]+\\z"));
     QFile file(QStringLiteral(":/qt/qml/Halo/Ui/icons/%1.svg").arg(path));
     if (!validPath.match(path).hasMatch() || !file.open(QIODevice::ReadOnly)) {
         return transparentImage(size);

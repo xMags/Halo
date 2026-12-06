@@ -23,7 +23,7 @@ constexpr int kMinWordLength = 3;
 constexpr int kMaxWordsSearched = 3;
 
 int creditYear(const PersonCredit& credit) {
-    static const QRegularExpression fourDigits(u"^\\d{4}$"_s);
+    static const QRegularExpression fourDigits(u"^\\d{4}\\z"_s);
     return credit.year.has_value() && fourDigits.match(*credit.year).hasMatch()
                ? credit.year->toInt()
                : -1;
@@ -131,7 +131,7 @@ std::optional<PersonSummary> exactNamePerson(const QList<PersonSummary>& people,
 }
 
 QList<SearchTitle> creditTitles(const QList<PersonCredit>& credits) {
-    static const QRegularExpression imdb(u"^tt\\d+$"_s);
+    static const QRegularExpression imdb(u"^tt\\d+\\z"_s);
     QList<SearchTitle> titles;
     for (const PersonCredit& credit : credits) {
         if (!imdb.match(credit.imdbId).hasMatch() || credit.name.isEmpty() ||

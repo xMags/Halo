@@ -10,7 +10,7 @@ namespace {
 // property option is set. `.` becomes an explicit class because JavaScript's
 // dot also excludes the two Unicode line separators.
 const QRegularExpression& actionId() {
-    static const QRegularExpression pattern(QStringLiteral("^dl[a-z]+$"));
+    static const QRegularExpression pattern(QStringLiteral("^dl[a-z]+\\z"));
     return pattern;
 }
 

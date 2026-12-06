@@ -20,7 +20,7 @@ double channel(const QByteArray& rgba, qsizetype index) {
 }  // namespace
 
 bool isHeroLogoUrl(const QString& url) {
-    static const QRegularExpression pattern(QStringLiteral("^https://\\S+$"),
+    static const QRegularExpression pattern(QStringLiteral("^https://\\S+\\z"),
                                             QRegularExpression::CaseInsensitiveOption);
     return pattern.match(url).hasMatch();
 }

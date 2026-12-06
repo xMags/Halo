@@ -84,7 +84,7 @@ private:
 };
 
 bool isPlainId(const QString& text, int maximum) {
-    static const QRegularExpression pattern(u"^[A-Za-z0-9_-]+$"_s);
+    static const QRegularExpression pattern(u"^[A-Za-z0-9_-]+\\z"_s);
     return !text.isEmpty() && text.size() <= maximum && pattern.match(text).hasMatch();
 }
 
@@ -632,8 +632,8 @@ Call HaloClient::getPerson(qint64 tmdbId, Reply<QJsonObject> reply) {
 }
 
 Call HaloClient::lookup(const QString& source, const QString& id, Reply<QJsonObject> reply) {
-    static const QRegularExpression tvdb(u"^\\d{1,10}$"_s);
-    static const QRegularExpression imdb(u"^(?:tt|nm)\\d{1,10}$"_s);
+    static const QRegularExpression tvdb(u"^\\d{1,10}\\z"_s);
+    static const QRegularExpression imdb(u"^(?:tt|nm)\\d{1,10}\\z"_s);
     const bool tvdbSource = source == u"tvdb"_s;
     if (!(tvdbSource ? tvdb : imdb).match(id).hasMatch()) {
         return failLater<QJsonObject>(refusal(u"not a %1 id"_s.arg(source)), std::move(reply));
@@ -645,7 +645,7 @@ Call HaloClient::lookup(const QString& source, const QString& id, Reply<QJsonObj
 }
 
 Call HaloClient::addMagnet(const QString& infoHash, const QString& name, Reply<QJsonObject> reply) {
-    static const QRegularExpression hash(u"^[0-9a-f]{40}$"_s);
+    static const QRegularExpression hash(u"^[0-9a-f]{40}\\z"_s);
     if (!hash.match(infoHash).hasMatch()) {
         return failLater<QJsonObject>(refusal(u"infoHash must be 40 lower-case hex characters"_s),
                                       std::move(reply));

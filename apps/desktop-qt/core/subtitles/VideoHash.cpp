@@ -195,7 +195,7 @@ private:
             return;
         }
         // "bytes 0-0/123456"
-        static const QRegularExpression digits(u"^\\d+$"_s);
+        static const QRegularExpression digits(u"^\\d+\\z"_s);
         const QString total =
             QString::fromLatin1(answer->header("content-range")).section(u'/', 1, 1).trimmed();
         if (answer->status != 206 || !digits.match(total).hasMatch()) {
