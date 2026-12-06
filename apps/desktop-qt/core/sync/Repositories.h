@@ -1,6 +1,6 @@
 #pragma once
 
-#include "api/HaloClient.h"
+#include "api/Backend.h"
 #include "api/Types.h"
 #include "sync/Capabilities.h"
 #include "sync/ClientSource.h"
@@ -28,7 +28,7 @@ class LibraryRepository : public QObject {
     Q_OBJECT
 
 public:
-    explicit LibraryRepository(ClientSource client, QObject* parent = nullptr);
+    explicit LibraryRepository(BackendSource client, QObject* parent = nullptr);
 
     /// Everything the server holds, tombstones included.
     [[nodiscard]] const QList<LibraryItem>& all() const noexcept { return items_; }
@@ -56,7 +56,7 @@ signals:
 private:
     void adopt(QList<LibraryItem> items);
 
-    ClientSource client_;
+    BackendSource client_;
     QList<LibraryItem> items_;
     bool loaded_ = false;
     quint64 generation_ = 0;
@@ -67,7 +67,7 @@ class WatchStateRepository : public QObject {
     Q_OBJECT
 
 public:
-    explicit WatchStateRepository(ClientSource client, QObject* parent = nullptr);
+    explicit WatchStateRepository(BackendSource client, QObject* parent = nullptr);
 
     [[nodiscard]] const QList<WatchState>& all() const noexcept { return states_; }
     [[nodiscard]] std::optional<WatchState> forVideo(const QString& videoId) const;
@@ -89,7 +89,7 @@ signals:
 private:
     void take(QList<WatchState> states);
 
-    ClientSource client_;
+    BackendSource client_;
     QList<WatchState> states_;
     bool loaded_ = false;
     quint64 generation_ = 0;
@@ -100,7 +100,8 @@ class AddonRepository : public QObject {
     Q_OBJECT
 
 public:
-    explicit AddonRepository(ClientSource client, QObject* parent = nullptr);
+    /// `account` answers the admin's calls; it is null without an account.
+    AddonRepository(BackendSource client, ClientSource account, QObject* parent = nullptr);
 
     [[nodiscard]] const AddonsResponse& addons() const noexcept { return addons_; }
     [[nodiscard]] bool loaded() const noexcept { return loaded_; }
@@ -120,7 +121,8 @@ signals:
     void changed();
 
 private:
-    ClientSource client_;
+    BackendSource client_;
+    ClientSource account_;
     AddonsResponse addons_;
     bool loaded_ = false;
     quint64 generation_ = 0;
@@ -146,7 +148,7 @@ class CapabilitiesRepository : public QObject {
     Q_OBJECT
 
 public:
-    explicit CapabilitiesRepository(ClientSource client, QObject* parent = nullptr);
+    explicit CapabilitiesRepository(BackendSource client, QObject* parent = nullptr);
 
     [[nodiscard]] Capabilities capabilities() const noexcept { return capabilities_; }
     [[nodiscard]] bool loaded() const noexcept { return loaded_; }
@@ -158,7 +160,7 @@ signals:
     void changed();
 
 private:
-    ClientSource client_;
+    BackendSource client_;
     Capabilities capabilities_;
     bool loaded_ = false;
     quint64 generation_ = 0;
@@ -176,7 +178,7 @@ public:
     static constexpr qint64 kLifetimeMilliseconds = 10LL * 60 * 1000;
     static constexpr qsizetype kMaxEntries = 200;
 
-    explicit MetaCache(ClientSource client, Clock now = nullptr, QObject* parent = nullptr);
+    explicit MetaCache(BackendSource client, Clock now = nullptr, QObject* parent = nullptr);
 
     /// The answer of `GET /meta`, from the cache when fresh.
     void get(const QString& type, const QString& id, Reply<QJsonObject> reply);
@@ -188,7 +190,7 @@ private:
         qint64 at = 0;
     };
 
-    ClientSource client_;
+    BackendSource client_;
     Clock now_;
     QHash<QString, Entry> entries_;
     std::deque<QString> order_;

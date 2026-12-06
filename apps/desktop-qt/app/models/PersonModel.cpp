@@ -30,7 +30,7 @@ const QList<FilterChip>& chips() {
 PersonModel::PersonModel(AppData& data, QObject* parent) : QObject(parent), data_(data) {}
 
 void PersonModel::open(qint64 tmdbId) {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     ++generation_;
     if (call_) {
         call_->cancel();

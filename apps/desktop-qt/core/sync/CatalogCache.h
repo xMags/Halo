@@ -42,7 +42,7 @@ public:
     static constexpr qint64 kLifetimeMilliseconds = 10LL * 60 * 1000;
     static constexpr qsizetype kMaxEntries = 100;
 
-    explicit CatalogCache(ClientSource client, Clock now = nullptr, QObject* parent = nullptr);
+    explicit CatalogCache(BackendSource client, Clock now = nullptr, QObject* parent = nullptr);
 
     /// The answer when it is in the cache and fresh, else nothing.
     [[nodiscard]] std::optional<QJsonArray> cached(const CatalogRequest& request) const;
@@ -67,7 +67,7 @@ private:
         qint64 at = 0;
     };
 
-    ClientSource client_;
+    BackendSource client_;
     Clock now_;
     QHash<QString, Entry> entries_;
     QHash<QString, QString> failures_;

@@ -175,7 +175,7 @@ void HistoryModel::clear() {
 }
 
 void HistoryModel::forget(const QList<core::WatchState>& states) {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     if (client == nullptr || states.isEmpty() || busy_) {
         return;
     }
@@ -221,7 +221,7 @@ void HistoryModel::forget(const QList<core::WatchState>& states) {
         if (step == nullptr) {
             return;
         }
-        core::HaloClient* const current = data_.client();
+        core::Backend* const current = data_.backend();
         if (current == nullptr || account != data_.watchStates.generation()) {
             finish(tr("You are signed out."));
             return;

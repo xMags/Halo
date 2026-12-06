@@ -14,7 +14,7 @@ constexpr auto kMirrorKey = "mirror/settings";
 
 }  // namespace
 
-SyncedSettings::SyncedSettings(QSettings& settings, ClientSource client, Clock now, QObject* parent)
+SyncedSettings::SyncedSettings(QSettings& settings, BackendSource client, Clock now, QObject* parent)
     : QObject(parent),
       settings_(settings),
       client_(std::move(client)),
@@ -57,7 +57,7 @@ void SyncedSettings::load() {
 }
 
 void SyncedSettings::read(bool afterFailedSave) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     const quint64 generation = generation_;
     const quint64 turn = saveTurn_;
     // After a refused save the unsaved value gives way, unless another save
@@ -105,7 +105,7 @@ void SyncedSettings::read(bool afterFailedSave) {
 }
 
 void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> reply) {
-    HaloClient* const client = client_();
+    Backend* const client = client_();
     if (!payload_.has_value() || client == nullptr) {
         QTimer::singleShot(0, this, [reply = std::move(reply)] {
             reply(

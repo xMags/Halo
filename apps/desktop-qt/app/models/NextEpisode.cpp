@@ -75,7 +75,7 @@ void NextEpisode::onPlaybackChanged() {
 }
 
 void NextEpisode::ask(const QVariantMap& subject) {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     if (client == nullptr) {
         return;
     }

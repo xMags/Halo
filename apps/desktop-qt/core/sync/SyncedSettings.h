@@ -1,6 +1,6 @@
 #pragma once
 
-#include "api/HaloClient.h"
+#include "api/Backend.h"
 #include "api/Types.h"
 #include "sync/ClientSource.h"
 
@@ -33,7 +33,7 @@ public:
     using Clock = std::function<qint64()>;
 
     /// `settings` outlives this object.
-    SyncedSettings(QSettings& settings, ClientSource client, Clock now = nullptr,
+    SyncedSettings(QSettings& settings, BackendSource client, Clock now = nullptr,
                    QObject* parent = nullptr);
 
     /// The settings as last read or written; empty until they are known.
@@ -77,7 +77,7 @@ private:
     void settle(bool loaded);
 
     QSettings& settings_;
-    ClientSource client_;
+    BackendSource client_;
     Clock now_;
     std::optional<SettingsPayload> payload_;
     bool loaded_ = false;

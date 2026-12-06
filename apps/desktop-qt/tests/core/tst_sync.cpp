@@ -49,7 +49,10 @@ Result<T> run(Start start) {
 struct Account {
     std::shared_ptr<FakeTransport> transport = std::make_shared<FakeTransport>();
     HaloClient client{{u"https://halo.test"_s, transport, nullptr, nullptr}};
-    ClientSource source = [this] {
+    BackendSource source = [this]() -> Backend* {
+        return &client;
+    };
+    ClientSource accountSource = [this] {
         return &client;
     };
 };
@@ -731,7 +734,7 @@ private slots:
 
     void addonsAreReadAndTheOwnListIsReplaced() {
         Account account;
-        AddonRepository addons(account.source);
+        AddonRepository addons(account.source, account.accountSource);
         const QJsonObject entry{{u"id"_s, u"a1"_s},
                                 {u"manifest"_s, QJsonObject{{u"name"_s, u"A"_s}}},
                                 {u"position"_s, 0}};

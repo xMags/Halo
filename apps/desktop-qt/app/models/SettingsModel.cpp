@@ -370,18 +370,22 @@ void SettingsModel::removeAddon(const QString& url, bool forEveryone) {
 }
 
 void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool global) {
-    core::HaloClient* const client = data_.client();
-    if (client == nullptr) {
-        return;
-    }
     const auto done = [this](core::Result<std::monostate> answer) {
         if (!answer.has_value()) {
             emit actionFinished(u"addons"_s, errorText(answer.error()));
         }
         data_.addons.refresh();
     };
-    static_cast<void>(global ? client->patchGlobalAddon(addonId, hidden, done)
-                             : client->patchAddon(addonId, hidden, done));
+    if (global) {
+        // Global add-ons exist only on an account.
+        if (core::HaloClient* const client = data_.client()) {
+            static_cast<void>(client->patchGlobalAddon(addonId, hidden, done));
+        }
+        return;
+    }
+    if (core::Backend* const backend = data_.backend()) {
+        static_cast<void>(backend->patchAddon(addonId, hidden, done));
+    }
 }
 
 void SettingsModel::openDownloadFolder() const {

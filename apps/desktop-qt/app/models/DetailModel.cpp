@@ -72,7 +72,7 @@ void DetailModel::open(const QString& type, const QString& id) {
 }
 
 void DetailModel::loadSimilar() {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     QStringList genres;
     for (const QJsonValue& genre : meta_.value(u"genres"_s).toArray()) {
         genres.append(genre.toString());

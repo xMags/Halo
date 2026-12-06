@@ -430,7 +430,7 @@ void SearchModel::begin(const QString& query) {
 }
 
 void SearchModel::askPeople() {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     Session& session = *session_;
     if (session.peopleAsked || session.peopleDone) {
         return;
@@ -473,7 +473,7 @@ void SearchModel::askPeople() {
 }
 
 void SearchModel::askCredits(qint64 tmdbId) {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     Session& session = *session_;
     if (client == nullptr) {
         return;
@@ -502,7 +502,7 @@ void SearchModel::askCredits(qint64 tmdbId) {
 }
 
 void SearchModel::ask(int slotIndex) {
-    core::HaloClient* const client = data_.client();
+    core::Backend* const client = data_.backend();
     Slot& slot = session_->catalogs[slotIndex];
     if (client == nullptr) {
         slot.phase = Phase::Failed;

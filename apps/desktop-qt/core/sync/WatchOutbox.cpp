@@ -171,7 +171,7 @@ void WatchOutbox::setOwner(const QString& owner) {
 
 /// One report: the batches still to send, and what the sent ones came to.
 struct WatchOutbox::Sending {
-    ClientSource client;
+    BackendSource client;
     quint64 epoch = 0;
     /// Still to send, in order. A refused batch comes back as its halves.
     QList<QList<WatchState>> batches;
@@ -201,7 +201,7 @@ private:
     std::shared_ptr<Sending> sending_;
 };
 
-Call WatchOutbox::report(ClientSource client, const QList<WatchState>& states,
+Call WatchOutbox::report(BackendSource client, const QList<WatchState>& states,
                          Reply<std::optional<QList<WatchState>>> reply) {
     stage(states);
     QList<WatchState> staged = pending();
@@ -225,7 +225,7 @@ Call WatchOutbox::report(ClientSource client, const QList<WatchState>& states,
 
 void WatchOutbox::sendNext(const std::shared_ptr<Sending>& sending) {
     // The rows belong to the account they were staged under.
-    HaloClient* const client = sending->client ? sending->client() : nullptr;
+    Backend* const client = sending->client ? sending->client() : nullptr;
     if (sending->cancelled || sending->epoch != epoch_ || client == nullptr) {
         // Answered from the event loop, like every reply.
         QTimer::singleShot(0, [sending] {

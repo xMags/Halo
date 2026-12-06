@@ -1,5 +1,6 @@
 #pragma once
 
+#include "api/Backend.h"
 #include "api/TokenProvider.h"
 #include "api/Types.h"
 #include "async/Reply.h"
@@ -25,22 +26,6 @@ namespace detail {
 struct ClientShared;
 }
 
-/// A video's own details, for the subtitle search.
-struct SubtitleQuery {
-    QString videoHash;
-    std::optional<qint64> videoSize;
-    QString filename;
-};
-
-/// Where an episode's follower is asked for.
-struct NextEpisodeQuery {
-    QString type;
-    QString metaId;
-    QString videoId;
-    QString addonId;
-    QString bingeGroup;
-};
-
 /// Typed client for the Halo API: every endpoint the apps use.
 ///
 /// Every request carries the provider's bearer token. A 401 asks the
@@ -52,7 +37,7 @@ struct NextEpisodeQuery {
 ///
 /// Add-on payloads (catalogs, metas, streams, subtitles) stay JSON: the
 /// rules in `rules/` read them. GUI thread only.
-class HaloClient {
+class HaloClient final : public Backend {
 public:
     struct Options {
         /// The server, without a trailing slash.
@@ -78,39 +63,39 @@ public:
     Call getAvatar(Reply<std::optional<QByteArray>> reply);
 
     // Add-ons.
-    Call getAddons(Reply<AddonsResponse> reply);
+    Call getAddons(Reply<AddonsResponse> reply) override;
     /// Declares the caller's own list; the array's order is the priority.
     /// The server fetches and validates each manifest itself.
-    Call putAddons(const QStringList& transportUrls, Reply<QList<AddonEntry>> reply);
+    Call putAddons(const QStringList& transportUrls, Reply<QList<AddonEntry>> reply) override;
     Call putGlobalAddons(const QStringList& transportUrls, Reply<QList<AddonEntry>> reply);
-    Call patchAddon(const QString& addonId, bool hideCatalogs, Reply<std::monostate> reply);
+    Call patchAddon(const QString& addonId, bool hideCatalogs, Reply<std::monostate> reply) override;
     Call patchGlobalAddon(const QString& addonId, bool hideCatalogs, Reply<std::monostate> reply);
 
     // Resolution, through the server's own add-on set.
     Call getCatalog(const QString& addonId, const QString& type, const QString& id,
-                    const QMap<QString, QString>& extra, Reply<QJsonObject> reply);
-    Call getMeta(const QString& type, const QString& id, Reply<QJsonObject> reply);
+                    const QMap<QString, QString>& extra, Reply<QJsonObject> reply) override;
+    Call getMeta(const QString& type, const QString& id, Reply<QJsonObject> reply) override;
     Call getStreams(const QString& type, const QString& videoId, const StreamRankingInput& ranking,
-                    Reply<QJsonObject> reply);
-    Call getNextEpisode(const NextEpisodeQuery& query, Reply<QJsonObject> reply);
+                    Reply<QJsonObject> reply) override;
+    Call getNextEpisode(const NextEpisodeQuery& query, Reply<QJsonObject> reply) override;
     Call getSubtitles(const QString& type, const QString& videoId, const SubtitleQuery& query,
-                      Reply<QJsonObject> reply);
+                      Reply<QJsonObject> reply) override;
 
     // Synced data.
-    Call getLibrary(Reply<QList<LibraryItem>> reply);
-    Call putLibrary(const QList<LibraryItem>& items, Reply<QList<LibraryItem>> reply);
-    Call getWatchStates(Reply<QList<WatchState>> reply);
-    Call putWatchStates(const QList<WatchState>& states, Reply<QList<WatchState>> reply);
-    Call getSettings(Reply<SettingsPayload> reply);
-    Call putSettings(const QJsonObject& value, qint64 updatedAt, Reply<SettingsPayload> reply);
+    Call getLibrary(Reply<QList<LibraryItem>> reply) override;
+    Call putLibrary(const QList<LibraryItem>& items, Reply<QList<LibraryItem>> reply) override;
+    Call getWatchStates(Reply<QList<WatchState>> reply) override;
+    Call putWatchStates(const QList<WatchState>& states, Reply<QList<WatchState>> reply) override;
+    Call getSettings(Reply<SettingsPayload> reply) override;
+    Call putSettings(const QJsonObject& value, qint64 updatedAt, Reply<SettingsPayload> reply) override;
 
     // What this server offers beyond the shared contract: a server without
     // the route (404) offers none of it, which is a definitive answer.
-    Call getCapabilities(Reply<QJsonObject> reply);
-    Call searchPeople(const QString& query, Reply<QJsonObject> reply);
-    Call getPerson(qint64 tmdbId, Reply<QJsonObject> reply);
+    Call getCapabilities(Reply<QJsonObject> reply) override;
+    Call searchPeople(const QString& query, Reply<QJsonObject> reply) override;
+    Call getPerson(qint64 tmdbId, Reply<QJsonObject> reply) override;
     /// `source` is `imdb` or `tvdb`.
-    Call lookup(const QString& source, const QString& id, Reply<QJsonObject> reply);
+    Call lookup(const QString& source, const QString& id, Reply<QJsonObject> reply) override;
     Call addMagnet(const QString& infoHash, const QString& name, Reply<QJsonObject> reply);
     Call getMagnet(const QString& id, Reply<QJsonObject> reply);
     Call forgetMagnet(const QString& id, Reply<std::monostate> reply);
