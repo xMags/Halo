@@ -70,6 +70,8 @@ private:
     /// Reads from the server. `afterFailedSave` takes the answer even over a
     /// newer local value: that value is what the server refused.
     void read(bool afterFailedSave);
+    /// Keeps `payload` as the copy for a start without the server, unless
+    /// the copy is already newer.
     void remember(const SettingsPayload& payload);
     [[nodiscard]] std::optional<SettingsPayload> mirror() const;
     void settle(bool loaded);
