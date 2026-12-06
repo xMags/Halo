@@ -100,6 +100,8 @@ private:
         bool headersSeen = false;
         bool superseded = false;
         bool receivedData = false;
+        /// The segment's position when this connection opened.
+        quint64 startedAt = 0;
         std::unique_ptr<QTimer> idle;
     };
 

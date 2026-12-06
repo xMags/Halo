@@ -159,6 +159,27 @@ private slots:
         QCOMPARE(source.peakLive, 1);
     }
 
+    // segmented.rs: a connection that delivered data before it broke is not
+    // one failure in a row after another. A host that cuts every connection
+    // after a while still finishes the file, however many cuts it takes.
+    void aSourceThatKeepsCuttingConnectionsStillFinishes() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.dropEvery = 60'000;
+        // Fetched in segments, but too few bytes are left after a cut to
+        // split a segment, so no fresh segment takes the cut one's place.
+        DownloadEngine::Options opts = options(u"cut"_s, 2);
+        opts.minSplitBytes = kFileSize / 2;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        // Far more cuts than one segment's five retries.
+        QVERIFY(source.seen.size() > 30);
+    }
+
     void aSourceThatIgnoresRangesFallsBackToOneConnection() {
         TestHttpSource source;
         QVERIFY(source.listen());

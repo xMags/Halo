@@ -134,6 +134,9 @@ void SegmentedRun::open(quint32 key) {
         }
     });
     table_.begin(key, id);
+    if (const Segment* segment = table_.get(key)) {
+        connection->startedAt = segment->position;
+    }
     Connection& stored = *connection;
     connections_.emplace(id, std::move(connection));
     peak_ = std::max(peak_, static_cast<int>(connections_.size()));
@@ -334,6 +337,12 @@ void SegmentedRun::retryLater(Connection& connection, std::optional<quint64> ret
         budget_.refuse(receivingCount(connection.id));
     }
     if (Segment* segment = table_.get(connection.key)) {
+        // Data arrived on this connection first: not one failure in a row
+        // after another, so a host that keeps cutting long transfers still
+        // finishes the file.
+        if (segment->position > connection.startedAt) {
+            segment->attempts = 0;
+        }
         ++segment->attempts;
         if (segment->attempts > kSegmentAttempts) {
             fail(refused ? Failure::ServerUnavailable : Failure::Network);
