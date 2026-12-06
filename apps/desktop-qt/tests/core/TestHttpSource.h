@@ -42,6 +42,8 @@ public:
     QByteArray redirectTo;
     /// Cut the connection after this many body bytes (once), 0 for never.
     qint64 dropAfter = 0;
+    /// Cut every response after this many body bytes, 0 for never.
+    qint64 dropEvery = 0;
     std::vector<Seen> seen;
     /// How many requests are answered normally before `statuses` applies.
     int passFirst = 0;
@@ -148,7 +150,7 @@ private:
     }
 
     void send(QTcpSocket* socket, QByteArray slice) {
-        if (chunk <= 0 && dropAfter == 0 && stallAfter == 0) {
+        if (chunk <= 0 && dropAfter == 0 && dropEvery == 0 && stallAfter == 0) {
             socket->write(slice);
             socket->disconnectFromHost();
             return;
@@ -174,6 +176,11 @@ private:
                 *dropped = true;
                 dropAfter = 0;
                 // A clean close after a short body: the data already sent reaches the client.
+                guard->disconnectFromHost();
+                timer->stop();
+                return;
+            }
+            if (dropEvery > 0 && *offset >= dropEvery && *offset < slice.size()) {
                 guard->disconnectFromHost();
                 timer->stop();
                 return;
