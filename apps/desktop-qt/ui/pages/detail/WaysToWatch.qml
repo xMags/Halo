@@ -184,12 +184,27 @@ Glass {
         }
 
         AppText {
-            visible: !root.availability.loading && root.total === 0 && root.availability.failedNames.length === 0
+            visible: !root.availability.loading && root.total === 0 && root.availability.failedAddons === 0
             topPadding: 12
             width: parent.width
             wrapMode: Text.WordWrap
             text: qsTr("No add-on offers streams for this title.")
             color: root.colors.ink55
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 13
+            textFormat: Text.PlainText
+        }
+
+        // The request itself failed: no add-on was asked at all, so there is
+        // no name to blame and no "nothing offered" to claim.
+        AppText {
+            visible: !root.availability.loading && root.total === 0 && root.availability.failedAddons > 0
+                     && root.availability.failedNames.length === 0
+            topPadding: 12
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: qsTr("Could not reach your add-ons. Check your connection and try again.")
+            color: HaloTheme.palette.critical
             font.family: HaloTheme.sansFamily
             font.pixelSize: 13
             textFormat: Text.PlainText
