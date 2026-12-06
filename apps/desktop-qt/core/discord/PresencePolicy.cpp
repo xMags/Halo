@@ -33,17 +33,35 @@ QString cleanText(const QString& value) {
     return cleaned.mid(first, last - first);
 }
 
-/// Cleaned and cut to Discord's byte limit on a character boundary.
+/// Cleaned and cut to Discord's byte limit on a character boundary, in one
+/// pass: an add-on's title can be any length, and this runs every second
+/// during playback.
 QString truncateText(const QString& value) {
-    QString text = cleanText(value);
-    while (text.toUtf8().size() > kMaximumTextBytes) {
-        text.chop(1);
-        // Never end on half of a surrogate pair.
-        if (!text.isEmpty() && text.back().isHighSurrogate()) {
-            text.chop(1);
+    const QString text = cleanText(value);
+    qsizetype bytes = 0;
+    qsizetype kept = 0;
+    while (kept < text.size()) {
+        const char16_t unit = text.at(kept).unicode();
+        qsizetype units = 1;
+        qsizetype size = 3;
+        if (unit < 0x80) {
+            size = 1;
+        } else if (unit < 0x800) {
+            size = 2;
+        } else if (QChar::isHighSurrogate(unit) && kept + 1 < text.size() &&
+                   text.at(kept + 1).isLowSurrogate()) {
+            // A pair is one character of four bytes, kept or cut whole.
+            size = 4;
+            units = 2;
         }
+        // Anything else, a lone surrogate included, is three bytes in UTF-8.
+        if (bytes + size > kMaximumTextBytes) {
+            break;
+        }
+        bytes += size;
+        kept += units;
     }
-    return text;
+    return text.left(kept);
 }
 
 QString joinEpisode(const PresenceMedia& media) {
