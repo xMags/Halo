@@ -182,9 +182,13 @@ DownloadEngine::DownloadEngine(Options options, QObject* parent)
     QDir().mkpath(options_.downloadRoot);
     durable_.setInterval(options_.durableMs);
     connect(&durable_, &QTimer::timeout, this, [this] {
-        // A held index is tried again here too, so it is taken in once it
-        // can be read even when nothing changes meanwhile.
-        if (dirty_ || indexHeld_) {
+        // A held index is taken in only here, with no engine call under way:
+        // taking it in adds and settles records, which would pull them from
+        // under a caller that holds one across `save()`.
+        if (indexHeld_ && !takeHeldIndex()) {
+            return;
+        }
+        if (dirty_) {
             save();
         }
     });
@@ -195,6 +199,11 @@ DownloadEngine::DownloadEngine(Options options, QObject* parent)
 
 DownloadEngine::~DownloadEngine() {
     stopTransfer(true);
+    // What the file holds is kept with what this run did; the next start
+    // settles it.
+    if (indexHeld_) {
+        static_cast<void>(mergeHeldIndex());
+    }
     save();
 }
 
@@ -286,11 +295,11 @@ DownloadEngine::IndexRead DownloadEngine::readIndex(QList<Record>& records, int 
     return IndexRead::Read;
 }
 
-bool DownloadEngine::takeHeldIndex() {
+std::optional<QStringList> DownloadEngine::mergeHeldIndex() {
     QList<Record> found;
     const IndexRead read = readIndex(found, 1);
     if (read == IndexRead::Held) {
-        return false;
+        return std::nullopt;
     }
     indexHeld_ = false;
     // What this run did wins over what the file says about the same job.
@@ -299,13 +308,23 @@ bool DownloadEngine::takeHeldIndex() {
         if (!records_.contains(record.jobId)) {
             records_.insert(record.jobId, record);
             taken.append(record.jobId);
-            announce(record);
         }
     }
     qCInfo(lcDownloads) << "the download index could be read again;" << taken.size()
                         << "downloads taken in";
+    return taken;
+}
+
+bool DownloadEngine::takeHeldIndex() {
+    const std::optional<QStringList> taken = mergeHeldIndex();
+    if (!taken.has_value()) {
+        return false;
+    }
+    for (const QString& jobId : *taken) {
+        announce(records_.value(jobId));
+    }
     // Taken in late, they are settled as at start-up, and the queue moves.
-    settleLeftovers(taken);
+    settleLeftovers(*taken);
     QTimer::singleShot(0, this, &DownloadEngine::pump);
     return true;
 }
@@ -363,7 +382,10 @@ void DownloadEngine::settleLeftovers(const QStringList& jobIds) {
 }
 
 void DownloadEngine::save() {
-    if (indexHeld_ && !takeHeldIndex()) {
+    // Never saved over an index that has not been read: the durable timer
+    // takes it in once it can, and saves then.
+    if (indexHeld_) {
+        dirty_ = true;
         return;
     }
     dirty_ = false;
