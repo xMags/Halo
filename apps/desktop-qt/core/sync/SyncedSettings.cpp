@@ -47,13 +47,25 @@ void SyncedSettings::settle(bool loaded) {
 }
 
 void SyncedSettings::load() {
+    read(false);
+}
+
+void SyncedSettings::read(bool afterFailedSave) {
     HaloClient* const client = client_();
     const quint64 generation = generation_;
-    const auto fallBack = [this, generation] {
+    // After a refused save the unsaved value gives way, unless another save
+    // is still on its way: its answer settles the value instead.
+    const auto replaces = [this, afterFailedSave](qint64 updatedAt) {
+        if (!payload_.has_value()) {
+            return true;
+        }
+        return afterFailedSave ? saving_ == 0 : payload_->updatedAt <= updatedAt;
+    };
+    const auto fallBack = [this, generation, replaces] {
         if (generation != generation_) {
             return;
         }
-        if (const auto saved = mirror(); saved.has_value() && !payload_.has_value()) {
+        if (const auto saved = mirror(); saved.has_value() && replaces(saved->updatedAt)) {
             payload_ = saved;
             emit changed();
         }
@@ -64,7 +76,7 @@ void SyncedSettings::load() {
         return;
     }
     static_cast<void>(
-        client->getSettings([this, generation, fallBack](Result<SettingsPayload> answer) {
+        client->getSettings([this, generation, fallBack, replaces](Result<SettingsPayload> answer) {
             if (generation != generation_) {
                 return;
             }
@@ -74,7 +86,7 @@ void SyncedSettings::load() {
             }
             remember(*answer);
             // A newer local write is never rolled back by an older read.
-            if (!payload_.has_value() || payload_->updatedAt <= answer->updatedAt) {
+            if (replaces(answer->updatedAt)) {
                 payload_ = std::move(*answer);
                 emit changed();
             }
@@ -103,6 +115,7 @@ void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> repl
     emit changed();
 
     const quint64 generation = generation_;
+    ++saving_;
     static_cast<void>(client->putSettings(
         merged, now_(),
         [this, generation, reply = std::move(reply)](Result<SettingsPayload> answer) {
@@ -112,10 +125,11 @@ void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> repl
                 reply(std::monostate{});
                 return;
             }
+            --saving_;
             if (!answer) {
                 // Server truth rather than a rollback: restoring a snapshot
                 // could clobber another in-flight update.
-                load();
+                read(true);
                 reply(std::unexpected(std::move(answer.error())));
                 return;
             }
@@ -132,6 +146,7 @@ void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> repl
 
 void SyncedSettings::reset() {
     ++generation_;
+    saving_ = 0;
     settings_.remove(QString::fromLatin1(kMirrorKey));
     payload_.reset();
     const bool wasLoaded = std::exchange(loaded_, false);
