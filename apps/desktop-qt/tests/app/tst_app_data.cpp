@@ -6,6 +6,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+
 using halo::app::AppData;
 using halo::core::MemorySecretStore;
 using halo::core::SessionManager;
@@ -64,6 +66,33 @@ private slots:
         QCOMPARE(pendingThen, QStringList{u"a"_s});
         // Nothing of that account is left for whoever signs in next.
         QVERIFY(data.outbox.pending().isEmpty());
+    }
+
+    // What playback reports as the account ends still reaches that account.
+    void theLastPositionIsSentBeforeTheClientGoes() {
+        const auto transport = std::make_shared<FakeTransport>();
+        transport->fallback = [](const halo::core::HttpRequest& request) {
+            return FakeTransport::text(200, request.body);
+        };
+        FakeBrowser browser;
+        SessionManager manager({u"https://halo.test"_s, transport,
+                                std::make_shared<MemorySecretStore>(), &browser, {}});
+        QSettings settings(dir_.filePath(u"data2.ini"_s), QSettings::IniFormat);
+        AppData data(manager, settings);
+        manager.activate(SessionManager::Kind::Local);
+        int ended = 0;
+        connect(&data, &AppData::accountEnding, this, [&] {
+            ++ended;
+            data.reportWatchStates({row(u"last"_s)});
+        });
+        const std::size_t before = transport->requests.size();
+        manager.signOut();
+        QCOMPARE(ended, 1);
+        QTRY_VERIFY(std::ranges::any_of(
+            transport->requests.begin() + static_cast<std::ptrdiff_t>(before),
+            transport->requests.end(), [](const halo::core::HttpRequest& request) {
+                return request.method == "PUT" && request.body.contains("\"last\"");
+            }));
     }
 };
 

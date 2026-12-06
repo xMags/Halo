@@ -2,6 +2,8 @@
 
 #include <QLoggingCategory>
 
+#include <utility>
+
 namespace halo::app {
 
 namespace {
@@ -19,6 +21,9 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
       catalogs([&manager] { return manager.client(); }),
       outbox(settings),
       manager_(manager) {
+    // Announced while the client still works, so playback's last report
+    // reaches the account instead of being cleared unsent.
+    connect(&manager_, &core::SessionManager::ending, this, &AppData::announceEnding);
     connect(&manager_, &core::SessionManager::stateChanged, this, [this] {
         switch (manager_.state()) {
         case core::SessionManager::State::SignedIn:
@@ -48,10 +53,18 @@ void AppData::start() {
     capabilities.refresh();
     // Progress an earlier run left unsent: staged rows go out now.
     reportWatchStates({});
+    endingAnnounced_ = false;
+}
+
+void AppData::announceEnding() {
+    if (std::exchange(endingAnnounced_, true)) {
+        return;
+    }
+    emit accountEnding();
 }
 
 void AppData::stop() {
-    emit accountEnding();
+    announceEnding();
     addons.reset();
     library.reset();
     watchStates.reset();
