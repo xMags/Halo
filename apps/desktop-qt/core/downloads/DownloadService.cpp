@@ -18,11 +18,14 @@ DownloadService::DownloadService(DownloadEngine::Options options, QObject* paren
         [this, options = std::move(options)]() mutable {
             engine_ =
                 new DownloadEngine(std::move(options));  // NOLINT(cppcoreguidelines-owning-memory)
-            connect(engine_, &DownloadEngine::changed, this, [this](const QString& jobId) {
+            // `anchor_` as the context keeps these on the engine thread, so the
+            // copy is taken while the engine is not changing it. The service's
+            // own signals then reach GUI-thread receivers queued.
+            connect(engine_, &DownloadEngine::changed, &anchor_, [this](const QString& jobId) {
                 publish();
                 emit changed(jobId);
             });
-            connect(engine_, &DownloadEngine::removed, this, [this](const QString& jobId) {
+            connect(engine_, &DownloadEngine::removed, &anchor_, [this](const QString& jobId) {
                 publish();
                 emit removed(jobId);
             });
@@ -36,6 +39,9 @@ DownloadService::~DownloadService() {
     QMetaObject::invokeMethod(
         &anchor_,
         [this] {
+            // A signal the engine sends while stopping must not publish from
+            // an engine that is half destroyed.
+            QObject::disconnect(engine_, nullptr, &anchor_, nullptr);
             delete engine_;  // NOLINT(cppcoreguidelines-owning-memory)
             engine_ = nullptr;
         },
