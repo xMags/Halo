@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Window
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
@@ -186,6 +187,10 @@ Item {
     /// get built, so Tab can go on to them).
     function revealFocused() {
         let card = root.Window.activeFocusItem
+        // A click focuses a card as well; the pointer already chose what is
+        // in view, and a glide would fight a drag.
+        if ((card as T.Control)?.focusReason === Qt.MouseFocusReason)
+            return
         while (card && card.parent !== strip.contentItem)
             card = card.parent
         if (!card)

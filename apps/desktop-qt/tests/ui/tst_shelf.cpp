@@ -26,6 +26,16 @@ private:
         QCoreApplication::sendEvent(window_.get(), &event);
     }
 
+    /// Shows the real cards (they take no focus behind the skeleton) in an
+    /// active window.
+    void reveal() {
+        QObject* const shelf = window_->findChild<QObject*>(QStringLiteral("shelf"));
+        QVERIFY(shelf != nullptr);
+        shelf->setProperty("revealed", true);
+        window_->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+    }
+
     /// A card of the strip by its name; delegates have no QObject parent,
     /// so they are looked up among the strip's own items.
     [[nodiscard]] QQuickItem* card(const QString& name) const {
@@ -50,6 +60,7 @@ private slots:
         // Cards 200 wide with 20 between: a step of 220, four in 860.
         component.setData(R"(
 import QtQuick
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 Window {
@@ -65,11 +76,11 @@ Window {
         minimumCardWidth: 200
         cardHeight: 300
         model: 12
-        delegate: Rectangle {
+        delegate: T.Control {
             objectName: "card" + index
             width: shelf.cardWidth
             height: 300
-            activeFocusOnTab: true
+            focusPolicy: Qt.StrongFocus
         }
     }
 }
@@ -127,8 +138,7 @@ Window {
 
     // A card that takes the keyboard focus beyond either edge scrolls in.
     void aFocusedCardIsBroughtIntoView() {
-        window_->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window_.get()));
+        reveal();
         QQuickItem* const fifth = card(QStringLiteral("card4"));
         QVERIFY(fifth != nullptr);
         fifth->forceActiveFocus(Qt::TabFocusReason);
@@ -137,6 +147,16 @@ Window {
         QQuickItem* const first = card(QStringLiteral("card0"));
         QVERIFY(first != nullptr);
         first->forceActiveFocus(Qt::BacktabFocusReason);
+        QCOMPARE(settledX(), 0.0);
+    }
+
+    // A click focuses a card too; the strip stays where the pointer left it.
+    void aClickedCardDoesNotScrollTheStrip() {
+        reveal();
+        QQuickItem* const fifth = card(QStringLiteral("card4"));
+        QVERIFY(fifth != nullptr);
+        fifth->forceActiveFocus(Qt::MouseFocusReason);
+        QVERIFY(fifth->hasActiveFocus());
         QCOMPARE(settledX(), 0.0);
     }
 
