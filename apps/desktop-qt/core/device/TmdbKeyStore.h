@@ -1,12 +1,14 @@
 #pragma once
 
 #include "async/Reply.h"
+#include "net/HttpTransport.h"
 #include "people/TmdbClient.h"
 #include "secrets/SecretStore.h"
 
 #include <QObject>
 #include <QString>
 
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -36,7 +38,21 @@ public:
         Refused,
     };
 
-    explicit TmdbKeyStore(std::shared_ptr<SecretStore> secrets, QObject* parent = nullptr);
+    /// What saving a pasted key came to.
+    enum class SaveResult {
+        Saved,
+        /// Neither shape of a TMDB credential.
+        NotAKey,
+        /// TMDB refused it.
+        Refused,
+        /// TMDB could not be asked whether it takes it.
+        Unreachable,
+        /// TMDB took it, but it could not be kept on this PC.
+        NotStored,
+    };
+
+    TmdbKeyStore(std::shared_ptr<SecretStore> secrets, std::shared_ptr<HttpTransport> transport,
+                 QObject* parent = nullptr);
 
     /// Reads the saved key. Call once at start.
     void load();
@@ -45,9 +61,9 @@ public:
     /// The key while TMDB still takes it.
     [[nodiscard]] std::optional<people::TmdbCredential> usable() const;
 
-    /// Saves a pasted key. Refused (with nothing changed) when it has neither
-    /// shape of a TMDB credential.
-    void save(const QString& pasted, Reply<std::monostate> reply);
+    /// Saves a pasted key once TMDB has said it takes it; anything else
+    /// changes nothing. Answers from the event loop.
+    void save(const QString& pasted, std::function<void(SaveResult)> done);
     void remove(Reply<std::monostate> reply);
     /// TMDB refused `credential`: kept, marked, until another is saved.
     void markRefused(const people::TmdbCredential& credential);
@@ -59,6 +75,7 @@ private:
     void persist(Reply<std::monostate> reply);
 
     std::shared_ptr<SecretStore> secrets_;
+    std::shared_ptr<HttpTransport> transport_;
     std::optional<people::TmdbCredential> credential_;
     bool refused_ = false;
     Status status_ = Status::Loading;

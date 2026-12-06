@@ -36,6 +36,8 @@ qt_add_qml_module(halo_app
         models/NextEpisode.h
         models/SettingsModel.cpp
         models/SettingsModel.h
+        models/TmdbKeyModel.cpp
+        models/TmdbKeyModel.h
         models/SearchModel.cpp
         models/SearchModel.h
         models/LibraryModel.cpp

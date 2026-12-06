@@ -84,6 +84,7 @@ void AppSession::continueWithoutAccount() {
         return;
     }
     startingWithoutAccount_ = true;
+    emit showAppChanged();
     QPointer<AppSession> self(this);
     manager_.continueWithoutAccount([self](core::Result<std::monostate> started) {
         if (self == nullptr) {
@@ -93,12 +94,28 @@ void AppSession::continueWithoutAccount() {
         if (!started) {
             qCWarning(lcSession) << "Halo without an account could not start:"
                                  << core::describe(started.error());
+            emit self->showAppChanged();
             emit self->withoutAccountFailed(started.error().message);
             return;
         }
         self->signingIn_ = false;
         emit self->showAppChanged();
     });
+}
+
+void AppSession::reportAddonsNotMoved(const QStringList& names) {
+    if (names.isEmpty()) {
+        return;
+    }
+    const bool one = names.size() == 1;
+    const QString list = names.join(u", ");
+    emit notice(one ? tr("An add-on was not moved") : tr("Some add-ons were not moved"),
+                one ? tr("%1 could not be added to your account because it did not load. Halo kept it "
+                         "on this PC and tries again each time it starts.")
+                          .arg(list)
+                    : tr("%1 could not be added to your account because they did not load. Halo kept "
+                         "them on this PC and tries again each time it starts.")
+                          .arg(list));
 }
 
 void AppSession::startSignIn() {

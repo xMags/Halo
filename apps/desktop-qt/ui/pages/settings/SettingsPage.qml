@@ -14,6 +14,8 @@ Item {
 
     required property SettingsModel model
     required property AppSession session
+    /// The viewer's own TMDB key, for people search without an account.
+    required property TmdbKeyModel tmdbKey
     required property ThemeContext theme
     required property Navigator navigator
     required property Breakpoints breakpoints
@@ -363,8 +365,18 @@ Item {
                         radius: 32
                         color: HaloTheme.palette.accentTint
 
+                        // Halo without an account has no name: a person glyph instead.
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: root.session.withoutAccount
+                            name: "person"
+                            size: 28
+                            color: HaloTheme.palette.accent
+                        }
+
                         AppText {
                             anchors.centerIn: parent
+                            visible: !root.session.withoutAccount
                             text: root.session.accountName.split(/\s+/).filter(part => part.length > 0).slice(0, 2)
                                   .map(part => part[0].toUpperCase()).join("")
                             color: HaloTheme.palette.accent
@@ -379,7 +391,7 @@ Item {
                         ArtImage {
                             anchors.fill: parent
                             radius: 32
-                            visible: root.accountPicture.length > 0 && loaded
+                            visible: !root.session.withoutAccount && root.accountPicture.length > 0 && loaded
                             source: root.accountPicture
                             placeholder: "person"
                         }
@@ -394,7 +406,7 @@ Item {
                         AppText {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: root.session.accountName
+                            text: root.session.withoutAccount ? qsTr("This PC") : root.session.accountName
                             color: HaloTheme.palette.textPrimary
                             font.family: HaloTheme.sansFamily
                             font.pixelSize: 18
@@ -405,7 +417,7 @@ Item {
                         MonoLabel {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: root.session.accountLabel
+                            text: root.session.withoutAccount ? qsTr("NOT SIGNED IN") : root.session.accountLabel
                         }
                     }
 
@@ -419,7 +431,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: health.length > 0
+                        visible: health.length > 0 && !root.session.withoutAccount
                         width: pillText.implicitWidth + 22
                         height: 28
                         radius: 14
@@ -447,6 +459,7 @@ Item {
 
                 // Signing out is destructive: red.
                 Row2 {
+                    visible: !root.session.withoutAccount
                     label: qsTr("Sign out")
                     iconName: "signOut"
                     hint: qsTr("Library, watch progress and add-on order sync through this server")
@@ -455,6 +468,128 @@ Item {
                         kind: Button.Kind.Danger
                         text: qsTr("Sign out")
                         onClicked: root.confirmSignOut()
+                    }
+                }
+
+                // Without an account, signing in is the way to sync.
+                Row2 {
+                    visible: root.session.withoutAccount
+                    label: qsTr("Sign in to sync")
+                    iconName: "sync"
+                    hint: qsTr("Your library, watch progress and add-ons are kept on this PC. Sign in to sync them across your devices.")
+
+                    Button {
+                        objectName: "signInToSync"
+                        kind: Button.Kind.Accent
+                        text: qsTr("Sign in")
+                        onClicked: root.session.startSignIn()
+                    }
+                }
+
+                // People search without an account asks TMDB with the
+                // viewer's own key, which is never shown again once saved.
+                Row2 {
+                    visible: root.session.withoutAccount
+                    label: qsTr("People search")
+                    iconName: "person"
+                    hint: qsTr("Find actors, directors and writers, and open IMDb and TVDB links, with your own TMDB key.")
+
+                    Row {
+                        spacing: 8
+
+                        // Saved: said in words, with a way to remove it.
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 10
+                            visible: root.tmdbKey.status === "working"
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "check"
+                                size: 14
+                                color: HaloTheme.palette.success
+                            }
+
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Key saved")
+                                font.pixelSize: 13
+                            }
+
+                            Button {
+                                kind: Button.Kind.Danger
+                                text: qsTr("Remove")
+                                onClicked: root.tmdbKey.remove()
+                            }
+                        }
+
+                        TextField {
+                            id: tmdbKeyField
+
+                            visible: root.tmdbKey.status !== "working"
+                            width: Math.min(280, Math.max(160, root.width - 560))
+                            echoMode: TextInput.Password
+                            placeholderText: qsTr("API key or read access token")
+                            onTextEdited: root.tmdbKey.clearMessage()
+                            onAccepted: tmdbKeySave.clicked()
+
+                            // A key that went in leaves nothing typed behind.
+                            Connections {
+                                target: root.tmdbKey
+
+                                function onChanged() {
+                                    if (root.tmdbKey.status === "working")
+                                        tmdbKeyField.clear()
+                                }
+                            }
+                        }
+
+                        Button {
+                            id: tmdbKeySave
+
+                            visible: root.tmdbKey.status !== "working"
+                            kind: Button.Kind.Accent
+                            enabled: !root.tmdbKey.busy && tmdbKeyField.text.trim().length > 0
+                            text: root.tmdbKey.busy ? qsTr("Checking…") : qsTr("Save")
+                            onClicked: root.tmdbKey.save(tmdbKeyField.text)
+                        }
+                    }
+                }
+
+                // What the last save said, where to get a key, and the
+                // credit TMDB asks every app using its API to show.
+                Column {
+                    width: parent.width
+                    visible: root.session.withoutAccount
+                    spacing: 2
+
+                    Label {
+                        width: parent.width
+                        leftPadding: 16
+                        visible: root.tmdbKey.message.length > 0
+                        text: root.tmdbKey.message
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                        color: root.tmdbKey.messageIsError ? HaloTheme.palette.critical
+                                                           : HaloTheme.palette.textSecondary
+                    }
+
+                    Row {
+                        leftPadding: 8
+                        spacing: 4
+
+                        LinkButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Get a free key")
+                            onClicked: root.tmdbKey.openKeyPage()
+                        }
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                            font.pixelSize: 12
+                            color: HaloTheme.palette.textTertiary
+                        }
                     }
                 }
             }

@@ -12,6 +12,7 @@ Item {
     id: root
 
     required property SignInController controller
+    required property AppSession session
     required property AppWindow windowFrame
     required property bool titleBarShown
 
@@ -59,6 +60,7 @@ Item {
                 id: card
 
                 controller: root.controller
+                session: root.session
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(460, stage.width - 48)
                 z: 6

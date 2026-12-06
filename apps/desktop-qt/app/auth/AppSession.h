@@ -29,6 +29,8 @@ class AppSession : public QObject {
     Q_PROPERTY(bool withoutAccount READ withoutAccount NOTIFY showAppChanged FINAL)
     /// The sign-in page is open over Halo without an account.
     Q_PROPERTY(bool signingIn READ signingIn NOTIFY showAppChanged FINAL)
+    /// Halo without an account is getting ready (the built-in add-ons go in).
+    Q_PROPERTY(bool preparingWithoutAccount READ preparingWithoutAccount NOTIFY showAppChanged FINAL)
     /// Whether this build offers Halo without an account.
     Q_PROPERTY(bool offersWithoutAccount READ offersWithoutAccount CONSTANT FINAL)
 
@@ -45,6 +47,7 @@ public:
     [[nodiscard]] bool withoutAccount() const;
     [[nodiscard]] bool signingIn() const noexcept { return signingIn_; }
     [[nodiscard]] bool offersWithoutAccount() const;
+    [[nodiscard]] bool preparingWithoutAccount() const noexcept { return startingWithoutAccount_; }
 
     /// Holds the app back while the sign-in page shows its last moment.
     void setHolding(bool holding);
@@ -58,6 +61,8 @@ public:
     Q_INVOKABLE void startSignIn();
     /// Leaves the sign-in page for Halo without an account, as it was.
     Q_INVOKABLE void cancelSignIn();
+    /// Says which add-ons of this PC could not be added to the account.
+    void reportAddonsNotMoved(const QStringList& names);
 
     /// Reads the signed-in account (name, caption, and the id that names its
     /// downloads); called after a sign-in and after a restore. Asked again,
@@ -72,6 +77,8 @@ signals:
     void endedByServer();
     /// Halo without an account could not start; `message` says why.
     void withoutAccountFailed(const QString& message);
+    /// Something the person should read once, in a dialog.
+    void notice(const QString& title, const QString& body);
 
 private:
     core::SessionManager& manager_;
