@@ -83,6 +83,11 @@ private:
     quint64 generation_ = 0;
     /// Saves sent and not yet answered.
     int saving_ = 0;
+    /// Moves on whenever a save is sent or accepted. A re-read after a
+    /// refused save answers with what the server held when it was asked; once
+    /// a save has gone out or come back since, that answer may be older than
+    /// what is shown, and it gives way.
+    quint64 saveTurn_ = 0;
 };
 
 }  // namespace halo::core
