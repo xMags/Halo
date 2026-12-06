@@ -125,6 +125,8 @@ Item {
         property real radius: 12
         property real pixelRatio: root.pixelRatio
         property real zoom: picture.scale
+        // On whole pixels, untilted: its sides need no soft edge.
+        property real edge: 0
         /// What `PreserveAspectCrop` would show of a picture of another size
         /// still up while the frame-sized one decodes; all of it after.
         property vector4d crop: {

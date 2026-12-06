@@ -24,6 +24,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 crop;
     // The picture's scale inside the frame (a hover zoom), about its centre.
     float zoom;
+    // Device pixels inside the frame over which its edge fades out: 0 for a
+    // frame on whole pixels, whose sides are the quad's own; 1 for a tilted
+    // one, whose quad sides would otherwise cut through pixels and step.
+    float edge;
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -34,7 +38,7 @@ void main() {
     vec2 p = qt_TexCoord0 * frame;
     vec2 q = abs(p - frame * 0.5) - (frame * 0.5 - vec2(radius));
     float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-    float coverage = clamp(0.5 - outside * pixelRatio, 0.0, 1.0);
+    float coverage = clamp(0.5 - outside * pixelRatio - edge, 0.0, 1.0);
 
     vec2 t = (qt_TexCoord0 - 0.5) / zoom + 0.5;
     vec2 uv = crop.xy + t * crop.zw;
