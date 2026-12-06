@@ -25,12 +25,19 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
     // reaches the account instead of being cleared unsent.
     connect(&manager_, &core::SessionManager::ending, this, &AppData::announceEnding);
     connect(&manager_, &core::SessionManager::stateChanged, this, [this] {
+        const core::SessionManager::State previous = std::exchange(last_, manager_.state());
         switch (manager_.state()) {
         case core::SessionManager::State::SignedIn:
+            // Progress kept from before belongs to the restored session. A
+            // sign-in from the sign-in page may be another account, which
+            // must not receive it.
+            if (previous == core::SessionManager::State::SignedOut) {
+                outbox.clear();
+            }
             start();
             break;
         case core::SessionManager::State::SignedOut:
-            stop();
+            stop(previous == core::SessionManager::State::SignedIn);
             break;
         case core::SessionManager::State::Starting:
             break;
@@ -63,7 +70,7 @@ void AppData::announceEnding() {
     emit accountEnding();
 }
 
-void AppData::stop() {
+void AppData::stop(bool sessionEnded) {
     announceEnding();
     addons.reset();
     library.reset();
@@ -73,7 +80,9 @@ void AppData::stop() {
     metas.reset();
     catalogs.reset();
     // Unsent progress belongs to the account it was watched under.
-    outbox.clear();
+    if (sessionEnded) {
+        outbox.clear();
+    }
 }
 
 void AppData::reportWatchStates(const QList<core::WatchState>& states) {

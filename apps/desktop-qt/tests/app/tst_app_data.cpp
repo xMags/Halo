@@ -9,6 +9,7 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QTest>
 
 #include <algorithm>
@@ -33,6 +34,24 @@ WatchState row(const QString& videoId) {
     state.updatedAt = 100;
     return state;
 }
+
+/// A credential store that cannot be read: the system service refused.
+class UnreadableStore final : public halo::core::SecretStore {
+public:
+    [[nodiscard]] bool persistent() const override { return true; }
+    void read(const QString&, halo::core::Reply<std::optional<QByteArray>> reply) override {
+        QTimer::singleShot(0, [reply = std::move(reply)] {
+            reply(std::unexpected(halo::core::Error{halo::core::ErrorKind::Storage, u"refused"_s}));
+        });
+    }
+    void write(const QString&, const QByteArray&,
+               halo::core::Reply<std::monostate> reply) override {
+        QTimer::singleShot(0, [reply = std::move(reply)] { reply(std::monostate{}); });
+    }
+    void remove(const QString&, halo::core::Reply<std::monostate> reply) override {
+        QTimer::singleShot(0, [reply = std::move(reply)] { reply(std::monostate{}); });
+    }
+};
 
 }  // namespace
 
@@ -101,6 +120,37 @@ private slots:
             transport->requests.end(), [](const halo::core::HttpRequest& request) {
                 return request.method == "PUT" && request.body.contains("\"last\"");
             }));
+        QTest::qWait(50);
+    }
+
+    // A start that cannot read the saved session keeps it for the next start,
+    // and the progress waiting to reach that account with it. A sign-in from
+    // the sign-in page may be another account: it does not get that progress.
+    void unsentProgressOutlivesAnUnreadableSession() {
+        const auto transport = std::make_shared<FakeTransport>();
+        transport->fallback = [](const halo::core::HttpRequest&) {
+            return FakeTransport::networkFailure();
+        };
+        FakeBrowser browser;
+        SessionManager manager(
+            {u"https://halo.test"_s, transport, std::make_shared<UnreadableStore>(), &browser, {}});
+        QSettings settings(dir_.filePath(u"data4.ini"_s), QSettings::IniFormat);
+        AppData data(manager, settings);
+        data.outbox.stage({row(u"a"_s)});
+        bool restored = true;
+        bool answered = false;
+        manager.restore([&](halo::core::Result<bool> found) {
+            restored = found && *found;
+            answered = true;
+        });
+        QTRY_VERIFY(answered);
+        QVERIFY(!restored);
+        QCOMPARE(manager.state(), SessionManager::State::SignedOut);
+        QCOMPARE(data.outbox.pending().size(), 1);
+
+        manager.activate(SessionManager::Kind::Local);
+        QVERIFY(data.outbox.pending().isEmpty());
+        manager.signOut();
         QTest::qWait(50);
     }
 

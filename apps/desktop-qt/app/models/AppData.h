@@ -49,12 +49,18 @@ signals:
 
 private:
     void start();
-    void stop();
+    /// Forgets the account's data; its unsent progress too when
+    /// `sessionEnded` (a session that was signed in ended), and not when a
+    /// start found no session it could use: a session the credential store
+    /// could not read is kept for the next start, and so is its progress.
+    void stop(bool sessionEnded);
     /// Says `accountEnding` once per session: as the session starts to end
     /// when the manager says so, or at the latest as its data is forgotten.
     void announceEnding();
 
     core::SessionManager& manager_;
+    /// The manager's state as last seen, to tell how a state was reached.
+    core::SessionManager::State last_ = core::SessionManager::State::Starting;
     /// Whether this session's `accountEnding` has been said.
     bool endingAnnounced_ = false;
 };
