@@ -5,7 +5,9 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QPromise>
 #include <QSaveFile>
+#include <QThreadPool>
 
 #include <utility>
 
@@ -75,6 +77,12 @@ void AccountPicture::onAccountChanged() {
     if (!me.has_value() || !me->avatarVersion.has_value() || me->avatarVersion->isEmpty()) {
         wanted_.clear();
         show({});
+        // Signed out: the last account's picture does not stay on this PC.
+        // (An account not read yet, as on a start without the network,
+        // keeps it for when it is.)
+        if (session_.manager().state() == core::SessionManager::State::SignedOut) {
+            forgetOthers({});
+        }
         return;
     }
     const QString baseName = baseNameFor(me->id, *me->avatarVersion);
@@ -106,12 +114,41 @@ void AccountPicture::onAccountChanged() {
                 show({});
                 return;
             }
-            keep(**answer, baseName);
+            check(std::move(**answer), baseName);
         }));
 }
 
-void AccountPicture::keep(const QByteArray& bytes, const QString& baseName) {
-    const QString format = pictureFormat(bytes);
+void AccountPicture::check(QByteArray bytes, const QString& baseName) {
+    auto promise = std::make_shared<QPromise<QString>>();
+    auto watcher = std::make_unique<QFutureWatcher<QString>>();
+    QFutureWatcher<QString>* const watching = watcher.get();
+    const quint64 generation = generation_;
+    connect(watching, &QFutureWatcherBase::finished, this,
+            [this, watching, generation, baseName, bytes] {
+                if (checking_.get() != watching) {
+                    return;
+                }
+                const QFuture<QString> future = watching->future();
+                const QString format = future.resultCount() > 0 ? future.result() : QString();
+                // Not deleted inside its own signal.
+                checking_.release()->deleteLater();
+                if (generation != generation_ || baseName != wanted_) {
+                    return;
+                }
+                keep(bytes, format, baseName);
+            });
+    watching->setFuture(promise->future());
+    // The one before, if any, is dropped with its watcher.
+    checking_ = std::move(watcher);
+    QThreadPool::globalInstance()->start([promise, bytes = std::move(bytes)] {
+        promise->start();
+        promise->addResult(pictureFormat(bytes));
+        promise->finish();
+    });
+}
+
+void AccountPicture::keep(const QByteArray& bytes, const QString& format,
+                          const QString& baseName) {
     if (format.isEmpty()) {
         show({});
         return;
