@@ -9,12 +9,13 @@ namespace halo::core {
 enum class PlayableSource {
     /// An http or https address with a host.
     Web,
-    /// A file saved on this device, inside one of the download folders.
+    /// A file saved inside one of the download folders, on this device or on
+    /// a network share the person chose as one.
     Saved,
     /// Anything else: mpv's own protocols (`edl://`, `av://`, `memory://`
     /// and the like, which reach local files and devices), `file://` URLs,
-    /// network shares (opening one hands the Windows sign-in to its host) and
-    /// local files outside the download folders.
+    /// and files outside the download folders, shares included (opening one
+    /// hands the Windows sign-in to its host).
     Refused,
 };
 

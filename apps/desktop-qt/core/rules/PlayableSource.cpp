@@ -23,13 +23,16 @@ PlayableSource classifyPlayableSource(const QString& source, const QStringList& 
         return PlayableSource::Web;
     }
     // A saved file is a plain absolute path the download engine handed out.
-    // A share (`\\host\...`, `//host/...`) is never one, even inside a root.
-    const bool share = text.startsWith(u"\\\\"_s) || text.startsWith(u"//"_s);
-    if (share || !QDir::isAbsolutePath(text) || !QFileInfo(text).isFile()) {
+    // The folders are matched by name first, without touching the disk: even
+    // asking whether a file exists on a share (`\\host\...`) sends the
+    // Windows sign-in to that host. A share is allowed only inside a download
+    // folder the person chose on it.
+    if (!QDir::isAbsolutePath(text) || !downloads::isWithinApprovedRoot(text, resolvedRoots)) {
         return PlayableSource::Refused;
     }
-    return downloads::isContained(text, resolvedRoots) ? PlayableSource::Saved
-                                                       : PlayableSource::Refused;
+    return QFileInfo(text).isFile() && downloads::isContained(text, resolvedRoots)
+               ? PlayableSource::Saved
+               : PlayableSource::Refused;
 }
 
 }  // namespace halo::core
