@@ -468,6 +468,40 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(synced.value(), (QJsonObject{{u"a"_s, 1}}), 3000);
     }
 
+    // Save 1 is refused, save 2 is accepted, then the re-read save 1 asked
+    // for answers with what the server held before save 2: it gives way.
+    void aLateReReadNeverRollsBackALaterSave() {
+        QSettings settings = makeSettings(u"s5c.ini"_s);
+        Account account;
+        qint64 clock = 0;
+        SyncedSettings synced(settings, account.source, [&clock] { return clock += 10; });
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 1}}));
+        synced.load();
+        QTRY_VERIFY_WITH_TIMEOUT(synced.loaded(), 3000);
+
+        account.transport->hold = true;
+        account.transport->queue.push_back(FakeTransport::networkFailure());
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}}}, {u"updatedAt"_s, 1}}));
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"value"_s, QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}}, {u"updatedAt"_s, 500}}));
+        std::optional<Result<std::monostate>> first;
+        synced.update({{u"b"_s, 2}}, [&first](auto answer) { first.emplace(answer); });
+        // Save 1 is refused; its re-read is sent and held.
+        account.transport->release();
+        QTRY_VERIFY_WITH_TIMEOUT(first.has_value(), 3000);
+        QVERIFY(!first->has_value());
+        QVERIFY(run<std::monostate>([&](auto reply) {
+                    synced.update({{u"c"_s, 3}}, reply);
+                }).has_value());
+        QCOMPARE(synced.value(), (QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}));
+        // The re-read answers last, with the older value.
+        account.transport->release();
+        QTest::qWait(50);
+        QCOMPARE(synced.value(), (QJsonObject{{u"a"_s, 1}, {u"c"_s, 3}}));
+    }
+
     void aChangeOfAccountForgetsEverythingAndDropsLateAnswers() {
         QSettings settings = makeSettings(u"s6.ini"_s);
         Account account;

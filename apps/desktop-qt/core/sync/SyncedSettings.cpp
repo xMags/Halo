@@ -53,13 +53,16 @@ void SyncedSettings::load() {
 void SyncedSettings::read(bool afterFailedSave) {
     HaloClient* const client = client_();
     const quint64 generation = generation_;
+    const quint64 turn = saveTurn_;
     // After a refused save the unsaved value gives way, unless another save
-    // is still on its way: its answer settles the value instead.
-    const auto replaces = [this, afterFailedSave](qint64 updatedAt) {
+    // is on its way or has come back since this read was sent: that save's
+    // answer settles the value instead.
+    const auto replaces = [this, afterFailedSave, turn](qint64 updatedAt) {
         if (!payload_.has_value()) {
             return true;
         }
-        return afterFailedSave ? saving_ == 0 : payload_->updatedAt <= updatedAt;
+        return afterFailedSave ? saving_ == 0 && saveTurn_ == turn
+                               : payload_->updatedAt <= updatedAt;
     };
     const auto fallBack = [this, generation, replaces] {
         if (generation != generation_) {
@@ -116,6 +119,7 @@ void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> repl
 
     const quint64 generation = generation_;
     ++saving_;
+    ++saveTurn_;
     static_cast<void>(client->putSettings(
         merged, now_(),
         [this, generation, reply = std::move(reply)](Result<SettingsPayload> answer) {
@@ -133,6 +137,7 @@ void SyncedSettings::update(const QJsonObject& patch, Reply<std::monostate> repl
                 reply(std::unexpected(std::move(answer.error())));
                 return;
             }
+            ++saveTurn_;
             remember(*answer);
             // A newer optimistic write may already be in place; never let an
             // older server echo roll it back.
