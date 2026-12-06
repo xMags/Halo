@@ -14,5 +14,14 @@ fi
 build_dir="${HALO_BUILD_DIR:-$root/build/$preset}"
 
 cmake -S "$root" --preset "$preset" -B "$build_dir"
-cmake --build "$build_dir"
-ctest --test-dir "$build_dir" --output-on-failure
+# Keep going past a failed target, so every test that did build still runs;
+# the run fails if either the build or the tests did.
+built=0
+cmake --build "$build_dir" -- -k 0 || built=$?
+tested=0
+ctest --test-dir "$build_dir" --output-on-failure || tested=$?
+if [[ $built -ne 0 ]]; then
+    echo "The build failed: the tests above ran on what did build." >&2
+    exit "$built"
+fi
+exit "$tested"
