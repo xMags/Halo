@@ -148,12 +148,14 @@ T.AbstractButton {
                 visible: text.length > 0
                 text: control.timeLeft
                 textFormat: Text.PlainText
-                color: "#ffffff"
+                // White over the picture's dark fade; without a picture there
+                // is no fade, and the placeholder takes the theme's own text.
+                color: art.loaded ? "#ffffff" : HaloTheme.palette.textPrimary
                 font.family: HaloTheme.sansFamily
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }
-                style: Text.Raised
+                style: art.loaded ? Text.Raised : Text.Normal
                 styleColor: Qt.rgba(0, 0, 0, 0.45)
             }
 
