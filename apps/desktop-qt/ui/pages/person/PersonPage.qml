@@ -420,6 +420,14 @@ Item {
                         font.pixelSize: 14
                         textFormat: Text.PlainText
                     }
+
+                    // Back and forward keep a loaded visit as it is, so this
+                    // is the way to ask again after a dropped connection.
+                    Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("Try again")
+                        onClicked: root.model.open(root.navigator.screen.tmdbId)
+                    }
                 }
             }
         }

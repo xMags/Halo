@@ -231,14 +231,27 @@ Item {
         tone: colors.skeleton
     }
 
-    AppText {
+    Column {
         anchors.centerIn: parent
         visible: root.model.error.length > 0
-        text: qsTr("Could not load this title: %1").arg(root.model.error)
-        color: HaloTheme.palette.critical
-        font.family: HaloTheme.sansFamily
-        font.pixelSize: 14
-        textFormat: Text.PlainText
+        spacing: 14
+
+        AppText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: qsTr("Could not load this title: %1").arg(root.model.error)
+            color: HaloTheme.palette.critical
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 14
+            textFormat: Text.PlainText
+        }
+
+        // Back and forward keep a loaded visit as it is, so this is the
+        // way to ask again after a dropped connection.
+        Button {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: qsTr("Try again")
+            onClicked: root.model.open(root.navigator.screen.type, root.navigator.screen.id)
+        }
     }
 
     // Once the main button has scrolled away, a bar takes over the top.
