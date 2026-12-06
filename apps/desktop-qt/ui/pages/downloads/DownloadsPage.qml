@@ -109,6 +109,11 @@ Item {
         })
     }
 
+    /// `text` as styled text shows it literally.
+    function escaped(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    }
+
     function retryFailed() {
         for (const row of root.page.attention || []) {
             if (row.canRetry)
@@ -712,9 +717,10 @@ Item {
                                             width: parent.width
                                             elide: Text.ElideRight
                                             textFormat: Text.StyledText
-                                            text: runCard.entry.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                                            // Styled text: both parts are escaped, as they come from add-ons.
+                                            text: root.escaped(runCard.entry.name)
                                                   + (runCard.entry.episodeLabel.length > 0
-                                                     ? "<font color=\"" + colors.meta + "\">  " + runCard.entry.episodeLabel + "</font>" : "")
+                                                     ? "<font color=\"" + colors.meta + "\">  " + root.escaped(runCard.entry.episodeLabel) + "</font>" : "")
                                             color: colors.text
                                             font.family: HaloTheme.sansFamily
                                             font.pixelSize: 14
