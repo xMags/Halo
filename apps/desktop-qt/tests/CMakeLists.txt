@@ -129,6 +129,10 @@ halo_add_test(tst_core_subtitle_files
     SOURCES core/tst_subtitle_files.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_core_playable_source
+    SOURCES core/tst_playable_source.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_segment_plan
     SOURCES core/tst_segment_plan.cpp
     DEPENDS halo_core)

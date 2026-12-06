@@ -11,6 +11,7 @@
 #include "diagnostics/CrashLog.h"
 #include "diagnostics/SelfTest.h"
 #include "diagnostics/WindowPicture.h"
+#include "downloads/Containment.h"
 #include "downloads/DefaultFolder.h"
 #include "downloads/DownloadService.h"
 #include "icons/IconImageProvider.h"
@@ -449,7 +450,9 @@ int main(int argc, char* argv[]) {
     halo::app::AccountPicture accountPicture(
         appSession, QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
                         QStringLiteral("/account-picture"));
-    halo::app::PlaybackSession playback(appData, player);
+    halo::app::PlaybackSession playback(appData, player, [&downloadEngine] {
+        return halo::core::downloads::resolveRoots(downloadEngine.approvedRoots());
+    });
     halo::core::SubtitleMemory subtitleMemory(settings);
     halo::app::PlayerTracks tracks(appData, player, subtitleMemory, prefs);
     // Every file, so a pasted link never inherits the last video's subtitles.
