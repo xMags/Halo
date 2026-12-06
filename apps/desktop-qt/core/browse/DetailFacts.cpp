@@ -42,7 +42,7 @@ std::optional<QString> episodeTag(std::optional<int> season, std::optional<int> 
 }
 
 QString episodeLabel(const QString& tag) {
-    static const QRegularExpression pattern(QStringLiteral(R"(^S(\d{1,4})E(\d{1,5})$)"));
+    static const QRegularExpression pattern(QStringLiteral(R"(^S(\d{1,4})E(\d{1,5})\z)"));
     const QRegularExpressionMatch match = pattern.match(tag);
     if (!match.hasMatch()) {
         return tag;
@@ -56,7 +56,7 @@ QString videoIdTag(const QString& videoId, const QString& metaId) {
         return u"MOVIE"_s;
     }
     const QStringList parts = videoId.mid(prefix.size()).split(u':');
-    static const QRegularExpression digits(u"^\\d+$"_s);
+    static const QRegularExpression digits(u"^\\d+\\z"_s);
     if (parts.size() != 2 || !digits.match(parts[0]).hasMatch() ||
         !digits.match(parts[1]).hasMatch()) {
         return u"SERIES"_s;
@@ -71,7 +71,7 @@ std::optional<int> runtimeMinutes(const QString& runtime) {
     const QString lower = runtime.toLower();
     static const QRegularExpression hours(u"(\\d+)\\s*(?:h|hr|hour)"_s);
     static const QRegularExpression minutes(u"(\\d+)\\s*(?:m|min)"_s);
-    static const QRegularExpression bare(u"^\\s*(\\d{2,3})\\s*$"_s);
+    static const QRegularExpression bare(u"^\\s*(\\d{2,3})\\s*\\z"_s);
     const auto h = hours.match(lower);
     const auto m = minutes.match(lower);
     if (h.hasMatch() || m.hasMatch()) {
@@ -241,7 +241,7 @@ QString personSearchUrl(const QString& name) {
 }
 
 std::optional<QString> trailerUrl(const QJsonObject& meta) {
-    static const QRegularExpression youtubeId(u"^[A-Za-z0-9_-]{6,20}$"_s);
+    static const QRegularExpression youtubeId(u"^[A-Za-z0-9_-]{6,20}\\z"_s);
     QStringList candidates;
     for (const QJsonValue& trailer : meta.value(u"trailerStreams"_s).toArray()) {
         candidates.append(text(trailer.toObject(), u"ytId"_s));

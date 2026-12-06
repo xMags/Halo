@@ -79,7 +79,7 @@ bool isTrailingNoun(const QString& word) {
 }
 
 const QRegularExpression& addonSuffix() {
-    static const QRegularExpression pattern(u"\\s*\\badd-?on$"_s,
+    static const QRegularExpression pattern(u"\\s*\\badd-?on\\z"_s,
                                             QRegularExpression::CaseInsensitiveOption);
     return pattern;
 }
@@ -95,8 +95,8 @@ struct Prefix {
 /// anything else could be part of the title and stays.
 Prefix splitAddonPrefix(const QString& name, const QString& addonName) {
     // "TMDB - Latest", "TMDB: Latest", "TMDB | Latest": a prefix and the rest.
-    static const QRegularExpression separated(u"^(.+?)(?:\\s+[-–—|]\\s+|:\\s+)(.+)$"_s);
-    static const QRegularExpression acronymPattern(u"^[A-Z0-9]{2,6}$"_s);
+    static const QRegularExpression separated(u"^(.+?)(?:\\s+[-–—|]\\s+|:\\s+)(.+)\\z"_s);
+    static const QRegularExpression acronymPattern(u"^[A-Z0-9]{2,6}\\z"_s);
     const QRegularExpressionMatch match = separated.match(name);
     if (!match.hasMatch()) {
         return {name, std::nullopt};

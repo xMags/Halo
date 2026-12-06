@@ -129,7 +129,7 @@ MagnetCard answeredCard(const MagnetCardInput& input, const MagnetRequest& reque
 }
 
 std::optional<int> wholeNumber(const QString& text) {
-    static const QRegularExpression pattern(u"^\\d{1,9}$"_s);
+    static const QRegularExpression pattern(u"^\\d{1,9}\\z"_s);
     return pattern.match(text).hasMatch() ? std::optional(text.toInt()) : std::nullopt;
 }
 

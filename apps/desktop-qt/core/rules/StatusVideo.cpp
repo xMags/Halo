@@ -13,12 +13,12 @@ using Qt::Literals::StringLiterals::operator""_s;
 
 const QRegularExpression& torrentioStatus() {
     static const QRegularExpression pattern(
-        u"^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\\d+\\.mp4$"_s);
+        u"^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\\d+\\.mp4\\z"_s);
     return pattern;
 }
 
 const QRegularExpression& mediaFusionStatus() {
-    static const QRegularExpression pattern(u"^([a-z0-9_-]+)\\.mp4$"_s);
+    static const QRegularExpression pattern(u"^([a-z0-9_-]+)\\.mp4\\z"_s);
     return pattern;
 }
 
@@ -29,7 +29,7 @@ const QRegularExpression& playlistType() {
 }
 
 bool onlyDigits(const QString& text) {
-    static const QRegularExpression digits(u"^\\d+$"_s);
+    static const QRegularExpression digits(u"^\\d+\\z"_s);
     return digits.match(text).hasMatch();
 }
 

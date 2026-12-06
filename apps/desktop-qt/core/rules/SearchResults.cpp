@@ -169,7 +169,7 @@ QJsonArray byRelevance(const QJsonArray& metas, const QString& query) {
 }
 
 bool isImdbId(const QString& id) {
-    static const QRegularExpression pattern(u"^tt[0-9]+$"_s);
+    static const QRegularExpression pattern(u"^tt[0-9]+\\z"_s);
     return pattern.match(id).hasMatch();
 }
 
@@ -212,7 +212,7 @@ QStringList titleIdentities(const QJsonObject& meta) {
 }
 
 QJsonObject withYearOutOfName(QJsonObject meta) {
-    static const QRegularExpression pattern(u"^(.*\\S)\\s*\\(([0-9]{4})\\)$"_s,
+    static const QRegularExpression pattern(u"^(.*\\S)\\s*\\(([0-9]{4})\\)\\z"_s,
                                             QRegularExpression::UseUnicodePropertiesOption);
     const QRegularExpressionMatch match = pattern.match(textOf(meta, u"name"_s));
     if (!match.hasMatch()) {
@@ -226,13 +226,13 @@ QJsonObject withYearOutOfName(QJsonObject meta) {
 }
 
 bool hasNoPoster(const QJsonObject& meta) {
-    static const QRegularExpression fileNameEntry(u"^mf[0-9]+$"_s);
+    static const QRegularExpression fileNameEntry(u"^mf[0-9]+\\z"_s);
     // The TMDB add-on's link built from a missing image: `.../t/p/w500null`.
-    static const QRegularExpression missingImage(u"/t/p/[a-z0-9]+null$"_s,
+    static const QRegularExpression missingImage(u"/t/p/[a-z0-9]+null\\z"_s,
                                                  QRegularExpression::CaseInsensitiveOption);
     // MediaFusion's poster for one of its own `mf...` entries: not artwork but
     // a card it draws with the entry's name on it.
-    static const QRegularExpression generated(u"/poster/[a-z]+/mf[0-9]+\\.[a-z]+(\\?.*)?$"_s,
+    static const QRegularExpression generated(u"/poster/[a-z]+/mf[0-9]+\\.[a-z]+(\\?.*)?\\z"_s,
                                               QRegularExpression::CaseInsensitiveOption);
     const std::optional<QString> id = json::optionalString(meta, u"id"_s);
     if (id.has_value() && fileNameEntry.match(*id).hasMatch()) {

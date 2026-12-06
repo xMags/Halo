@@ -351,6 +351,9 @@ private slots:
             const QJsonObject entry = row.toObject();
             QCOMPARE_EQ(isImdbId(entry.value(u"id"_s).toString()), entry.value(u"imdb"_s).toBool());
         }
+        // A whole-text rule ends at the end of the text, not before a final
+        // line break (which `$` alone allows here and JavaScript does not).
+        QVERIFY(!isImdbId(u"tt0133093\n"_s));
     }
 
     void copies() {

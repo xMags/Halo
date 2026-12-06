@@ -28,6 +28,12 @@ private slots:
         QCOMPARE(headerLines(raw), QStringList{u"Good-Name: x"_s});
     }
 
+    // A name ending in a line break is no token: it would end its line early.
+    void aNameEndingInALineBreakIsDropped() {
+        const QJsonObject raw{{u"X-Evil\n"_s, u"x"_s}, {u"X-Good"_s, u"y"_s}};
+        QCOMPARE(headerLines(raw), QStringList{u"X-Good: y"_s});
+    }
+
     void valuesThatBreakOutOfTheirLineAreDropped() {
         const QJsonObject raw{{u"A"_s, u"x\r\nInjected: 1"_s},
                               {u"B"_s, u"x\ny"_s},

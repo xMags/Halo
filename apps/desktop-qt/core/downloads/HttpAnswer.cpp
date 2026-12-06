@@ -7,7 +7,7 @@ namespace halo::core::downloads {
 using Qt::Literals::StringLiterals::operator""_s;
 
 std::optional<ContentRange> parseContentRange(const QString& value) {
-    static const QRegularExpression pattern(u"^bytes (\\d+)-(\\d+)/(\\d+)$"_s);
+    static const QRegularExpression pattern(u"^bytes (\\d+)-(\\d+)/(\\d+)\\z"_s);
     const auto match = pattern.match(value.trimmed());
     if (!match.hasMatch()) {
         return std::nullopt;

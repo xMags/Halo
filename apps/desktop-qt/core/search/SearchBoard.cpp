@@ -112,7 +112,7 @@ SearchQueryParts parseSearchQuery(const QString& query, int currentYear) {
         return parts;
     }
     const QString& last = words.last();
-    static const QRegularExpression fourDigits(u"^[0-9]{4}$"_s);
+    static const QRegularExpression fourDigits(u"^[0-9]{4}\\z"_s);
     if (!fourDigits.match(last).hasMatch()) {
         return parts;
     }

@@ -103,7 +103,7 @@ std::optional<int> smallCount(const QJsonObject& object, const QString& key, int
 }
 
 bool isPlainId(const QString& text, int maximum) {
-    return !text.isEmpty() && text.size() <= maximum && matches(u"^[A-Za-z0-9_-]+$"_s, text);
+    return !text.isEmpty() && text.size() <= maximum && matches(u"^[A-Za-z0-9_-]+\\z"_s, text);
 }
 
 struct Origin {
@@ -157,7 +157,7 @@ std::optional<Origin> originOf(const QString& url) {
             port = after.mid(1);
             portGiven = true;
         }
-        if (!matches(u"^[0-9a-fA-F:.]+$"_s, host.mid(1, host.size() - 2))) {
+        if (!matches(u"^[0-9a-fA-F:.]+\\z"_s, host.mid(1, host.size() - 2))) {
             return std::nullopt;
         }
     } else {
@@ -167,7 +167,7 @@ std::optional<Origin> originOf(const QString& url) {
             port = authority.mid(colon + 1);
             portGiven = true;
         }
-        if (!matches(u"^[A-Za-z0-9.-]+$"_s, host)) {
+        if (!matches(u"^[A-Za-z0-9.-]+\\z"_s, host)) {
             return std::nullopt;
         }
     }
@@ -175,7 +175,7 @@ std::optional<Origin> originOf(const QString& url) {
         return std::nullopt;
     }
     if (!port.isEmpty()) {
-        if (port.size() > 5 || !matches(u"^\\d+$"_s, port)) {
+        if (port.size() > 5 || !matches(u"^\\d+\\z"_s, port)) {
             return std::nullopt;
         }
         // Without leading zeros, so 443 and 0443 cannot read as different.
@@ -188,13 +188,13 @@ std::optional<Origin> originOf(const QString& url) {
 /// A path of printable ASCII only, as the server writes its links (the file
 /// name is percent-encoded). No fragment, no backslash.
 bool isPlainPath(const QString& rest) {
-    return rest.startsWith(u'/') && matches(u"^[\\x21-\\x7e]+$"_s, rest) &&
+    return rest.startsWith(u'/') && matches(u"^[\\x21-\\x7e]+\\z"_s, rest) &&
            !matches(u"[\\\\#\"<>`{}|^]"_s, rest);
 }
 
 /// `m1.<payload>.<signature>`, both parts base64url.
 bool isMagnetToken(const QString& token) {
-    return token.size() <= kMaxToken && matches(u"^m1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"_s, token);
+    return token.size() <= kMaxToken && matches(u"^m1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\z"_s, token);
 }
 
 /// The percent-encoded file name: never a dot segment, and never an encoded
@@ -248,7 +248,7 @@ std::optional<MagnetIdentity> readIdentity(const QJsonObject& root) {
         refuse(why);
     }
     identity.id = required(object, u"id"_s, QJsonValue::String, why).toString();
-    if (!matches(u"^tt\\d{1,10}$"_s, identity.id)) {
+    if (!matches(u"^tt\\d{1,10}\\z"_s, identity.id)) {
         refuse(why);
     }
     identity.name =
@@ -258,7 +258,7 @@ std::optional<MagnetIdentity> readIdentity(const QJsonObject& root) {
     }
     const auto year = field(object, u"year"_s, QJsonValue::String, why);
     if (year.has_value() && !year->toString().isEmpty()) {
-        if (!matches(u"^\\d{4}$"_s, year->toString())) {
+        if (!matches(u"^\\d{4}\\z"_s, year->toString())) {
             refuse(why);
         }
         identity.year = year->toString();
@@ -269,7 +269,7 @@ std::optional<MagnetIdentity> readIdentity(const QJsonObject& root) {
         const QString text = poster->toString();
         if (!text.isEmpty() && text.size() <= 300 && text.startsWith(kTmdbImagePrefix) &&
             !text.contains(u".."_s) &&
-            matches(u"^[A-Za-z0-9/_.-]+$"_s, text.mid(kTmdbImagePrefix.size()))) {
+            matches(u"^[A-Za-z0-9/_.-]+\\z"_s, text.mid(kTmdbImagePrefix.size()))) {
             identity.poster = text;
         }
     }
@@ -308,7 +308,7 @@ MagnetRequest read(const QJsonValue& value, const QString& serverUrl) {
     const QString reasonWhy = u"The magnet answer has a reason of the wrong shape."_s;
     if (const auto reason = field(root, u"reason"_s, QJsonValue::String, reasonWhy)) {
         const QString text = reason->toString();
-        if (!(!text.isEmpty() && text.size() <= kMaxReason && matches(u"^[a-z_]+$"_s, text))) {
+        if (!(!text.isEmpty() && text.size() <= kMaxReason && matches(u"^[a-z_]+\\z"_s, text))) {
             refuse(reasonWhy);
         }
         request.reason = text;

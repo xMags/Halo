@@ -105,7 +105,7 @@ QSize initialSizeFrom(const QString& text) {
 /// runs, and `HaloPreview-<name>` when HALO_PROFILE names one (letters,
 /// digits and dashes, at most 32; anything else is ignored).
 QString profileNameFor(const QString& requested, bool scripted) {
-    static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9-]{1,32}$"));
+    static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9-]{1,32}\\z"));
     if (valid.match(requested).hasMatch()) {
         return QStringLiteral("HaloPreview-") + requested;
     }

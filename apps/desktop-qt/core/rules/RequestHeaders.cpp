@@ -25,7 +25,7 @@ bool ownedByPlayer(const QString& lowerName) {
 }
 
 bool isToken(const QString& name) {
-    static const QRegularExpression pattern(u"^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"_s);
+    static const QRegularExpression pattern(u"^[A-Za-z0-9!#$%&'*+.^_`|~-]+\\z"_s);
     return pattern.match(name).hasMatch();
 }
 
