@@ -2,7 +2,11 @@
 
 #include "browse/HeroLogoPolicy.h"
 
+#include <QBuffer>
 #include <QImage>
+#include <QImageReader>
+#include <QPromise>
+#include <QThreadPool>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
@@ -19,8 +23,10 @@ using Qt::Literals::StringLiterals::operator""_s;
 
 constexpr int kFetchTimeoutMilliseconds = 15'000;
 constexpr qsizetype kCacheLimit = 24;
-/// Larger pictures are not decoded at all.
+/// Larger pictures are not decoded at all: a side past this, or more
+/// pixels than this in all (64 MB once decoded).
 constexpr int kMaxSide = 8192;
+constexpr qint64 kMaxPixels = 4096LL * 4096;
 
 QString nameOf(core::HeroLogoTreatment treatment) {
     switch (treatment) {
@@ -98,35 +104,84 @@ void HeroLogoJudge::fetch(const QString& url) {
         if (!self) {
             return;
         }
-        self->inFlight_.remove(url);
-        std::optional<Judged> judged;
         // Picture bytes are untrusted: they must decode, within bounds.
-        if (reply->error() == QNetworkReply::NoError) {
-            const QByteArray bytes = reply->readAll();
-            QImage image;
-            if (bytes.size() <= core::kHeroLogoMaxBytes && image.loadFromData(bytes) &&
-                !image.isNull() && image.width() <= kMaxSide && image.height() <= kMaxSide) {
-                const int width = core::kHeroLogoSampleWidth;
-                const int height = std::max(
-                    1, static_cast<int>(std::lround(static_cast<double>(image.height()) * width /
-                                                    image.width())));
-                const QImage sample =
-                    image.scaled(width, height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                        .convertToFormat(QImage::Format_RGBA8888);
-                QByteArray rgba;
-                rgba.reserve(static_cast<qsizetype>(width) * height * 4);
-                for (int y = 0; y < sample.height(); ++y) {
-                    rgba.append(QByteArrayView(sample.constScanLine(y),
-                                               static_cast<qsizetype>(width) * 4));
-                }
-                judged = Judged{core::heroLogoLuminance(rgba), core::heroLogoCoverage(rgba)};
-            }
+        if (reply->error() != QNetworkReply::NoError) {
+            self->answer(url, std::nullopt);
+            return;
         }
-        self->remember(url, judged);
-        if (self->current_ == url) {
-            self->settle(url, judged);
-        }
+        self->judgeBytes(url, reply->readAll());
     });
+}
+
+void HeroLogoJudge::judgeBytes(const QString& url, QByteArray bytes) {
+    if (bytes.size() > core::kHeroLogoMaxBytes) {
+        answer(url, std::nullopt);
+        return;
+    }
+    auto promise = std::make_shared<QPromise<std::optional<Judged>>>();
+    auto watcher = std::make_unique<QFutureWatcher<std::optional<Judged>>>();
+    QFutureWatcher<std::optional<Judged>>* const watching = watcher.get();
+    connect(watching, &QFutureWatcherBase::finished, this, [this, url, watching] {
+        const auto found = decoding_.find(url);
+        if (found == decoding_.end() || found->second.get() != watching) {
+            return;
+        }
+        const QFuture<std::optional<Judged>> future = watching->future();
+        const std::optional<Judged> judged =
+            future.resultCount() > 0 ? future.result() : std::nullopt;
+        // Not deleted inside its own signal.
+        found->second.release()->deleteLater();
+        decoding_.erase(found);
+        answer(url, judged);
+    });
+    watching->setFuture(promise->future());
+    decoding_[url] = std::move(watcher);
+    QThreadPool::globalInstance()->start([promise, bytes = std::move(bytes)] {
+        promise->start();
+        promise->addResult(judgedOf(bytes));
+        promise->finish();
+    });
+}
+
+std::optional<HeroLogoJudge::Judged> HeroLogoJudge::judgedOf(const QByteArray& bytes) {
+    QBuffer buffer;
+    buffer.setData(bytes);
+    if (!buffer.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    QImageReader reader(&buffer);
+    const QSize size = reader.size();
+    if (!size.isValid() || size.isEmpty() || size.width() > kMaxSide ||
+        size.height() > kMaxSide ||
+        static_cast<qint64>(size.width()) * size.height() > kMaxPixels) {
+        return std::nullopt;
+    }
+    const QImage image = reader.read();
+    if (image.isNull() || image.width() > kMaxSide || image.height() > kMaxSide) {
+        return std::nullopt;
+    }
+    const int width = core::kHeroLogoSampleWidth;
+    const int height = std::max(
+        1, static_cast<int>(std::lround(static_cast<double>(image.height()) * width /
+                                        image.width())));
+    const QImage sample = image.scaled(width, height, Qt::IgnoreAspectRatio,
+                                       Qt::SmoothTransformation)
+                              .convertToFormat(QImage::Format_RGBA8888);
+    QByteArray rgba;
+    rgba.reserve(static_cast<qsizetype>(width) * height * 4);
+    for (int y = 0; y < sample.height(); ++y) {
+        rgba.append(
+            QByteArrayView(sample.constScanLine(y), static_cast<qsizetype>(width) * 4));
+    }
+    return Judged{core::heroLogoLuminance(rgba), core::heroLogoCoverage(rgba)};
+}
+
+void HeroLogoJudge::answer(const QString& url, const std::optional<Judged>& judged) {
+    inFlight_.remove(url);
+    remember(url, judged);
+    if (current_ == url) {
+        settle(url, judged);
+    }
 }
 
 void HeroLogoJudge::settle(const QString& url, const std::optional<Judged>& judged) {
