@@ -91,6 +91,9 @@ private:
 
     void scheduleRebuild();
     void rebuild();
+    /// Drops everything learned for the account that is ending, so the next
+    /// one starts from Home's skeleton with nothing of the last one's.
+    void forgetAccount();
     /// Makes `rows` the model's rows by the smallest change: rows are matched
     /// by kind, title and source, kept in place and updated role by role,
     /// moved, inserted or removed. Home rebuilds many times while it loads (a
@@ -115,6 +118,8 @@ private:
     /// without them (they failed to load, or the server is slow).
     QTimer localWait_;
     bool waitedForLocal_ = false;
+    /// Counts accounts: an answer asked for under an earlier one is dropped.
+    quint64 generation_ = 0;
     /// Successors already asked about: a failed ask stays unknown and is
     /// asked again on the next visit.
     QHash<QString, core::NextEpisodeLookup> nextEpisodes_;

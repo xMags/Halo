@@ -82,6 +82,29 @@ HomeModel::HomeModel(AppData& data, QObject* parent) : QAbstractListModel(parent
     watch(&data_.addons, &core::AddonRepository::changed);
     watch(&data_.catalogs, &core::CatalogCache::changed);
     watch(&data_.settings, &core::SyncedSettings::changed);
+    connect(&data_, &AppData::accountEnding, this, &HomeModel::forgetAccount);
+    scheduleRebuild();
+}
+
+void HomeModel::forgetAccount() {
+    ++generation_;
+    waitedForLocal_ = false;
+    localWait_.stop();
+    nextEpisodes_.clear();
+    asking_.clear();
+    stills_.clear();
+    stillsAsked_.clear();
+    stillsFailed_.clear();
+    publish({});
+    if (!featured_.isEmpty() || featuredSettled_) {
+        featured_.clear();
+        featuredSettled_ = false;
+        emit featuredChanged();
+    }
+    if (!loading_) {
+        loading_ = true;
+        emit loadingChanged();
+    }
     scheduleRebuild();
 }
 
@@ -175,7 +198,11 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
         return;
     }
     stillsAsked_.insert(key);
-    data_.metas.get(type, metaId, [this, key, metaId, videoId](core::Result<QJsonObject> answer) {
+    data_.metas.get(type, metaId, [this, key, metaId, videoId,
+                                   generation = generation_](core::Result<QJsonObject> answer) {
+        if (generation != generation_) {
+            return;
+        }
         if (!answer && answer.error().kind == core::ErrorKind::Cancelled) {
             // The cache was reset (the account changed): asked again when
             // the rows are built next, as if never asked.
@@ -234,7 +261,10 @@ void HomeModel::askForNext(const core::ContinueNextRequest& request) {
     asking_.insert(key);
     static_cast<void>(client->getNextEpisode(
         {request.type, request.metaId, request.videoId, {}, {}},
-        [this, key](core::Result<QJsonObject> answer) {
+        [this, key, generation = generation_](core::Result<QJsonObject> answer) {
+            if (generation != generation_) {
+                return;
+            }
             asking_.remove(key);
             if (!answer) {
                 return;
