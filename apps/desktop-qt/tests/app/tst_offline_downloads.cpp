@@ -205,6 +205,23 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(sessions->accountId(), kAccount, 8000);
         QCOMPARE(sessions->downloadOwner(), earlierKey());
     }
+
+    // A server that answers, but not with an account, answers the same way
+    // the next time: it is not asked again and again.
+    void anAnswerThatWillNotChangeIsNotAskedForAgain() {
+        const auto transport = std::make_shared<FakeTransport>();
+        transport->fallback = [](const halo::core::HttpRequest&) {
+            return FakeTransport::text(404, {});
+        };
+        auto sessions = manager(transport);
+        QVERIFY(restore(*sessions));
+        AppSession app(*sessions);
+        app.loadAccount();
+        QTRY_VERIFY(std::ranges::any_of(transport->requests, isMe));
+        // Past the first wait before asking again.
+        QTest::qWait(5'500);
+        QCOMPARE(std::ranges::count_if(transport->requests, isMe), 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(OfflineDownloadsTest)

@@ -2,16 +2,41 @@
 
 #include "auth/AccountLabel.h"
 
+#include <QLoggingCategory>
+
 #include <algorithm>
 
 namespace halo::app {
 
 namespace {
 
+Q_LOGGING_CATEGORY(lcSession, "halo.session")
+
 /// The first wait before asking for the account again, doubled after each
 /// failure up to the longest.
 constexpr int kFirstRetryMilliseconds = 5'000;
 constexpr int kLongestRetryMilliseconds = 60'000;
+
+/// Whether asking again may get a different answer: no answer at all, or a
+/// server that is busy or failing for now. A server that answers with
+/// something else (no such endpoint, an answer that cannot be read) will
+/// answer the same way the next time.
+bool worthAskingAgain(const core::Error& error) {
+    switch (error.kind) {
+    case core::ErrorKind::Network:
+        return true;
+    case core::ErrorKind::ServerStatus:
+        return error.status == 0 || error.status == 408 || error.status == 429 ||
+               error.status >= 500;
+    case core::ErrorKind::Unauthorized:
+    case core::ErrorKind::InvalidResponse:
+    case core::ErrorKind::Cancelled:
+    case core::ErrorKind::Storage:
+    case core::ErrorKind::Unsupported:
+        break;
+    }
+    return false;
+}
 
 }  // namespace
 
@@ -76,12 +101,17 @@ void AppSession::loadAccount() {
         if (!me) {
             // Offline, or the server had a bad moment. A refused session ends
             // through the session manager, which stops the asking.
-            if (me.error().kind != core::ErrorKind::Cancelled) {
-                const int wait = std::min(kLongestRetryMilliseconds,
-                                          kFirstRetryMilliseconds << std::min(failedAttempts_, 4));
-                ++failedAttempts_;
-                retry_.start(wait);
+            if (!worthAskingAgain(me.error())) {
+                if (me.error().kind != core::ErrorKind::Cancelled) {
+                    qCWarning(lcSession)
+                        << "the account could not be read:" << core::describe(me.error());
+                }
+                return;
             }
+            const int wait = std::min(kLongestRetryMilliseconds,
+                                      kFirstRetryMilliseconds << std::min(failedAttempts_, 4));
+            ++failedAttempts_;
+            retry_.start(wait);
             return;
         }
         failedAttempts_ = 0;
