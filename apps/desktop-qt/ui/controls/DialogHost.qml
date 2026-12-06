@@ -40,7 +40,10 @@ FocusScope {
             previousFocus = null
             return
         }
-        if (current === null && Window.window)
+        // What had focus before the first dialog, kept until the last one
+        // closes: not a dialog's own button, nor whatever the focus fell to
+        // as one closed and the next waiting one opened.
+        if (previousFocus === null && Window.window)
             previousFocus = Window.window.activeFocusItem
         current = queue.shift()
         root.forceActiveFocus()
