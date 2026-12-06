@@ -172,6 +172,8 @@ private:
     void answerMagnet(core::Result<QJsonObject> answer, quint64 generation);
     void renderMagnet();
     void pollMagnet();
+    /// Stops everything a pasted magnet set going and forgets it.
+    void forgetMagnet();
     void askCredits(qint64 tmdbId);
     void ask(int slotIndex);
     void answered(quint64 generation, int slotIndex, core::Result<QJsonObject> answer);
