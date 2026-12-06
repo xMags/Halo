@@ -10,10 +10,12 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
+#include <QStringList>
 #include <QTimer>
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <variant>
 
 class QNetworkReply;
@@ -132,9 +134,13 @@ private:
     /// Reads the index into `records`, trying `attempts` times to open it.
     /// An index that opens but cannot be understood is set aside.
     IndexRead readIndex(QList<Record>& records, int attempts);
-    /// While the index is held, takes it in as soon as it can be opened, so
-    /// a save adds to the downloads it lists instead of replacing them.
-    /// False while it is still held.
+    /// While the index is held, adds what it lists once it can be opened, so
+    /// a save adds to those downloads instead of replacing them. The ids
+    /// added; nothing while it is still held.
+    std::optional<QStringList> mergeHeldIndex();
+    /// `mergeHeldIndex`, then settles what was added and moves the queue as
+    /// at start-up. Only from the durable timer: it adds and removes records,
+    /// so no engine call may be under way. False while it is still held.
     bool takeHeldIndex();
     /// Finishes what a previous run left half done among `jobIds`, already
     /// in `records_`: removals it began, and files kept for a replacement.

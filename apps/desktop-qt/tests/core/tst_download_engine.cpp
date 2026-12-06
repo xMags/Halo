@@ -952,6 +952,38 @@ private slots:
 #endif
     }
 
+    // An engine call that saves never takes a freed index in under itself
+    // (callers keep records across a save); the durable timer does.
+    void aFreedIndexIsTakenInBetweenEngineCalls() {
+#ifndef Q_OS_WIN
+        QSKIP("holding a file shut against other programs is a Windows lock");
+#else
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        const QString name = u"held-between"_s;
+        QString jobId;
+        {
+            DownloadEngine engine(options(name));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+            jobId = started->jobId;
+        }
+        const QString index = options(name).dataDir + u"/downloads-index.json"_s;
+        const HANDLE held = CreateFileW(reinterpret_cast<LPCWSTR>(index.utf16()), GENERIC_READ,
+                                        0, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(held != INVALID_HANDLE_VALUE);
+        DownloadEngine engine(options(name));
+        CloseHandle(held);
+        const auto other =
+            startedOf(engine.start(request(source.url(u"/other.mkv"_s), u"tt2"_s), account_));
+        QVERIFY(other.has_value());
+        QVERIFY(!engine.find(jobId).has_value());
+        QTRY_VERIFY(engine.find(jobId).has_value());
+        QVERIFY(waitForStatus(engine, other->jobId, Status::Done));
+#endif
+    }
+
     void aMissingIndexStartsEmptyWithoutSettingAnythingAside() {
         const QString dataDir = options(u"no-index"_s).dataDir;
         DownloadEngine engine(options(u"no-index"_s));
