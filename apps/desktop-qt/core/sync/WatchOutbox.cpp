@@ -20,6 +20,7 @@ namespace {
 using Qt::Literals::StringLiterals::operator""_s;
 
 constexpr auto kKey = "outbox/watchStates";
+constexpr auto kOwnerKey = "outbox/owner";
 /// The longest name the server takes, in UTF-16 units as it counts them.
 constexpr qsizetype kMaxNameLength = 512;
 
@@ -153,6 +154,19 @@ void WatchOutbox::settle(const QList<WatchState>& sent) {
 void WatchOutbox::clear() {
     ++epoch_;
     write({});
+    settings_.remove(QString::fromLatin1(kOwnerKey));
+}
+
+QString WatchOutbox::owner() const {
+    return settings_.value(QString::fromLatin1(kOwnerKey)).toString();
+}
+
+void WatchOutbox::setOwner(const QString& owner) {
+    if (owner.isEmpty()) {
+        settings_.remove(QString::fromLatin1(kOwnerKey));
+        return;
+    }
+    settings_.setValue(QString::fromLatin1(kOwnerKey), owner);
 }
 
 /// One report: the batches still to send, and what the sent ones came to.

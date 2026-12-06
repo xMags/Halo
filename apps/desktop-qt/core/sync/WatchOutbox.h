@@ -55,9 +55,16 @@ public:
     [[nodiscard]] QList<WatchState> pending() const;
     /// Call once the backend has accepted `sent`.
     void settle(const QList<WatchState>& sent);
-    /// Forgets everything staged, as when the account changes. A report
-    /// still in flight then settles nothing and answers `Cancelled`.
+    /// Forgets everything staged, and whose it was, as when the account
+    /// changes. A report still in flight then settles nothing and answers
+    /// `Cancelled`.
     void clear();
+
+    /// The account the staged rows belong to, as the session's opaque
+    /// download owner names it; empty when not known (rows from an earlier
+    /// build, or none learned yet). Kept on this PC with the rows.
+    [[nodiscard]] QString owner() const;
+    void setOwner(const QString& owner);
 
     /// Stages `states`, sends everything staged and settles what the server
     /// accepted: a report that fails therefore goes out with the next one
