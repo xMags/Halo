@@ -180,7 +180,12 @@ private slots:
         };
         rig.answerConfig({{u"mode"_s, u"local"_s}});
         QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::Local, 3000);
-        signIn();
+        {
+            // The typed password goes as soon as the session begins.
+            QSignalSpy clearedOnSignIn(&rig.controller, &SignInController::formsCleared);
+            signIn();
+            QCOMPARE(clearedOnSignIn.count(), 1);
+        }
         QCOMPARE(rig.controller.step(), Step::SignedIn);
 
         QSignalSpy cleared(&rig.controller, &SignInController::formsCleared);

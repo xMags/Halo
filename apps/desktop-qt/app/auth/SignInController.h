@@ -109,7 +109,8 @@ public:
 signals:
     void stepChanged();
     void authUrlChanged();
-    /// The session the page last saw ended: the forms empty their fields.
+    /// A session began or ended: the forms empty their fields, so a typed
+    /// password is not kept while the app is in use.
     void formsCleared();
 
 private:

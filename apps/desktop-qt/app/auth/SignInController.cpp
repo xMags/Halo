@@ -158,7 +158,13 @@ void SignInController::discover() {
 void SignInController::sessionChanged() {
     const bool signedIn = session_.manager().state() == core::SessionManager::State::SignedIn;
     const bool ended = signedIn_ && !signedIn;
+    const bool began = !signedIn_ && signedIn;
     signedIn_ = signedIn;
+    // The page stays alive behind the app: what was typed into it is not
+    // kept for the whole session.
+    if (began) {
+        emit formsCleared();
+    }
     if (!ended) {
         return;
     }
