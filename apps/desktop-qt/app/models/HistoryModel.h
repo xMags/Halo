@@ -88,6 +88,9 @@ private:
     QString note_;
     bool failed_ = false;
     bool busy_ = false;
+    /// Counts removal runs; a run whose account ended is let go, and its
+    /// late answers are dropped.
+    quint64 run_ = 0;
     bool hasAny_ = false;
     QTimer rebuildTimer_;
 };
