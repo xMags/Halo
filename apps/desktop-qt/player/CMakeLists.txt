@@ -21,7 +21,7 @@ target_include_directories(halo_player PUBLIC
 # Development builds read the subtitle fonts from the repository; a packaged
 # build carries a fonts folder beside the executable.
 target_compile_definitions(halo_player PRIVATE
-    HALO_DEV_FONTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../desktop/fonts")
+    HALO_DEV_FONTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts")
 
 # Lets the app's QML module describe MpvPlayer to QML without this library
 # knowing QML exists.

@@ -2,101 +2,33 @@
 #include "theme/Palette.h"
 #include "theme/ThemeContext.h"
 
-#include <QFile>
+#include <QColor>
 #include <QGuiApplication>
-#include <QHash>
 #include <QQmlComponent>
 #include <QQmlEngine>
-#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QStyleHints>
 #include <QTest>
 
-#include <cmath>
 #include <memory>
 
 using halo::app::ColorScheme;
 using halo::app::Palette;
 using halo::app::ThemeContext;
 
-namespace {
-
-/// The declarations of one rule block of `tokens.css`: name to raw value.
-QHash<QString, QString> declarations(const QString& css, const QString& from, const QString& to) {
-    const qsizetype start = css.indexOf(from);
-    const qsizetype end = css.indexOf(to, start);
-    QHash<QString, QString> found;
-    if (start < 0 || end < 0) {
-        return found;
-    }
-    static const QRegularExpression declaration(QStringLiteral("--([a-z0-9-]+):\\s*([^;]+);"));
-    auto matches = declaration.globalMatch(css.mid(start, end - start));
-    while (matches.hasNext()) {
-        const QRegularExpressionMatch match = matches.next();
-        found.insert(match.captured(1), match.captured(2).trimmed());
-    }
-    return found;
-}
-
-/// A CSS colour as Qt holds it, or an invalid colour when the value is not one.
-QColor cssColour(const QString& value) {
-    static const QRegularExpression rgba(
-        QStringLiteral("^rgba\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([0-9.]+)\\)$"));
-    const QRegularExpressionMatch match = rgba.match(value);
-    if (match.hasMatch()) {
-        return {match.captured(1).toInt(), match.captured(2).toInt(), match.captured(3).toInt(),
-                static_cast<int>(std::lround(match.captured(4).toDouble() * 255.0))};
-    }
-    return value.startsWith(u'#') ? QColor::fromString(value) : QColor();
-}
-
-}  // namespace
-
 class ThemeTest : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() {
-        QFile file(QStringLiteral(HALO_TOKENS_CSS));
-        QVERIFY2(file.open(QIODevice::ReadOnly), HALO_TOKENS_CSS);
-        const QString css = QString::fromUtf8(file.readAll());
-        dark_ = declarations(css, QStringLiteral(".theme-dark {"), QStringLiteral("Tokens: light"));
-        light_ = declarations(css, QStringLiteral(":root[data-theme='light'] {"),
-                              QStringLiteral("Covers the frame"));
-        QVERIFY(dark_.size() > 60);
-        QVERIFY(light_.size() > 60);
-    }
-
-    void paletteMatchesTheTokenFile_data() {
-        QTest::addColumn<bool>("dark");
-        QTest::newRow("dark") << true;
-        QTest::newRow("light") << false;
-    }
-
-    void paletteMatchesTheTokenFile() {
-        QFETCH(bool, dark);
-        const Palette palette(dark ? ColorScheme::Dark : ColorScheme::Light);
-        const QHash<QString, QString>& css = dark ? dark_ : light_;
-
-        for (const halo::app::PaletteToken& token : Palette::tokens()) {
-            // A token the light block leaves out keeps its dark value, as the
-            // cascade does.
-            const QString name = QString::fromLatin1(token.cssName);
-            const QString value = css.contains(name) ? css.value(name) : dark_.value(name);
-            const QColor expected = cssColour(value);
-            QVERIFY2(expected.isValid(), token.cssName);
-            QCOMPARE(palette.property(token.property).value<QColor>(), expected);
-        }
-    }
-
-    void everyColourTokenHasAProperty() {
-        QSet<QString> known;
-        for (const halo::app::PaletteToken& token : Palette::tokens()) {
-            known.insert(QString::fromLatin1(token.cssName));
-        }
-        for (auto it = dark_.cbegin(); it != dark_.cend(); ++it) {
-            if (cssColour(it.value()).isValid()) {
-                QVERIFY2(known.contains(it.key()), qPrintable(it.key()));
+    // Every token of the palette's table names a colour property that holds
+    // a real colour in both schemes, so QML never reads an empty one.
+    void everyTokenIsAColourInBothSchemes() {
+        for (const ColorScheme scheme : {ColorScheme::Dark, ColorScheme::Light}) {
+            const Palette palette(scheme);
+            for (const halo::app::PaletteToken& token : Palette::tokens()) {
+                const QVariant value = palette.property(token.property);
+                QVERIFY2(value.isValid(), token.property);
+                QVERIFY2(value.value<QColor>().isValid(), token.property);
             }
         }
     }
@@ -166,10 +98,6 @@ private slots:
         QCOMPARE(plain->property("ink"), darkInk);
         QCOMPARE(pinned->property("ink"), lightInk);
     }
-
-private:
-    QHash<QString, QString> dark_;
-    QHash<QString, QString> light_;
 };
 
 QTEST_MAIN(ThemeTest)

@@ -233,9 +233,6 @@ halo_add_test(tst_app_window GUI
 halo_add_test(tst_app_theme GUI
     SOURCES app/tst_theme.cpp
     DEPENDS halo_app halo_appplugin)
-# The palette is checked against the Tauri client's own token file.
-target_compile_definitions(tst_app_theme PRIVATE
-    HALO_TOKENS_CSS="${CMAKE_SOURCE_DIR}/../desktop/src/styles/tokens.css")
 
 halo_add_test(tst_window_picture
     SOURCES app/tst_window_picture.cpp
