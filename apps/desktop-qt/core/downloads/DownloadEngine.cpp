@@ -91,6 +91,31 @@ void removeTable(const QString& partPath) {
     QFile::remove(tableTempPath(path));
 }
 
+/// Writes the table beside a part. It must exist before the part grows to
+/// full length: a full-length part with no table counts as complete.
+bool writeTable(const QString& partPath, const SegmentTable& table, quint64 total,
+                const QString& validator) {
+    QSaveFile out(tablePath(partPath));
+    if (!out.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    out.write(encodeTable(table.saved(total, validator)));
+    return out.commit();
+}
+
+/// Every byte arrived in an earlier run, which stopped before the rename (a
+/// rename that failed, or a crash just before it): the file only needs its
+/// name. A readable table says so itself; a part that once had a table that
+/// cannot be read may be full length with holes and never counts. Without a
+/// table the part's length is what arrived.
+bool arrivedWhole(const Record& record, qint64 onDisk, const Restored& restored) {
+    if (restored.table.has_value()) {
+        return restored.table->isComplete();
+    }
+    return !restored.partUntrusted && record.totalBytes > 0 &&
+           onDisk == static_cast<qint64>(record.totalBytes);
+}
+
 }  // namespace
 
 struct DownloadEngine::Transfer {
@@ -639,6 +664,11 @@ void DownloadEngine::begin(const QString& jobId) {
     // length is what arrived.
     const qint64 onDisk = QFileInfo(record.partPath()).size();
     Restored restored = restoreTable(record, onDisk);
+    if (arrivedWhole(record, onDisk, restored)) {
+        record.downloadedBytes = record.totalBytes;
+        complete(transfer);
+        return;
+    }
     if (restored.table.has_value()) {
         transfer.offset = restored.table->received();
     } else {
@@ -926,13 +956,19 @@ void DownloadEngine::onHeaders(Transfer& transfer) {
     if (options_.maxConnections > 1 && !transfer.noSegments && rangesOffered &&
         record.validator.has_value() && total >= 2 * options_.minSplitBytes) {
         // What the first connection already delivered stays; it stops here.
+        // The table goes down first and the part grows after it, so a part
+        // that reached full length is never without the table that says
+        // which of its bytes are real.
         transfer.part.flush();
-        if (transfer.part.resize(static_cast<qint64>(total))) {
+        SegmentTable table = SegmentTable::contiguous(transfer.offset, total);
+        if (writeTable(record.partPath(), table, total, *record.validator) &&
+            transfer.part.resize(static_cast<qint64>(total))) {
             transfer.superseded = true;
             reply->abort();
-            startSegmented(transfer, SegmentTable::contiguous(transfer.offset, total));
+            startSegmented(transfer, std::move(table));
             return;
         }
+        removeTable(record.partPath());
     }
     // Whatever arrived with the headers.
     onData(transfer);
@@ -1024,6 +1060,11 @@ void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
         again.part.flush();
         const qint64 onDisk = again.part.size();
         Restored restored = restoreTable(record, onDisk);
+        if (arrivedWhole(record, onDisk, restored)) {
+            record.downloadedBytes = record.totalBytes;
+            complete(again);
+            return;
+        }
         if (restored.table.has_value()) {
             again.offset = restored.table->received();
         } else {
