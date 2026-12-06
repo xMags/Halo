@@ -31,6 +31,8 @@ Item {
             return
         openedEntry = navigator.entry
         bioOpen = false
+        // A new visit starts at the top, not where the last person was left.
+        scroll.contentY = 0
         model.open(navigator.screen.tmdbId)
     }
 
