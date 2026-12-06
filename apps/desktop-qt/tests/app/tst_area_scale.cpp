@@ -1,6 +1,7 @@
 #include "art/AreaScale.h"
 #include "art/ArtworkImageProvider.h"
 #include "art/DeadLinks.h"
+#include "art/LocalPictures.h"
 
 #include <QBuffer>
 #include <QFile>
@@ -123,7 +124,8 @@ private slots:
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("<html>gone</html>");
         file.close();
-        halo::app::ArtworkImageProvider provider(dir.filePath(QStringLiteral("cache")));
+        const halo::app::LocalPictures pictures([&dir] { return QStringList{dir.path()}; });
+        halo::app::ArtworkImageProvider provider(dir.filePath(QStringLiteral("cache")), pictures);
         const QString id = QStringLiteral("10x10/") +
                            QString::fromLatin1(QUrl::toPercentEncoding(QUrl::fromLocalFile(path).toString()));
         const auto ask = [&provider, &id] {
@@ -140,6 +142,23 @@ private slots:
         QVERIFY(first != QStringLiteral("not a picture address"));
         // ...the second time the link is known dead and nothing is read.
         QCOMPARE(ask(), QStringLiteral("not a picture address"));
+    }
+
+    void aFileOutsideTheAllowedFoldersIsNeverRead() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const halo::app::LocalPictures pictures(
+            [&dir] { return QStringList{dir.filePath(QStringLiteral("allowed"))}; });
+        halo::app::ArtworkImageProvider provider(dir.filePath(QStringLiteral("cache")), pictures);
+        const QString other = dir.filePath(QStringLiteral("other.png"));
+        for (const QString& link : {QUrl::fromLocalFile(other).toString(),
+                                    QStringLiteral("file://elsewhere.test/share/poster.png")}) {
+            std::unique_ptr<QQuickImageResponse> response(provider.requestImageResponse(
+                QStringLiteral("10x10/") + QString::fromLatin1(QUrl::toPercentEncoding(link)), {}));
+            QSignalSpy finished(response.get(), &QQuickImageResponse::finished);
+            QVERIFY(finished.wait(3000));
+            QCOMPARE(response->errorString(), QStringLiteral("not a picture address"));
+        }
     }
 
     void coverCropCutsTheLongerSideAroundTheCentre() {

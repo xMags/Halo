@@ -1,6 +1,7 @@
 #include "art/ArtworkImageProvider.h"
 #include "art/CachedNetworkFactory.h"
 #include "art/HeroLogoJudge.h"
+#include "art/LocalPictures.h"
 #include "auth/AccountPicture.h"
 #include "auth/AppSession.h"
 #include "auth/DesktopUrlOpener.h"
@@ -447,9 +448,10 @@ int main(int argc, char* argv[]) {
     halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
     // The account's profile picture, kept on this PC between launches.
-    halo::app::AccountPicture accountPicture(
-        appSession, QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
-                        QStringLiteral("/account-picture"));
+    const QString accountPictureDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+        QStringLiteral("/account-picture");
+    halo::app::AccountPicture accountPicture(appSession, accountPictureDirectory);
     halo::app::PlaybackSession playback(appData, player, [&downloadEngine] {
         return halo::core::downloads::resolveRoots(downloadEngine.approvedRoots());
     });
@@ -492,7 +494,15 @@ int main(int argc, char* argv[]) {
     const QString imageCacheDirectory =
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/images");
     halo::app::CachedNetworkFactory imageCache(imageCacheDirectory);
+    // Pictures are read from this PC only in the app's own folders; any other
+    // `file:` address (an add-on can send one) is refused before it opens.
+    const halo::app::LocalPictures localPictures([&downloadEngine, accountPictureDirectory] {
+        return halo::core::downloads::resolveRoots(downloadEngine.approvedRoots()
+                                                   << accountPictureDirectory);
+    });
+    halo::app::LocalFileInterceptor localFiles(localPictures);
     QQmlApplicationEngine engine;
+    engine.addUrlInterceptor(&localFiles);
     engine.setNetworkAccessManagerFactory(&imageCache);
     // The engine owns its image providers.
     engine.addImageProvider(
@@ -501,7 +511,8 @@ int main(int argc, char* argv[]) {
     // Cards' artwork, cut and averaged to the frame's own pixels.
     engine.addImageProvider(QString::fromLatin1(halo::app::ArtworkImageProvider::kProviderId),
                             new halo::app::ArtworkImageProvider(
-                                imageCacheDirectory));  // NOLINT(cppcoreguidelines-owning-memory)
+                                imageCacheDirectory,
+                                localPictures));  // NOLINT(cppcoreguidelines-owning-memory)
     engine.addImageProvider(QString::fromLatin1(halo::app::ScrubImageProvider::kProviderId),
                             new halo::app::ScrubImageProvider(
                                 scrubPreview.store()));  // NOLINT(cppcoreguidelines-owning-memory)
