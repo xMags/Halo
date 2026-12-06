@@ -158,6 +158,39 @@ private slots:
         QCOMPARE(run<Value>([&](auto reply) { store.read(u"s"_s, reply); }).value(), Value(first));
     }
 
+    // A removal asked for while a write is still under way (sign-out during a
+    // token refresh) wins: the value does not come back, and no piece is left.
+    void aRemovalAfterAWriteInFlightLeavesNothing() {
+        using Value = std::optional<QByteArray>;
+        const auto memory = std::make_shared<MemorySecretStore>();
+        PiecedSecretStore store(memory, 16);
+        const QByteArray value = large('a');
+        std::optional<Result<std::monostate>> written;
+        store.write(u"s"_s, value, [&written](auto answer) { written = answer; });
+        QVERIFY(!written.has_value());
+        QVERIFY(run<std::monostate>([&](auto reply) { store.remove(u"s"_s, reply); }).has_value());
+        QVERIFY(written.has_value() && written->has_value());
+        QVERIFY(!run<Value>([&](auto reply) { store.read(u"s"_s, reply); }).value());
+        QVERIFY(!run<Value>([&](auto reply) { memory->read(u"s"_s, reply); }).value());
+        QVERIFY(!run<Value>([&](auto reply) { memory->read(firstPiece(u"s"_s, value), reply); })
+                     .value());
+    }
+
+    // Two writes in flight at once end with the later value, and only its pieces.
+    void overlappingWritesKeepTheLaterValue() {
+        using Value = std::optional<QByteArray>;
+        const auto memory = std::make_shared<MemorySecretStore>();
+        PiecedSecretStore store(memory, 16);
+        const QByteArray older = large('a', 80);
+        const QByteArray newer = large('b', 40);
+        store.write(u"s"_s, older, [](auto) {});
+        QVERIFY(run<std::monostate>([&](auto reply) { store.write(u"s"_s, newer, reply); })
+                    .has_value());
+        QCOMPARE(run<Value>([&](auto reply) { store.read(u"s"_s, reply); }).value(), Value(newer));
+        QVERIFY(!run<Value>([&](auto reply) { memory->read(firstPiece(u"s"_s, older), reply); })
+                     .value());
+    }
+
     // Pieces that do not add up are an error, never another value.
     void aDamagedPieceIsAnError() {
         using Value = std::optional<QByteArray>;
