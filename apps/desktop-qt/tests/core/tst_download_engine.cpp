@@ -919,6 +919,39 @@ private slots:
 #endif
     }
 
+    // An index taken in late is treated as one read at start-up: with
+    // nothing else happening, its interrupted download resumes.
+    void anIndexReadLateStillStartsItsQueue() {
+#ifndef Q_OS_WIN
+        QSKIP("holding a file shut against other programs is a Windows lock");
+#else
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(200'000);
+        source.chunk = 4'000;
+        source.tickMs = 20;
+        const QString name = u"held-late"_s;
+        QString jobId;
+        {
+            DownloadEngine engine(options(name));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            jobId = started->jobId;
+            QVERIFY(QTest::qWaitFor(
+                [&] { return engine.find(jobId)->downloadedBytes > 20'000; }, 8000));
+        }
+        source.chunk = 0;
+        const QString index = options(name).dataDir + u"/downloads-index.json"_s;
+        const HANDLE held = CreateFileW(reinterpret_cast<LPCWSTR>(index.utf16()), GENERIC_READ,
+                                        0, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(held != INVALID_HANDLE_VALUE);
+        DownloadEngine engine(options(name));
+        QVERIFY(!engine.find(jobId).has_value());
+        CloseHandle(held);
+        QVERIFY(waitForStatus(engine, jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(jobId)->target()), source.body);
+#endif
+    }
+
     void aMissingIndexStartsEmptyWithoutSettingAnythingAside() {
         const QString dataDir = options(u"no-index"_s).dataDir;
         DownloadEngine engine(options(u"no-index"_s));

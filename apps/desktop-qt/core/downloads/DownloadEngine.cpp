@@ -182,7 +182,9 @@ DownloadEngine::DownloadEngine(Options options, QObject* parent)
     QDir().mkpath(options_.downloadRoot);
     durable_.setInterval(options_.durableMs);
     connect(&durable_, &QTimer::timeout, this, [this] {
-        if (dirty_) {
+        // A held index is tried again here too, so it is taken in once it
+        // can be read even when nothing changes meanwhile.
+        if (dirty_ || indexHeld_) {
             save();
         }
     });
@@ -292,14 +294,19 @@ bool DownloadEngine::takeHeldIndex() {
     }
     indexHeld_ = false;
     // What this run did wins over what the file says about the same job.
+    QStringList taken;
     for (const Record& record : std::as_const(found)) {
         if (!records_.contains(record.jobId)) {
             records_.insert(record.jobId, record);
+            taken.append(record.jobId);
             announce(record);
         }
     }
-    qCInfo(lcDownloads) << "the download index could be read again;" << found.size()
+    qCInfo(lcDownloads) << "the download index could be read again;" << taken.size()
                         << "downloads taken in";
+    // Taken in late, they are settled as at start-up, and the queue moves.
+    settleLeftovers(taken);
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
     return true;
 }
 
@@ -316,12 +323,20 @@ void DownloadEngine::load() {
     if (read != IndexRead::Read) {
         return;
     }
-    QStringList finishing;
+    QStringList loaded;
     for (const Record& record : std::as_const(found)) {
-        if (record.pendingDeletion) {
-            finishing.append(record.jobId);
-        }
         records_.insert(record.jobId, record);
+        loaded.append(record.jobId);
+    }
+    settleLeftovers(loaded);
+}
+
+void DownloadEngine::settleLeftovers(const QStringList& jobIds) {
+    QStringList finishing;
+    for (const QString& jobId : jobIds) {
+        if (records_.value(jobId).pendingDeletion) {
+            finishing.append(jobId);
+        }
     }
     for (const QString& jobId : finishing) {
         // A removal a previous run began but did not finish.
@@ -330,15 +345,16 @@ void DownloadEngine::load() {
     // A kept file whose replacement is gone comes back; one whose replacement
     // finished before the old file was deleted is deleted now.
     QStringList settled;
-    for (Record& record : records_) {
-        if (record.replacedBy.isEmpty()) {
+    for (const QString& jobId : jobIds) {
+        const auto record = records_.find(jobId);
+        if (record == records_.end() || record->replacedBy.isEmpty()) {
             continue;
         }
-        const auto replacement = records_.constFind(record.replacedBy);
+        const auto replacement = records_.constFind(record->replacedBy);
         if (replacement == records_.constEnd()) {
-            record.replacedBy.clear();
+            record->replacedBy.clear();
         } else if (replacement->status == Status::Done) {
-            settled.append(record.jobId);
+            settled.append(jobId);
         }
     }
     for (const QString& jobId : settled) {
