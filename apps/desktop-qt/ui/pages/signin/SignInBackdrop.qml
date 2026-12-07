@@ -33,6 +33,9 @@ Item {
                 anchors.margins: -60
                 source: "https://images.metahub.space/background/medium/" + modelData + "/img"
                 fillMode: Image.PreserveAspectCrop
+                // Blurred at a sixth of the size: decoded at twice that, in
+                // steps of 64 px, not at the picture's own size.
+                sourceSize.width: Math.ceil(width / 3 / 64) * 64
                 asynchronous: true
                 opacity: status === Image.Ready && fader.shown === index ? 1 : 0
                 // CSS blur(30px) is far past what MultiEffect reaches at full

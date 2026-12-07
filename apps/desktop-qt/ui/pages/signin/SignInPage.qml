@@ -19,8 +19,12 @@ Item {
     // Dark whatever the theme.
     HaloTheme.scheme: HaloTheme.Dark
 
-    SignInBackdrop {
+    // Only while the page shows: signed in, the page is hidden but kept, and
+    // its pictures, layers and crossfade timer would stay with it.
+    Loader {
         anchors.fill: parent
+        active: root.visible
+        sourceComponent: SignInBackdrop {}
     }
 
     // The stage measures itself: a window too narrow for the fan keeps the
