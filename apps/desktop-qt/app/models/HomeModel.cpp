@@ -46,7 +46,7 @@ QString stillKey(const QString& type, const QString& metaId, const QString& vide
 QString logoOf(const QJsonObject& meta, const QString& metaId) {
     const QUrl logo(meta.value(u"logo"_s).toString());
     if (logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s)) {
-        return logo.toString();
+        return core::logoArtworkUrl(logo.toString());
     }
     const QString byId = core::metahubLogoUrl(metaId);
     if (!byId.isEmpty()) {

@@ -52,6 +52,18 @@ private slots:
         QCOMPARE(halo::core::cardArtworkUrl(url, 400), url);
     }
 
+    void logosAskTmdbForASizedCopy() {
+        QCOMPARE(halo::core::logoArtworkUrl(u"https://image.tmdb.org/t/p/original/dGMb0.png"_s),
+                 u"https://image.tmdb.org/t/p/w780/dGMb0.png"_s);
+        // A size the add-on chose, and anything not on TMDB, stay as given.
+        for (const QString& url : {u"https://image.tmdb.org/t/p/w500/dGMb0.png"_s,
+                                   u"https://images.metahub.space/logo/medium/tt0903747/img"_s,
+                                   u"https://example.com/t/p/original/a.png"_s,
+                                   u"http://image.tmdb.org/t/p/original/a.png"_s, QString()}) {
+            QCOMPARE(halo::core::logoArtworkUrl(url), url);
+        }
+    }
+
     void metahubKnowsOnlyBareImdbIds() {
         QCOMPARE(halo::core::metahubPosterUrl(u"tt0903747"_s),
                  u"https://images.metahub.space/poster/medium/tt0903747/img"_s);
