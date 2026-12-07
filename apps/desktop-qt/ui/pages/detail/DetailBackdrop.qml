@@ -30,6 +30,8 @@ Item {
         property string source: ""
         /// Where the overflow is cut: 0.5 centres, 0.2 keeps the top fifth.
         property real alignY: 0.5
+        /// Decoded no wider than this, in pixels; 0 for the picture's own size.
+        property int decodeWidth: 0
         readonly property bool ready: picture.status === Image.Ready
 
         clip: true
@@ -44,6 +46,7 @@ Item {
             x: (cover.width - width) / 2
             y: (cover.height - height) * cover.alignY
             source: cover.source
+            sourceSize.width: cover.decodeWidth
             asynchronous: true
             cache: true
             fillMode: Image.Stretch
@@ -65,6 +68,10 @@ Item {
         width: root.width + 160
         height: root.height + 160
         source: root.source
+        // Blurred at a sixth of the size: decoded at twice that, in steps of
+        // 64 px so a resize does not decode it again for every pixel, not at
+        // the picture's own size (a 4K backdrop is 33 MB decoded).
+        decodeWidth: Math.ceil(width / 3 / 64) * 64
         visible: false
         layer.enabled: true
         // Blurred from a copy at a sixth of the size: CSS blur(60px) is a
