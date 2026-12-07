@@ -553,7 +553,9 @@ Item {
                         duration: root.dwell
                         // A slide's time starts once it is in, not while it loads.
                         running: pip.active && root.autoAdvance && root.titles.length > 1 && root.slideShown
-                        paused: running && hover.hovered
+                        // Held while Home is hidden behind another page: a
+                        // running animation keeps every frame drawing.
+                        paused: running && (hover.hovered || !root.visible)
                         onFinished: root.index = (root.index + 1) % root.titles.length
                     }
 
