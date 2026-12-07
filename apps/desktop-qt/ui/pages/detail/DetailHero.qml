@@ -20,6 +20,8 @@ Item {
     /// What the round buttons' glass frosts, and the scroll that moves them.
     property Item backdrop: null
     property var tracking: null
+    /// The backdrop frosted once, for Ways to watch (Glass's `frost`).
+    property FrostLayer frost: null
     /// How the logo is drawn (HeroLogoJudge): `pending`, `original`,
     /// `inked` or `name`.
     property string logoTreatment: "original"
@@ -402,6 +404,7 @@ Item {
             colors: root.colors
             availability: root.availability
             backdrop: root.backdrop
+            frost: root.frost
             tracking: root.tracking
             onBrowse: root.openSources()
             transform: Translate { id: liftWatch }

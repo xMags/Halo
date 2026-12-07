@@ -14,6 +14,11 @@ import QtQuick.Effects
 // The copied part follows the glass wherever it moves; a transform moving it
 // (an animated `Translate`) also goes in `tracking`.
 //
+// Over a backdrop that holds still while the glass moves (a pinned page
+// picture under scrolling panels), the glass can draw from a FrostLayer
+// made once for all of them (`frost`) instead of blurring its own copy on
+// every frame it moves.
+//
 // A `tinted` glass also takes the colour of what is behind it: its fill moves
 // toward the hue of the frosted part's average (worked out on the graphics
 // card, from the copy's smallest mip level), so it warms over a sunset and
@@ -23,6 +28,11 @@ Item {
 
     /// The item whose pixels the glass frosts.
     property Item backdrop: null
+    /// A FrostLayer of `backdrop`, made with this glass's `blurRadius` and
+    /// `saturate`: the glass draws its part of that, blurred once, rather
+    /// than copying and blurring its own (where shaders are built: Windows).
+    /// Not for a `tinted` glass, nor one on a `ground`, which keep their own.
+    property FrostLayer frost: null
     /// Any value that changes when a transform moves the glass over the
     /// backdrop. Positions, scrolls and layouts are followed without it.
     property var tracking: null
@@ -49,6 +59,12 @@ Item {
     /// Whether there is something to frost: a backdrop, and a size to copy.
     readonly property bool frosted: backdrop !== null && width > 0 && height > 0
                                     && area.width > 0 && area.height > 0
+    /// Drawn from the shared `frost`, not from a copy of its own.
+    readonly property bool sharedFrost: root.frost !== null && root.frost.backdrop === root.backdrop
+                                        && root.frost.ready && !root.tinted && root.ground.a === 0
+                                        && Qt.platform.os === "windows"
+    /// Drawing from a copy of its own.
+    readonly property bool ownFrost: root.frosted && !root.sharedFrost
 
     // The copy reaches past the glass by the blur's reach, so its edges blur
     // into real pixels rather than into nothing.
@@ -118,7 +134,7 @@ Item {
         width: root.area.width
         height: root.area.height
         visible: false
-        sourceItem: root.frosted ? root.backdrop : null
+        sourceItem: root.ownFrost ? root.backdrop : null
         sourceRect: root.area
         // Copied at a quarter of the size and blurred there: the effect's
         // widest blur at full size falls short of a CSS backdrop blur.
@@ -139,7 +155,7 @@ Item {
         width: root.area.width
         height: root.area.height
         visible: false
-        layer.enabled: true
+        layer.enabled: root.ownFrost
 
         Rectangle {
             x: -shape.x
@@ -163,7 +179,7 @@ Item {
         y: shape.y
         width: shape.width
         height: shape.height
-        visible: root.frosted
+        visible: root.ownFrost
         source: copy
         // The copy already reaches past the glass; padding would draw the
         // blur outside the shape the mask cuts.
@@ -177,6 +193,27 @@ Item {
         // The shape's alpha, antialiased corners included, is the opacity.
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1
+    }
+
+    // The shared frost's part under the glass, cut by its rounded frame, in
+    // one pass: moving the glass only moves where it reads.
+    ShaderEffect {
+        anchors.fill: parent
+        visible: root.sharedFrost && root.frosted
+
+        property variant source: root.frost ? root.frost.texture : null
+        property size frame: Qt.size(width, height)
+        property real radius: root.radius
+        property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        // The glass's frame on the backdrop, as fractions of the backdrop.
+        property point origin: root.backdrop
+                               ? Qt.point(root.origin.x / root.backdrop.width, root.origin.y / root.backdrop.height)
+                               : Qt.point(0, 0)
+        property size extent: root.backdrop
+                              ? Qt.size(width / root.backdrop.width, height / root.backdrop.height)
+                              : Qt.size(1, 1)
+
+        fragmentShader: "qrc:/qt/qml/Halo/Ui/shaders/glass_frost.frag.qsb"
     }
 
     // The fill, tinted by the backdrop's colour where the shader is built
