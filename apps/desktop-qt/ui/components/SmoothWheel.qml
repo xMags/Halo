@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 
 // Browser-style mouse wheel scrolling for a vertical `flickable`, as the
 // native app's pages scroll: each notch adds speed to one glide that dies
@@ -11,6 +12,13 @@ import QtQuick
 // content). Ctrl with the wheel and a sideways wheel are left to others;
 // dragging, touch and keys stay the view's own. A view that is hidden stops
 // its glide where it is.
+//
+// The page moves by whole device pixels: the glide keeps its exact place
+// and shows the nearest pixel to it. At a fractional scale such as 125%, a
+// page moved by a fraction of a pixel has each pixel-aligned part (a
+// poster's edge, a caption's baseline, a link) round to the screen on its
+// own, so parts of one row move a pixel out of step with each other from
+// frame to frame and the page looks as though it shakes.
 Item {
     id: root
 
@@ -21,6 +29,11 @@ Item {
     readonly property real decay: 0.999
     readonly property real decayRate: -Math.log(1 - decay)
     property real velocity: 0
+    /// Where the glide is, between the device pixels it shows.
+    property real exactY: 0
+    /// The place last shown, to tell when something else moved the view.
+    property real shownY: NaN
+    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
 
     function stop() {
         velocity = 0
@@ -35,12 +48,20 @@ Item {
         }
         const top = view.originY - view.topMargin
         const bottom = Math.max(top, view.originY + view.contentHeight + view.bottomMargin - view.height)
-        let y = view.contentY + velocity * seconds
+        // Carried on from the glide's own place unless a drag, a key or the
+        // page moved the view since.
+        const from = view.contentY === shownY ? exactY : view.contentY
+        let y = from + velocity * seconds
         if (y <= top || y >= bottom) {
             y = Math.min(Math.max(y, top), bottom)
             velocity = 0
         }
-        view.contentY = y
+        exactY = y
+        // The nearest whole device pixel, kept within the ends; an end that
+        // falls between pixels is still reached.
+        const shown = Math.min(Math.max(Math.round(y * pixelRatio) / pixelRatio, top), bottom)
+        view.contentY = shown
+        shownY = view.contentY
         velocity *= Math.exp(-decayRate * seconds)
         if (Math.abs(velocity) < 4)
             stop()
