@@ -40,6 +40,10 @@ T.AbstractButton {
     implicitWidth: cardWidth
     implicitHeight: artHeight + 8 + 20 + 3 + 16
     hoverEnabled: true
+    /// Drawn hovered: held back while a view around the card scrolls
+    /// (ScrollHover).
+    readonly property bool lit: ScrollHover.lit
+    ScrollHover.inside: hovered
     Accessible.name: item.name
 
     Keys.onMenuPressed: control.contextMenuRequested(control.width / 2, control.artHeight / 2, true)
@@ -74,7 +78,7 @@ T.AbstractButton {
 
             width: parent.width
             height: control.artHeight
-            scale: control.hovered ? 1.04 : 1
+            scale: control.lit ? 1.04 : 1
 
             Behavior on scale {
                 NumberAnimation {
