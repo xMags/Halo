@@ -201,30 +201,59 @@ Item {
                             }
                         }
 
+                        // Each card is built in a slot of its own size, a
+                        // few at a time over the frames that follow (the
+                        // window's incubation budget), not all of a row's at
+                        // once: a fast scroll brings a row near every few
+                        // frames, and building its cards in one frame held
+                        // that frame up for tens of milliseconds. The shelf
+                        // shows its skeleton until the cards' art is in.
                         Component {
                             id: posterCard
 
-                            PosterCard {
+                            Loader {
+                                id: posterSlot
+
                                 required property var modelData
                                 required property int index
 
                                 width: shelf.cardWidth
-                                onArtSettledChanged: if (artSettled) shelf.noteSettled(index)
-                                // The shelf fades its cards in together the first time.
-                                artFadeIn: shelf.revealed
-                                Component.onCompleted: if (artSettled) shelf.noteSettled(index)
-                                title: modelData.name || ""
-                                metaLine: modelData.metaLine || ""
-                                poster: modelData.poster || ""
-                                // Stremio's poster for an IMDb title, when the
-                                // add-on's own link is dead or mangled.
-                                posterFallback: Artwork.metahubPoster(modelData.id || "")
-                                look: PosterCard.Look.Raised
-                                placeholder: modelData.type === "series" ? "series" : "movie"
-                                onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
-                                onContextMenuRequested: (x, y, keyboard) => {
-                                    const at = mapToItem(null, x, y)
-                                    root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                                height: shelf.cardHeight
+                                asynchronous: true
+
+                                // The skeleton's art, still, while the card is
+                                // built: a row scrolled back into view before
+                                // its cards are in shows no holes.
+                                Rectangle {
+                                    width: parent.width
+                                    height: Math.round(parent.width * shelf.skeletonAspect)
+                                    visible: posterSlot.status !== Loader.Ready
+                                    radius: shelf.skeletonRadius
+                                    color: HaloTheme.palette.subtleHover
+                                    opacity: 0.45
+                                }
+
+                                sourceComponent: PosterCard {
+                                    readonly property var modelData: posterSlot.modelData
+
+                                    width: posterSlot.width
+                                    onArtSettledChanged: if (artSettled) shelf.noteSettled(posterSlot.index)
+                                    // The shelf fades its cards in together the first time.
+                                    artFadeIn: shelf.revealed
+                                    Component.onCompleted: if (artSettled) shelf.noteSettled(posterSlot.index)
+                                    title: modelData.name || ""
+                                    metaLine: modelData.metaLine || ""
+                                    poster: modelData.poster || ""
+                                    // Stremio's poster for an IMDb title, when the
+                                    // add-on's own link is dead or mangled.
+                                    posterFallback: Artwork.metahubPoster(modelData.id || "")
+                                    look: PosterCard.Look.Raised
+                                    placeholder: modelData.type === "series" ? "series" : "movie"
+                                    onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                                    onContextMenuRequested: (x, y, keyboard) => {
+                                        const at = mapToItem(null, x, y)
+                                        root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                                    }
                                 }
                             }
                         }
@@ -232,21 +261,43 @@ Item {
                         Component {
                             id: continueCard
 
-                            ContinueCard {
+                            Loader {
+                                id: continueSlot
+
                                 required property var modelData
                                 required property int index
 
-                                onArtSettledChanged: if (artSettled) shelf.noteSettled(index)
-                                // The shelf fades its cards in together the first time.
-                                artFadeIn: shelf.revealed
-                                Component.onCompleted: if (artSettled) shelf.noteSettled(index)
+                                width: shelf.cardWidth
+                                height: shelf.cardHeight
+                                asynchronous: true
 
-                                item: modelData
-                                cardWidth: shelf.cardWidth
-                                onClicked: root.navigator.openSheet({ type: modelData.type, videoId: modelData.videoId, itemId: modelData.itemId, metaId: modelData.id, title: modelData.name })
-                                onContextMenuRequested: (x, y, keyboard) => {
-                                    const at = mapToItem(null, x, y)
-                                    root.navigator.showTitleMenu({ type: modelData.type, id: modelData.id, name: modelData.name, poster: modelData.poster, continueItemId: modelData.itemId }, at.x, at.y, keyboard)
+                                // The skeleton's art, still, while the card is
+                                // built: a row scrolled back into view before
+                                // its cards are in shows no holes.
+                                Rectangle {
+                                    width: parent.width
+                                    height: Math.round(parent.width * shelf.skeletonAspect)
+                                    visible: continueSlot.status !== Loader.Ready
+                                    radius: shelf.skeletonRadius
+                                    color: HaloTheme.palette.subtleHover
+                                    opacity: 0.45
+                                }
+
+                                sourceComponent: ContinueCard {
+                                    readonly property var modelData: continueSlot.modelData
+
+                                    onArtSettledChanged: if (artSettled) shelf.noteSettled(continueSlot.index)
+                                    // The shelf fades its cards in together the first time.
+                                    artFadeIn: shelf.revealed
+                                    Component.onCompleted: if (artSettled) shelf.noteSettled(continueSlot.index)
+
+                                    item: modelData
+                                    cardWidth: shelf.cardWidth
+                                    onClicked: root.navigator.openSheet({ type: modelData.type, videoId: modelData.videoId, itemId: modelData.itemId, metaId: modelData.id, title: modelData.name })
+                                    onContextMenuRequested: (x, y, keyboard) => {
+                                        const at = mapToItem(null, x, y)
+                                        root.navigator.showTitleMenu({ type: modelData.type, id: modelData.id, name: modelData.name, poster: modelData.poster, continueItemId: modelData.itemId }, at.x, at.y, keyboard)
+                                    }
                                 }
                             }
                         }
