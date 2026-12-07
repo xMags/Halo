@@ -327,6 +327,11 @@ halo_add_test(tst_ui_glass GUI
     SOURCES ui/tst_glass.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+# Long grids build only the cards near the view.
+halo_add_test(tst_ui_near_slot GUI
+    SOURCES ui/tst_near_slot.cpp
+    DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
+
 # Card hover waits for a scroll to settle.
 halo_add_test(tst_ui_scroll_hover GUI
     SOURCES ui/tst_scroll_hover.cpp

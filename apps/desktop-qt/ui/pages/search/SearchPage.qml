@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import QtQuick.Templates as T
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -122,23 +123,42 @@ Item {
             }
         }
 
+        // Only the cards near the view are built, and none while the page
+        // is hidden: results can run long and the page stays alive.
         Repeater {
             model: grid.skeleton ? [] : grid.items
 
-            PosterCard {
+            NearSlot {
+                id: resultSlot
+
                 required property var modelData
 
+                // The card's own size (PosterCard): its art in whole device
+                // pixels, then the caption.
+                readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+
                 width: grid.cellWidth
-                title: modelData.name || ""
-                metaLine: modelData.releaseInfo || ""
-                poster: modelData.poster || ""
-                posterFallback: (modelData.id || "").startsWith("tt") ? Artwork.metahubPoster(modelData.id) : ""
-                placeholder: modelData.type === "series" ? "series" : "movie"
-                look: PosterCard.Look.Raised
-                onClicked: root.open(modelData)
-                onContextMenuRequested: (x, y, keyboard) => {
-                    const at = mapToItem(null, x, y)
-                    root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                height: artHeight + 47
+                placeholderHeight: artHeight
+                flickable: scroll
+                nearWindow: root.nearWindow
+                live: root.visible
+
+                sourceComponent: PosterCard {
+                    readonly property var modelData: resultSlot.modelData
+
+                    width: resultSlot.width
+                    title: modelData.name || ""
+                    metaLine: modelData.releaseInfo || ""
+                    poster: modelData.poster || ""
+                    posterFallback: (modelData.id || "").startsWith("tt") ? Artwork.metahubPoster(modelData.id) : ""
+                    placeholder: modelData.type === "series" ? "series" : "movie"
+                    look: PosterCard.Look.Raised
+                    onClicked: root.open(modelData)
+                    onContextMenuRequested: (x, y, keyboard) => {
+                        const at = mapToItem(null, x, y)
+                        root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                    }
                 }
             }
         }
@@ -274,6 +294,14 @@ Item {
             font.pixelSize: 11
             textFormat: Text.PlainText
         }
+    }
+
+    // What counts as near the view for the cards' slots (NearSlot): moved
+    // in steps of the scroll, so the slots look again only at each step.
+    readonly property rect nearWindow: {
+        const step = 240
+        const from = Math.floor(scroll.contentY / step) * step
+        return Qt.rect(scroll.contentHeight, from - scroll.height - step, 0, scroll.height * 3 + step * 2)
     }
 
     SmoothWheel {
