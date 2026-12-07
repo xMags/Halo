@@ -107,6 +107,60 @@ Window {
         window_->findChild<QObject*>(QStringLiteral("slide"))->setProperty("y", 30);
         QTRY_COMPARE(slid->property("origin").toPointF(), QPointF(0, 230));
     }
+
+    // A glass given a FrostLayer of its own backdrop draws from it rather than
+    // blurring a copy of its own; one that must frost for itself (tinted, on
+    // a ground, or over another backdrop) keeps its own copy.
+    void drawsFromASharedFrost() {
+        QQmlComponent component(&engine_);
+        component.setData(R"(
+import QtQuick
+import Halo.Ui
+Window {
+    width: 600
+    height: 400
+    visible: true
+    Rectangle {
+        id: backdrop
+        anchors.fill: parent
+        color: "teal"
+    }
+    Rectangle {
+        id: other
+        anchors.fill: parent
+        color: "navy"
+    }
+    FrostLayer {
+        id: frost
+        backdrop: backdrop
+    }
+    Glass { objectName: "shared"; width: 100; height: 50; backdrop: backdrop; frost: frost }
+    Glass { objectName: "tinted"; width: 100; height: 50; backdrop: backdrop; frost: frost; tinted: true }
+    Glass { objectName: "grounded"; width: 100; height: 50; backdrop: backdrop; frost: frost; ground: "black" }
+    Glass { objectName: "elsewhere"; width: 100; height: 50; backdrop: other; frost: frost }
+    Glass { objectName: "alone"; width: 100; height: 50; backdrop: backdrop }
+}
+)",
+                          QUrl());
+        std::unique_ptr<QQuickWindow> window(qobject_cast<QQuickWindow*>(component.create()));
+        QVERIFY2(window, qPrintable(component.errorString()));
+        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        const auto shared = [&window](const char* name) {
+            const QQuickItem* const glass = window->findChild<QQuickItem*>(QString::fromLatin1(name));
+            return glass != nullptr ? glass->property("sharedFrost").toBool() : false;
+        };
+#ifdef Q_OS_WIN
+        QVERIFY(shared("shared"));
+#else
+        // The shader is built on Windows only; elsewhere every glass frosts
+        // for itself.
+        QVERIFY(!shared("shared"));
+#endif
+        QVERIFY(!shared("tinted"));
+        QVERIFY(!shared("grounded"));
+        QVERIFY(!shared("elsewhere"));
+        QVERIFY(!shared("alone"));
+    }
 };
 
 QTEST_MAIN(GlassTest)

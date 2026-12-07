@@ -94,6 +94,13 @@ Item {
         onLightChanged: root.judgeLogo()
     }
 
+    // The pinned backdrop frosted once for the panels scrolling over it.
+    FrostLayer {
+        id: frost
+
+        backdrop: backdrop
+    }
+
     // Everything under the compact bar and the back button, which frost it.
     Item {
         id: stage
@@ -138,6 +145,7 @@ Item {
                     gutter: root.gutter
                     logoTreatment: root.heroLogo.treatment
                     backdrop: backdrop
+                    frost: frost
                     tracking: scroller.contentY
                     onOpenSources: root.openSheet("")
                 }
@@ -158,6 +166,7 @@ Item {
                         model: root.model
                         contextMenu: root.contextMenu
                         backdrop: backdrop
+                        frost: frost
                         // Kept with this visit, so Back to it shows the same season.
                         onSeasonPicked: season => root.navigator.keep("season", season)
                         tracking: scroller.contentY
@@ -188,6 +197,7 @@ Item {
                             model: root.model
                             navigator: root.navigator
                             backdrop: backdrop
+                            frost: frost
                             tracking: scroller.contentY
                         }
 
@@ -203,6 +213,7 @@ Item {
                             colors: colors
                             model: root.model
                             backdrop: backdrop
+                            frost: frost
                             tracking: scroller.contentY
                         }
                     }
@@ -215,6 +226,7 @@ Item {
                         model: root.model
                         navigator: root.navigator
                         backdrop: backdrop
+                        frost: frost
                         tracking: scroller.contentY
                     }
                 }
