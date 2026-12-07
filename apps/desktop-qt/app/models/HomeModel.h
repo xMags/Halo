@@ -105,6 +105,9 @@ private:
     void askForNext(const core::ContinueNextRequest& request);
     /// Reads a continue card's meta once, for its still.
     void askForStill(const QString& type, const QString& metaId, const QString& videoId);
+    /// Reads a featured title's meta once, for the logo its catalog entry
+    /// lacks (catalog metas are often trimmed, such as TMDB's).
+    void askForFeaturedLogo(const QString& type, const QString& metaId);
 
     AppData& data_;
     int filter_ = All;
@@ -137,6 +140,10 @@ private:
     /// Stills whose last request failed: their cards show the poster for now,
     /// and the still is asked for again on the next rebuild.
     QSet<QString> stillsFailed_;
+    /// A featured title's logo by `type:metaId`, once its meta has been read
+    /// or failed; empty for none (the hero shows the name).
+    QHash<QString, QString> featuredLogos_;
+    QSet<QString> featuredLogosAsked_;
 };
 
 }  // namespace halo::app
