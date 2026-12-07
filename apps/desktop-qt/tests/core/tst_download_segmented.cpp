@@ -5,7 +5,6 @@
 
 #include <QFile>
 #include <QFileInfo>
-#include <QNetworkAccessManager>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -128,6 +127,22 @@ private slots:
         QVERIFY(!QFileInfo::exists(done.partPath()));
     }
 
+    // Each connection is one of its own on the wire, as many as the limit,
+    // past the six a single network manager opens to one host: a source that
+    // limits each connection's speed then serves the file at their sum.
+    void everyConnectionIsItsOwnOnTheWire() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        DownloadEngine engine(options(u"lanes"_s, 8));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+        QVERIFY2(source.peakLive > 6, qPrintable(QString::number(source.peakLive)));
+        QVERIFY2(source.peakLive <= 8, qPrintable(QString::number(source.peakLive)));
+    }
+
     // segmented.rs: different_bytes_from_two_connections_fail_and_leave_nothing.
     // Where one connection's overlap meets the next segment's head and they
     // disagree, the run stops as invalid range and leaves no part and no
@@ -238,8 +253,7 @@ private slots:
         config.maxConnections = 2;
         config.minSplitBytes = 1'000'000;
         config.rampInterval = 15ms;
-        QNetworkAccessManager network;
-        SegmentedRun run(network, part, SegmentTable::contiguous(kDone, kFileSize), config);
+        SegmentedRun run(part, SegmentTable::contiguous(kDone, kFileSize), config);
         QSignalSpy completed(&run, &SegmentedRun::completed);
         QSignalSpy failed(&run, &SegmentedRun::failed);
         run.start();

@@ -62,6 +62,9 @@ paths). The 14 tests of `segmented.rs` drive the coordinator through fake bodies
 the coordinator is driven through the real network stack against the local test source by
 `tst_download_segmented` (several connections, one connection stays one, ranges ignored,
 refusals retried, resume by piece, a table that no longer fits, remove deletes the table).
+`everyConnectionIsItsOwnOnTheWire` has no Rust counterpart: one Qt network manager sends
+its requests to a host down one HTTP/2 connection or at most six HTTP/1.1 ones, so each
+connection goes out through a manager of its own.
 Not ported: the Rust tests that inject a body that returns different bytes in the overlap
 region mid-run, and the ones that time a stalled body inside one segment. The overlap
 rule itself is tested in `tst_segment_table`.

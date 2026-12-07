@@ -31,10 +31,9 @@ std::optional<quint64> retryAfterSeconds(const QNetworkReply& reply) {
 
 }  // namespace
 
-SegmentedRun::SegmentedRun(QNetworkAccessManager& network, QFile& part, SegmentTable table,
-                           SegmentedConfig config, QObject* parent)
+SegmentedRun::SegmentedRun(QFile& part, SegmentTable table, SegmentedConfig config,
+                           QObject* parent)
     : QObject(parent),
-      network_(network),
       part_(part),
       table_(std::move(table)),
       config_(std::move(config)),
@@ -119,12 +118,29 @@ int SegmentedRun::receivingCount(quint64 except) const {
     return count;
 }
 
+std::size_t SegmentedRun::freeLane() {
+    std::vector<bool> used(lanes_.size(), false);
+    for (const auto& [id, connection] : connections_) {
+        if (connection->lane < used.size()) {
+            used[connection->lane] = true;
+        }
+    }
+    for (std::size_t lane = 0; lane < used.size(); ++lane) {
+        if (!used[lane]) {
+            return lane;
+        }
+    }
+    lanes_.push_back(std::make_unique<QNetworkAccessManager>());
+    return lanes_.size() - 1;
+}
+
 void SegmentedRun::open(quint32 key) {
     auto connection = std::make_unique<Connection>();
     connection->id = nextId_++;
     connection->key = key;
     connection->url = config_.url;
     connection->wanted = table_.overlapWanted(key, config_.total);
+    connection->lane = freeLane();
     connection->idle = std::make_unique<QTimer>();
     connection->idle->setSingleShot(true);
     const quint64 id = connection->id;
@@ -171,7 +187,7 @@ void SegmentedRun::send(Connection& connection) {
     connection.headersSeen = false;
     connection.headersOk = false;
     connection.superseded = false;
-    QNetworkReply* const reply = network_.get(request);
+    QNetworkReply* const reply = lanes_.at(connection.lane)->get(request);
     connection.reply = reply;
     connection.idle->start(config_.stallMs);
     const quint64 id = connection.id;

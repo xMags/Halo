@@ -16,8 +16,10 @@
 #include <QUrl>
 
 #include <chrono>
+#include <cstddef>
 #include <map>
 #include <memory>
+#include <vector>
 
 class QNetworkReply;
 
@@ -44,7 +46,13 @@ struct SegmentedConfig {
 
 /// Fetches one file over several HTTP connections, each serving a byte range
 /// of it, and writes every byte at its own offset in `part`. The engine's
-/// thread only: it reads replies and owns no thread of its own.
+/// thread only: it reads replies on it.
+///
+/// Each connection goes out through a network manager of its own (a lane),
+/// so each is a connection of its own on the wire: one manager would send
+/// them all down one HTTP/2 connection, or at most six HTTP/1.1 ones to a
+/// host, and a source that limits each connection's speed (as debrid CDNs
+/// do) would then serve the whole file at one connection's speed.
 ///
 /// One connection starts; another joins every ramp interval up to the limit,
 /// each taking the idle segment with the most left or halving the busiest.
@@ -60,9 +68,9 @@ class SegmentedRun : public QObject {
 public:
     using Clock = ConnectionBudget::Clock;
 
-    /// `network` and `part` outlive the run; `part` is open for writing.
-    SegmentedRun(QNetworkAccessManager& network, QFile& part, SegmentTable table,
-                 SegmentedConfig config, QObject* parent = nullptr);
+    /// `part` outlives the run and is open for writing.
+    SegmentedRun(QFile& part, SegmentTable table, SegmentedConfig config,
+                 QObject* parent = nullptr);
     ~SegmentedRun() override;
 
     void start();
@@ -102,6 +110,8 @@ private:
         bool receivedData = false;
         /// The segment's position when this connection opened.
         quint64 startedAt = 0;
+        /// The lane it goes out through, kept across redirects.
+        std::size_t lane = 0;
         std::unique_ptr<QTimer> idle;
     };
 
@@ -125,8 +135,9 @@ private:
     void stopAll();
     void noteProgress(bool force);
     [[nodiscard]] int receivingCount(quint64 except) const;
+    /// A lane no open connection uses, made when every one is in use.
+    [[nodiscard]] std::size_t freeLane();
 
-    QNetworkAccessManager& network_;
     QFile& part_;
     SegmentTable table_;
     SegmentedConfig config_;
@@ -141,6 +152,10 @@ private:
     QTimer sidecarTimer_;
     QElapsedTimer clock_;
     qint64 lastProgress_ = -1;
+    /// One network manager per connection that has been open at once.
+    /// Declared last, so it goes first: its replies are deleted before the
+    /// rest of the run.
+    std::vector<std::unique_ptr<QNetworkAccessManager>> lanes_;
 };
 
 }  // namespace halo::core::downloads
