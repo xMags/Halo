@@ -1,5 +1,6 @@
 #include "models/DetailModel.h"
 
+#include "art/ArtworkUrl.h"
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "browse/SimilarTitles.h"
@@ -424,7 +425,7 @@ void DetailModel::rebuild() {
     }
     title_ = {
         {u"name"_s, text(meta_, u"name"_s)},
-        {u"logo"_s, text(meta_, u"logo"_s)},
+        {u"logo"_s, core::logoArtworkUrl(text(meta_, u"logo"_s))},
         {u"background"_s, !text(meta_, u"background"_s).isEmpty() ? text(meta_, u"background"_s)
                                                                   : text(meta_, u"poster"_s)},
         {u"poster"_s, text(meta_, u"poster"_s)},

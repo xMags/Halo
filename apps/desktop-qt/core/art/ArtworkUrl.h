@@ -18,6 +18,14 @@ namespace halo::core {
 /// bare IMDb id (`tt` and digits), since metahub knows no other kind.
 [[nodiscard]] QString metahubPosterUrl(const QString& id);
 
+/// The URL to draw a title's logo from. A TMDB add-on hands out the logo's
+/// `original` upload, which can be over 14000 px wide and 12 MB: too large to
+/// judge or draw, so the logo would fall back to the name. Such a URL is
+/// answered with TMDB's 780 px wide copy, which a hero logo (at most 380
+/// logical pixels wide) draws sharply up to 200% scaling. Any other URL is
+/// returned as given.
+[[nodiscard]] QString logoArtworkUrl(const QString& url);
+
 /// Stremio's logo for an IMDb title; empty for any other id.
 [[nodiscard]] QString metahubLogoUrl(const QString& id);
 

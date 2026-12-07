@@ -88,6 +88,13 @@ QString cardArtworkUrl(const QString& url, int width) {
     return url;
 }
 
+QString logoArtworkUrl(const QString& url) {
+    if (!url.startsWith(kTmdbBase) || !QStringView(url).sliced(kTmdbBase.size()).startsWith(kOriginal)) {
+        return url;
+    }
+    return kTmdbBase + "w780/"_L1 + QStringView(url).sliced(kTmdbBase.size() + kOriginal.size());
+}
+
 QString metahubPosterUrl(const QString& id) {
     return metahubUrl("poster"_L1, id);
 }
