@@ -80,6 +80,8 @@ qt_add_qml_module(halo_app
         layout/PixelAlign.h
         layout/PixelSnap.cpp
         layout/PixelSnap.h
+        layout/ScrollHover.cpp
+        layout/ScrollHover.h
         navigation/Navigator.cpp
         navigation/Navigator.h
         qml/ForeignTypes.h

@@ -50,6 +50,10 @@ T.AbstractButton {
     implicitWidth: 132
     implicitHeight: artHeight + 8 + 20 + 3 + 16
     hoverEnabled: true
+    /// Drawn hovered: held back while a view around the card scrolls, so a
+    /// wheel scroll does not light up every card it carries past the pointer.
+    readonly property bool lit: ScrollHover.lit
+    ScrollHover.inside: hovered
 
     Keys.onMenuPressed: contextMenuRequested(0, artHeight, true)
 
@@ -62,7 +66,7 @@ T.AbstractButton {
     contentItem: Item {
         // A flat card lifts 2 px under the pointer.
         transform: Translate {
-            y: control.hovered && !control.raised ? -2 : 0
+            y: control.lit && !control.raised ? -2 : 0
 
             Behavior on y {
                 NumberAnimation {
@@ -79,7 +83,7 @@ T.AbstractButton {
 
             width: parent.width
             height: control.artHeight
-            scale: control.raised && control.hovered ? 1.04 : 1
+            scale: control.raised && control.lit ? 1.04 : 1
 
             Behavior on scale {
                 NumberAnimation {
@@ -104,8 +108,8 @@ T.AbstractButton {
                 radius: 8
                 visible: !control.raised
                 color: HaloTheme.palette.cardHoverShadow
-                opacity: control.hovered ? 1 : 0
-                layer.enabled: control.hovered && !control.raised
+                opacity: control.lit ? 1 : 0
+                layer.enabled: control.lit && !control.raised
                 layer.effect: MultiEffect {
                     autoPaddingEnabled: true
                     blurEnabled: true
@@ -143,7 +147,7 @@ T.AbstractButton {
                 color: "transparent"
                 border.width: PixelAlign.pixels(1)
                 PixelAlign.enabled: true
-                border.color: control.hovered ? HaloTheme.palette.cardHoverStroke
+                border.color: control.lit ? HaloTheme.palette.cardHoverStroke
                                               : HaloTheme.palette.cardStroke
 
                 Behavior on border.color {
