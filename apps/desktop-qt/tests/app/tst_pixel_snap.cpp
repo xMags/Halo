@@ -81,6 +81,22 @@ private slots:
         QCOMPARE(wholeDevicePixels(1.0, 1.0), 1.0);
         QCOMPARE(wholeDevicePixels(1.0, 1.5), 4.0 / 3.0);  // 1.5 rounds to two
     }
+
+    // A box scrolled by whole device pixels keeps its snap: the new one
+    // differs only by floating-point rounding and must not count as a change,
+    // or every aligned item redraws on every frame of a scroll.
+    void aWholePixelMoveKeepsTheSnap() {
+        const double ratio = 1.25;
+        const QPointF origin(150.3, 401.7);
+        const PixelSnap before = snapBox(origin, {210, 315}, ratio, false);
+        for (int steps = 1; steps < 400; ++steps) {
+            const double moved = std::round(steps * 7.3 * ratio) / ratio;
+            const PixelSnap after = snapBox(origin - QPointF(0, moved), {210, 315}, ratio, false);
+            QVERIFY2(sameOnScreen(before, after), qPrintable(QString::number(steps)));
+        }
+        // A real change still counts.
+        QVERIFY(!sameOnScreen(before, snapBox(origin + QPointF(0, 0.3), {210, 315}, ratio, false)));
+    }
 };
 
 QTEST_APPLESS_MAIN(PixelSnapTest)

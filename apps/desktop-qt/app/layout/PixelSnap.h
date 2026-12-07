@@ -23,6 +23,13 @@ struct PixelSnap {
 /// side, leaves that part alone.
 [[nodiscard]] PixelSnap snapBox(QPointF origin, QSizeF size, double ratio, bool keepSize);
 
+/// Whether two snaps draw the same: their shifts and stretches differ by
+/// less than anything a display shows. A box that moved by whole device
+/// pixels gets a snap that differs from its last only by floating-point
+/// rounding, and taking that for a change would redraw it on every frame of
+/// a scroll.
+[[nodiscard]] bool sameOnScreen(const PixelSnap& a, const PixelSnap& b);
+
 /// `logical` pixels rounded to whole device pixels, at least one: a border
 /// or a divider that covers exact pixels instead of smearing over two. Zero
 /// (no border) stays zero.

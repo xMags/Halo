@@ -10,7 +10,7 @@
 namespace halo::app {
 
 void PixelSnapTransform::setSnap(const PixelSnap& snap) {
-    if (snap == snap_) {
+    if (sameOnScreen(snap, snap_)) {
         return;
     }
     snap_ = snap;
