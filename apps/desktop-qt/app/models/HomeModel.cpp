@@ -41,6 +41,21 @@ QString stillKey(const QString& type, const QString& metaId, const QString& vide
     return type + u':' + metaId + u':' + videoId;
 }
 
+/// A meta's logo when it is a web address (a meta is untrusted), else
+/// Stremio's for its IMDb id, which may have none; empty for no logo.
+QString logoOf(const QJsonObject& meta, const QString& metaId) {
+    const QUrl logo(meta.value(u"logo"_s).toString());
+    if (logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s)) {
+        return logo.toString();
+    }
+    const QString byId = core::metahubLogoUrl(metaId);
+    if (!byId.isEmpty()) {
+        return byId;
+    }
+    // A TMDB add-on's title (`tmdb:…`) names its IMDb id alongside.
+    return core::metahubLogoUrl(meta.value(u"imdb_id"_s).toString());
+}
+
 QVariantMap cardOf(const core::ContinueCard& card) {
     const bool next = card.kind == core::ContinueCard::Kind::Next;
     QVariantMap item{{u"id"_s, card.metaId},
@@ -95,6 +110,8 @@ void HomeModel::forgetAccount() {
     stills_.clear();
     stillsAsked_.clear();
     stillsFailed_.clear();
+    featuredLogos_.clear();
+    featuredLogosAsked_.clear();
     publish({});
     if (!featured_.isEmpty() || featuredSettled_) {
         featured_.clear();
@@ -234,12 +251,35 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
         if (still.isEmpty()) {
             still = meta.value(u"background"_s).toString();
         }
-        // The add-on's logo when it is a web address (a meta is untrusted),
-        // else Stremio's for an IMDb title, which may have none: the card
-        // then shows the still alone.
-        const QUrl logo(meta.value(u"logo"_s).toString());
-        const bool webLogo = logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s);
-        stills_.insert(key, {still, webLogo ? logo.toString() : core::metahubLogoUrl(metaId)});
+        // Without a logo the card shows the still alone.
+        stills_.insert(key, {still, logoOf(meta, metaId)});
+        scheduleRebuild();
+    });
+}
+
+void HomeModel::askForFeaturedLogo(const QString& type, const QString& metaId) {
+    const QString key = type + u':' + metaId;
+    if (featuredLogosAsked_.contains(key)) {
+        return;
+    }
+    featuredLogosAsked_.insert(key);
+    data_.metas.get(type, metaId, [this, key, metaId,
+                                   generation = generation_](core::Result<QJsonObject> answer) {
+        if (generation != generation_) {
+            return;
+        }
+        if (!answer && answer.error().kind == core::ErrorKind::Cancelled) {
+            // The cache was reset (the account changed): asked again when
+            // the carousel is picked next.
+            featuredLogosAsked_.remove(key);
+            scheduleRebuild();
+            return;
+        }
+        // A failed read settles on Stremio's logo for an IMDb title, else
+        // the name, rather than holding the carousel back.
+        const QJsonObject meta =
+            answer ? answer->value(u"meta"_s).toObject() : QJsonObject();
+        featuredLogos_.insert(key, logoOf(meta, metaId));
         scheduleRebuild();
     });
 }
@@ -503,16 +543,41 @@ void HomeModel::rebuild() {
 
     // The carousel is shown only once its pick can no longer change: every
     // catalog has answered, or the ones that have already yield five titles
-    // with backdrops, which no later catalog can displace.
-    QVariantList featured;
+    // with backdrops, which no later catalog can displace. It then waits for
+    // the logos its catalog entries lack, read from each title's meta, so a
+    // slide never swaps its name for a logo while it shows.
     const std::vector<int> picks = core::selectFeatured(filter, pool, kFeaturedCount);
     bool allBackdrops = picks.size() == static_cast<std::size_t>(kFeaturedCount);
     for (const int index : picks) {
-        const QJsonObject meta = pool.at(index).toObject();
-        allBackdrops = allBackdrops && !meta.value(u"background"_s).toString().isEmpty();
-        featured.append(meta.toVariantMap());
+        allBackdrops = allBackdrops &&
+                       !pool.at(index).toObject().value(u"background"_s).toString().isEmpty();
     }
-    const bool settled = allAnswered || allBackdrops;
+    const bool picked = allAnswered || allBackdrops;
+    QVariantList featured;
+    bool logosKnown = true;
+    for (const int index : picks) {
+        if (!picked) {
+            break;
+        }
+        const QJsonObject meta = pool.at(index).toObject();
+        QVariantMap item = meta.toVariantMap();
+        const QString id = meta.value(u"id"_s).toString();
+        const QString type = meta.value(u"type"_s).toString();
+        const QString own = logoOf(meta, {});
+        if (own.isEmpty() && !id.isEmpty() && !type.isEmpty()) {
+            const auto known = featuredLogos_.constFind(type + u':' + id);
+            if (known == featuredLogos_.constEnd()) {
+                logosKnown = false;
+                askForFeaturedLogo(type, id);
+            } else {
+                item.insert(u"logo"_s, *known);
+            }
+        } else {
+            item.insert(u"logo"_s, own);
+        }
+        featured.append(item);
+    }
+    const bool settled = picked && logosKnown;
 
     publish(std::move(rows));
     // The carousel hears only of a real change: the same titles again would
