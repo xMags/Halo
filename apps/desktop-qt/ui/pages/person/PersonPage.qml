@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates as T
+import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -49,6 +50,14 @@ Item {
     function initials(name) {
         return name.split(/\s+/).filter(part => part.length > 0).slice(0, 2)
                    .map(part => part[0].toUpperCase()).join("")
+    }
+
+    // What counts as near the view for the cards' slots (NearSlot): moved
+    // in steps of the scroll, so the slots look again only at each step.
+    readonly property rect nearWindow: {
+        const step = 240
+        const from = Math.floor(scroll.contentY / step) * step
+        return Qt.rect(scroll.contentHeight, from - scroll.height - step, 0, scroll.height * 3 + step * 2)
     }
 
     SmoothWheel {
@@ -373,23 +382,43 @@ Item {
                         columnSpacing: 22
                         rowSpacing: 14
 
+                        // A credit list can run to hundreds: only the cards
+                        // near the view are built, and none while the page
+                        // is hidden.
                         Repeater {
                             model: root.model.credits
 
-                            PosterCard {
+                            NearSlot {
+                                id: creditSlot
+
                                 required property var modelData
 
+                                // The card's own size (PosterCard): its art in
+                                // whole device pixels, then the caption.
+                                readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+
                                 width: grid.cellWidth
-                                title: modelData.name
-                                metaLine: modelData.line
-                                poster: modelData.poster || ""
-                                posterFallback: (modelData.id || "").startsWith("tt") ? Artwork.metahubPoster(modelData.id) : ""
-                                placeholder: modelData.type === "series" ? "series" : "movie"
-                                look: PosterCard.Look.Raised
-                                onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
-                                onContextMenuRequested: (x, y, keyboard) => {
-                                    const at = mapToItem(null, x, y)
-                                    root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                                height: artHeight + 47
+                                placeholderHeight: artHeight
+                                flickable: scroll
+                                nearWindow: root.nearWindow
+                                live: root.visible
+
+                                sourceComponent: PosterCard {
+                                    readonly property var modelData: creditSlot.modelData
+
+                                    width: creditSlot.width
+                                    title: modelData.name
+                                    metaLine: modelData.line
+                                    poster: modelData.poster || ""
+                                    posterFallback: (modelData.id || "").startsWith("tt") ? Artwork.metahubPoster(modelData.id) : ""
+                                    placeholder: modelData.type === "series" ? "series" : "movie"
+                                    look: PosterCard.Look.Raised
+                                    onClicked: root.navigator.push({ name: "detail", type: modelData.type, id: modelData.id })
+                                    onContextMenuRequested: (x, y, keyboard) => {
+                                        const at = mapToItem(null, x, y)
+                                        root.navigator.showTitleMenu(modelData, at.x, at.y, keyboard)
+                                    }
                                 }
                             }
                         }

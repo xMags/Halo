@@ -18,6 +18,7 @@ qt_add_qml_module(halo_ui
         components/Glass.qml
         components/HaloMark.qml
         components/Icon.qml
+        components/NearSlot.qml
         components/PosterCard.qml
         components/PosterCardSkeleton.qml
         components/SubtitlePreview.qml
