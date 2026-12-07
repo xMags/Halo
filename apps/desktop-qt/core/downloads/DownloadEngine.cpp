@@ -866,8 +866,8 @@ void DownloadEngine::startSegmented(Transfer& transfer, SegmentTable table) {
     }
     transfer.first.stop();
     transfer.stall.stop();
-    transfer.run = std::make_unique<SegmentedRun>(network_, transfer.part, std::move(table),
-                                                  std::move(config));
+    transfer.run =
+        std::make_unique<SegmentedRun>(transfer.part, std::move(table), std::move(config));
     SegmentedRun* const run = transfer.run.get();
     // Queued, so a handler may end the run that called it.
     connect(
