@@ -22,6 +22,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <cmath>
 
 namespace halo::app {
 
@@ -613,6 +614,60 @@ QVariantMap DownloadsModel::copyOf(const QString& videoId) const {
                 {u"meta"_s, parts.join(u" · "_s)}};
     }
     return {};
+}
+
+QVariantMap DownloadsModel::saveStateOf(const QString& videoId, const QString& releaseFile) const {
+    // The video's download: its finished copy when there is one, else the
+    // first that is under way.
+    const Record* current = nullptr;
+    for (const Record& record : rows_) {
+        if (record.media.videoId != videoId) {
+            continue;
+        }
+        if (record.status == Status::Done) {
+            current = &record;
+            break;
+        }
+        if (current == nullptr) {
+            current = &record;
+        }
+    }
+    const auto ready = [](bool replaces) {
+        return QVariantMap{{u"state"_s, u"ready"_s},
+                           {u"label"_s, replaces ? tr("Save instead") : tr("Save for offline")}};
+    };
+    if (current == nullptr) {
+        return ready(false);
+    }
+    // A debrid link is minted per resolve, so the release's name, not its
+    // address, says whether this source is the saved file.
+    const auto leaf = [](const QString& name) {
+        const qsizetype slash = std::max(name.lastIndexOf(u'/'), name.lastIndexOf(u'\\'));
+        return name.mid(slash + 1).trimmed();
+    };
+    const QString saved = leaf(current->media.streamName.value_or(current->media.filename.value_or(QString())));
+    const QString offered = leaf(releaseFile);
+    if (saved.isEmpty() || offered.isEmpty() || saved.compare(offered, Qt::CaseInsensitive) != 0) {
+        return ready(true);
+    }
+    switch (current->status) {
+    case Status::Done:
+        return {{u"state"_s, u"saved"_s}, {u"label"_s, tr("Saved")}};
+    case Status::Queued:
+    case Status::Downloading: {
+        if (current->totalBytes == 0) {
+            return {{u"state"_s, u"saving"_s}, {u"label"_s, tr("Saving")}};
+        }
+        const auto percent = static_cast<int>(
+            std::floor(static_cast<double>(current->downloadedBytes) * 100.0 /
+                       static_cast<double>(current->totalBytes)));
+        return {{u"state"_s, u"saving"_s}, {u"label"_s, tr("Saving %1%").arg(percent)}};
+    }
+    case Status::Paused:
+    case Status::Failed:
+        break;
+    }
+    return ready(false);
 }
 
 QString DownloadsModel::subtitleOf(const QString& jobId) const {

@@ -48,6 +48,20 @@ class SourcesModel : public QObject {
     Q_PROPERTY(int filter READ filter WRITE setFilter NOTIFY changed FINAL)
     Q_PROPERTY(int sort READ sort WRITE setSort NOTIFY changed FINAL)
     Q_PROPERTY(QStringList sortNames READ sortNames CONSTANT FINAL)
+    /// The request itself failed: no add-on could be asked at all.
+    Q_PROPERTY(bool unreachable READ unreachable NOTIFY changed FINAL)
+    /// The sheet's notice when add-ons did not answer: `kind` (`caution` when
+    /// some failed, `info` when none could be reached), `title`, `body` and
+    /// `action`; empty when there is nothing to say.
+    Q_PROPERTY(QVariantMap banner READ banner NOTIFY changed FINAL)
+    /// Who was asked, for the sheet's footer: `{name, value, answered}`, the
+    /// add-ons that answered first with their source count, then the failures.
+    Q_PROPERTY(QVariantList providers READ providers NOTIFY changed FINAL)
+    /// The pool's share per tier: `{label, count, share, tier}` for 4K, Full
+    /// HD and HD.
+    Q_PROPERTY(QVariantList qualityMix READ qualityMix NOTIFY changed FINAL)
+    /// The account settings that steer the pick: `{name, value}`.
+    Q_PROPERTY(QVariantList pickerRules READ pickerRules NOTIFY changed FINAL)
 
 public:
     SourcesModel(AppData& data, core::LocalPrefs& prefs, QObject* parent = nullptr);
@@ -65,6 +79,11 @@ public:
     [[nodiscard]] int filter() const noexcept { return filter_; }
     [[nodiscard]] int sort() const noexcept { return sort_; }
     [[nodiscard]] QStringList sortNames() const;
+    [[nodiscard]] bool unreachable() const noexcept { return unreachable_; }
+    [[nodiscard]] QVariantMap banner() const { return banner_; }
+    [[nodiscard]] QVariantList providers() const { return providers_; }
+    [[nodiscard]] QVariantList qualityMix() const { return qualityMix_; }
+    [[nodiscard]] QVariantList pickerRules() const { return pickerRules_; }
 
     void setFilter(int filter);
     void setSort(int sort);
@@ -91,6 +110,11 @@ private:
     };
 
     void present();
+    /// The count line under the sheet's title.
+    [[nodiscard]] QString summaryLine() const;
+    [[nodiscard]] QVariantMap bannerNotice() const;
+    [[nodiscard]] QVariantList qualityShares() const;
+    [[nodiscard]] QVariantList rulesFromSettings() const;
 
     AppData& data_;
     core::LocalPrefs& prefs_;
@@ -103,6 +127,14 @@ private:
     QVariantMap availability_;
     QStringList failedNames_;
     QVariantMap listing_;
+    QVariantMap banner_;
+    QVariantList providers_;
+    QVariantList qualityMix_;
+    QVariantList pickerRules_;
+    /// The first failure in words ("Torrentio did not answer in time"), the
+    /// banner's title when it is the only one.
+    QString firstFailure_;
+    bool unreachable_ = false;
     bool coldRevealed_ = false;
     int filter_ = 0;
     int sort_ = 0;
