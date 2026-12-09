@@ -70,6 +70,8 @@ qt_add_qml_module(halo_app
         auth/SignInController.h
         diagnostics/AuthSmoke.cpp
         diagnostics/AuthSmoke.h
+        diagnostics/DisplayReport.cpp
+        diagnostics/DisplayReport.h
         diagnostics/SelfTest.cpp
         diagnostics/SelfTest.h
         diagnostics/WindowPicture.cpp

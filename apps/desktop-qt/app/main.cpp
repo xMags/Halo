@@ -13,6 +13,7 @@
 #include "auth/SignInController.h"
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/CrashLog.h"
+#include "diagnostics/DisplayReport.h"
 #include "diagnostics/SelfTest.h"
 #include "diagnostics/WindowPicture.h"
 #include "downloads/Containment.h"
@@ -601,6 +602,7 @@ int main(int argc, char* argv[]) {
     }
 
     appWindow->attach(*interfaceWindow);
+    halo::diagnostics::reportDisplay(*interfaceWindow);
     // A size the person chose is kept for the next start: a plain window
     // (neither maximized, fullscreen nor minimized) that is no longer the size
     // it opened at. One they never resized saves nothing, so the default
