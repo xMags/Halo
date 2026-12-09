@@ -319,34 +319,24 @@ private slots:
         QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
     }
 
-    // AppText draws text with ClearType, and headings from 20 px up from
-    // their outlines.
-    void appTextRenderTypeFollowsTheSize_data() {
+    // AppText draws text of every size and weight from its outlines, in
+    // grayscale, never with ClearType.
+    void appTextDrawsOutlines_data() {
         QTest::addColumn<QByteArray>("font");
-        QTest::addColumn<int>("renderType");
-        constexpr int native = 1;  // Text.NativeRendering
-        constexpr int curve = 2;   // Text.CurveRendering
-        QTest::newRow("caption 12px") << QByteArray("font.pixelSize: 12") << native;
-        QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14") << native;
-        QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold") << native;
-        QTest::newRow("semibold 13px")
-            << QByteArray("font.pixelSize: 13; font.weight: Font.DemiBold") << native;
-        QTest::newRow("card title 15px") << QByteArray("font.pixelSize: 15") << native;
-        QTest::newRow("bold 19px") << QByteArray("font.pixelSize: 19; font.weight: Font.Bold") << native;
+        QTest::newRow("caption 12px") << QByteArray("font.pixelSize: 12");
+        QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14");
+        QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold");
         QTest::newRow("section title 20px")
-            << QByteArray("font.pixelSize: 20; font.weight: Font.DemiBold") << curve;
-        QTest::newRow("title 32px") << QByteArray("font.pixelSize: 32") << curve;
-        QTest::newRow("15pt is 20px") << QByteArray("font.pointSize: 15") << curve;
-        QTest::newRow("12pt is 16px") << QByteArray("font.pointSize: 12") << native;
-        QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9") << native;
+            << QByteArray("font.pixelSize: 20; font.weight: Font.DemiBold");
+        QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9");
     }
 
-    void appTextRenderTypeFollowsTheSize() {
+    void appTextDrawsOutlines() {
         QFETCH(QByteArray, font);
-        QFETCH(int, renderType);
+        constexpr int curve = 2;  // Text.CurveRendering
         const std::unique_ptr<QObject> text = create("AppText { text: 'Halo'; " + font + " }");
         QVERIFY(text);
-        QCOMPARE(text->property("renderType").toInt(), renderType);
+        QCOMPARE(text->property("renderType").toInt(), curve);
     }
 };
 

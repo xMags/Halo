@@ -38,9 +38,6 @@ T.AbstractButton {
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 text: control.text
-                // On the accent fill, from its outlines: ClearType's coloured
-                // edges turn olive on the blue and read as grain.
-                renderType: control.primary ? Text.CurveRendering : Text.NativeRendering
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
                 color: control.primary ? "#00131d" : "#ffffff"
