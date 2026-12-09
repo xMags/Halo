@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -20,7 +19,7 @@ Item {
     /// The picture is drawn by `shaders/rounded_picture.frag`, straight from
     /// its own pixels; elsewhere it is rounded through `RoundedClip`'s layer.
     readonly property bool exactCorners: Qt.platform.os === "windows"
-    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real pixelRatio: PixelAlign.grid.ratio
     /// The frame in device pixels, which the picture is cut and averaged to
     /// (`image://art`), so it lands on the screen one to one.
     readonly property int deviceWidth: Math.max(1, Math.round(width * pixelRatio))
@@ -148,7 +147,7 @@ Item {
         anchors.fill: parent
         radius: 12
         color: "transparent"
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: root.colors.artRing
     }

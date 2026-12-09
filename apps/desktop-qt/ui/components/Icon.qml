@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Halo.App
 
 // One glyph of the app's icon set, drawn in a theme colour.
@@ -50,7 +49,7 @@ Item {
     // at 17 to 23 device pixels is drawn at 20 from its SVG instead, centred
     // in its own box (so layout does not move); others keep the font, as do
     // glyphs without an SVG.
-    readonly property real deviceRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real deviceRatio: PixelAlign.grid.ratio
     readonly property bool onDesignGrid: root.set === "fluent"
                                          && Math.abs(root.size * root.deviceRatio - 20) <= 3
                                          && ["chevronDownSmall", "clear"].indexOf(root.name) < 0

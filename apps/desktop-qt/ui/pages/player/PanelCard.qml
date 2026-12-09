@@ -13,7 +13,7 @@ Rectangle {
     implicitHeight: column.implicitHeight + 28
     radius: 10
     color: Qt.rgba(1, 1, 1, 0.05)
-    border.width: PixelAlign.pixels(1)
+    border.width: PixelAlign.grid.pixels(1)
     PixelAlign.enabled: true
     border.color: Qt.rgba(1, 1, 1, 0.08)
 

@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import QtQuick.Templates as T
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -135,7 +134,7 @@ Item {
 
                 // The card's own size (PosterCard): its art in whole device
                 // pixels, then the caption.
-                readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+                readonly property real artHeight: Math.round(width * 1.5 * PixelAlign.grid.ratio) / PixelAlign.grid.ratio
 
                 width: grid.cellWidth
                 height: artHeight + 47
@@ -235,7 +234,7 @@ Item {
             color: slotButton.accent ? HaloTheme.palette.accentFill
                                      : (slotButton.danger ? "transparent"
                                                           : (slotButton.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill))
-            border.width: PixelAlign.pixels(slotButton.accent ? 0 : 1)
+            border.width: PixelAlign.grid.pixels(slotButton.accent ? 0 : 1)
             PixelAlign.enabled: true
             border.color: slotButton.danger ? HaloTheme.palette.critical : HaloTheme.palette.controlStroke
 
@@ -280,7 +279,7 @@ Item {
         height: keyText.implicitHeight + 2
         radius: 4
         color: "transparent"
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: HaloTheme.palette.controlStroke
 
@@ -357,7 +356,7 @@ Item {
                         radius: 28
                         color: input.activeFocus ? HaloTheme.palette.textFieldActiveFill
                                                  : (fieldHover.hovered ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill)
-                        border.width: PixelAlign.pixels(1)
+                        border.width: PixelAlign.grid.pixels(1)
                         PixelAlign.enabled: true
                         border.color: input.activeFocus ? HaloTheme.palette.cardHoverStroke : HaloTheme.palette.controlStroke
                     }
@@ -490,7 +489,7 @@ Item {
                             anchors.fill: parent
                             radius: 20
                             color: HaloTheme.palette.flyoutSurface
-                            border.width: PixelAlign.pixels(1)
+                            border.width: PixelAlign.grid.pixels(1)
                             PixelAlign.enabled: true
                             border.color: HaloTheme.palette.cardStroke
                         }
@@ -635,7 +634,7 @@ Item {
                             width: Math.min(260, pillText.implicitWidth + 12 + 4 + 20 + 5)
                             radius: 15
                             color: "transparent"
-                            border.width: PixelAlign.pixels(1)
+                            border.width: PixelAlign.grid.pixels(1)
                             PixelAlign.enabled: true
                             border.color: HaloTheme.palette.cardStroke
 
@@ -781,7 +780,7 @@ Item {
                                         height: imdbWord.implicitHeight + 2
                                         radius: 4
                                         color: "transparent"
-                                        border.width: PixelAlign.pixels(1.5)
+                                        border.width: PixelAlign.grid.pixels(1.5)
                                         PixelAlign.enabled: true
                                         border.color: HaloTheme.palette.textTertiary
 
@@ -855,7 +854,7 @@ Item {
                     height: Math.max(176, pastedText.implicitHeight + 44)
                     radius: 16
                     color: HaloTheme.palette.cardFill
-                    border.width: PixelAlign.pixels(1)
+                    border.width: PixelAlign.grid.pixels(1)
                     PixelAlign.enabled: true
                     border.color: pastedHover.hovered && openable ? HaloTheme.palette.textQuaternary : HaloTheme.palette.cardStroke
 
@@ -1032,7 +1031,7 @@ Item {
                         height: visible ? Math.max(176, topText.implicitHeight + 44) : 0
                         radius: 16
                         color: HaloTheme.palette.cardFill
-                        border.width: PixelAlign.pixels(1)
+                        border.width: PixelAlign.grid.pixels(1)
                         PixelAlign.enabled: true
                         border.color: topHover.hovered ? HaloTheme.palette.textQuaternary : HaloTheme.palette.cardStroke
 
@@ -1076,7 +1075,7 @@ Item {
                                 anchors.fill: parent
                                 radius: 6
                                 color: "transparent"
-                                border.width: PixelAlign.pixels(1)
+                                border.width: PixelAlign.grid.pixels(1)
                                 PixelAlign.enabled: true
                                 border.color: HaloTheme.palette.cardStroke
                             }

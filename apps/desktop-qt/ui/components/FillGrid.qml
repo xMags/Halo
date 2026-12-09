@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Window
+import Halo.App
 
 // A grid whose columns share the whole row: as many as fit at
 // `minimumCellWidth`, stretched to fill the width, so a wide window leaves
@@ -30,7 +30,7 @@ Item {
         1, Math.floor((width + columnGap) / (minimumCellWidth + columnGap)))
     // Whole device pixels, so every cell and its art sit on the screen's pixels.
     readonly property real itemWidth: {
-        const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+        const ratio = PixelAlign.grid.ratio
         return Math.floor((width - (columns - 1) * columnGap) / columns * ratio) / ratio
     }
 

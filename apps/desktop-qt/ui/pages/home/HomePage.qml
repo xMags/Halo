@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -173,7 +172,7 @@ Item {
                         // The cards' own heights (`PosterCard`, `ContinueCard`):
                         // their art, then the 47 px caption.
                         cardHeight: {
-                            const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+                            const ratio = PixelAlign.grid.ratio
                             return Math.round(cardWidth * (row.continues ? 9 / 16 : 1.5) * ratio) / ratio + 47
                         }
                         model: row.near && !row.pending ? row.items : 0

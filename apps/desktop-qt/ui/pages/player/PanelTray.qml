@@ -20,7 +20,7 @@ Rectangle {
     implicitHeight: 3 + 30 + 3
     radius: 5
     color: Qt.rgba(1, 1, 1, 0.06)
-    border.width: PixelAlign.pixels(1)
+    border.width: PixelAlign.grid.pixels(1)
     PixelAlign.enabled: true
     border.color: Qt.rgba(1, 1, 1, 0.08)
 

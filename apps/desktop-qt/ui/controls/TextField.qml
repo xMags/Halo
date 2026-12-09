@@ -63,7 +63,7 @@ T.TextField {
                 anchors.bottom: parent.bottom
                 radius: 4
                 color: "transparent"
-                border.width: PixelAlign.pixels(control.activeFocus ? 2 : 1)
+                border.width: PixelAlign.grid.pixels(control.activeFocus ? 2 : 1)
                 PixelAlign.enabled: true
                 border.color: control.activeFocus ? HaloTheme.palette.accentFill
                                                   : HaloTheme.palette.controlStrongStroke

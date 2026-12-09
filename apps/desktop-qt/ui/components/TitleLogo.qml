@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Window
 import Halo.App
 
 // A title's logo art, as large as fits in `maxWidth` by `maxHeight`, drawn
@@ -46,7 +45,7 @@ Item {
     /// Drawn by `shaders/inked_picture.frag` where shaders are built (Windows);
     /// elsewhere the ink is masked through a layer.
     readonly property bool exactInk: Qt.platform.os === "windows"
-    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real pixelRatio: PixelAlign.grid.ratio
     readonly property real fit: Math.min(maxWidth / Math.max(1, probe.implicitWidth),
                                          maxHeight / Math.max(1, probe.implicitHeight))
     readonly property int deviceWidth: Math.max(1, Math.round(probe.implicitWidth * fit * pixelRatio))

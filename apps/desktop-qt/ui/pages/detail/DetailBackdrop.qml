@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Window
 import Halo.App
 
 // The title's art pinned behind the page (detail.css "Backdrop"): blurred and
@@ -17,7 +16,7 @@ Item {
     /// The sharp art is drawn by its shader (Windows, where shaders are
     /// built); elsewhere through a layer.
     readonly property bool exact: Qt.platform.os === "windows"
-    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real pixelRatio: PixelAlign.grid.ratio
     readonly property int deviceWidth: Math.max(1, Math.round(width * pixelRatio))
     readonly property int deviceHeight: Math.max(1, Math.round(artHeight * pixelRatio))
 

@@ -106,7 +106,7 @@ T.Slider {
         y: control.topPadding + control.availableHeight / 2 - 3 - 20 - height
         radius: 8
         color: Qt.rgba(16 / 255, 16 / 255, 20 / 255, 0.95)
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: Qt.rgba(1, 1, 1, 0.14)
 

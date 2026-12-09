@@ -136,7 +136,7 @@ Glass {
                     radius: 17
                     visible: card.visualFocus
                     color: "transparent"
-                    border.width: PixelAlign.pixels(2)
+                    border.width: PixelAlign.grid.pixels(2)
                     PixelAlign.enabled: true
                     border.color: root.colors.focus
                 }

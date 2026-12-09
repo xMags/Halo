@@ -53,7 +53,7 @@ T.AbstractButton {
                     return Qt.rgba(96 / 255, 205 / 255, 1, 0.18)
                 return control.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
             }
-            border.width: PixelAlign.pixels(1)
+            border.width: PixelAlign.grid.pixels(1)
             PixelAlign.enabled: true
             border.color: control.on ? Qt.rgba(96 / 255, 205 / 255, 1, 0.6) : Qt.rgba(1, 1, 1, 0.12)
 

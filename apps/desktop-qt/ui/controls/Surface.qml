@@ -24,7 +24,7 @@ Item {
         radius: root.radius
         color: "transparent"
         border.color: root.stroke
-        border.width: PixelAlign.pixels(root.strokeWidth)
+        border.width: PixelAlign.grid.pixels(root.strokeWidth)
         PixelAlign.enabled: true
         visible: root.stroke.a > 0
     }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -12,7 +11,7 @@ Item {
     property bool showBadge: false
 
     // Whole device pixels, as the width is (Shelf, FillGrid).
-    readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+    readonly property real artHeight: Math.round(width * 1.5 * PixelAlign.grid.ratio) / PixelAlign.grid.ratio
 
     implicitWidth: 132
     implicitHeight: artHeight + 8 + 20 + 3 + 16
@@ -22,7 +21,7 @@ Item {
         height: root.artHeight
         radius: 8
         color: HaloTheme.palette.cardFill
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: HaloTheme.palette.cardStroke
 

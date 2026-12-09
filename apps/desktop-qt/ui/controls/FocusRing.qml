@@ -13,7 +13,7 @@ Rectangle {
     anchors.margins: -4
     radius: root.controlRadius + 4
     color: "transparent"
-    border.width: PixelAlign.pixels(2)
+    border.width: PixelAlign.grid.pixels(2)
     PixelAlign.enabled: true
     border.color: HaloTheme.palette.accent
 }

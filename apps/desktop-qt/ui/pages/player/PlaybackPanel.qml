@@ -115,7 +115,7 @@ Item {
 
         // The hairline along its left edge.
         Rectangle {
-            width: PixelAlign.pixels(1)
+            width: PixelAlign.grid.pixels(1)
             height: parent.height - 44
             y: 22
             color: Qt.rgba(1, 1, 1, 0.1)
@@ -657,7 +657,7 @@ Item {
                                     radius: 6
                                     color: speedChoice.current ? Qt.rgba(96 / 255, 205 / 255, 1, 0.18)
                                                                : Qt.rgba(1, 1, 1, speedChoice.hovered ? 0.08 : 0.05)
-                                    border.width: PixelAlign.pixels(1)
+                                    border.width: PixelAlign.grid.pixels(1)
                                     PixelAlign.enabled: true
                                     border.color: speedChoice.current ? Qt.rgba(96 / 255, 205 / 255, 1, 0.6)
                                                                       : Qt.rgba(1, 1, 1, 0.08)

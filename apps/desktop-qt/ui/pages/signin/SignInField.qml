@@ -31,7 +31,7 @@ Column {
         height: 40
         radius: 8
         color: input.activeFocus ? "#b3080a0e" : "#0dffffff"
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: "#1fffffff"
 

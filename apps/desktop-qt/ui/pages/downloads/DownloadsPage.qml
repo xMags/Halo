@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import QtQuick.Dialogs
 import QtQuick.Templates as T
 import Halo.App
@@ -154,7 +153,7 @@ Item {
     component CardBox: Rectangle {
         radius: 8
         color: HaloTheme.palette.cardFill
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: HaloTheme.palette.cardStroke
     }
@@ -1014,7 +1013,7 @@ Item {
                             id: readyCard
 
                             required property var entry
-                            readonly property real artHeight: Math.round(width * 9 / 16 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+                            readonly property real artHeight: Math.round(width * 9 / 16 * PixelAlign.grid.ratio) / PixelAlign.grid.ratio
 
                             width: readySection.cardWidth
                             height: artHeight + 10 + readyText.height
@@ -1105,7 +1104,7 @@ Item {
                                     height: readyCard.artHeight
                                     radius: 12
                                     color: "transparent"
-                                    border.width: PixelAlign.pixels(1)
+                                    border.width: PixelAlign.grid.pixels(1)
                                     PixelAlign.enabled: true
                                     border.color: readyCard.hovered ? colors.cardHoverStroke : colors.border
 
@@ -1125,7 +1124,7 @@ Item {
                                     radius: 14
                                     visible: readyCard.visualFocus
                                     color: "transparent"
-                                    border.width: PixelAlign.pixels(2)
+                                    border.width: PixelAlign.grid.pixels(2)
                                     PixelAlign.enabled: true
                                     border.color: colors.accentLight
                                 }
@@ -1326,7 +1325,7 @@ Item {
                                 height: 22
                                 radius: 11
                                 color: "transparent"
-                                border.width: PixelAlign.pixels(1)
+                                border.width: PixelAlign.grid.pixels(1)
                                 PixelAlign.enabled: true
                                 border.color: colors.ink
 

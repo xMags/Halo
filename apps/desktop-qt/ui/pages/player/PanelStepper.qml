@@ -99,7 +99,7 @@ PanelCard {
             height: 30 + 2
             radius: 6
             color: "transparent"
-            border.width: PixelAlign.pixels(1)
+            border.width: PixelAlign.grid.pixels(1)
             PixelAlign.enabled: true
             border.color: Qt.rgba(1, 1, 1, 0.12)
             clip: true

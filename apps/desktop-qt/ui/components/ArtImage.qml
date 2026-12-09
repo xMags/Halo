@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -58,7 +57,7 @@ Item {
     property bool built: false
     Component.onCompleted: built = true
 
-    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real pixelRatio: PixelAlign.grid.ratio
     /// The frame in device pixels: what the picture is fetched for, and cut
     /// and averaged to (`image://art`), so it lands on the screen one to one.
     readonly property int deviceWidth: Math.max(1, Math.round(width * pixelRatio))

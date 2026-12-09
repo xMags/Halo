@@ -1,5 +1,7 @@
 #include "layout/PixelAlign.h"
 
+#include "layout/WindowScale.h"
+
 #include <QGuiApplication>
 #include <QMatrix4x4>
 #include <QQuickWindow>
@@ -24,10 +26,10 @@ void PixelSnapTransform::applyTo(QMatrix4x4* matrix) const {
 
 PixelAlign::PixelAlign(QObject* parent)
     : QObject(parent), item_(qobject_cast<QQuickItem*>(parent)) {
-    readRatio();
     if (item_ != nullptr) {
-        connect(item_, &QQuickItem::windowChanged, this, [this] {
-            readRatio();
+        followWindow(item_->window());
+        connect(item_, &QQuickItem::windowChanged, this, [this](QQuickWindow* window) {
+            followWindow(window);
             follow();
         });
     }
@@ -56,20 +58,19 @@ void PixelAlign::setBaseline(bool baseline) {
     place();
 }
 
-qreal PixelAlign::pixels(qreal logical) const {
-    return wholeDevicePixels(logical, ratio_);
+void PixelAlign::followWindow(QQuickWindow* window) {
+    disconnect(scaleLink_);
+    if (window != nullptr) {
+        WindowScale& scale = WindowScale::forWindow(*window);
+        scaleLink_ = connect(&scale, &WindowScale::ratioChanged, this, &PixelAlign::setRatio);
+        setRatio(scale.ratio());
+        return;
+    }
+    const QScreen* screen = QGuiApplication::primaryScreen();
+    setRatio(screen != nullptr ? screen->devicePixelRatio() : 1.0);
 }
 
-void PixelAlign::readRatio() {
-    qreal ratio = 1.0;
-    if (item_ != nullptr && item_->window() != nullptr) {
-        ratio = item_->window()->effectiveDevicePixelRatio();
-    } else if (const QScreen* screen = QGuiApplication::primaryScreen(); screen != nullptr) {
-        ratio = screen->devicePixelRatio();
-    }
-    if (!(ratio > 0.0)) {
-        ratio = 1.0;
-    }
+void PixelAlign::setRatio(qreal ratio) {
     if (qFuzzyCompare(ratio, ratio_)) {
         return;
     }
@@ -101,9 +102,6 @@ void PixelAlign::follow() {
                << connect(link, &QQuickItem::yChanged, this, &PixelAlign::place)
                << connect(link, &QQuickItem::parentChanged, this, &PixelAlign::follow,
                           Qt::QueuedConnection);
-    }
-    if (QQuickWindow* window = item_->window(); window != nullptr) {
-        links_ << connect(window, &QWindow::screenChanged, this, &PixelAlign::readRatio);
     }
     place();
 }

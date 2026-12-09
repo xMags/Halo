@@ -24,7 +24,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 28
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: "#1affffff"
         gradient: Gradient {
@@ -193,7 +193,7 @@ Item {
                         height: 28
                         radius: 14
                         color: "#0bffffff"
-                        border.width: PixelAlign.pixels(1)
+                        border.width: PixelAlign.grid.pixels(1)
                         PixelAlign.enabled: true
                         border.color: "#1affffff"
 

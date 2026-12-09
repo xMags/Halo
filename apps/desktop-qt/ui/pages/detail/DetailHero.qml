@@ -168,7 +168,7 @@ Item {
                         height: cert.implicitHeight + 2
                         radius: 4
                         color: "transparent"
-                        border.width: PixelAlign.pixels(1)
+                        border.width: PixelAlign.grid.pixels(1)
                         PixelAlign.enabled: true
                         border.color: root.colors.certStroke
 

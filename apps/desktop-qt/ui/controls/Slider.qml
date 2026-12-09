@@ -66,7 +66,7 @@ T.Slider {
             anchors.margins: -2
             radius: width / 2
             color: "transparent"
-            border.width: PixelAlign.pixels(2)
+            border.width: PixelAlign.grid.pixels(2)
             PixelAlign.enabled: true
             border.color: HaloTheme.palette.textPrimary
             visible: control.visualFocus
