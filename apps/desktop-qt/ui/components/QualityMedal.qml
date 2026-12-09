@@ -63,6 +63,17 @@ Item {
     Accessible.role: Accessible.StaticText
     Accessible.name: tag.length > 0 ? plate + " " + tag : plate
 
+    component BadgeText: AppText {
+        required property real letteringSize
+
+        textFormat: Text.PlainText
+        renderType: Text.QtRendering
+        font.family: HaloTheme.monoFamily
+        font.weight: Font.Bold
+        // font.pixelSize takes whole numbers. Keep the half-pixel sizes of the WinUI badge.
+        font.pointSize: letteringSize * 72 / 96
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: root.small ? 5 : 6
@@ -113,16 +124,13 @@ Item {
         radius: root.small ? 3 : 4
         color: root.plain ? HaloTheme.palette.badgePlate : "#0b0b0d"
 
-        AppText {
+        BadgeText {
             id: plateText
 
             anchors.centerIn: parent
             text: root.plate
-            textFormat: Text.PlainText
             color: root.plain ? HaloTheme.palette.badgeTierText : "#ffffff"
-            font.family: HaloTheme.monoFamily
-            font.pixelSize: root.plateSize
-            font.weight: Font.ExtraBold
+            letteringSize: root.plateSize
             font.letterSpacing: root.plateSize * 0.04
             // The metals letter the plate in a gradient: the text is the
             // mask of the gradient drawn below.
@@ -161,7 +169,7 @@ Item {
         }
     }
 
-    AppText {
+    BadgeText {
         anchors.left: plateBox.right
         anchors.right: parent.right
         anchors.rightMargin: root.inset + 1
@@ -169,11 +177,8 @@ Item {
         visible: root.tag.length > 0
         horizontalAlignment: Text.AlignHCenter
         text: root.tag
-        textFormat: Text.PlainText
         color: root.tagInk
-        font.family: HaloTheme.monoFamily
-        font.pixelSize: root.tagSize
-        font.weight: Font.ExtraBold
-        font.letterSpacing: root.tagSize * 0.1
+        letteringSize: root.tagSize
+        font.letterSpacing: root.tagSize * 0.08
     }
 }

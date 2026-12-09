@@ -136,6 +136,38 @@ private slots:
         QCOMPARE(object->property("implicitHeight").toInt(), height);
     }
 
+    void qualityMedalLettering_data() {
+        QTest::addColumn<QByteArray>("size");
+        QTest::addColumn<double>("platePixels");
+        QTest::addColumn<double>("tagPixels");
+        QTest::newRow("small") << QByteArray("Small") << 10.5 << 8.5;
+        QTest::newRow("medium") << QByteArray("Medium") << 13.0 << 10.5;
+        QTest::newRow("large") << QByteArray("Large") << 15.0 << 12.0;
+    }
+
+    void qualityMedalLettering() {
+        QFETCH(QByteArray, size);
+        QFETCH(double, platePixels);
+        QFETCH(double, tagPixels);
+        const auto medal = create(
+            "QualityMedal { plate: '4K'; tag: 'HDR'; finish: 'gold'; "
+            "size: QualityMedal.Size." +
+            size + " }");
+        QVERIFY(medal);
+        int labels = 0;
+        for (const auto* item : medal->findChildren<QQuickItem*>()) {
+            const auto text = item->property("text").toString();
+            if (text != u"4K" && text != u"HDR") {
+                continue;
+            }
+            ++labels;
+            const auto font = item->property("font").value<QFont>();
+            QCOMPARE(font.weight(), QFont::Bold);
+            QCOMPARE(font.pointSizeF() * 96 / 72, text == u"4K" ? platePixels : tagPixels);
+        }
+        QCOMPARE(labels, 2);
+    }
+
     void buttonPaddingFollowsItsHeight() {
         const std::unique_ptr<QObject> standard = create("Button { text: 'A' }");
         const std::unique_ptr<QObject> small = create("Button { text: 'A'; controlHeight: 28 }");
