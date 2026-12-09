@@ -39,7 +39,8 @@ Rectangle {
         width: parent.width - 24
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        font.pixelSize: pixels
+        // Synced percentages can fall between the slider's five-percent steps.
+        font.pointSize: pixels * 72 / 96
         font.weight: Font.DemiBold
         font.family: fontFamily
         text: line
