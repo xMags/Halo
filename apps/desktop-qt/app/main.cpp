@@ -178,11 +178,12 @@ int main(int argc, char* argv[]) {
     // embeds into no window.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 #endif
-    // Text, text fields and editors are drawn from their outlines in
-    // grayscale, as WinUI draws text: ClearType's coloured edges read as
-    // grain, and Qt's default, distance fields, reads soft at a fractional
-    // scale such as 125%. Before any window or text item exists.
-    QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering);
+    // Text, text fields and editors are drawn by the system's rasteriser,
+    // hinted to the pixel grid, unless they ask for outlines. Qt's default,
+    // distance fields, reads soft at a fractional scale such as 125%. AppText
+    // also turns ClearType's coloured edges into grayscale. Before any window
+    // or text item exists.
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo Preview"));

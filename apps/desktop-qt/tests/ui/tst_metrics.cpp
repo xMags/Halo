@@ -1,5 +1,6 @@
 #include "icons/IconImageProvider.h"
 
+#include <QColor>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -319,24 +320,33 @@ private slots:
         QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
     }
 
-    // AppText draws text of every size and weight from its outlines, in
-    // grayscale, never with ClearType.
-    void appTextDrawsOutlines_data() {
+    // AppText draws text up to 19 px with the system's rasteriser, in
+    // grayscale (a non-Normal style with an invisible colour), and text from
+    // 20 px up from its outlines.
+    void appTextRenderTypeFollowsTheSize_data() {
         QTest::addColumn<QByteArray>("font");
-        QTest::newRow("caption 12px") << QByteArray("font.pixelSize: 12");
-        QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14");
-        QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold");
+        QTest::addColumn<int>("renderType");
+        constexpr int native = 1;  // Text.NativeRendering
+        constexpr int curve = 2;   // Text.CurveRendering
+        QTest::newRow("caption 12px") << QByteArray("font.pixelSize: 12") << native;
+        QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14") << native;
+        QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold") << native;
+        QTest::newRow("bold 19px") << QByteArray("font.pixelSize: 19; font.weight: Font.Bold") << native;
         QTest::newRow("section title 20px")
-            << QByteArray("font.pixelSize: 20; font.weight: Font.DemiBold");
-        QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9");
+            << QByteArray("font.pixelSize: 20; font.weight: Font.DemiBold") << curve;
+        QTest::newRow("15pt is 20px") << QByteArray("font.pointSize: 15") << curve;
+        QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9") << native;
     }
 
-    void appTextDrawsOutlines() {
+    void appTextRenderTypeFollowsTheSize() {
         QFETCH(QByteArray, font);
-        constexpr int curve = 2;  // Text.CurveRendering
+        QFETCH(int, renderType);
+        constexpr int raised = 2;  // Text.Raised
         const std::unique_ptr<QObject> text = create("AppText { text: 'Halo'; " + font + " }");
         QVERIFY(text);
-        QCOMPARE(text->property("renderType").toInt(), curve);
+        QCOMPARE(text->property("renderType").toInt(), renderType);
+        QCOMPARE(text->property("style").toInt(), raised);
+        QCOMPARE(text->property("styleColor").value<QColor>().alpha(), 0);
     }
 };
 
