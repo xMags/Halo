@@ -100,6 +100,14 @@ qt_add_qml_module(halo_ui
         pages/person/PersonPage.qml
         pages/search/SearchPage.qml
         pages/settings/SettingsPage.qml
+        pages/sources/SheetIconButton.qml
+        pages/sources/SourceDetailsPanel.qml
+        pages/sources/SourceMetaLine.qml
+        pages/sources/SourcePickCard.qml
+        pages/sources/SourceRowCard.qml
+        pages/sources/SourceSaveButton.qml
+        pages/sources/SourceStatusLine.qml
+        pages/sources/SourcesFooter.qml
         pages/sources/SourcesSheet.qml
         pages/signin/PosterFan.qml
         pages/signin/SignInBackdrop.qml

@@ -4,6 +4,7 @@
 #include "browse/SourcePresentation.h"
 #include "rules/Ranking.h"
 #include "rules/StatusVideo.h"
+#include "rules/StreamInfo.h"
 
 #include <QGuiApplication>
 #include <QJsonArray>
@@ -26,6 +27,28 @@ int screenShortSidePixels() {
     }
     const QSize size = screen->size() * screen->devicePixelRatio();
     return std::min(size.width(), size.height());
+}
+
+/// What went wrong with one add-on, in words that follow its name.
+QString failureCopy(const QString& code) {
+    if (code == u"timeout"_s) {
+        return SourcesModel::tr("did not answer in time");
+    }
+    if (code == u"upstream_http"_s) {
+        return SourcesModel::tr("returned an error");
+    }
+    if (code == u"blocked_target"_s) {
+        return SourcesModel::tr("was blocked for safety");
+    }
+    if (code == u"invalid_response"_s) {
+        return SourcesModel::tr("returned invalid data");
+    }
+    return SourcesModel::tr("is unavailable");
+}
+
+/// "1 source", "3 sources".
+QString countLabel(qsizetype count, const QString& singular, const QString& plural) {
+    return u"%1 %2"_s.arg(count).arg(count == 1 ? singular : plural);
 }
 
 }  // namespace
@@ -58,6 +81,9 @@ void SourcesModel::clear() {
     entries_.clear();
     availability_.clear();
     failedNames_.clear();
+    providers_.clear();
+    firstFailure_.clear();
+    unreachable_ = false;
     present();
 }
 
@@ -79,10 +105,14 @@ void SourcesModel::load(const QVariantMap& subject) {
     coldRevealed_ = false;
     availability_.clear();
     failedNames_.clear();
+    providers_.clear();
+    firstFailure_.clear();
+    unreachable_ = false;
     answered_ = 0;
     failed_ = 0;
     loading_ = true;
     filter_ = 0;
+    sort_ = 0;
     present();
     core::Backend* const client = data_.backend();
     if (client == nullptr) {
@@ -101,8 +131,10 @@ void SourcesModel::load(const QVariantMap& subject) {
             }
             loading_ = false;
             if (!answer) {
+                // The title page's "Ways to watch" reads this as one failure.
                 failed_ = 1;
                 answered_ = 0;
+                unreachable_ = true;
                 present();
                 return;
             }
@@ -110,16 +142,25 @@ void SourcesModel::load(const QVariantMap& subject) {
             const QJsonObject ranked = core::rankStreamResults(*answer, input);
             answered_ = static_cast<int>(ranked.value(u"results"_s).toArray().size());
             failed_ = static_cast<int>(ranked.value(u"errors"_s).toArray().size());
+            QVariantList failures;
             for (const QJsonValue& error : ranked.value(u"errors"_s).toArray()) {
                 const QString name = core::sanitizeAddonName(
                     error.toObject().value(u"name"_s).toString());
-                failedNames_.append(name.isEmpty() ? tr("An add-on") : name);
+                const QString shown = name.isEmpty() ? tr("An add-on") : name;
+                const QString note = failureCopy(error.toObject().value(u"code"_s).toString());
+                failedNames_.append(shown);
+                if (firstFailure_.isEmpty()) {
+                    firstFailure_ = shown + u' ' + note;
+                }
+                failures.append(
+                    QVariantMap{{u"name"_s, shown}, {u"value"_s, note}, {u"answered"_s, false}});
             }
             QJsonArray allStreams;
             for (const QJsonValue& groupValue : ranked.value(u"results"_s).toArray()) {
                 const QJsonObject group = groupValue.toObject();
                 const QString provider = core::sanitizeAddonName(
                     group.value(u"addon"_s).toObject().value(u"name"_s).toString());
+                const qsizetype before = entries_.size();
                 for (const QJsonValue& streamValue : group.value(u"streams"_s).toArray()) {
                     const QJsonObject stream = streamValue.toObject();
                     allStreams.append(stream);
@@ -151,6 +192,7 @@ void SourcesModel::load(const QVariantMap& subject) {
                     entry.fields = {
                         {u"details"_s,
                          QVariantMap{{u"rows"_s, detailRows},
+                                     {u"provider"_s, details.provider},
                                      {u"cacheLabel"_s, details.cacheLabel},
                                      {u"cacheGood"_s, details.cacheGood},
                                      {u"bandwidth"_s,
@@ -162,6 +204,10 @@ void SourcesModel::load(const QVariantMap& subject) {
                         {u"url"_s, stream.value(u"url"_s).toString()},
                         {u"provider"_s, provider},
                         {u"file"_s, info.filename},
+                        // The name a saved copy is matched by; empty when the
+                        // add-on named no file, which matches nothing.
+                        {u"releaseFile"_s,
+                         core::hasIdentifyingFilename(info) ? info.filename : QString()},
                         {u"plate"_s, medal.plate},
                         {u"tag"_s, medal.tag.value_or(QString())},
                         {u"finish"_s, core::finishName(medal.finish)},
@@ -180,7 +226,12 @@ void SourcesModel::load(const QVariantMap& subject) {
                     };
                     entries_.append(entry);
                 }
+                providers_.append(QVariantMap{
+                    {u"name"_s, provider.isEmpty() ? tr("An add-on") : provider},
+                    {u"value"_s, countLabel(entries_.size() - before, tr("source"), tr("sources"))},
+                    {u"answered"_s, true}});
             }
+            providers_.append(failures);
             const core::Availability offered = core::summarizeAvailability(allStreams);
             QVariantList groups;
             for (const core::QualityGroup& group : offered.groups) {
@@ -292,19 +343,90 @@ void SourcesModel::present() {
     listing_ = {{u"pick"_s, pickShown ? QVariant(top->fields) : QVariant(QVariantMap())},
                 {u"items"_s, items}};
 
-    if (loading_) {
-        summary_ = tr("Asking your add-ons…");
-    } else if (entries_.isEmpty() && answered_ == 0 && failed_ > 0) {
-        summary_ = tr("Your add-ons could not be reached.");
-    } else {
-        const int count = static_cast<int>(entries_.size());
-        summary_ = tr("%1 %2 from %3 %4")
-                       .arg(count)
-                       .arg(count == 1 ? tr("source") : tr("sources"))
-                       .arg(answered_)
-                       .arg(answered_ == 1 ? tr("add-on") : tr("add-ons"));
-    }
+    summary_ = summaryLine();
+    banner_ = bannerNotice();
+    qualityMix_ = qualityShares();
+    pickerRules_ = rulesFromSettings();
     emit changed();
+}
+
+QString SourcesModel::summaryLine() const {
+    if (loading_) {
+        return tr("Asking your add-ons…");
+    }
+    if (unreachable_) {
+        return tr("No add-on could be reached");
+    }
+    const int asked = answered_ + failed_;
+    if (asked == 0) {
+        return tr("No add-on answered");
+    }
+    const QString addons = failed_ == 0
+                               ? countLabel(asked, tr("add-on"), tr("add-ons"))
+                               : tr("%1 of %2").arg(answered_).arg(
+                                     countLabel(asked, tr("add-on"), tr("add-ons")));
+    return countLabel(entries_.size(), tr("source"), tr("sources")) + u" \u00B7 "_s + addons;
+}
+
+QVariantMap SourcesModel::bannerNotice() const {
+    if (loading_) {
+        return {};
+    }
+    if (unreachable_) {
+        return {{u"kind"_s, u"info"_s},
+                {u"title"_s, tr("You are offline")},
+                {u"body"_s, tr("Only files already downloaded to this device can play right now.")},
+                {u"action"_s, tr("Retry connection")}};
+    }
+    if (failed_ == 0) {
+        return {};
+    }
+    const QString title = failed_ == 1 && !firstFailure_.isEmpty()
+                              ? firstFailure_
+                              : tr("%1 providers did not answer").arg(failed_);
+    const QString body =
+        answered_ == 0
+            ? tr("Nothing was returned, so some sources may be missing.")
+            : tr("Showing what the other %1 returned. Some sources may be missing.")
+                  .arg(countLabel(answered_, tr("provider"), tr("providers")));
+    return {{u"kind"_s, u"caution"_s},
+            {u"title"_s, title},
+            {u"body"_s, body},
+            {u"action"_s, tr("Ask them again")}};
+}
+
+QVariantList SourcesModel::qualityShares() const {
+    QVariantList shares;
+    for (const core::QualityTier tier :
+         {core::QualityTier::UltraHd, core::QualityTier::FullHd, core::QualityTier::Hd}) {
+        const auto count = std::ranges::count_if(
+            entries_, [tier](const Entry& entry) { return entry.tier == static_cast<int>(tier); });
+        const double share = entries_.isEmpty() ? 0.0
+                                                : static_cast<double>(count) /
+                                                      static_cast<double>(entries_.size());
+        shares.append(QVariantMap{{u"label"_s, core::tierLabel(tier)},
+                                  {u"count"_s, static_cast<int>(count)},
+                                  {u"share"_s, share},
+                                  {u"tier"_s, static_cast<int>(tier)}});
+    }
+    return shares;
+}
+
+QVariantList SourcesModel::rulesFromSettings() const {
+    const QJsonObject settings = data_.settings.value();
+    const QString audio = settings.value(u"preferredAudioLang"_s).toString();
+    const QString subtitles = settings.value(u"preferredSubtitleLang"_s).toString();
+    // Autoplay is on unless the person turned it off.
+    const bool autoplay = settings.value(u"autoplayNextEpisode"_s).toBool(true);
+    return {
+        QVariantMap{{u"name"_s, tr("Prefer sources that play instantly")}, {u"value"_s, tr("On")}},
+        QVariantMap{{u"name"_s, tr("Preferred audio language")},
+                    {u"value"_s, core::languageName(audio.isEmpty() ? tr("Automatic") : audio)}},
+        QVariantMap{{u"name"_s, tr("Preferred subtitles")},
+                    {u"value"_s, subtitles.isEmpty() ? tr("Off") : core::languageName(subtitles)}},
+        QVariantMap{{u"name"_s, tr("Autoplay next episode")},
+                    {u"value"_s, autoplay ? tr("On") : tr("Off")}},
+    };
 }
 
 }  // namespace halo::app
