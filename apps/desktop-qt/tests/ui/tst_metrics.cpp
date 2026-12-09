@@ -168,6 +168,24 @@ private slots:
         QCOMPARE(labels, 2);
     }
 
+    void subtitlePreviewFollowsSyncedScale() {
+        const auto preview = create("SubtitlePreview { width: 360; height: 96; outlineStep: 0 }");
+        QVERIFY(preview);
+        const auto sample = preview->property("sample").toString();
+        for (const int percent : {100, 103, 125}) {
+            QVERIFY(preview->setProperty("scalePercent", percent));
+            int captions = 0;
+            for (const auto* item : preview->findChildren<QQuickItem*>()) {
+                if (item->property("text").toString() == sample) {
+                    const auto font = item->property("font").value<QFont>();
+                    QCOMPARE(font.pointSizeF(), 15.0 * percent / 100);
+                    ++captions;
+                }
+            }
+            QCOMPARE(captions, 2);  // Foreground and shadow.
+        }
+    }
+
     void buttonPaddingFollowsItsHeight() {
         const std::unique_ptr<QObject> standard = create("Button { text: 'A' }");
         const std::unique_ptr<QObject> small = create("Button { text: 'A'; controlHeight: 28 }");
@@ -422,7 +440,7 @@ private slots:
     }
 
 #if defined(Q_OS_WIN)
-    void segoeSemiboldUsesTheRequestedWeight() {
+    void segoeUsesIntermediateWeights() {
         QTest::failOnWarning(QRegularExpression(u"Binding loop detected"_s));
         const auto text = create(R"(AppText {
             property int requestedWeight: Font.DemiBold
@@ -441,6 +459,10 @@ private slots:
         for (const QString& family :
              {u"Segoe UI Variable Display"_s, u"Segoe UI Variable Text"_s}) {
             text->setProperty("requestedFamily", family);
+            text->setProperty("requestedWeight", static_cast<int>(QFont::Medium));
+            QCOMPARE(font().variableAxisValue(weightAxis), 500.0f);
+            QCOMPARE(text->property("renderType").toInt(), curve);
+            text->setProperty("requestedWeight", static_cast<int>(QFont::DemiBold));
             QCOMPARE(font().variableAxisValue(weightAxis), 600.0f);
             QCOMPARE(text->property("renderType").toInt(), native);
             if (QFontDatabase::families().contains(family)) {
