@@ -3,12 +3,16 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QFont>
+#include <QFontDatabase>
+#include <QFontInfo>
 #include <QImage>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickRenderTarget>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -357,9 +361,7 @@ private slots:
         QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
     }
 
-    // AppText draws text up to 19 px with the system's rasteriser, in
-    // grayscale (a non-Normal style with an invisible colour), and text from
-    // 20 px up from its outlines.
+    // Fonts outside the Windows Segoe bold policy retain the size-based renderer.
     void appTextRenderTypeFollowsTheSize_data() {
         QTest::addColumn<QByteArray>("font");
         QTest::addColumn<int>("renderType");
@@ -379,12 +381,53 @@ private slots:
         QFETCH(QByteArray, font);
         QFETCH(int, renderType);
         constexpr int raised = 2;  // Text.Raised
-        const std::unique_ptr<QObject> text = create("AppText { text: 'Halo'; " + font + " }");
+        const auto text =
+            create("AppText { text: 'Halo'; font.family: 'JetBrains Mono'; " + font + " }");
         QVERIFY(text);
         QCOMPARE(text->property("renderType").toInt(), renderType);
         QCOMPARE(text->property("style").toInt(), raised);
         QCOMPARE(text->property("styleColor").value<QColor>().alpha(), 0);
     }
+
+#if defined(Q_OS_WIN)
+    void segoeSemiboldUsesTheRequestedWeight() {
+        QTest::failOnWarning(QRegularExpression(u"Binding loop detected"_s));
+        const auto text = create(R"(AppText {
+            property int requestedWeight: Font.DemiBold
+            property string requestedFamily: "Segoe UI Variable Display"
+            font.pixelSize: 24
+            font.family: requestedFamily
+            font.weight: requestedWeight
+        })");
+        QVERIFY(text);
+        const QFont::Tag weightAxis("wght");
+        const auto font = [&text] {
+            return text->property("font").value<QFont>();
+        };
+        constexpr int native = 1;  // Text.NativeRendering
+        constexpr int curve = 2;   // Text.CurveRendering
+        for (const QString& family :
+             {u"Segoe UI Variable Display"_s, u"Segoe UI Variable Text"_s}) {
+            text->setProperty("requestedFamily", family);
+            QCOMPARE(font().variableAxisValue(weightAxis), 600.0f);
+            QCOMPARE(text->property("renderType").toInt(), native);
+            if (QFontDatabase::families().contains(family)) {
+                QCOMPARE(QFontInfo(font()).weight(), QFont::DemiBold);
+            }
+        }
+        text->setProperty("requestedWeight", static_cast<int>(QFont::Bold));
+        QVERIFY(!font().isVariableAxisSet(weightAxis));
+        QCOMPARE(font().weight(), QFont::Bold);
+        QCOMPARE(text->property("renderType").toInt(), native);
+        text->setProperty("requestedWeight", static_cast<int>(QFont::Normal));
+        QVERIFY(!font().isVariableAxisSet(weightAxis));
+        QCOMPARE(text->property("renderType").toInt(), curve);
+        text->setProperty("requestedWeight", static_cast<int>(QFont::DemiBold));
+        text->setProperty("requestedFamily", u"JetBrains Mono"_s);
+        QVERIFY(!font().isVariableAxisSet(weightAxis));
+        QCOMPARE(text->property("renderType").toInt(), curve);
+    }
+#endif
 };
 
 QTEST_MAIN(MetricsTest)
