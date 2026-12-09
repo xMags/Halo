@@ -159,8 +159,8 @@ T.AbstractButton {
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }
-                style: art.loaded ? Text.Raised : Text.Normal
-                styleColor: Qt.rgba(0, 0, 0, 0.45)
+                style: Text.Raised
+                styleColor: art.loaded ? Qt.rgba(0, 0, 0, 0.45) : "transparent"
             }
 
             // The progress, as Halo Desktop draws it: a 3 px strip along the

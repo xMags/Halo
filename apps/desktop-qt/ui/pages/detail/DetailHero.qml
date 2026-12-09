@@ -100,8 +100,8 @@ Item {
                     lineHeightMode: Text.FixedHeight
                     lineHeight: Math.round(font.pixelSize * 1.08)
                     textFormat: Text.PlainText
-                    style: root.colors.shadowTitle ? Text.Raised : Text.Normal
-                    styleColor: Qt.rgba(0, 0, 0, 0.35)
+                    style: Text.Raised
+                    styleColor: root.colors.shadowTitle ? Qt.rgba(0, 0, 0, 0.35) : "transparent"
                 }
             }
 
