@@ -171,6 +171,16 @@ environment, which beats the built-in one. Check runs (`--smoke`,
   isolated layout the container exits with `ERR_MODULE_NOT_FOUND`. Don't remove
   it without changing that start command and re-running the image.
 
+## Releases
+
+Every release also updates the product site, https://halo.lastprojects.com, which
+lives in the private repository `xMags/Product-Sites` (folder `halo/`). Its download
+buttons link this repository's release files by name, and the names carry the version
+(`Halo_X.Y.Z_x64-setup.exe`, `Halo_X.Y.Z_arm64-setup.exe`, `Halo_X.Y.Z_android-arm64.apk`),
+so once the GitHub release is published, update the links and the "Download Halo X.Y.Z"
+heading there. The steps are under "After a product release" in that repository's
+README. Pushing it deploys, so ask first.
+
 ## Conventions
 
 - Conventional commits, atomic, self-contained messages (no external doc refs).
