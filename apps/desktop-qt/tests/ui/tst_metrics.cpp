@@ -1,9 +1,13 @@
 #include "icons/IconImageProvider.h"
 
 #include <QColor>
+#include <QCoreApplication>
+#include <QEvent>
+#include <QImage>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickRenderTarget>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
@@ -37,6 +41,39 @@ private slots:
         engine_.addImageProvider(
             QString::fromLatin1(halo::app::IconImageProvider::kProviderId),
             new halo::app::IconImageProvider);  // NOLINT(cppcoreguidelines-owning-memory)
+    }
+
+    void updatesExistingItemsWhenTheSameWindowChangesScale() {
+        QImage image(320, 200, QImage::Format_ARGB32_Premultiplied);
+        QQuickWindow window;
+        const auto changeScale = [&window, &image](qreal scale) {
+            auto target = QQuickRenderTarget::fromPaintDevice(&image);
+            target.setDevicePixelRatio(scale);
+            window.setRenderTarget(target);
+            QEvent change(QEvent::DevicePixelRatioChange);
+            QCoreApplication::sendEvent(&window, &change);
+        };
+        changeScale(1.25);
+        const auto object = create(R"(FillGrid {
+            minimumCellWidth: 90; itemHeight: 48; width: 101
+            readonly property real stroke: PixelAlign.grid.pixels(1)
+            readonly property real hairline: PixelAlign.hairline
+        })");
+        auto* grid = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(grid);
+        grid->setParentItem(window.contentItem());
+        QCOMPARE(grid->property("itemWidth").toDouble(), 126.0 / 1.25);
+        QCOMPARE(grid->property("stroke").toDouble(), 1.0 / 1.25);
+
+        changeScale(1.5);
+        QCOMPARE(grid->property("itemWidth").toDouble(), 151.0 / 1.5);
+        QCOMPARE(grid->property("stroke").toDouble(), 2.0 / 1.5);
+        QCOMPARE(grid->property("hairline").toDouble(), 1.0 / 1.5);
+
+        changeScale(1.25);
+        QCOMPARE(grid->property("itemWidth").toDouble(), 126.0 / 1.25);
+        QCOMPARE(grid->property("stroke").toDouble(), 1.0 / 1.25);
+        QCOMPARE(grid->property("hairline").toDouble(), 1.0 / 1.25);
     }
 
     void implicitSizes_data() {

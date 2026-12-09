@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
@@ -33,7 +32,7 @@ T.AbstractButton {
     signal contextMenuRequested(real x, real y, bool keyboard)
 
     // Whole device pixels, as the width is (Shelf).
-    readonly property real artHeight: Math.round(cardWidth * 9 / 16 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+    readonly property real artHeight: Math.round(cardWidth * 9 / 16 * PixelAlign.grid.ratio) / PixelAlign.grid.ratio
     readonly property real progress: item.promoted || item.durationSec <= 0
                                      ? 0 : Math.min(1, item.positionSec / item.durationSec)
 
@@ -173,7 +172,7 @@ T.AbstractButton {
 
                 property size frame: Qt.size(width, height)
                 property real radius: 10
-                property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                property real pixelRatio: PixelAlign.grid.ratio
                 property real strip: 3
                 property real progress: control.progress
                 property color fill: HaloTheme.palette.accent

@@ -264,7 +264,7 @@ Item {
         anchors.fill: parent
         radius: 10
         color: "transparent"
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: root.selected ? HaloTheme.palette.accent : HaloTheme.palette.infoStroke
     }

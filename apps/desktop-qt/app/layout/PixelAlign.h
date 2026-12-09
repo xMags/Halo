@@ -10,8 +10,28 @@
 #include <QtQml/qqmlregistration.h>
 
 class QMatrix4x4;
+class QQuickWindow;
 
 namespace halo::app {
+
+/// Returning a value from a notified QML property makes calls to pixels()
+/// re-evaluate when the scale changes, including bindings to border widths.
+class PixelGrid {
+    Q_GADGET
+    QML_VALUE_TYPE(pixelGrid)
+    Q_PROPERTY(qreal ratio READ ratio CONSTANT FINAL)
+
+public:
+    PixelGrid() = default;
+    explicit PixelGrid(qreal ratio) : ratio_(ratio) {}
+    [[nodiscard]] qreal ratio() const noexcept { return ratio_; }
+    Q_INVOKABLE [[nodiscard]] qreal pixels(qreal logical) const {
+        return wholeDevicePixels(logical, ratio_);
+    }
+
+private:
+    qreal ratio_ = 1.0;
+};
 
 /// The transform `PixelAlign` adds to its item: a shift under a device pixel
 /// and a stretch under one, about the item's origin.
@@ -40,7 +60,7 @@ private:
 /// it and every item above it, so it holds as pages scroll and the window
 /// resizes; transforms above it (a scale animation) are not accounted for.
 /// `hairline` is one device pixel in logical units, for borders and
-/// dividers, and `pixels(n)` rounds a width to whole device pixels.
+/// dividers, and `grid.pixels(n)` rounds a width to whole device pixels.
 ///
 /// GUI thread only. Attached objects live and die with their item.
 class PixelAlign final : public QObject {
@@ -51,6 +71,7 @@ class PixelAlign final : public QObject {
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged FINAL)
     Q_PROPERTY(bool baseline READ baseline WRITE setBaseline NOTIFY baselineChanged FINAL)
     Q_PROPERTY(qreal hairline READ hairline NOTIFY ratioChanged FINAL)
+    Q_PROPERTY(halo::app::PixelGrid grid READ grid NOTIFY ratioChanged FINAL)
 
 public:
     explicit PixelAlign(QObject* parent);
@@ -62,8 +83,7 @@ public:
     void setBaseline(bool baseline);
     [[nodiscard]] qreal hairline() const noexcept { return 1.0 / ratio_; }
 
-    /// `logical` rounded to whole device pixels, at least one.
-    Q_INVOKABLE [[nodiscard]] qreal pixels(qreal logical) const;
+    [[nodiscard]] PixelGrid grid() const noexcept { return PixelGrid(ratio_); }
 
 signals:
     void enabledChanged();
@@ -73,11 +93,13 @@ signals:
 private:
     void follow();
     void place();
-    void readRatio();
+    void followWindow(QQuickWindow* window);
+    void setRatio(qreal ratio);
 
     QPointer<QQuickItem> item_;
     PixelSnapTransform* transform_ = nullptr;
     QList<QMetaObject::Connection> links_;
+    QMetaObject::Connection scaleLink_;
     qreal ratio_ = 1.0;
     bool enabled_ = false;
     bool baseline_ = false;

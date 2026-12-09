@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Halo.App
 
 // The Halo mark: an H whose crossbar is a tilted ring. The H takes the
@@ -13,8 +12,8 @@ Image {
 
     width: root.size
     height: root.size
-    sourceSize: Qt.size(Math.round(root.size * Screen.devicePixelRatio),
-                        Math.round(root.size * Screen.devicePixelRatio))
+    sourceSize: Qt.size(Math.round(root.size * PixelAlign.grid.ratio),
+                        Math.round(root.size * PixelAlign.grid.ratio))
     source: "image://halo-icons/mark?accent=" + encodeURIComponent(root.accent.toString())
             + "&ink=" + encodeURIComponent(root.ink.toString())
 }

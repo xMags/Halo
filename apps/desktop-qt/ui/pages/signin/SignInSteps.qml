@@ -270,7 +270,7 @@ Column {
             height: 72
             radius: 12
             color: "#0bffffff"
-            border.width: PixelAlign.pixels(1)
+            border.width: PixelAlign.grid.pixels(1)
             PixelAlign.enabled: true
             border.color: "#1affffff"
 

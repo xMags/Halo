@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates as T
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -136,7 +135,7 @@ Item {
                 height: narrow ? headColumn.height + 48 : Math.max(300, headText.height) + 72
                 radius: 16
                 color: HaloTheme.palette.cardFill
-                border.width: PixelAlign.pixels(1)
+                border.width: PixelAlign.grid.pixels(1)
                 PixelAlign.enabled: true
                 border.color: HaloTheme.palette.cardStroke
 
@@ -154,7 +153,7 @@ Item {
                         height: 300
                         radius: 6
                         color: HaloTheme.palette.accentTint
-                        border.width: PixelAlign.pixels(1)
+                        border.width: PixelAlign.grid.pixels(1)
                         PixelAlign.enabled: true
                         border.color: HaloTheme.palette.cardStroke
 
@@ -265,7 +264,7 @@ Item {
                     height: partialText.implicitHeight + 16
                     radius: 6
                     color: HaloTheme.palette.cautionTint
-                    border.width: PixelAlign.pixels(1)
+                    border.width: PixelAlign.grid.pixels(1)
                     PixelAlign.enabled: true
                     border.color: HaloTheme.palette.cautionStroke
 
@@ -395,7 +394,7 @@ Item {
 
                                 // The card's own size (PosterCard): its art in
                                 // whole device pixels, then the caption.
-                                readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+                                readonly property real artHeight: Math.round(width * 1.5 * PixelAlign.grid.ratio) / PixelAlign.grid.ratio
 
                                 width: grid.cellWidth
                                 height: artHeight + 47

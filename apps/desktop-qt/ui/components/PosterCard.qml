@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import QtQuick.Effects
 import QtQuick.Templates as T
 import Halo.App
@@ -45,7 +44,7 @@ T.AbstractButton {
     signal contextMenuRequested(real x, real y, bool keyboard)
 
     // Whole device pixels, as the width is (Shelf, FillGrid).
-    readonly property real artHeight: Math.round(width * 1.5 * (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)) / (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+    readonly property real artHeight: Math.round(width * 1.5 * PixelAlign.grid.ratio) / PixelAlign.grid.ratio
 
     implicitWidth: 132
     implicitHeight: artHeight + 8 + 20 + 3 + 16
@@ -145,7 +144,7 @@ T.AbstractButton {
                 visible: !control.raised
                 radius: 8
                 color: "transparent"
-                border.width: PixelAlign.pixels(1)
+                border.width: PixelAlign.grid.pixels(1)
                 PixelAlign.enabled: true
                 border.color: control.lit ? HaloTheme.palette.cardHoverStroke
                                               : HaloTheme.palette.cardStroke

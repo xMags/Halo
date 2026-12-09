@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import Halo.App
 import QtQuick.Effects
 
@@ -204,7 +203,7 @@ Item {
         property variant source: root.frost ? root.frost.texture : null
         property size frame: Qt.size(width, height)
         property real radius: root.radius
-        property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        property real pixelRatio: PixelAlign.grid.ratio
         // The glass's frame on the backdrop, as fractions of the backdrop.
         property point origin: root.backdrop
                                ? Qt.point(root.origin.x / root.backdrop.width, root.origin.y / root.backdrop.height)
@@ -226,7 +225,7 @@ Item {
 
         property size frame: Qt.size(width, height)
         property real radius: root.radius
-        property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        property real pixelRatio: PixelAlign.grid.ratio
         property color base: root.fill
         property real strength: root.tintStrength
         property real brightness: root.tintBrightness
@@ -239,7 +238,7 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: root.exactTint ? "transparent" : root.fill
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: root.edge
     }

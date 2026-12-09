@@ -198,7 +198,7 @@ Window {
         // fraction of a pixel off towards the right and bottom, and pictures
         // drawn between pixels read as blur. Sized to the real area and
         // scaled back, the scene maps at exactly the screen's ratio again.
-        readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        readonly property real pixelRatio: PixelAlign.grid.ratio
         readonly property size physical: root.windowFrame ? root.windowFrame.physicalSize : Qt.size(0, 0)
         readonly property bool corrected: physical.width > 0 && physical.height > 0
 

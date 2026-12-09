@@ -53,7 +53,7 @@ Item {
         // The tolerance keeps a strip sized to hold exactly n cards from
         // reading as n - 1 through rounding in the division.
         const count = Math.max(1, Math.floor((span + gap) / (minimum + gap) + 1e-6))
-        const ratio = (Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1)
+        const ratio = PixelAlign.grid.ratio
         return Math.floor((span - (count - 1) * gap) / count * ratio) / ratio
     }
     /// Every card's height: the strip keeps it while the model is empty, so

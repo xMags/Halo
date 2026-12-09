@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Window
+import Halo.App
 
 // Browser-style mouse wheel scrolling for a vertical `flickable`, as the
 // native app's pages scroll: each notch adds speed to one glide that dies
@@ -33,7 +33,7 @@ Item {
     property real exactY: 0
     /// The place last shown, to tell when something else moved the view.
     property real shownY: NaN
-    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real pixelRatio: PixelAlign.grid.ratio
 
     function stop() {
         velocity = 0

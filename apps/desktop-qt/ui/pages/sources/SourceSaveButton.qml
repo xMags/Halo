@@ -30,7 +30,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: root.prominent ? 6 : 4
         color: root.ready && (root.hovered || root.down) ? HaloTheme.palette.controlHover : HaloTheme.palette.controlFill
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: HaloTheme.palette.controlStroke
 

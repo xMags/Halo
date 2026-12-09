@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Window
 import Halo.App
 import Halo.Ui
 
@@ -48,7 +47,7 @@ Item {
     /// The backdrop is drawn by its shader (Windows, where shaders are
     /// built); elsewhere through a layer.
     readonly property bool exact: Qt.platform.os === "windows"
-    readonly property real pixelRatio: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real pixelRatio: PixelAlign.grid.ratio
     /// The frame in device pixels, which each backdrop is cut and scaled to.
     readonly property int deviceWidth: Math.max(1, Math.round(frame.width * pixelRatio))
     readonly property int deviceHeight: Math.max(1, Math.round(frame.height * pixelRatio))

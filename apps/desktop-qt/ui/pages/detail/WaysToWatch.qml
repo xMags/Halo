@@ -284,7 +284,7 @@ Glass {
             background: Rectangle {
                 radius: 10
                 color: browseButton.hovered ? root.colors.browseHover : root.colors.browse
-                border.width: PixelAlign.pixels(1)
+                border.width: PixelAlign.grid.pixels(1)
                 PixelAlign.enabled: true
                 border.color: root.colors.glassEdge
 
@@ -294,7 +294,7 @@ Glass {
                     radius: 15
                     visible: browseButton.visualFocus
                     color: "transparent"
-                    border.width: PixelAlign.pixels(2)
+                    border.width: PixelAlign.grid.pixels(2)
                     PixelAlign.enabled: true
                     border.color: root.colors.focus
                 }

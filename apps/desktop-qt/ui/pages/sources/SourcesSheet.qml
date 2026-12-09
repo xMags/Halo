@@ -403,7 +403,7 @@ Item {
         // Each card a little fainter down the stack.
         opacity: [1, 0.78, 0.56, 0.34][index]
         color: HaloTheme.palette.cardFill
-        border.width: PixelAlign.pixels(1)
+        border.width: PixelAlign.grid.pixels(1)
         PixelAlign.enabled: true
         border.color: HaloTheme.palette.cardStroke
 
@@ -661,7 +661,7 @@ Item {
                                     height: offlineColumn.height + 36
                                     radius: 10
                                     color: HaloTheme.palette.cardFill
-                                    border.width: PixelAlign.pixels(1)
+                                    border.width: PixelAlign.grid.pixels(1)
                                     PixelAlign.enabled: true
                                     border.color: HaloTheme.palette.infoStroke
 
@@ -802,7 +802,7 @@ Item {
                                     height: Math.max(bannerText.height, bannerAction.height) + 22
                                     radius: 8
                                     color: banner.caution ? HaloTheme.palette.cautionTint : HaloTheme.palette.infoFill
-                                    border.width: PixelAlign.pixels(1)
+                                    border.width: PixelAlign.grid.pixels(1)
                                     PixelAlign.enabled: true
                                     border.color: banner.caution ? HaloTheme.palette.cautionStroke : HaloTheme.palette.infoStroke
 
@@ -900,7 +900,7 @@ Item {
                                                     radius: 4
                                                     visible: pill.on
                                                     color: HaloTheme.palette.accentTint
-                                                    border.width: PixelAlign.pixels(1)
+                                                    border.width: PixelAlign.grid.pixels(1)
                                                     PixelAlign.enabled: true
                                                     border.color: HaloTheme.palette.infoStroke
                                                 }
@@ -1039,7 +1039,7 @@ Item {
                                     height: 44
                                     radius: 22
                                     color: HaloTheme.palette.cardFill
-                                    border.width: PixelAlign.pixels(1)
+                                    border.width: PixelAlign.grid.pixels(1)
                                     PixelAlign.enabled: true
                                     border.color: HaloTheme.palette.cardStroke
 

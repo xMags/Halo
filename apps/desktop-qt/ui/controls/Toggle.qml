@@ -46,7 +46,7 @@ T.Switch {
             radius: 10
             PixelAlign.enabled: true
             color: control.trackFill
-            border.width: control.checked ? 0 : PixelAlign.pixels(1)
+            border.width: control.checked ? 0 : PixelAlign.grid.pixels(1)
             border.color: control.enabled ? HaloTheme.palette.controlStrongStroke
                                           : HaloTheme.palette.controlStrongStrokeDisabled
 

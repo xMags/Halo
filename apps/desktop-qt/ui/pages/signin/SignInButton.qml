@@ -47,7 +47,7 @@ T.AbstractButton {
 
     background: Rectangle {
         radius: 10
-        border.width: PixelAlign.pixels(control.primary ? 0 : 1)
+        border.width: PixelAlign.grid.pixels(control.primary ? 0 : 1)
         PixelAlign.enabled: true
         border.color: "#1affffff"
         gradient: control.primary ? primaryFill : null
