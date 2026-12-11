@@ -384,3 +384,79 @@ describe('GET /catalog', () => {
     ).toBe(400)
   })
 })
+
+describe('ownAddons=device', () => {
+  // A request log, so a test can prove a personal addon was never fetched.
+  const recording = (routes: Parameters<typeof mockResolveFetch>[0]) => {
+    const asked: string[] = []
+    const inner = mockResolveFetch(routes)
+    const safeFetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      asked.push(String(input))
+      return inner(input, init)
+    }) as typeof fetch
+    return { asked, safeFetch }
+  }
+
+  const setup = async () => {
+    const { asked, safeFetch } = recording({
+      'https://global.test': {
+        'stream/movie/tt1': { streams: [{ url: 'https://cdn.test/g.mp4' }] },
+        'subtitles/movie/tt1': { subtitles: [{ id: 'g', url: 'https://cdn.test/g.srt', lang: 'eng' }] },
+        'meta/movie/tt1': { meta: { id: 'tt1', type: 'movie', name: 'Global' } },
+      },
+      'https://own.test': {
+        'stream/movie/tt1': { streams: [{ url: 'https://cdn.test/o.mp4' }] },
+        'subtitles/movie/tt1': { subtitles: [{ id: 'o', url: 'https://cdn.test/o.srt', lang: 'eng' }] },
+        'meta/movie/tt2': { meta: { id: 'tt2', type: 'movie', name: 'Own' } },
+      },
+    })
+    const { app, db } = makeApp({ safeFetch })
+    const token = await adminToken()
+    const globalId = installGlobalAddon(db, 'https://global.test/manifest.json', manifest('Global', ['stream', 'subtitles', 'meta']), 0)
+    installUserAddon(db, 'admin', 'https://own.test/manifest.json', manifest('Own', ['stream', 'subtitles', 'meta']), 0)
+    return { app, token, asked, globalId }
+  }
+  const ownAsked = (asked: string[]) => asked.filter((url) => url.startsWith('https://own.test'))
+
+  it('asks only the global addons for streams, subtitles, metas and the next episode', async () => {
+    const { app, token, asked, globalId } = await setup()
+    const streams = (await (await app.request('/streams?type=movie&videoId=tt1&ownAddons=device', authed(token))).json()) as {
+      results: Array<{ addon: { id: string } }>
+    }
+    expect(streams.results.map((group) => group.addon.id)).toEqual([globalId])
+    const subtitles = (await (await app.request('/subtitles?type=movie&videoId=tt1&ownAddons=device', authed(token))).json()) as {
+      results: Array<{ addon: { id: string } }>
+    }
+    expect(subtitles.results.map((group) => group.addon.id)).toEqual([globalId])
+    // Only the personal addon knows tt2: with it left out, nothing does.
+    expect((await app.request('/meta?type=movie&id=tt2&ownAddons=device', authed(token))).status).toBe(404)
+    expect((await app.request('/meta?type=movie&id=tt1&ownAddons=device', authed(token))).status).toBe(200)
+    expect((await app.request('/next-episode?type=movie&metaId=tt2&videoId=tt2&ownAddons=device', authed(token))).status).toBe(404)
+    expect(ownAsked(asked)).toEqual([])
+  })
+
+  it('still asks every addon when the app does not say so', async () => {
+    const { app, token, asked } = await setup()
+    const streams = (await (await app.request('/streams?type=movie&videoId=tt1', authed(token))).json()) as {
+      results: unknown[]
+    }
+    expect(streams.results).toHaveLength(2)
+    expect((await app.request('/meta?type=movie&id=tt2', authed(token))).status).toBe(200)
+    expect(ownAsked(asked).length).toBeGreaterThan(0)
+  })
+
+  it('refuses any other value', async () => {
+    const { app, token, asked } = await setup()
+    for (const path of [
+      '/streams?type=movie&videoId=tt1&ownAddons=server',
+      '/subtitles?type=movie&videoId=tt1&ownAddons=',
+      '/meta?type=movie&id=tt1&ownAddons=DEVICE',
+      '/next-episode?type=movie&metaId=tt1&videoId=tt1&ownAddons=1',
+    ]) {
+      const res = await app.request(path, authed(token))
+      expect(res.status, path).toBe(400)
+      expect(await res.json()).toEqual({ error: 'ownAddons must be device' })
+    }
+    expect(asked).toEqual([])
+  })
+})

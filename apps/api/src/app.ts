@@ -768,6 +768,17 @@ export function createApp(config: AppConfig) {
     return [...global, ...own.filter((a) => !globalUrls.has(a.transportUrl))].map(toAddonEntry)
   }
 
+  // An app that asks the user's own addons itself, from the user's device,
+  // sends `ownAddons=device`: the server then asks only the global addons, so
+  // a personal addon is never fetched from the server's address. Apps that do
+  // not send it get every addon, as before. Undefined for any other value.
+  const resolvingAddons = (userId: string, ownAddons: string | undefined): EffectiveAddon[] | undefined => {
+    if (ownAddons === undefined) return effectiveAddons(userId)
+    if (ownAddons !== 'device') return undefined
+    return installedAddons(userId).global.map(toAddonEntry)
+  }
+  const OWN_ADDONS_PROBLEM = 'ownAddons must be device'
+
   authed.get('/catalog', async (c) => {
     const addon = c.req.query('addon')
     const type = c.req.query('type')
@@ -799,7 +810,9 @@ export function createApp(config: AppConfig) {
     const type = c.req.query('type')
     const id = c.req.query('id')
     if (!type || !id) return c.json({ error: 'type and id are required' }, 400)
-    const res = await resolveMetaWithCast(effectiveAddons(c.get('user').id), type, id, resolveContext)
+    const addons = resolvingAddons(c.get('user').id, c.req.query('ownAddons'))
+    if (!addons) return c.json({ error: OWN_ADDONS_PROBLEM }, 400)
+    const res = await resolveMetaWithCast(addons, type, id, resolveContext)
     if (!res) return c.json({ error: 'no metadata found' }, 404)
     return c.json(res)
   })
@@ -814,9 +827,11 @@ export function createApp(config: AppConfig) {
     const addonId = c.req.query('addon')
     const bingeGroup = c.req.query('bingeGroup')
     if (bingeGroup !== undefined && bingeGroup.length > MAX_BINGE_GROUP_LENGTH) return c.json({ error: 'bingeGroup too long' }, 400)
+    const addons = resolvingAddons(c.get('user').id, c.req.query('ownAddons'))
+    if (!addons) return c.json({ error: OWN_ADDONS_PROBLEM }, 400)
 
     const result = await resolveNextEpisode(
-      effectiveAddons(c.get('user').id),
+      addons,
       { type, metaId, videoId, addonId, bingeGroup },
       resolveContext,
     )
@@ -836,7 +851,9 @@ export function createApp(config: AppConfig) {
       runtimeSeconds: c.req.query('runtimeSeconds'),
     })
     if (!ranking.success) return c.json({ error: 'invalid ranking parameters' }, 400)
-    const result = await resolveStreams(effectiveAddons(c.get('user').id), type, videoId, resolveContext)
+    const addons = resolvingAddons(c.get('user').id, c.req.query('ownAddons'))
+    if (!addons) return c.json({ error: OWN_ADDONS_PROBLEM }, 400)
+    const result = await resolveStreams(addons, type, videoId, resolveContext)
     return c.json(rankStreamResults(result, ranking.data))
   })
 
@@ -852,13 +869,21 @@ export function createApp(config: AppConfig) {
     }
     const problem = subtitleQueryProblem(query)
     if (problem) return c.json({ error: problem }, 400)
-    return c.json(await resolveSubtitles(effectiveAddons(c.get('user').id), type, videoId, query, resolveContext))
+    const addons = resolvingAddons(c.get('user').id, c.req.query('ownAddons'))
+    if (!addons) return c.json({ error: OWN_ADDONS_PROBLEM }, 400)
+    return c.json(await resolveSubtitles(addons, type, videoId, query, resolveContext))
   })
 
   // What this server offers beyond the shared contract, so the apps can hide
   // what it lacks. Magnets need a debrid account this server never holds.
+  // `ownAddonsOnDevice`: resolution honours `ownAddons=device`.
   authed.get('/capabilities', (c) =>
-    c.json({ people: tmdb !== null, lookup: tmdb !== null, magnets: { enabled: false, cachedOnly: true } }),
+    c.json({
+      people: tmdb !== null,
+      lookup: tmdb !== null,
+      magnets: { enabled: false, cachedOnly: true },
+      ownAddonsOnDevice: true,
+    }),
   )
 
   /** Answers a people or lookup route: 404 without a token, 429 past the account's budget, else the shared answer. */
