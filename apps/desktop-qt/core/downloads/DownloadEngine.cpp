@@ -1483,6 +1483,11 @@ void DownloadEngine::onFinished(Transfer& transfer) {
         return;
     }
     onData(transfer);
+    // Reading the last bytes can end the transfer (a full disk, a failed
+    // write), which frees it: nothing of it may be touched after that.
+    if (active_.get() != &transfer) {
+        return;
+    }
     Record& record = records_[transfer.jobId];
     if (reply->error() != QNetworkReply::NoError) {
         retryOrFail(transfer, Failure::Network);
@@ -1497,7 +1502,27 @@ void DownloadEngine::onFinished(Transfer& transfer) {
         fail(transfer, Failure::Unknown);
         return;
     }
+    // A source that stated no size is judged by what arrived: nothing at
+    // all, or a clip far too small for the video the add-on described, is a
+    // placeholder and never a finished download.
+    if (record.totalBytes == 0 && (record.downloadedBytes == 0 ||
+                                   isStandInForVideo(record.downloadedBytes,
+                                                     record.media.videoSize))) {
+        refuseStandIn(transfer);
+        return;
+    }
     complete(transfer);
+}
+
+void DownloadEngine::refuseStandIn(Transfer& transfer) {
+    Record& record = records_[transfer.jobId];
+    // Its bytes are not the start of the video: a retry begins from nothing.
+    transfer.part.resize(0);
+    transfer.synced = 0;
+    record.downloadedBytes = 0;
+    record.totalBytes = 0;
+    record.validator.reset();
+    fail(transfer, Failure::SourceNotReady);
 }
 
 void DownloadEngine::retryOrFail(Transfer& transfer, Failure failure) {
