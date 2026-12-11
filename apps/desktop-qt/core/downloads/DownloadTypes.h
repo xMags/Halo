@@ -22,6 +22,8 @@ enum class Failure {
     ServerUnavailable,
     SourceRejected,
     ProtectedRequestCorrupt,
+    /// The source sent a short placeholder clip in place of the video.
+    SourceNotReady,
     Unknown,
 };
 
@@ -33,6 +35,10 @@ enum class Failure {
 [[nodiscard]] QString failureMessage(Failure failure);
 /// Failures a retry of the same request cannot fix.
 [[nodiscard]] bool requiresNewSource(Failure failure);
+/// Whether a source's stated size marks a placeholder clip rather than the
+/// video the add-on described: under 5 MiB and under a hundredth of a size
+/// hint of at least 500 MiB. Without a hint nothing is judged.
+[[nodiscard]] bool isStandInForVideo(quint64 statedTotal, std::optional<quint64> sizeHint);
 
 /// What a download is of.
 struct Media {

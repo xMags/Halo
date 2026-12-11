@@ -580,8 +580,20 @@ void DownloadsModel::showInFolder(const QString& jobId) const {
         QUrl::fromLocalFile(exists ? QFileInfo(file).absolutePath() : record->rootPath));
 }
 
-QString DownloadsModel::fileOf(const QString& jobId) const {
-    return engine_.playableFile(jobId).value_or(QString());
+QString DownloadsModel::fileOf(const QString& jobId) {
+    const std::optional<QString> file = engine_.playableFile(jobId);
+    if (!file.has_value()) {
+        engine_.reconcileFiles();
+    }
+    return file.value_or(QString());
+}
+
+void DownloadsModel::cancel(const QString& jobId) {
+    engine_.cancel(jobId);
+}
+
+void DownloadsModel::checkFiles() {
+    engine_.reconcileFiles();
 }
 
 QVariantMap DownloadsModel::copyOf(const QString& videoId) const {

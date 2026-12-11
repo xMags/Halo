@@ -280,12 +280,36 @@ private slots:
 
     void statusesAreClassifiedForRetry() {
         QCOMPARE(classify(206).verdict, Verdict::Ok);
+        QCOMPARE(classify(403).verdict, Verdict::Permanent);
+        QCOMPARE(classify(403).failure, Failure::SourceExpired);
+        // A missing file is refused, not expired: a retry stays on offer.
         QCOMPARE(classify(404).verdict, Verdict::Permanent);
-        QCOMPARE(classify(404).failure, Failure::SourceExpired);
+        QCOMPARE(classify(404).failure, Failure::SourceRejected);
+        QVERIFY(!requiresNewSource(classify(404).failure));
         QCOMPARE(classify(416).failure, Failure::InvalidRange);
         QCOMPARE(classify(429).verdict, Verdict::Retryable);
         QCOMPARE(classify(503).failure, Failure::ServerUnavailable);
         QCOMPARE(classify(418).failure, Failure::SourceRejected);
+    }
+
+    void aShortPlaceholderForALargeVideoIsAStandIn() {
+        constexpr quint64 kMiB = 1024ULL * 1024;
+        QVERIFY(isStandInForVideo(2 * kMiB, 2048 * kMiB));
+        // Not judged without a hint, or with a hint too small to tell.
+        QVERIFY(!isStandInForVideo(2 * kMiB, std::nullopt));
+        QVERIFY(!isStandInForVideo(2 * kMiB, 400 * kMiB));
+        // A size that is no placeholder, or that states nothing.
+        QVERIFY(!isStandInForVideo(5 * kMiB, 4096 * kMiB));
+        QVERIFY(!isStandInForVideo(4 * kMiB, 300 * kMiB));
+        QVERIFY(!isStandInForVideo(0, 2048 * kMiB));
+    }
+
+    void aPlaceholderFailureKeepsItsNameAndOffersARetry() {
+        QCOMPARE(failureName(Failure::SourceNotReady), u"source_not_ready"_s);
+        QCOMPARE(failureFromName(u"source_not_ready"_s), std::optional(Failure::SourceNotReady));
+        QCOMPARE(failureFromName(u"unknown"_s), std::optional(Failure::Unknown));
+        QVERIFY(!requiresNewSource(Failure::SourceNotReady));
+        QVERIFY(failureMessage(Failure::SourceNotReady).contains(u"placeholder"_s));
     }
 };
 

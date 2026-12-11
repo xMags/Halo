@@ -27,6 +27,10 @@ Item {
     property bool waitingOpen: false
     property string expandedId: ""
 
+    // A finished file deleted outside Halo shows as missing once the page is seen.
+    onVisibleChanged: if (visible) model.checkFiles()
+    Component.onCompleted: model.checkFiles()
+
     DownloadsPalette {
         id: colors
 
@@ -55,7 +59,7 @@ Item {
             destructive: true
         }, confirmed => {
             if (confirmed)
-                root.model.remove(jobId)
+                root.model.cancel(jobId)
         })
     }
 

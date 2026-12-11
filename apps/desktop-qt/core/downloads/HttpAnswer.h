@@ -52,8 +52,9 @@ struct Classified {
     Failure failure = Failure::Unknown;
 };
 
-/// What a status means for a transfer: a link that stopped resolving answers
-/// 404 as often as 403, and a retry of it can never succeed.
+/// What a status means for a transfer: 401 and 403 mean the link expired and
+/// a retry of it can never succeed; 404 and other refusals leave a retry to
+/// the person.
 [[nodiscard]] Classified classify(int status);
 
 }  // namespace halo::core::downloads

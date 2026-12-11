@@ -107,8 +107,13 @@ public:
     Q_INVOKABLE void pause(const QString& jobId);
     Q_INVOKABLE void resume(const QString& jobId);
     Q_INVOKABLE void remove(const QString& jobId);
-    /// The file of a finished download, for playing it offline; empty when it is gone.
-    Q_INVOKABLE QString fileOf(const QString& jobId) const;
+    /// Removes a download that has not finished; a finished one stays.
+    Q_INVOKABLE void cancel(const QString& jobId);
+    /// Has the engine check that finished files are still on disk.
+    Q_INVOKABLE void checkFiles();
+    /// The file of a finished download, for playing it offline; empty when it
+    /// is gone (the row then turns into a missing file).
+    Q_INVOKABLE QString fileOf(const QString& jobId);
     /// Shows the download in the system file manager: its file selected where
     /// the platform can, otherwise its folder.
     Q_INVOKABLE void showInFolder(const QString& jobId) const;

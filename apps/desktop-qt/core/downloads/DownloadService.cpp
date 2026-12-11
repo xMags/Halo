@@ -110,7 +110,10 @@ QList<Record> DownloadService::list(const QString& accountKey) const {
     {
         const std::lock_guard lock(mutex_);
         for (const Record& record : records_) {
-            if (record.accountKey == accountKey && !record.pendingDeletion) {
+            // A finished download being replaced stays out of the list until
+            // its replacement is whole, as the engine's own list keeps it.
+            if (record.accountKey == accountKey && !record.pendingDeletion &&
+                record.replacedBy.isEmpty()) {
                 list.append(record);
             }
         }
@@ -143,6 +146,14 @@ void DownloadService::resume(const QString& jobId) {
 
 void DownloadService::remove(const QString& jobId) {
     postToEngine([jobId](DownloadEngine& engine) { engine.remove(jobId); });
+}
+
+void DownloadService::cancel(const QString& jobId) {
+    postToEngine([jobId](DownloadEngine& engine) { engine.cancel(jobId); });
+}
+
+void DownloadService::reconcileFiles() {
+    postToEngine([](DownloadEngine& engine) { engine.reconcileFiles(); });
 }
 
 void DownloadService::adoptAccount(const QString& from, const QString& to) {
