@@ -110,6 +110,7 @@ private:
     /// `addonchange` without an account: its setup was asked for once.
     bool installRequested_ = false;
     bool hideRequested_ = false;
+    bool shadowRequested_ = false;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;

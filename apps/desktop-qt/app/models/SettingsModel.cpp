@@ -289,9 +289,13 @@ void SettingsModel::setResumePlayback(bool on) {
 }
 
 QStringList SettingsModel::ownUrls() const {
+    // Every add-on installed for you, your copies of the ones installed for
+    // everyone included: they are not in use, but they stay installed and
+    // come back into use if the server's copy goes. A save that left them out
+    // would uninstall them.
     QStringList urls;
     for (const core::AddonEntry& entry : data_.addons.addons().user) {
-        if (!entry.providedGlobally && entry.transportUrl.has_value()) {
+        if (entry.transportUrl.has_value()) {
             urls.append(*entry.transportUrl);
         }
     }
