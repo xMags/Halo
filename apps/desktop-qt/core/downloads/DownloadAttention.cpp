@@ -186,9 +186,14 @@ QStringList takeNewlyFinished(const QList<Record>& records, QSet<QString>& unfin
             if (unfinished.contains(record.jobId)) {
                 finished.append(record.jobId);
             }
-        } else {
-            stillUnfinished.insert(record.jobId);
+            continue;
         }
+        // A finished file that went missing was announced when it finished;
+        // finding it again later is not a second arrival.
+        if (record.status == Status::Failed && record.failure == Failure::MissingFile) {
+            continue;
+        }
+        stillUnfinished.insert(record.jobId);
     }
     unfinished = std::move(stillUnfinished);
     return finished;
