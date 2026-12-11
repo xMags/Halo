@@ -1158,7 +1158,8 @@ Item {
                                     width: implicitWidth * fit
                                     height: implicitHeight * fit
                                     opacity: shown ? 1 : 0
-                                    source: readyCard.entry.metaId.startsWith("tt") ? Artwork.metahubLogo(readyCard.entry.metaId) : ""
+                                    // The logo saved beside the video first, else the online one.
+                                    source: readyCard.entry.logo || ""
                                     asynchronous: true
                                     mipmap: true
 

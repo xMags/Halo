@@ -324,6 +324,22 @@ private slots:
                  u"/home/a/Show/S01E02.poster.jpg"_s);
     }
 
+    void theLogoAndTheArtSitBesideTheVideoUnderItsName() {
+        QCOMPARE(sidecarPath(u"C:/v/Film/Film.1080p.mkv"_s, SidecarKind::Logo),
+                 u"C:/v/Film/Film.1080p-clearlogo.png"_s);
+        QCOMPARE(sidecarPath(u"/home/a/Show/S01E02.mp4"_s, SidecarKind::Art),
+                 u"/home/a/Show/S01E02-fanart.jpg"_s);
+    }
+
+    void onlyAnHttpsPictureIsFetched() {
+        QVERIFY(isSidecarSourceUrl(u"https://image.tmdb.org/t/p/w1280/a.jpg"_s));
+        QVERIFY(!isSidecarSourceUrl(u"http://image.tmdb.org/t/p/w1280/a.jpg"_s));
+        QVERIFY(!isSidecarSourceUrl(u"file:///C:/Windows/a.jpg"_s));
+        QVERIFY(!isSidecarSourceUrl(u"https:///a.jpg"_s));
+        QVERIFY(!isSidecarSourceUrl(QString()));
+        QVERIFY(!isSidecarSourceUrl(u"https://a.example/"_s + QString(5000, u'a')));
+    }
+
     void theDefaultIsVideosUnlessItIsSynced() {
         // Absolute on every platform: a folder under the system's temp folder.
         const QString base = QDir::cleanPath(QDir::tempPath()) + u"/halo-users/a"_s;

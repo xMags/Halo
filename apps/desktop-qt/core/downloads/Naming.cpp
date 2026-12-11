@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QUrl>
 #include <QStringList>
 
 #include <algorithm>
@@ -188,6 +189,20 @@ QString subtitleExtension(const QString& url) {
 QString posterSidecarPath(const QString& videoPath) {
     const QFileInfo info(videoPath);
     return info.path() + u'/' + info.completeBaseName() + u".poster.jpg"_s;
+}
+
+QString sidecarPath(const QString& videoPath, SidecarKind kind) {
+    const QFileInfo info(videoPath);
+    return info.path() + u'/' + info.completeBaseName() +
+           (kind == SidecarKind::Logo ? u"-clearlogo.png"_s : u"-fanart.jpg"_s);
+}
+
+bool isSidecarSourceUrl(const QString& url) {
+    if (url.isEmpty() || url.size() > 4096) {
+        return false;
+    }
+    const QUrl parsed(url, QUrl::StrictMode);
+    return parsed.isValid() && parsed.scheme() == u"https"_s && !parsed.host().isEmpty();
 }
 
 }  // namespace halo::core::downloads

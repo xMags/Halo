@@ -13,6 +13,10 @@ namespace halo::core::downloads {
 
 enum class Status { Queued, Downloading, Paused, Done, Failed };
 
+/// The pictures saved beside a finished video: the title's logo and its
+/// 16:9 art (an episode still, else the title's backdrop).
+enum class SidecarKind { Logo, Art };
+
 enum class Failure {
     SourceExpired,
     StorageFull,

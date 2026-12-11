@@ -1,6 +1,7 @@
 #include "models/DownloadsModel.h"
 
 #include "api/Bounded.h"
+#include "art/ArtworkUrl.h"
 #include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
 #include "downloads/DownloadsPresentation.h"
@@ -11,11 +12,8 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
-#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QPointer>
 #include <QProcess>
 #include <QStorageInfo>
@@ -34,6 +32,23 @@ using namespace core::downloads;
 std::optional<QString> optionalText(const QVariantMap& map, const QString& key) {
     const QString value = map.value(key).toString();
     return value.isEmpty() ? std::nullopt : std::optional(value);
+}
+
+/// A title's 16:9 picture for one of its videos: the episode's still when
+/// the meta has one, else the title's backdrop; empty for neither (the card
+/// then keeps the poster).
+QString landscapeOf(const QJsonObject& meta, const QString& videoId) {
+    for (const QJsonValue& value : meta.value(u"videos"_s).toArray()) {
+        const QJsonObject video = value.toObject();
+        if (video.value(u"id"_s).toString() == videoId) {
+            const QString still = video.value(u"thumbnail"_s).toString();
+            if (!still.isEmpty()) {
+                return still;
+            }
+            break;
+        }
+    }
+    return meta.value(u"background"_s).toString();
 }
 
 /// The rows of the model that pass its filter.
@@ -63,8 +78,15 @@ DownloadsModel::DownloadsModel(DownloadService& engine, AppData& data, QObject* 
     : QAbstractListModel(parent), engine_(engine), data_(data) {
     shown_ = std::make_unique<FilterProxy>();
     shown_->setSourceModel(this);
-    connect(&engine_, &DownloadService::changed, this, [this] { reload(); });
-    connect(&engine_, &DownloadService::removed, this, [this] { reload(); });
+    connect(&engine_, &DownloadService::changed, this, [this](const QString& jobId) {
+        // A picture may have been saved beside it, or its file have gone.
+        pictures_.remove(jobId);
+        reload();
+    });
+    connect(&engine_, &DownloadService::removed, this, [this](const QString& jobId) {
+        pictures_.remove(jobId);
+        reload();
+    });
     connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
     connect(&data_.session(), &core::SessionManager::downloadOwnerChanged, this,
             [this] { reload(); });
@@ -107,12 +129,16 @@ void DownloadsModel::present() {
         if (!matchesFilter(row.status, filter)) {
             continue;
         }
-        // The picture saved beside the video, so it shows with no network.
+        // The pictures saved beside the video, so they show with no network.
+        const SavedPictures& saved = picturesOf(record);
         QString artwork = row.rowArtwork;
-        const QString saved = posterSidecarPath(record.target());
-        if (row.status == Status::Done && QFileInfo::exists(saved)) {
-            artwork = QUrl::fromLocalFile(saved).toString();
+        if (!saved.art.isEmpty()) {
+            artwork = saved.art;
+        } else if (!record.media.landscapeArtwork.has_value() && !saved.poster.isEmpty()) {
+            artwork = saved.poster;
         }
+        const QString metaId = record.media.metaId.value_or(QString());
+        const QString logo = !saved.logo.isEmpty() ? saved.logo : core::metahubLogoUrl(metaId);
         const QString tone = row.tone == RowTone::Caution
                                  ? u"caution"_s
                                  : (row.tone == RowTone::Critical ? u"critical"_s : u"normal"_s);
@@ -136,6 +162,7 @@ void DownloadsModel::present() {
             {u"added"_s, addedFact(row.addedLabel)},
             {u"fileName"_s, row.fileName},
             {u"artwork"_s, artwork},
+            {u"logo"_s, logo},
             {u"metaId"_s, record.media.metaId.value_or(QString())},
             {u"mediaType"_s, record.media.mediaType},
             {u"canPause"_s, row.canPause},
@@ -248,14 +275,8 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
                    ? (tag.isEmpty() ? record.media.title : tag + u"  ·  "_s + record.media.title)
                    : QString();
     }
-    case PosterRole: {
-        // The picture saved beside the video, so it shows with no network.
-        const QString saved = posterSidecarPath(record.target());
-        if (record.status == Status::Done && QFileInfo::exists(saved)) {
-            return QUrl::fromLocalFile(saved).toString();
-        }
+    case PosterRole:
         return record.media.poster.value_or(QString());
-    }
     case StatusRole:
         return statusName(record.status);
     case ProgressRole:
@@ -289,52 +310,49 @@ QVariant DownloadsModel::data(const QModelIndex& index, int role) const {
     return {};
 }
 
-void DownloadsModel::saveArtwork(const core::downloads::Record& record) {
-    if (record.status != Status::Done || !record.media.poster.has_value() ||
-        artworkTried_.contains(record.jobId)) {
+const DownloadsModel::SavedPictures& DownloadsModel::picturesOf(const Record& record) {
+    const auto cached = pictures_.constFind(record.jobId);
+    if (cached != pictures_.constEnd()) {
+        return *cached;
+    }
+    SavedPictures saved;
+    // Only a finished download has its pictures beside it.
+    if (record.status == Status::Done) {
+        const auto local = [](const QString& path) {
+            return QFileInfo::exists(path) ? QUrl::fromLocalFile(path).toString() : QString();
+        };
+        saved.art = local(sidecarPath(record.target(), SidecarKind::Art));
+        saved.logo = local(sidecarPath(record.target(), SidecarKind::Logo));
+        saved.poster = local(posterSidecarPath(record.target()));
+    }
+    return *pictures_.insert(record.jobId, saved);
+}
+
+void DownloadsModel::askForLandscape(const Record& record) {
+    const QString metaId = record.media.metaId.value_or(QString());
+    if (record.media.landscapeArtwork.has_value() || metaId.isEmpty() ||
+        record.media.mediaType.isEmpty() || landscapeAsked_.contains(record.jobId)) {
         return;
     }
-    const QUrl url(*record.media.poster);
-    const QString saved = posterSidecarPath(record.target());
-    if (url.scheme() != u"https"_s || url.host().isEmpty() || QFileInfo::exists(saved)) {
-        return;
-    }
-    artworkTried_.insert(record.jobId);
-    // Picture bytes are untrusted: no more than this is read, they must
-    // decode, and they are saved re-encoded and scaled down, never as
-    // received.
-    constexpr qint64 kMaxBytes = 8LL * 1024 * 1024;
-    QNetworkRequest request(url);
-    request.setTransferTimeout(20'000);
-    QNetworkReply* const reply = artwork_.get(request);
-    // Stopped as soon as it is known to be too large, not once it is all in.
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
-        if (received > kMaxBytes || total > kMaxBytes) {
-            reply->abort();
-        }
-    });
+    landscapeAsked_.insert(record.jobId);
     const QPointer<DownloadsModel> self(this);
-    connect(reply, &QNetworkReply::finished, this, [self, reply, saved, jobId = record.jobId] {
-        reply->deleteLater();
-        if (!self || reply->error() != QNetworkReply::NoError || reply->size() > kMaxBytes) {
-            return;
-        }
-        QImage image;
-        if (!image.loadFromData(reply->readAll()) || image.isNull() || image.width() > 8192 ||
-            image.height() > 8192) {
-            return;
-        }
-        // The download may have been deleted while the picture was on its way.
-        if (!self->engine_.find(jobId).has_value()) {
-            return;
-        }
-        if (image.width() > 600) {
-            image = image.scaledToWidth(600, Qt::SmoothTransformation);
-        }
-        if (image.save(saved, "JPG", 85)) {
-            self->reload();
-        }
-    });
+    data_.metas.get(record.media.mediaType, metaId,
+                    [self, jobId = record.jobId,
+                     videoId = record.media.videoId](core::Result<QJsonObject> answer) {
+                        if (!self) {
+                            return;
+                        }
+                        if (!answer) {
+                            // Asked again on a later visit, offline or not.
+                            self->landscapeAsked_.remove(jobId);
+                            return;
+                        }
+                        const QString picture =
+                            landscapeOf(answer->value(u"meta"_s).toObject(), videoId);
+                        if (!picture.isEmpty()) {
+                            self->engine_.setLandscapeArtwork(jobId, picture);
+                        }
+                    });
 }
 
 void DownloadsModel::setFilter(int filter) {
@@ -470,7 +488,7 @@ void DownloadsModel::reload() {
         emit countChanged();
     }
     for (const Record& record : std::as_const(rows_)) {
-        saveArtwork(record);
+        askForLandscape(record);
     }
     int active = 0;
     for (const Record& record : rows_) {

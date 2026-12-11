@@ -2,6 +2,7 @@
 
 #include "downloads/DataProtector.h"
 #include "downloads/DownloadTypes.h"
+#include "downloads/PictureEncoder.h"
 #include "downloads/RateWindow.h"
 #include "downloads/SegmentPlan.h"
 #include "downloads/SegmentTable.h"
@@ -63,6 +64,8 @@ public:
         QStringList formerRoots;
         /// Outlives the engine.
         const DataProtector* protector = nullptr;
+        /// Outlives the engine. Without one no picture is saved beside a video.
+        const PictureEncoder* pictures = nullptr;
         /// The longest wait for the first answer, and for the next bytes.
         int firstResponseMs = 60'000;
         int stallMs = 45'000;
@@ -126,6 +129,16 @@ public:
     /// finished again. A download folder that is away (an unplugged drive)
     /// says nothing either way.
     void reconcileFiles();
+
+    /// The 16:9 picture a download's card shows (an episode still, else the
+    /// title's backdrop), found after the download was asked for. Only an
+    /// HTTPS address is kept. Once the video is whole the picture is saved
+    /// beside it.
+    void setLandscapeArtwork(const QString& jobId, const QString& url);
+    /// Writes a picture beside a finished video, through a temporary file
+    /// so a half-written one is never shown. False when the download is not
+    /// finished, is being deleted, or its folder is not a download folder.
+    bool saveSidecar(const QString& jobId, SidecarKind kind, const QByteArray& encoded);
 
     /// A finished download's file, when it is still there.
     [[nodiscard]] std::optional<QString> playableFile(const QString& jobId) const;
@@ -205,6 +218,10 @@ private:
     /// Saves the chosen subtitle beside the finished video, best effort: a
     /// subtitle that cannot be had never fails the download.
     void fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle);
+    /// Fetches the logo and the art of every finished download that lacks
+    /// them, at most once a minute each.
+    void savePictures();
+    void fetchPicture(const QString& jobId, SidecarKind kind, const QString& url);
 
     Options options_;
     QHash<QString, Record> records_;
@@ -217,6 +234,8 @@ private:
     /// the downloads it lists would be lost.
     bool indexHeld_ = false;
     quint64 sequence_ = 0;
+    /// When each picture (`<job>|logo`, `<job>|art`) was last asked for.
+    QHash<QString, qint64> picturesAsked_;
 };
 
 }  // namespace halo::core::downloads

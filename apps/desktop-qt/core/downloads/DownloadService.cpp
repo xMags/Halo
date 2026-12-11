@@ -156,6 +156,11 @@ void DownloadService::reconcileFiles() {
     postToEngine([](DownloadEngine& engine) { engine.reconcileFiles(); });
 }
 
+void DownloadService::setLandscapeArtwork(const QString& jobId, const QString& url) {
+    postToEngine(
+        [jobId, url](DownloadEngine& engine) { engine.setLandscapeArtwork(jobId, url); });
+}
+
 void DownloadService::adoptAccount(const QString& from, const QString& to) {
     static_cast<void>(onEngine<bool>([&from, &to](DownloadEngine& engine) {
         engine.adoptAccount(from, to);

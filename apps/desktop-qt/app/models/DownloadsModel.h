@@ -5,6 +5,7 @@
 #include "models/EntryListModel.h"
 
 #include <QAbstractListModel>
+#include <QHash>
 #include <QSet>
 #include <QSortFilterProxyModel>
 #include <QStandardPaths>
@@ -160,13 +161,23 @@ private:
     void sample();
     void saveSubtitleOf(const QString& jobId, const QVariantMap& subject);
 
-    /// Saves the poster beside a finished video once, so the row has its
-    /// picture offline.
-    void saveArtwork(const core::downloads::Record& record);
+    /// The pictures saved beside a finished video, as `file:` addresses
+    /// (empty for none): read from disk once per download, again after the
+    /// engine says it changed.
+    struct SavedPictures {
+        QString art;
+        QString logo;
+        /// The portrait poster earlier builds saved.
+        QString poster;
+    };
+    const SavedPictures& picturesOf(const core::downloads::Record& record);
+    /// Finds the 16:9 picture of a download that has none, from its title's
+    /// meta, once per download.
+    void askForLandscape(const core::downloads::Record& record);
 
     core::downloads::DownloadService& engine_;
-    QNetworkAccessManager artwork_;
-    QSet<QString> artworkTried_;
+    QHash<QString, SavedPictures> pictures_;
+    QSet<QString> landscapeAsked_;
     AppData& data_;
     QList<core::downloads::Record> rows_;
     int filter_ = 0;

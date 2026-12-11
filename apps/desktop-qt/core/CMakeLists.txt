@@ -118,6 +118,7 @@ halo_add_library(halo_core
         downloads/HttpAnswer.h
         downloads/Naming.cpp
         downloads/Naming.h
+        downloads/PictureEncoder.h
         downloads/FileSync.cpp
         downloads/FileSync.h
         downloads/SegmentedRun.cpp
