@@ -86,6 +86,8 @@ public:
     /// How many downloads are queued or transferring: the navigation pane's badge.
     [[nodiscard]] int active() const noexcept { return active_; }
     [[nodiscard]] int count() const noexcept { return static_cast<int>(rows_.size()); }
+    /// The signed-in account's downloads, as the list shows them.
+    [[nodiscard]] const QList<core::downloads::Record>& records() const noexcept { return rows_; }
     [[nodiscard]] int filter() const noexcept { return filter_; }
     void setFilter(int filter);
     [[nodiscard]] QVariantList filterCounts() const;
@@ -151,6 +153,8 @@ signals:
     void viewChanged();
     void pageChanged();
     void actionErrorChanged();
+    /// `records` changed: a download moved on, or the account did.
+    void recordsChanged();
 
 private:
     [[nodiscard]] QString accountKey() const;

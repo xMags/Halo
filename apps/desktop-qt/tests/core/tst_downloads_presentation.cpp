@@ -1,3 +1,4 @@
+#include "downloads/DownloadAttention.h"
 #include "downloads/DownloadsPresentation.h"
 
 #include <QDateTime>
@@ -44,12 +45,91 @@ Record withStatus(Status status, std::optional<Failure> failure = std::nullopt) 
     return record;
 }
 
+Record sized(const QString& job, Status status, quint64 done, quint64 total) {
+    Record record = withStatus(status);
+    record.jobId = job;
+    record.downloadedBytes = done;
+    record.totalBytes = total;
+    return record;
+}
+
 }  // namespace
 
 class DownloadsPresentationTest : public QObject {
     Q_OBJECT
 
 private slots:
+    // The taskbar button: running work wins over paused, paused over failed,
+    // and the bar is the bytes of the downloads its state is about.
+    void theTaskbarShowsTheWorkStillToCome() {
+        QCOMPARE(summarizeTaskbarProgress({}), TaskbarProgress{});
+        QCOMPARE(summarizeTaskbarProgress({sized(u"a"_s, Status::Done, 10, 10)}),
+                 TaskbarProgress{});
+        const QList<Record> mixed{
+            sized(u"a"_s, Status::Downloading, 30, 100),
+            sized(u"b"_s, Status::Paused, 10, 100),
+            sized(u"c"_s, Status::Failed, 5, 100),
+            sized(u"d"_s, Status::Done, 50, 50),
+        };
+        QCOMPARE(summarizeTaskbarProgress(mixed), (TaskbarProgress{TaskbarState::Normal, 40, 200}));
+        QCOMPARE(summarizeTaskbarProgress({sized(u"b"_s, Status::Paused, 10, 100),
+                                           sized(u"c"_s, Status::Failed, 5, 100)}),
+                 (TaskbarProgress{TaskbarState::Paused, 10, 100}));
+        QCOMPARE(summarizeTaskbarProgress({sized(u"c"_s, Status::Failed, 5, 100)}),
+                 (TaskbarProgress{TaskbarState::Error, 5, 100}));
+        QCOMPARE(summarizeTaskbarProgress({sized(u"a"_s, Status::Queued, 0, 0)}),
+                 (TaskbarProgress{TaskbarState::Indeterminate, 0, 0}));
+        // Paused with no size shows full in its colour, not nothing.
+        QCOMPARE(summarizeTaskbarProgress({sized(u"a"_s, Status::Paused, 0, 0)}),
+                 (TaskbarProgress{TaskbarState::Paused, 1, 1}));
+        Record leaving = sized(u"a"_s, Status::Downloading, 30, 100);
+        leaving.pendingDeletion = true;
+        QCOMPARE(summarizeTaskbarProgress({leaving}), TaskbarProgress{});
+    }
+
+    // Only a download seen unfinished first announces itself, and only once.
+    void onlyADownloadSeenUnfinishedAnnouncesThatItFinished() {
+        QSet<QString> unfinished;
+        QList<Record> start{sized(u"old"_s, Status::Done, 1, 1),
+                            sized(u"run"_s, Status::Downloading, 1, 2)};
+        QVERIFY(takeNewlyFinished(start, unfinished).isEmpty());
+        QCOMPARE(unfinished, QSet<QString>{u"run"_s});
+        start[1].status = Status::Done;
+        QCOMPARE(takeNewlyFinished(start, unfinished), QStringList{u"run"_s});
+        QVERIFY(takeNewlyFinished(start, unfinished).isEmpty());
+        // A list that arrives already done (another account's) says nothing.
+        QVERIFY(takeNewlyFinished({sized(u"other"_s, Status::Done, 1, 1)}, unfinished).isEmpty());
+    }
+
+    // The title cannot change the notification's shape, and a click comes
+    // back as the job it was about.
+    void theReadyToWatchNotificationCarriesItsJobSafely() {
+        const QString xml = readyToWatchToastXml(u"Tom & Jerry <\"Live\">"_s, u"job one&x=y"_s);
+        QVERIFY(xml.contains(u"Tom &amp; Jerry &lt;&quot;Live&quot;&gt;"_s));
+        QVERIFY(xml.contains(u"<toast launch=\"action=open&amp;job=job%0020one%0026x%003Dy\">"_s));
+        QVERIFY(xml.contains(
+            u"content=\"Play\" activationType=\"foreground\" arguments=\"action=play&amp;job=job%0020one%0026x%003Dy\""_s));
+        QVERIFY(readyToWatchToastXml({}, u"a"_s).contains(u"<text>A download has finished.</text>"_s));
+        Record episode = view();
+        episode.media.showName = u"Breaking Bad"_s;
+        episode.media.title = u"Pilot"_s;
+        QCOMPARE(notificationTitle(episode), u"Breaking Bad - Pilot"_s);
+        episode.media.title = u"Breaking Bad"_s;
+        QCOMPARE(notificationTitle(episode), u"Breaking Bad"_s);
+        episode.media.title.clear();
+        QCOMPARE(notificationTitle(episode), u"Breaking Bad"_s);
+
+        QCOMPARE(parseToastArguments(u"action=play&job=job%0020one%0026x%003Dy"_s),
+                 std::optional(ToastAnswer{true, u"job one&x=y"_s}));
+        QCOMPARE(parseToastArguments(u"action=open&job=abc-123"_s),
+                 std::optional(ToastAnswer{false, u"abc-123"_s}));
+        QVERIFY(!parseToastArguments(u"action=delete&job=a"_s));
+        QVERIFY(!parseToastArguments(QString()));
+        QVERIFY(!parseToastArguments(u"action=play&job=a%00"_s));
+        QVERIFY(!parseToastArguments(u"action=play&job=a&b"_s));
+        QVERIFY(!parseToastArguments(u"action=play&job=%00ZZ"_s));
+    }
+
     void aDownloadingEpisodeRowReadsLikeTheNativeRow() {
         const DownloadRow row = rowOf(view());
         QCOMPARE(row.tag, u"S1 E2"_s);

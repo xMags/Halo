@@ -106,6 +106,8 @@ halo_add_library(halo_core
         downloads/DataProtector.h
         downloads/DefaultFolder.cpp
         downloads/DefaultFolder.h
+        downloads/DownloadAttention.cpp
+        downloads/DownloadAttention.h
         downloads/DownloadEngine.cpp
         downloads/DownloadEngine.h
         downloads/DownloadsPresentation.cpp
