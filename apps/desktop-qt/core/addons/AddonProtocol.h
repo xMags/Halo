@@ -49,4 +49,15 @@ namespace halo::core::addons {
 /// accepts.
 [[nodiscard]] bool isHttpUrl(const QString& text);
 
+/// The add-on's own settings page, `{transport}/configure`, when its manifest
+/// says it has one (`behaviorHints.configurable`) and its address is an
+/// http(s) manifest URL; empty otherwise. Built on the text, not a parsed
+/// URL, so a configured address (often with `|` and keys in its path) keeps
+/// its exact spelling.
+[[nodiscard]] QString configureUrl(const QString& transportUrl, const QJsonObject& manifest);
+
+/// A pasted add-on link as Halo installs it: trimmed, and an install link
+/// (`stremio://host/.../manifest.json`) read as the https address it names.
+[[nodiscard]] QString addonLinkFromPaste(const QString& text);
+
 }  // namespace halo::core::addons

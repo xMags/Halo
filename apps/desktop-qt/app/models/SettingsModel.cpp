@@ -1,5 +1,7 @@
 #include "models/SettingsModel.h"
 
+#include "addons/AddonList.h"
+#include "addons/AddonProtocol.h"
 #include "auth/DefaultAddons.h"
 #include "browse/CatalogPaging.h"
 #include "subtitles/Languages.h"
@@ -10,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 #include <QTimer>
 #include <QUrl>
 
@@ -41,6 +44,19 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
     // The admin installs this same add-on for everyone, so the server skips
     // this copy; it comes back into use if the global one is removed.
     const bool shadowed = !global && entry.providedGlobally;
+    const bool builtIn = !global && core::defaultAddonUrls().contains(url);
+    const bool hasSettings = !core::addons::configureUrl(url, entry.manifest).isEmpty();
+    // Why the add-on cannot be configured here, shown on the greyed button.
+    QString configureNote;
+    if (global) {
+        configureNote = QObject::tr("Add-ons for everyone are set up on the server");
+    } else if (builtIn) {
+        configureNote = QObject::tr("Built-in add-ons stay as they are");
+    } else if (shadowed) {
+        configureNote = QObject::tr("Not in use: also installed for everyone");
+    } else if (!hasSettings) {
+        configureNote = QObject::tr("This add-on has no settings page");
+    }
     return {{u"id"_s, entry.id},
             {u"name"_s, entry.manifest.value(u"name"_s).toString()},
             {u"url"_s, entry.transportUrl.value_or(QString())},
@@ -53,7 +69,9 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
             // One of the add-ons every account carries (Cinemeta,
             // OpenSubtitles, The Movie Database): Halo needs them to browse
             // at all, so the viewer's own copy cannot be removed.
-            {u"builtIn"_s, !global && core::defaultAddonUrls().contains(url)},
+            {u"builtIn"_s, builtIn},
+            {u"configurable"_s, configureNote.isEmpty()},
+            {u"configureNote"_s, configureNote},
             // A hidden add-on comes back with its catalogs stripped, so the
             // flag alone says the switch is still wanted.
             {u"hasCatalogs"_s, !shadowed && (!entry.manifest.value(u"catalogs"_s).toArray().isEmpty() ||
@@ -330,7 +348,8 @@ void SettingsModel::editGlobalList(const std::function<QStringList(const QString
 }
 
 void SettingsModel::addAddon(const QString& url, bool forEveryone) {
-    const QString trimmed = url.trimmed();
+    // An install link (stremio://) names the same add-on over https.
+    const QString trimmed = core::addons::addonLinkFromPaste(url);
     const QUrl parsed(trimmed);
     if (!parsed.isValid() || (parsed.scheme() != u"https"_s && parsed.scheme() != u"http"_s) ||
         parsed.host().isEmpty()) {
@@ -350,6 +369,116 @@ void SettingsModel::addAddon(const QString& url, bool forEveryone) {
     } else {
         editOwnList(add);
     }
+}
+
+const core::AddonEntry* SettingsModel::ownEntry(const QString& url) const {
+    for (const core::AddonEntry& entry : data_.addons.addons().user) {
+        if (!entry.providedGlobally && entry.transportUrl == url) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+bool SettingsModel::configureAddon(const QString& url) {
+    // Your own add-ons only, and only one that names a settings page: the
+    // address comes from the account, never from the page.
+    const core::AddonEntry* const entry = ownEntry(url);
+    if (entry == nullptr || core::defaultAddonUrls().contains(url)) {
+        return false;
+    }
+    const QString page = core::addons::configureUrl(url, entry->manifest);
+    if (page.isEmpty() || !QDesktopServices::openUrl(QUrl(page, QUrl::TolerantMode))) {
+        emit actionFinished(u"addonChange"_s, tr("Halo couldn't open the add-on's settings page."));
+        return false;
+    }
+    return true;
+}
+
+void SettingsModel::replaceAddon(const QString& oldUrl, const QString& pasted) {
+    // Built from the list as the server has it now, as every save is. The
+    // model may go before an answer arrives (the app closing).
+    const QPointer<SettingsModel> self(this);
+    data_.addons.refresh([self, oldUrl, pasted](core::Result<std::monostate> read) {
+        if (self) {
+            self->saveReplaced(oldUrl, pasted, read);
+        }
+    });
+}
+
+void SettingsModel::saveReplaced(const QString& oldUrl, const QString& pasted,
+                                 const core::Result<std::monostate>& read) {
+    if (!read.has_value()) {
+        emit actionFinished(u"addonChange"_s, errorText(read.error()));
+        return;
+    }
+    QStringList global;
+    for (const core::AddonEntry& entry : data_.addons.addons().global) {
+        if (entry.transportUrl.has_value()) {
+            global.append(*entry.transportUrl);
+        }
+    }
+    const QStringList current = ownUrls();
+    const auto next =
+        core::addons::replaceAddon(current, global, core::defaultAddonUrls(), oldUrl, pasted);
+    if (!next.has_value()) {
+        emit actionFinished(u"addonChange"_s, replaceRefusalText(next.error()));
+        return;
+    }
+    if (*next == current) {
+        emit actionFinished(u"addonChange"_s, QString());
+        return;
+    }
+    const core::AddonEntry* const old = ownEntry(oldUrl);
+    const bool hidden = old != nullptr && old->hideCatalogs;
+    const QString link = next->at(current.indexOf(oldUrl));
+    const QPointer<SettingsModel> self(this);
+    data_.addons.setOwn(*next, [self, hidden, link](core::Result<std::monostate> saved) {
+        if (!self) {
+            return;
+        }
+        if (!saved.has_value()) {
+            emit self->actionFinished(u"addonChange"_s, errorText(saved.error()));
+            return;
+        }
+        self->carryCatalogsHidden(hidden, link);
+    });
+}
+
+void SettingsModel::carryCatalogsHidden(bool hidden, const QString& link) {
+    // The new copy is a new entry: its catalogs stay off Home if the old
+    // one's were.
+    const core::AddonEntry* const added = ownEntry(link);
+    core::Backend* const backend = data_.backend();
+    if (!hidden || added == nullptr || backend == nullptr) {
+        emit actionFinished(u"addonChange"_s, QString());
+        return;
+    }
+    const QPointer<SettingsModel> self(this);
+    static_cast<void>(backend->patchAddon(added->id, true, [self](core::Result<std::monostate> patched) {
+        if (!self) {
+            return;
+        }
+        self->data_.addons.refresh();
+        emit self->actionFinished(u"addonChange"_s,
+                                  patched.has_value() ? QString() : errorText(patched.error()));
+    }));
+}
+
+QString SettingsModel::replaceRefusalText(core::addons::ReplaceRefusal refusal) {
+    switch (refusal) {
+    case core::addons::ReplaceRefusal::NotALink:
+        return tr("Paste the add-on's new link (it ends in manifest.json).");
+    case core::addons::ReplaceRefusal::NotInList:
+        return tr("This add-on is no longer in your list.");
+    case core::addons::ReplaceRefusal::BuiltIn:
+        return tr("Built-in add-ons stay as they are.");
+    case core::addons::ReplaceRefusal::AlreadyInstalled:
+        return tr("That add-on is already installed.");
+    case core::addons::ReplaceRefusal::AlreadyForEveryone:
+        return tr("That add-on is already installed for everyone.");
+    }
+    return tr("Paste the add-on's new link (it ends in manifest.json).");
 }
 
 void SettingsModel::removeAddon(const QString& url, bool forEveryone) {

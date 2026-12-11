@@ -3,6 +3,8 @@
 halo_add_library(halo_core
     QT Core Network
     SOURCES
+        addons/AddonList.cpp
+        addons/AddonList.h
         addons/AddonNormalize.cpp
         addons/AddonNormalize.h
         addons/AddonProtocol.cpp

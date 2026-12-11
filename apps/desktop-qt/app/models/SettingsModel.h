@@ -1,5 +1,7 @@
 #pragma once
 
+#include "addons/AddonList.h"
+#include "api/Types.h"
 #include "auth/AppSession.h"
 #include "downloads/DownloadService.h"
 #include "models/AppData.h"
@@ -125,6 +127,14 @@ public:
     /// The answer comes through `actionFinished`.
     Q_INVOKABLE void addAddon(const QString& url, bool forEveryone = false);
     Q_INVOKABLE void removeAddon(const QString& url, bool forEveryone = false);
+    /// Opens one of your own add-ons' settings page in the browser; false
+    /// when it has none or it could not be opened (said through
+    /// `actionFinished("addonChange", ...)`).
+    Q_INVOKABLE bool configureAddon(const QString& url);
+    /// Puts the pasted link (an https address or an install link) in place of
+    /// one of your own add-ons, keeping its position and whether its catalogs
+    /// show on Home. The answer comes through `actionFinished("addonChange", ...)`.
+    Q_INVOKABLE void replaceAddon(const QString& oldUrl, const QString& pasted);
     Q_INVOKABLE void setCatalogsHidden(const QString& addonId, bool hidden, bool global);
     Q_INVOKABLE void openDownloadFolder() const;
     /// New downloads go to this folder; the ones already saved stay where
@@ -146,6 +156,15 @@ private:
     /// The same for the add-ons installed for everyone; admins only.
     void editGlobalList(const std::function<QStringList(const QStringList&)>& edit);
     [[nodiscard]] QStringList ownUrls() const;
+    /// Your own add-on at `url` in use (not shadowed by a global copy), or null.
+    [[nodiscard]] const core::AddonEntry* ownEntry(const QString& url) const;
+    [[nodiscard]] static QString replaceRefusalText(core::addons::ReplaceRefusal refusal);
+    /// `replaceAddon` once the list has been read again.
+    void saveReplaced(const QString& oldUrl, const QString& pasted,
+                      const core::Result<std::monostate>& read);
+    /// After a change is saved: hides the new copy's catalogs when the old
+    /// one's were, then answers.
+    void carryCatalogsHidden(bool hidden, const QString& link);
 
     AppData& data_;
     AppSession& session_;

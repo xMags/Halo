@@ -32,6 +32,29 @@ Item {
         })
     }
 
+    // Opens the add-on's settings page in the browser, then asks for the link
+    // it gives back. A failed save asks again with what was pasted and why.
+    // The add-on's current address is never shown: it often carries a key.
+    function configure(entry, pasted, error) {
+        if (error.length === 0 && !model.configureAddon(entry.url))
+            return
+        dialogs.show({
+            title: qsTr("Configure %1").arg(entry.name),
+            body: error.length > 0 ? error
+                                   : qsTr("Finish on the add-on's page in your browser, then paste the link it gives you here."),
+            bodyIsError: error.length > 0,
+            field: { placeholder: qsTr("Paste the new link"), text: pasted },
+            primary: qsTr("Save"),
+            close: qsTr("Cancel"),
+            defaultButton: "primary"
+        }, (confirmed, text) => {
+            if (!confirmed)
+                return
+            root.changing = { entry: entry, pasted: text }
+            model.replaceAddon(entry.url, text)
+        })
+    }
+
     // One column, capped and centred on a wide window; the header's title
     // starts where it does.
     readonly property real gutter: Math.max(breakpoints.gutter, (width - 860) / 2)
@@ -40,11 +63,27 @@ Item {
     /// The address being added. The field keeps it until the add succeeds:
     /// it often carries a key, and a failed add must not lose it.
     property string adding: ""
+    /// The add-on being changed and the link pasted for it, until the save
+    /// answers.
+    property var changing: null
 
     Connections {
         target: root.model
 
         function onActionFinished(what, error) {
+            if (what === "addonChange") {
+                const change = root.changing
+                root.changing = null
+                if (error.length === 0)
+                    return
+                if (change) {
+                    root.configure(change.entry, change.pasted, error)
+                    return
+                }
+                root.dialogs.show({ title: qsTr("That didn't work"), body: error, close: qsTr("Close") },
+                                  () => {})
+                return
+            }
             if (what !== "addons")
                 return
             root.addonError = error
@@ -227,6 +266,38 @@ Item {
                 // sits just before it.
                 Row {
                     spacing: 12
+
+                    // Your own add-ons with a settings page open it; the rest
+                    // keep the button greyed, its tooltip saying why. A
+                    // disabled button gets no hover, so the wrapper takes it.
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32
+                        height: 32
+
+                        HoverHandler {
+                            id: configureHover
+                        }
+
+                        ToolTip {
+                            visible: configureHover.hovered
+                            text: addonRow.modelData.configurable ? qsTr("Configure")
+                                                                  : addonRow.modelData.configureNote
+                        }
+
+                        IconButton {
+                            anchors.fill: parent
+                            controlSize: 32
+                            iconName: "settings"
+                            enabled: addonRow.modelData.configurable
+                            // Greyed as a disabled button is: the icon button
+                            // only greys its glyph on its own when it is red.
+                            opacity: enabled ? 1 : 0.45
+                            Accessible.name: qsTr("Configure %1").arg(addonRow.modelData.name)
+                            Accessible.description: addonRow.modelData.configureNote
+                            onClicked: root.configure(addonRow.modelData, "", "")
+                        }
+                    }
 
                     // Removing an add-on is destructive: red, with a trash can.
                     // Only your own: the server's add-ons are managed on the

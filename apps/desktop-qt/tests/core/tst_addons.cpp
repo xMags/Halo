@@ -1,4 +1,5 @@
 #include "RouteTransport.h"
+#include "addons/AddonList.h"
 #include "addons/AddonNormalize.h"
 #include "addons/AddonProtocol.h"
 #include "addons/AddonResolver.h"
@@ -74,6 +75,76 @@ private slots:
                              {{u"search"_s, u"the thing"_s}, {u"skip"_s, u"100"_s}})
                      .toString(QUrl::FullyEncoded),
                  u"https://a.test/catalog/movie/top/search=the%20thing&skip=100.json"_s);
+    }
+
+    void aConfigurableAddonNamesItsSettingsPage() {
+        const QJsonObject configurable{
+            {u"behaviorHints"_s, QJsonObject{{u"configurable"_s, true}}}};
+        // A configured address keeps its exact spelling, keys and `|` included.
+        QCOMPARE(configureUrl(u"https://a.test/providers=x|y,debrid=KEY/manifest.json"_s, configurable),
+                 u"https://a.test/providers=x|y,debrid=KEY/configure"_s);
+        QCOMPARE(configureUrl(u"http://a.test/manifest.json"_s, configurable),
+                 u"http://a.test/configure"_s);
+        // Says nothing, or says no.
+        QVERIFY(configureUrl(u"https://a.test/manifest.json"_s, {}).isEmpty());
+        QVERIFY(configureUrl(u"https://a.test/manifest.json"_s,
+                             {{u"behaviorHints"_s, QJsonObject{{u"configurable"_s, false}}}})
+                    .isEmpty());
+        QVERIFY(configureUrl(u"https://a.test/manifest.json"_s,
+                             {{u"behaviorHints"_s, QJsonObject{{u"configurable"_s, u"yes"_s}}}})
+                    .isEmpty());
+        // Not an http(s) manifest address.
+        QVERIFY(configureUrl(u"https://a.test/addon"_s, configurable).isEmpty());
+        QVERIFY(configureUrl(u"file:///c:/manifest.json"_s, configurable).isEmpty());
+        QVERIFY(configureUrl(u"javascript:alert(1)//manifest.json"_s, configurable).isEmpty());
+        QVERIFY(configureUrl(QString(), configurable).isEmpty());
+    }
+
+    void anInstallLinkIsReadAsItsAddress() {
+        QCOMPARE(addonLinkFromPaste(u"  stremio://a.test/x|y/manifest.json \n"_s),
+                 u"https://a.test/x|y/manifest.json"_s);
+        QCOMPARE(addonLinkFromPaste(u"STREMIO://a.test/manifest.json"_s),
+                 u"https://a.test/manifest.json"_s);
+        QCOMPARE(addonLinkFromPaste(u" https://a.test/manifest.json"_s),
+                 u"https://a.test/manifest.json"_s);
+        QCOMPARE(addonLinkFromPaste(u"http://a.test/manifest.json"_s),
+                 u"http://a.test/manifest.json"_s);
+        QVERIFY(!isHttpUrl(addonLinkFromPaste(u"stremio:///discover/x"_s)));
+    }
+
+    void aChangedAddonKeepsItsPlace() {
+        const QString cinemeta = u"https://cinemeta.test/manifest.json"_s;
+        const QString old = u"https://t.test/providers=a|b,key=OLD/manifest.json"_s;
+        const QString other = u"https://other.test/manifest.json"_s;
+        const QStringList own{cinemeta, old, other};
+        const QStringList builtIn{cinemeta};
+        const QStringList global{u"https://shared.test/manifest.json"_s};
+
+        // In its own place, from a pasted install link.
+        const auto changed = replaceAddon(own, global, builtIn, old,
+                                          u" stremio://t.test/providers=a|b,key=NEW/manifest.json "_s);
+        QVERIFY(changed.has_value());
+        QCOMPARE(*changed, (QStringList{cinemeta, u"https://t.test/providers=a|b,key=NEW/manifest.json"_s,
+                                        other}));
+        // The same address: nothing to change.
+        const auto same = replaceAddon(own, global, builtIn, old, old);
+        QVERIFY(same.has_value());
+        QCOMPARE(*same, own);
+
+        const auto refused = [&](const QString& from, const QString& pasted) {
+            const auto answer = replaceAddon(own, global, builtIn, from, pasted);
+            return answer.has_value() ? std::optional<ReplaceRefusal>() : std::optional(answer.error());
+        };
+        QCOMPARE(refused(old, u"not a link"_s), std::optional(ReplaceRefusal::NotALink));
+        QCOMPARE(refused(old, u"file:///c:/manifest.json"_s), std::optional(ReplaceRefusal::NotALink));
+        QCOMPARE(refused(old, QString()), std::optional(ReplaceRefusal::NotALink));
+        QCOMPARE(refused(cinemeta, u"https://new.test/manifest.json"_s),
+                 std::optional(ReplaceRefusal::BuiltIn));
+        QCOMPARE(refused(u"https://gone.test/manifest.json"_s, u"https://new.test/manifest.json"_s),
+                 std::optional(ReplaceRefusal::NotInList));
+        QCOMPARE(refused(old, other), std::optional(ReplaceRefusal::AlreadyInstalled));
+        QCOMPARE(refused(old, u"https://shared.test/manifest.json"_s),
+                 std::optional(ReplaceRefusal::AlreadyForEveryone));
     }
 
     void resourcesFollowTypesAndPrefixes() {
