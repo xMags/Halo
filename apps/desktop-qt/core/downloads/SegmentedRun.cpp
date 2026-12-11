@@ -393,8 +393,10 @@ void SegmentedRun::retryLater(Connection& connection, std::optional<quint64> ret
         }
         ++segment->attempts;
         // While other connections still receive, the segment waits its turn
-        // again; only a connection left on its own gives up.
-        if (segment->attempts > kSegmentAttempts && answeredCount(connection.id) == 0) {
+        // again; only a connection left on its own gives up. Receiving means
+        // bytes arrived: connections that answer and then send nothing must
+        // not keep each other going forever.
+        if (segment->attempts > kSegmentAttempts && receivingCount(connection.id) == 0) {
             fail(refused ? Failure::ServerUnavailable : Failure::Network);
             return;
         }

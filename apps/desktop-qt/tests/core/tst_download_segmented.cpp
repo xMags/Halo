@@ -109,6 +109,33 @@ private:
 private slots:
     void initTestCase() { QVERIFY(dir_.isValid()); }
 
+    void connectionsThatAnswerButNeverSendEndTheDownload() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(kFileSize);
+        // Every answer comes with its headers and then nothing, for good.
+        source.silentBodies = true;
+        auto opts = options(u"silent"_s, 2);
+        opts.stallMs = 300;
+        opts.firstResponseMs = 300;
+        // The second connection opens half a stall after the first, so one
+        // of the two has always just answered when the other times out.
+        opts.rampInterval = 150ms;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        // Two connections that each answered must not keep each other going.
+        // Each of the engine's attempts lets every segment try a few times
+        // first, so this takes several seconds even at these short waits.
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                const auto record = engine.find(started->jobId);
+                return record.has_value() && record->status == Status::Failed;
+            },
+            45000));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::Network));
+    }
+
     void anExtraConnectionTurnedAwayWith404IsALimitNotAnExpiredLink() {
         TestHttpSource source;
         QVERIFY(source.listen());

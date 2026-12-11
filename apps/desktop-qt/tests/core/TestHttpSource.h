@@ -31,6 +31,9 @@ public:
     bool supportRanges = true;
     /// Send `Content-Length`; without it a whole-file answer ends at the close.
     bool statesLength = true;
+    /// Answer every request with its headers and then never send the body,
+    /// keeping the connection open, as a source that hangs would.
+    bool silentBodies = false;
     /// Serve a range even when `If-Range` names another validator, as a
     /// source that ignores the header would.
     bool ignoreIfRange = false;
@@ -158,6 +161,9 @@ private:
     }
 
     void send(QTcpSocket* socket, QByteArray slice) {
+        if (silentBodies) {
+            return;
+        }
         if (chunk <= 0 && dropAfter == 0 && dropEvery == 0 && stallAfter == 0) {
             socket->write(slice);
             socket->disconnectFromHost();
