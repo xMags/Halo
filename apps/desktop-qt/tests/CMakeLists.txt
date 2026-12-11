@@ -337,6 +337,11 @@ halo_add_test(tst_ui_scroll_hover GUI
     SOURCES ui/tst_scroll_hover.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+# A text field gives up the focus when the window is pressed outside it.
+halo_add_test(tst_ui_text_focus GUI
+    SOURCES ui/tst_text_focus.cpp
+    DEPENDS halo_app halo_appplugin)
+
 halo_add_test(tst_ui_context_menu GUI
     SOURCES ui/tst_context_menu.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)

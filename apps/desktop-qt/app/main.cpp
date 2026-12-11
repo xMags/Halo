@@ -55,6 +55,7 @@
 #include "theme/ThemeContext.h"
 #include "window/AppWindow.h"
 #include "window/InitialWindowSize.h"
+#include "window/TextFocusRelease.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -602,6 +603,7 @@ int main(int argc, char* argv[]) {
     }
 
     appWindow->attach(*interfaceWindow);
+    halo::app::TextFocusRelease::install(*interfaceWindow);
     halo::diagnostics::reportDisplay(*interfaceWindow);
     // A size the person chose is kept for the next start: a plain window
     // (neither maximized, fullscreen nor minimized) that is no longer the size
