@@ -63,6 +63,7 @@ describe('people without a TMDB token', () => {
       people: false,
       lookup: false,
       magnets: { enabled: false, cachedOnly: true },
+      ownAddonsOnDevice: true,
     })
   })
 })
@@ -72,7 +73,12 @@ describe('capabilities', () => {
     const { app } = makeApp({ tmdbReadToken: TOKEN })
     const res = await get(app, await userToken('bob'), '/capabilities')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ people: true, lookup: true, magnets: { enabled: false, cachedOnly: true } })
+    expect(await res.json()).toEqual({
+      people: true,
+      lookup: true,
+      magnets: { enabled: false, cachedOnly: true },
+      ownAddonsOnDevice: true,
+    })
   })
 
   it('needs a session', async () => {
