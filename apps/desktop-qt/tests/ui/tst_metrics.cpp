@@ -430,23 +430,34 @@ private slots:
         QCOMPARE(art->property("current").toString(), QString());
     }
 
-    // Fonts outside the Windows Segoe bold policy retain the size-based renderer.
-    void appTextRenderTypeFollowsTheSize_data() {
+    void monoTextRendering_data() {
         QTest::addColumn<QByteArray>("font");
         QTest::addColumn<int>("renderType");
         constexpr int native = 1;  // Text.NativeRendering
         constexpr int curve = 2;   // Text.CurveRendering
+#if defined(Q_OS_WIN)
+        constexpr int smallBold = 0;  // Text.QtRendering
+#else
+        constexpr int smallBold = native;
+#endif
         QTest::newRow("caption 12px") << QByteArray("font.pixelSize: 12") << native;
         QTest::newRow("body 14px") << QByteArray("font.pixelSize: 14") << native;
-        QTest::newRow("bold 11px") << QByteArray("font.pixelSize: 11; font.weight: Font.Bold") << native;
-        QTest::newRow("bold 19px") << QByteArray("font.pixelSize: 19; font.weight: Font.Bold") << native;
+        QTest::newRow("history badge")
+            << QByteArray("font.pixelSize: 11; font.weight: Font.Bold") << smallBold;
+        QTest::newRow("kicker") << QByteArray("font.pixelSize: 12; font.bold: true") << smallBold;
+        QTest::newRow("medium") << QByteArray("font.pixelSize: 14; font.weight: Font.Medium")
+                                << native;
+        QTest::newRow("semibold") << QByteArray("font.pixelSize: 14; font.weight: Font.DemiBold")
+                                  << smallBold;
+        QTest::newRow("bold 19px")
+            << QByteArray("font.pixelSize: 19; font.weight: Font.Bold") << smallBold;
         QTest::newRow("section title 20px")
             << QByteArray("font.pixelSize: 20; font.weight: Font.DemiBold") << curve;
         QTest::newRow("15pt is 20px") << QByteArray("font.pointSize: 15") << curve;
         QTest::newRow("9pt is 12px") << QByteArray("font.pointSize: 9") << native;
     }
 
-    void appTextRenderTypeFollowsTheSize() {
+    void monoTextRendering() {
         QFETCH(QByteArray, font);
         QFETCH(int, renderType);
         constexpr int raised = 2;  // Text.Raised
