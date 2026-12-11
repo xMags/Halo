@@ -159,7 +159,10 @@ private:
     void present();
     /// One throughput sample, taken on its own clock while anything moves.
     void sample();
-    void saveSubtitleOf(const QString& jobId, const QVariantMap& subject);
+    /// Finds the subtitle in the account's language for a download just
+    /// started, and has the engine save it with the video.
+    void saveSubtitleOf(const QString& jobId, const core::downloads::StartRequest& request,
+                        const QJsonObject& stream);
 
     /// The pictures saved beside a finished video, as `file:` addresses
     /// (empty for none): read from disk once per download, again after the

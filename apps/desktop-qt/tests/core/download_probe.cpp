@@ -38,6 +38,7 @@ int main(int argc, char** argv) {
     options.dataDir = args.at(1);
     options.downloadRoot = args.at(2);
     options.protector = &protector;
+    options.account = QStringLiteral("account-one");
     options.spaceReserve = 1024;
     options.durableMs = 50;
     options.maxConnections = args.at(4).toInt();

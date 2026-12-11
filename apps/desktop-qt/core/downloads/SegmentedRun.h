@@ -2,6 +2,7 @@
 
 #include "downloads/DownloadTypes.h"
 #include "downloads/SegmentTable.h"
+#include "downloads/SpaceWatch.h"
 
 #include <QByteArray>
 #include <QElapsedTimer>
@@ -42,6 +43,13 @@ struct SegmentedConfig {
     /// What one second of `retryDelay` is worth; tests shorten it.
     std::chrono::milliseconds retryUnit{1000};
     int sidecarMs = 2'000;
+    /// Free space that must remain on the volume, and how often it is
+    /// looked at while bytes arrive.
+    quint64 spaceReserve = 64ULL * 1024 * 1024;
+    int spaceCheckMs = 250;
+    /// The part already holds its whole length on the volume (not sparse),
+    /// so a write inside it needs no more room.
+    bool preallocated = false;
 };
 
 /// Fetches one file over several HTTP connections, each serving a byte range
@@ -143,6 +151,7 @@ private:
     QFile& part_;
     SegmentTable table_;
     SegmentedConfig config_;
+    SpaceWatch space_;
     ConnectionBudget budget_;
     std::map<quint64, std::unique_ptr<Connection>> connections_;
     quint64 nextId_ = 1;

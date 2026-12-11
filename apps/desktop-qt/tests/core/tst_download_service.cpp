@@ -60,6 +60,7 @@ private:
         opts.dataDir = dir_.filePath(name);
         opts.downloadRoot = dir_.filePath(name + u"-files"_s);
         opts.protector = &protector_;
+        opts.account = account_;
         opts.spaceReserve = 1024;
         opts.retryDelayMs = 20;
         opts.durableMs = 50;

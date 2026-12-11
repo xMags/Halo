@@ -160,6 +160,7 @@ void SourcesModel::load(const QVariantMap& subject) {
                 const QJsonObject group = groupValue.toObject();
                 const QString provider = core::sanitizeAddonName(
                     group.value(u"addon"_s).toObject().value(u"name"_s).toString());
+                const QString addonId = group.value(u"addon"_s).toObject().value(u"id"_s).toString();
                 const qsizetype before = entries_.size();
                 for (const QJsonValue& streamValue : group.value(u"streams"_s).toArray()) {
                     const QJsonObject stream = streamValue.toObject();
@@ -203,6 +204,7 @@ void SourcesModel::load(const QVariantMap& subject) {
                                       details.bandwidth ? details.bandwidth->fraction : 0.0}}},
                         {u"url"_s, stream.value(u"url"_s).toString()},
                         {u"provider"_s, provider},
+                        {u"addonId"_s, addonId},
                         {u"file"_s, info.filename},
                         // The name a saved copy is matched by; empty when the
                         // add-on named no file, which matches nothing.

@@ -61,6 +61,8 @@ public:
     void setLandscapeArtwork(const QString& jobId, const QString& url);
     /// Moves one partition's downloads into another (`DownloadEngine::adoptAccount`)
     /// and waits until it is done.
+    /// See `DownloadEngine::setActiveAccount`. Queued.
+    void setActiveAccount(const QString& accountKey);
     void adoptAccount(const QString& from, const QString& to);
 
     [[nodiscard]] std::optional<QString> playableFile(const QString& jobId) const;
@@ -68,6 +70,8 @@ public:
 signals:
     void changed(const QString& jobId);
     void removed(const QString& jobId);
+    /// See `DownloadEngine::deletionIncomplete`.
+    void deletionIncomplete(const QString& jobId);
 
 private:
     /// Runs `work` on the engine thread and returns its result.
