@@ -101,6 +101,27 @@ private slots:
         QVERIFY(takeNewlyFinished({sized(u"other"_s, Status::Done, 1, 1)}, unfinished).isEmpty());
     }
 
+    // A finished file that went missing and then came back finished long
+    // ago: it is not announced again.
+    void aFinishedFileFoundAgainIsNotAnnouncedAgain() {
+        QSet<QString> unfinished;
+        Record film = sized(u"film"_s, Status::Done, 1, 1);
+        QVERIFY(takeNewlyFinished({film}, unfinished).isEmpty());
+        film.status = Status::Failed;
+        film.failure = Failure::MissingFile;
+        QVERIFY(takeNewlyFinished({film}, unfinished).isEmpty());
+        QVERIFY(unfinished.isEmpty());
+        film.status = Status::Done;
+        film.failure.reset();
+        QVERIFY(takeNewlyFinished({film}, unfinished).isEmpty());
+        // Any other failure was never finished: its retry still announces.
+        Record retried = sized(u"retried"_s, Status::Failed, 1, 2);
+        retried.failure = Failure::Network;
+        QVERIFY(takeNewlyFinished({retried}, unfinished).isEmpty());
+        retried.status = Status::Done;
+        QCOMPARE(takeNewlyFinished({retried}, unfinished), QStringList{u"retried"_s});
+    }
+
     // The title cannot change the notification's shape, and a click comes
     // back as the job it was about.
     void theReadyToWatchNotificationCarriesItsJobSafely() {
