@@ -711,6 +711,30 @@ void AuthSmoke::poll() {
         const auto hiddenAt = [&own](qsizetype at) {
             return own().at(at).toMap().value(u"hidden"_s).toBool();
         };
+        // Signed in, your own copy of an add-on installed for everyone is
+        // kept through every save: it is put in place first, and must still
+        // be there after the change and back.
+        QString shared;
+        for (const QVariant& entry : settings.addons()) {
+            const QVariantMap global = entry.toMap();
+            if (global.value(u"global"_s).toBool() && !global.value(u"url"_s).toString().isEmpty()) {
+                shared = global.value(u"url"_s).toString();
+                break;
+            }
+        }
+        if (browseStep_ == 0 && !device) {
+            if (shared.isEmpty()) {
+                finish(false, u"no add-on for everyone whose address the admin sees"_s);
+                return;
+            }
+            if (!placeOf(shared).has_value()) {
+                if (!shadowRequested_) {
+                    shadowRequested_ = true;
+                    settings.addAddon(shared);
+                }
+                return;
+            }
+        }
         if (browseStep_ == 0 && device) {
             const std::optional<qsizetype> at = placeOf(original);
             if (!at.has_value()) {
@@ -774,15 +798,22 @@ void AuthSmoke::poll() {
                 return;
             }
             if (!device) {
-                finish(true,
-                       u"an add-on was changed to a configured address and back, keeping its place and its hidden catalogs"_s);
+                if (!placeOf(shared).has_value()) {
+                    finish(false, u"a save uninstalled your copy of an add-on for everyone"_s);
+                    return;
+                }
+                browseStep_ = 3;
+                settings.removeAddon(shared);
                 return;
             }
             browseStep_ = 3;
             settings.removeAddon(original);
-        } else if (browseStep_ == 3 && !placeOf(original).has_value()) {
+        } else if (browseStep_ == 3 && device && !placeOf(original).has_value()) {
             finish(true,
                    u"without an account, an add-on was changed to a configured address and back, keeping its place and its hidden catalogs"_s);
+        } else if (browseStep_ == 3 && !device && !placeOf(shared).has_value()) {
+            finish(true,
+                   u"an add-on was changed to a configured address and back, keeping its place and its hidden catalogs, and your copy of an add-on for everyone stayed installed"_s);
         }
         return;
     }
