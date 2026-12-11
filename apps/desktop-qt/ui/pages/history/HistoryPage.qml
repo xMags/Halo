@@ -200,13 +200,21 @@ Item {
                 spacing: 2
 
                 AppText {
+                    // At this size Qt's native Segoe Semibold fills the edges more heavily
+                    // than WinUI. A lighter variable weight needs a little extra spacing.
+                    readonly property bool tuneWeight: isWindowsVariableSegoe(HaloTheme.sansFamily)
+
                     width: parent.width
                     elide: Text.ElideRight
                     text: section.modelData.label
                     color: HaloTheme.palette.textPrimary
                     font.family: HaloTheme.sansFamily
                     font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.weight: tuneWeight ? 525 : Font.DemiBold
+                    font.letterSpacing: tuneWeight ? 0.12 : 0
+                    // Scrolling can put the baseline between two device pixels.
+                    PixelAlign.enabled: tuneWeight
+                    PixelAlign.baseline: true
                     lineHeightMode: Text.FixedHeight
                     lineHeight: 20
                     textFormat: Text.PlainText
