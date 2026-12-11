@@ -27,8 +27,16 @@ Text {
     onFontChanged: syncWeightAxis()
     Component.onCompleted: syncWeightAxis()
 
-    renderType: requestedPixelSize < 20 || (font.weight >= Font.DemiBold && isWindowsVariableSegoe(font.family))
-                ? Text.NativeRendering : Text.CurveRendering
+    renderType: {
+        if (requestedPixelSize < 20) {
+            // Native rasterization thickens the strokes of small JetBrains Mono badges on Windows.
+            if (Qt.platform.os === "windows" && font.family === "JetBrains Mono" && font.weight >= Font.DemiBold)
+                return Text.QtRendering
+            return Text.NativeRendering
+        }
+        return font.weight >= Font.DemiBold && isWindowsVariableSegoe(font.family)
+               ? Text.NativeRendering : Text.CurveRendering
+    }
     // A non-normal style selects grayscale antialiasing in Qt's native renderer.
     style: Text.Raised
     styleColor: "transparent"

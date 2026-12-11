@@ -152,10 +152,11 @@ Item {
                     anchors.centerIn: parent
                     text: poster.modelData.badge === "offline" ? "✓ OFFLINE" : "4K · HDR"
                     textFormat: Text.PlainText
-                    // On a tilted poster, from its outlines: ClearType places
-                    // each letter on whole pixels, which breaks a tilted line
-                    // into steps.
-                    renderType: poster.rotation !== 0 ? Text.CurveRendering : Text.NativeRendering
+                    // Keep rotated letters smooth as the badge tilts with the poster.
+                    Binding on renderType {
+                        when: poster.rotation !== 0
+                        value: Text.CurveRendering
+                    }
                     color: poster.modelData.badge === "offline" ? "#7fdcff" : "#f4d27a"
                     font.family: HaloTheme.monoFamily
                     font.pixelSize: 11
