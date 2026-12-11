@@ -180,8 +180,10 @@ void AuthSmoke::poll() {
                           .arg(device != nullptr && device->hasProfile())
                           .arg(pages_.data->session().downloadOwner().left(8))
                           .arg(pages_.data->library.contains(u"movie:tt9990001"_s));
-        // The fixture's own add-on (a loopback address) is one the server's
-        // guard refuses, so the PC keeps it, and only it, for a later try.
+        // An add-on the account refuses stays on the PC, and only it, for a
+        // later try. The fixture server accepts its own hosted copies, so
+        // against it everything moves; a real server's guard refuses a
+        // loopback address.
         const bool recordsCleared =
             device != nullptr &&
             (!device->hasProfile() ||
@@ -677,19 +679,15 @@ void AuthSmoke::poll() {
             return;
         }
         SettingsModel& settings = *pages_.settings;
-        // Signed in, the server reaches the canned add-on by its own name;
-        // without an account the device asks the fixture server's plain-HTTP
-        // copy, installed here first and removed at the end.
+        // The fixture server's plain-HTTP copy of its configurable add-on,
+        // which the app asks itself either way. Signed in, the server seeds
+        // it as one of the user's own; without an account it is installed
+        // here first and removed at the end.
         const bool device = session_.withoutAccount();
         const QString hosted = session_.serverUrl() + u"/dev/addons/cloud"_s;
-        const QString original =
-            device ? hosted + u"/manifest.json"_s : u"https://cloud.fixture.test/manifest.json"_s;
-        const QString configured = device ? hosted + u"/key=NEW/manifest.json"_s
-                                          : u"https://cloud.fixture.test/key=NEW/manifest.json"_s;
-        // An install link names an https address; the fixture's own copy is
-        // plain HTTP, so that one is pasted as it is.
-        const QString pasted =
-            device ? configured : u" stremio://cloud.fixture.test/key=NEW/manifest.json"_s;
+        const QString original = hosted + u"/manifest.json"_s;
+        const QString configured = hosted + u"/key=NEW/manifest.json"_s;
+        const QString pasted = u' ' + configured + u' ';
         const auto own = [&settings] {
             QVariantList list;
             for (const QVariant& entry : settings.addons()) {

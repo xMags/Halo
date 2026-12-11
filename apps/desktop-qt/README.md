@@ -233,10 +233,10 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `playstatus` | Offers a small video link (`HALO_SMOKE_URL`) and checks it is held back as a "not ready" status clip |
 | `scrub` | Plays and checks a hover-preview frame arrives from the second mpv instance |
 | `addons` | As the admin, removes an add-on installed for everyone and installs it again |
-| `addonchange` | Changes your own configurable add-on to a configured address (pasted as an install link) and back, checking it keeps its place and its hidden catalogs |
+| `addonchange` | Changes your own configurable add-on to a configured address and back, checking it keeps its place and its hidden catalogs |
 | `settings` | Turns a synced setting off, reads it back from the server, restores it |
 | `device` | From a signed-out check profile: continues without an account, adds the fixture catalogs as its own add-on and keeps a library entry on this PC |
-| `devicemove` | After `device`: opens the sign-in page over Halo without an account, signs in as `admin`, and checks the entry moved into the account. The fixture add-on is a loopback address the server refuses, so it alone stays on the PC |
+| `devicemove` | After `device`: opens the sign-in page over Halo without an account, signs in as `admin`, and checks the entry moved into the account. The fixture server accepts its own hosted add-on, so it moves too; a real server refuses a loopback address, which then alone stays on the PC |
 
 `--open <section>` (or `<type:id>`) and `--search <text>` open a page for
 `--snapshot`. `--check <action>` shows a state no other check run reaches:

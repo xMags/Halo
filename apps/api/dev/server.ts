@@ -37,8 +37,11 @@ import { FIXTURE_TMDB_TOKEN, fixtureTmdbFetch, isFixtureTmdbUrl } from './fixtur
  *
  * The canned addons are also served over plain HTTP at
  * `/dev/addons/{catalogs,streams,subs,cloud}/manifest.json`, for a client that
- * asks addons directly, as Halo does without an account. The API never
- * fetches these: its SSRF guard refuses this machine.
+ * asks addons directly: Halo without an account asks every addon itself, and
+ * an app that sends `ownAddons=device` asks the signed-in user's own. The
+ * seeded own addons are installed by those addresses, so the app can reach
+ * them; the API answers the same addresses in memory, since its real SSRF
+ * guard refuses this machine.
  */
 
 const DEFAULT_PORT = 18790
@@ -102,6 +105,10 @@ function main(): void {
         headers: { 'content-type': 'application/x-subrip; charset=utf-8' },
       })
     }
+    // A hosted copy, by whatever host the client used to reach this port.
+    if (url.port === String(options.port) && url.pathname.startsWith(`${ADDONS_PATH}/`)) {
+      return hostedAddonResponse(url, addonFetch)
+    }
     return addonFetch(input, init)
   }
   const app = createApp({
@@ -124,7 +131,7 @@ function main(): void {
   ensureAdminUser(db, ADMIN_PASSWORD)
   const adminId = db.select({ id: users.id }).from(users).where(eq(users.username, 'admin')).get()?.id
   if (!adminId) throw new Error('admin user missing after bootstrap')
-  if (!options.passthrough) seedAddons(db, adminId)
+  if (!options.passthrough) seedAddons(db, adminId, `http://127.0.0.1:${options.port}${ADDONS_PATH}`)
   seedContent(db, adminId)
 
   const handler = (request: Request): Response | Promise<Response> => {
@@ -292,9 +299,12 @@ function mediaType(file: string): string {
  * screen, which the fixture fetch answers like any other.
  *
  * One is global and one hides its catalogs, so both splits and the
- * hidden-catalog flag are present from the first request.
+ * hidden-catalog flag are present from the first request. The user's own are
+ * installed by their hosted addresses under `hosted`, which the app can reach
+ * when it asks them itself; the global one keeps its fixture host, which only
+ * the API asks.
  */
-function seedAddons(db: Db, userId: string): void {
+function seedAddons(db: Db, userId: string, hosted: string): void {
   const now = Date.now()
   const [catalogs, streams, subs, cloud] = FIXTURE_ADDONS
   db.insert(globalAddons)
@@ -312,7 +322,7 @@ function seedAddons(db: Db, userId: string): void {
     .values([
       {
         userId,
-        transportUrl: `${streams!.base}/manifest.json`,
+        transportUrl: `${hosted}/${hostedAddonName(streams!)}/manifest.json`,
         id: streams!.entryId,
         manifest: streams!.manifest,
         position: 0,
@@ -321,7 +331,7 @@ function seedAddons(db: Db, userId: string): void {
       },
       {
         userId,
-        transportUrl: `${subs!.base}/manifest.json`,
+        transportUrl: `${hosted}/${hostedAddonName(subs!)}/manifest.json`,
         id: subs!.entryId,
         manifest: subs!.manifest,
         position: 1,
@@ -330,7 +340,7 @@ function seedAddons(db: Db, userId: string): void {
       },
       {
         userId,
-        transportUrl: `${cloud!.base}/manifest.json`,
+        transportUrl: `${hosted}/${hostedAddonName(cloud!)}/manifest.json`,
         id: cloud!.entryId,
         manifest: cloud!.manifest,
         position: 2,
