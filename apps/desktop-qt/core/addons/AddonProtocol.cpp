@@ -161,4 +161,23 @@ bool isHttpUrl(const QString& text) {
     return (scheme == u"http"_s || scheme == u"https"_s) && !url.host().isEmpty();
 }
 
+QString configureUrl(const QString& transportUrl, const QJsonObject& manifest) {
+    static const QString kManifest = u"/manifest.json"_s;
+    const bool configurable =
+        manifest.value(u"behaviorHints"_s).toObject().value(u"configurable"_s).toBool(false);
+    if (!configurable || !isHttpUrl(transportUrl) || !transportUrl.endsWith(kManifest)) {
+        return {};
+    }
+    return transportUrl.left(transportUrl.size() - kManifest.size()) + u"/configure"_s;
+}
+
+QString addonLinkFromPaste(const QString& text) {
+    static const QString kInstall = u"stremio://"_s;
+    const QString trimmed = text.trimmed();
+    if (trimmed.startsWith(kInstall, Qt::CaseInsensitive)) {
+        return u"https://"_s + trimmed.mid(kInstall.size());
+    }
+    return trimmed;
+}
+
 }  // namespace halo::core::addons
