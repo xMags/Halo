@@ -328,6 +328,41 @@ private slots:
         QVERIFY(!host->property("active").toBool());
     }
 
+    // A dialog with a field waits for some text, and answers with it.
+    void aDialogFieldIsRequiredAndAnswered() {
+        const std::unique_ptr<QObject> host = create(R"(DialogHost {
+            width: 800
+            height: 600
+            property var answers: []
+            function ask() {
+                show({ title: 'Link', body: '', primary: 'Save', close: 'Cancel',
+                       field: { placeholder: 'Paste', text: '' } },
+                     (confirmed, text) => { answers = answers.concat([confirmed + ':' + text]) })
+            }
+        })");
+        QVERIFY(host);
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "ask"));
+        auto* const field = host->findChild<QObject*>(u"dialogField"_s);
+        QVERIFY(field != nullptr);
+        QVERIFY(!host->property("canConfirm").toBool());
+        // Nothing entered: the primary answer is refused and the dialog stays.
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "finish", Q_ARG(QVariant, true)));
+        QTest::qWait(150);
+        QVERIFY(host->property("answers").toStringList().isEmpty());
+        QVERIFY(host->property("active").toBool());
+
+        field->setProperty("text", u"  https://a.test/manifest.json "_s);
+        QVERIFY(host->property("canConfirm").toBool());
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "finish", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(host->property("answers").toStringList(),
+                     QStringList{u"true:  https://a.test/manifest.json "_s});
+        QVERIFY(!host->property("active").toBool());
+
+        // The next one starts empty.
+        QVERIFY(QMetaObject::invokeMethod(host.get(), "ask"));
+        QCOMPARE(field->property("text").toString(), QString());
+    }
+
     // Two dialogs one after the other: once the last closes, the keyboard
     // is back where it was before the first, not on a closed dialog.
     void focusReturnsToThePageAfterQueuedDialogs() {

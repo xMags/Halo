@@ -5,14 +5,18 @@ import Halo.Ui
 // The confirmation dialog and its queue. One per window, filling the area
 // under the title bar so the window buttons keep working while it is open.
 //
-//   dialogs.show({ title, body, primary, close, defaultButton, destructive },
-//                confirmed => { ... })
+//   dialogs.show({ title, body, primary, close, defaultButton, destructive,
+//                  bodyIsError, field },
+//                (confirmed, text) => { ... })
 //
 // `primary` may be left out for a message with only a close button.
 // `defaultButton` is "primary" or "close": drawn in the accent and focused
-// first. `destructive` draws the primary button red. The callback gets true
-// for the primary button and false for the close button or Escape. A press
-// outside the box does nothing. Dialogs raised while one is open wait.
+// first. `destructive` draws the primary button red. `bodyIsError` draws the
+// body as an error. `field` ({ placeholder, text }) adds a text field under
+// the body: it takes the focus, Enter presses the primary button, and the
+// primary button waits for some text. The callback gets true for the primary
+// button and false for the close button or Escape, and the field's text. A
+// press outside the box does nothing. Dialogs raised while one is open wait.
 FocusScope {
     id: root
 
@@ -24,6 +28,10 @@ FocusScope {
     property bool closing: false
     /// What had focus before the dialog took it.
     property Item previousFocus: null
+    /// Whether the primary button may answer: a dialog with a field waits
+    /// for something to be entered.
+    readonly property bool canConfirm: current === null || !current.options.field
+                                       || field.text.trim().length > 0
 
     function show(options, callback) {
         queue.push({ options: options, callback: callback })
@@ -48,6 +56,12 @@ FocusScope {
         current = queue.shift()
         root.forceActiveFocus()
         const options = current.options
+        field.text = options.field && options.field.text ? options.field.text : ""
+        if (options.field) {
+            field.forceActiveFocus(Qt.TabFocusReason)
+            field.selectAll()
+            return
+        }
         const first = options.defaultButton === "close" || !options.primary ? closeButton
                                                                              : primaryButton
         first.forceActiveFocus(Qt.TabFocusReason)
@@ -56,8 +70,11 @@ FocusScope {
     function finish(confirmed) {
         if (current === null || closing)
             return
+        if (confirmed && !canConfirm)
+            return
         closing = true
         closeTimer.confirmed = confirmed
+        closeTimer.text = field.text
         closeTimer.start()
     }
 
@@ -70,7 +87,7 @@ FocusScope {
         advance()
         for (const entry of pending) {
             if (entry.callback)
-                entry.callback(false)
+                entry.callback(false, "")
         }
     }
 
@@ -82,32 +99,38 @@ FocusScope {
         id: closeTimer
 
         property bool confirmed: false
+        property string text: ""
 
         interval: 83
         onTriggered: {
             const done = root.current
+            const entered = text
+            text = ""
             root.current = null
             root.advance()
             if (done && done.callback)
-                done.callback(confirmed)
+                done.callback(confirmed, entered)
         }
     }
 
     // Modal: no key reaches the page underneath, Escape dismisses, Tab
-    // moves between the dialog's own buttons.
+    // moves between the field, when there is one, and the dialog's buttons.
     Keys.onPressed: event => {
         event.accepted = true
         if (event.key === Qt.Key_Escape) {
             root.finish(false)
             return
         }
-        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
-                || event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
-            if (!primaryButton.visible)
-                return
-            const next = primaryButton.activeFocus ? closeButton : primaryButton
-            next.forceActiveFocus(Qt.TabFocusReason)
-        }
+        const tab = event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
+        if (!tab && event.key !== Qt.Key_Left && event.key !== Qt.Key_Right)
+            return
+        const stops = [field, primaryButton, closeButton].filter(item => item.visible && item.enabled)
+        if (stops.length < 2)
+            return
+        const at = stops.findIndex(item => item.activeFocus)
+        const back = event.key === Qt.Key_Backtab || event.key === Qt.Key_Left
+        const next = stops[(at + (back ? stops.length - 1 : 1)) % stops.length]
+        next.forceActiveFocus(Qt.TabFocusReason)
     }
 
     Rectangle {
@@ -192,9 +215,22 @@ FocusScope {
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: root.current ? root.current.options.body : ""
+                    color: root.current && root.current.options.bodyIsError
+                           ? HaloTheme.palette.critical : HaloTheme.palette.textPrimary
                     font.pixelSize: 14
                     lineHeight: 20
                     lineHeightMode: Text.FixedHeight
+                }
+
+                TextField {
+                    id: field
+
+                    objectName: "dialogField"
+                    width: parent.width
+                    visible: root.current !== null && !!root.current.options.field
+                    placeholderText: visible && root.current.options.field.placeholder
+                                     ? root.current.options.field.placeholder : ""
+                    onAccepted: root.finish(true)
                 }
             }
         }
@@ -231,6 +267,8 @@ FocusScope {
                 y: 24
                 width: commands.columnWidth
                 visible: root.current !== null && !!root.current.options.primary
+                // With a field, it waits for something to be entered.
+                enabled: root.canConfirm
                 text: visible ? root.current.options.primary : ""
                 kind: {
                     if (!root.current)
