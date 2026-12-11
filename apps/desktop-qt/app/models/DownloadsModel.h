@@ -5,6 +5,7 @@
 #include "models/EntryListModel.h"
 
 #include <QAbstractListModel>
+#include <QDeadlineTimer>
 #include <QHash>
 #include <QSet>
 #include <QSortFilterProxyModel>
@@ -158,6 +159,8 @@ signals:
 
 private:
     [[nodiscard]] QString accountKey() const;
+    /// Whether the job is one of the signed-in account's downloads.
+    [[nodiscard]] bool owns(const QString& jobId) const;
     void reload();
     /// Lays out `page` again from the rows and the throughput history.
     void present();
@@ -185,6 +188,8 @@ private:
     core::downloads::DownloadService& engine_;
     QHash<QString, SavedPictures> pictures_;
     QSet<QString> landscapeAsked_;
+    /// When a title whose details could not be had may be asked again.
+    QHash<QString, QDeadlineTimer> landscapeFailed_;
     AppData& data_;
     QList<core::downloads::Record> rows_;
     int filter_ = 0;

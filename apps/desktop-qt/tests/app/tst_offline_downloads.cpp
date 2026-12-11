@@ -185,6 +185,64 @@ private slots:
         QCOMPARE(downloads.data(row, DownloadsModel::JobIdRole).toString(), jobId);
         QVERIFY(downloads.data(row, DownloadsModel::CanPlayRole).toBool());
         QVERIFY(!downloads.fileOf(jobId).isEmpty());
+
+        // Another account's finished download never plays here, not even by
+        // its id (an older notification may carry one).
+        const auto finish = [&service](const StartRequest& request, const QString& key) {
+            const auto outcome = service.start(request, key);
+            const auto* started = std::get_if<Started>(&outcome);
+            if (started == nullptr) {
+                return QString();
+            }
+            const QString id = started->download.jobId;
+            const bool done = QTest::qWaitFor(
+                [&] {
+                    const auto record = service.find(id);
+                    return record.has_value() && record->status == Status::Done;
+                },
+                8000);
+            return done ? id : QString();
+        };
+        TestHttpSource theirSource;
+        QVERIFY(theirSource.listen());
+        theirSource.body = QByteArray(50'000, 'o');
+        StartRequest theirs;
+        theirs.media.videoId = u"tt2"_s;
+        theirs.media.itemId = u"movie:tt2"_s;
+        theirs.media.mediaType = u"movie"_s;
+        theirs.media.title = u"Their Film"_s;
+        theirs.media.filename = u"Their.Film.mkv"_s;
+        theirs.source.url = theirSource.url();
+        service.setActiveAccount(u"someone-else"_s);
+        const QString theirJob = finish(theirs, u"someone-else"_s);
+        service.setActiveAccount(earlierKey());
+        QVERIFY(!theirJob.isEmpty());
+        QVERIFY(downloads.fileOf(theirJob).isEmpty());
+        QVERIFY(downloads.subjectOf(theirJob).isEmpty());
+        QVERIFY(downloads.subtitleOf(theirJob).isEmpty());
+        QVERIFY(!downloads.fileOf(jobId).isEmpty());
+
+        // A title whose details cannot be had (offline here) is asked for
+        // once, not again on every progress tick of the transfer.
+        TestHttpSource slowSource;
+        QVERIFY(slowSource.listen());
+        slowSource.body = QByteArray(400'000, 's');
+        slowSource.chunk = 8'000;
+        slowSource.tickMs = 20;
+        StartRequest slowFilm;
+        slowFilm.media.videoId = u"tt3"_s;
+        slowFilm.media.itemId = u"movie:tt3"_s;
+        slowFilm.media.metaId = u"tt3"_s;
+        slowFilm.media.mediaType = u"movie"_s;
+        slowFilm.media.title = u"Slow Film"_s;
+        slowFilm.media.filename = u"Slow.Film.mkv"_s;
+        slowFilm.source.url = slowSource.url();
+        const auto asksForIt = [](const halo::core::HttpRequest& request) {
+            return request.url.toString().contains(u"tt3"_s);
+        };
+        QVERIFY(!finish(slowFilm, earlierKey()).isEmpty());
+        QTRY_VERIFY(std::ranges::any_of(transport->requests, asksForIt));
+        QCOMPARE(std::ranges::count_if(transport->requests, asksForIt), 1);
     }
 
     // The account is asked for again until the server answers.

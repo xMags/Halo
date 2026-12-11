@@ -31,6 +31,10 @@ namespace {
 using Qt::Literals::StringLiterals::operator""_s;
 using namespace core::downloads;
 
+/// How long a title whose details could not be had waits before it is asked
+/// for again.
+constexpr qint64 kLandscapeRetryMilliseconds = 5 * 60 * 1000;
+
 std::optional<QString> optionalText(const QVariantMap& map, const QString& key) {
     const QString value = map.value(key).toString();
     return value.isEmpty() ? std::nullopt : std::optional(value);
@@ -347,6 +351,13 @@ void DownloadsModel::askForLandscape(const Record& record) {
         record.media.mediaType.isEmpty() || landscapeAsked_.contains(record.jobId)) {
         return;
     }
+    // A title whose details could not be had is asked again only after a
+    // while, not on every progress tick of whatever else is downloading.
+    if (const auto failed = landscapeFailed_.constFind(record.jobId);
+        failed != landscapeFailed_.constEnd() && !failed->hasExpired()) {
+        return;
+    }
+    landscapeFailed_.remove(record.jobId);
     landscapeAsked_.insert(record.jobId);
     const QPointer<DownloadsModel> self(this);
     data_.metas.get(record.media.mediaType, metaId,
@@ -356,8 +367,9 @@ void DownloadsModel::askForLandscape(const Record& record) {
                             return;
                         }
                         if (!answer) {
-                            // Asked again on a later visit, offline or not.
                             self->landscapeAsked_.remove(jobId);
+                            self->landscapeFailed_.insert(
+                                jobId, QDeadlineTimer(kLandscapeRetryMilliseconds));
                             return;
                         }
                         const QString picture =
@@ -702,7 +714,17 @@ void DownloadsModel::showInFolder(const QString& jobId) const {
         QUrl::fromLocalFile(exists ? QFileInfo(file).absolutePath() : record->rootPath));
 }
 
+bool DownloadsModel::owns(const QString& jobId) const {
+    return std::ranges::any_of(rows_,
+                               [&jobId](const Record& record) { return record.jobId == jobId; });
+}
+
 QString DownloadsModel::fileOf(const QString& jobId) {
+    // Only the signed-in account's downloads play: a job id from an older
+    // notification may belong to an account that has since signed out.
+    if (!owns(jobId)) {
+        return {};
+    }
     const std::optional<QString> file = engine_.playableFile(jobId);
     if (!file.has_value()) {
         engine_.reconcileFiles();
@@ -805,12 +827,15 @@ QVariantMap DownloadsModel::saveStateOf(const QString& videoId, const QString& r
 }
 
 QString DownloadsModel::subtitleOf(const QString& jobId) const {
+    if (!owns(jobId)) {
+        return {};
+    }
     return engine_.subtitleFile(jobId).value_or(QString());
 }
 
 QVariantMap DownloadsModel::subjectOf(const QString& jobId) const {
     const auto record = engine_.find(jobId);
-    if (!record) {
+    if (!record || !owns(jobId)) {
         return {};
     }
     QVariantMap subject{{u"type"_s, record->media.mediaType},
