@@ -214,6 +214,8 @@ private:
     void reportRate(Transfer& transfer);
     void complete(Transfer& transfer);
     void stopTransfer(bool keepPart);
+    /// Fails a transfer whose source sent a placeholder, keeping none of it.
+    void refuseStandIn(Transfer& transfer);
     /// Syncs a one-connection part to the disk, so its stored count may move up.
     void syncPart();
     /// False when a file of it is still there afterwards.

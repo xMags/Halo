@@ -452,6 +452,73 @@ private slots:
         QCOMPARE(QFileInfo(failed.partPath()).size(), qint64(0));
     }
 
+    void anEmptyAnswerIsAPlaceholderNotAFinishedVideo() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        // "200, Content-Length: 0": a source still preparing the file.
+        source.body.clear();
+        DownloadEngine engine(options(u"empty-answer"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        const Record failed = *engine.find(started->jobId);
+        QCOMPARE(failed.failure, std::optional(Failure::SourceNotReady));
+        QVERIFY(!QFileInfo::exists(failed.target()));
+        // Asking for the same source again is not "already saved".
+        QVERIFY(!std::holds_alternative<AlreadyExists>(engine.start(request(source.url()), account_)));
+    }
+
+    void aSmallClipWithNoStatedSizeIsRefusedAndKeepsNothing() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(300'000);
+        source.statesLength = false;
+        DownloadEngine engine(options(u"unsized-stand-in"_s));
+        StartRequest start = request(source.url());
+        start.media.videoSize = 2ULL * 1024 * 1024 * 1024;
+        // The free-space check reads the hint: this test is not about space.
+        const auto outcome = engine.start(start, account_);
+        if (const auto* refused = std::get_if<StartError>(&outcome)) {
+            QSKIP(qPrintable(u"not enough free space for the size hint: "_s + refused->message));
+        }
+        const auto started = startedOf(outcome);
+        QVERIFY(started.has_value());
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->status != Status::Queued &&
+                         engine.find(started->jobId)->status != Status::Downloading; },
+            8000));
+        const Record failed = *engine.find(started->jobId);
+        if (failed.failure == std::optional(Failure::StorageFull)) {
+            QSKIP("not enough free space for the size hint");
+        }
+        QCOMPARE(failed.status, Status::Failed);
+        QCOMPARE(failed.failure, std::optional(Failure::SourceNotReady));
+        QVERIFY(!QFileInfo::exists(failed.target()));
+        // Its bytes are not the video's start: a retry begins from nothing.
+        QCOMPARE(QFileInfo(failed.partPath()).size(), qint64(0));
+        QCOMPARE(failed.downloadedBytes, quint64{0});
+    }
+
+    void aFullDiskOnTheLastBytesFailsTheDownloadCleanly() {
+        // The whole body arrives with the close, so the last bytes are read
+        // as the reply finishes; refusing them ends the transfer right there.
+        for (int round = 0; round < 5; ++round) {
+            TestHttpSource source;
+            QVERIFY(source.listen());
+            source.body = pattern(40'000);
+            source.statesLength = false;
+            auto opts = options(u"full-at-end-"_s + QString::number(round));
+            opts.spaceReserve = 1ULL << 62;
+            DownloadEngine engine(opts);
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(started.has_value());
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+            QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::StorageFull));
+            // Nothing invented on the way out.
+            QCOMPARE(engine.list(account_).size(), 1);
+        }
+    }
+
     void pausingAndResumingDuringARetryWaitSendsOneRequest() {
         TestHttpSource source;
         QVERIFY(source.listen());
