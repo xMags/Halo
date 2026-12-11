@@ -18,7 +18,6 @@
 #include <QJsonObject>
 #include <QPointer>
 #include <QProcess>
-#include <QStorageInfo>
 #include <QUrl>
 
 #include <algorithm>
@@ -205,11 +204,7 @@ void DownloadsModel::present() {
     }
 
     // Free space where downloads go, when the system can say.
-    std::optional<quint64> freeBytes;
-    const QStorageInfo volume(engine_.downloadRoot());
-    if (volume.isValid() && volume.isReady() && volume.bytesAvailable() >= 0) {
-        freeBytes = static_cast<quint64>(volume.bytesAvailable());
-    }
+    const std::optional<quint64> freeBytes = engine_.freeBytes();
     const StorageFigures storage = storageFigures(rows_, freeBytes);
     const SplitBytes used =
         splitBytes(static_cast<double>(storage.storedBytes + storage.inFlightBytes));

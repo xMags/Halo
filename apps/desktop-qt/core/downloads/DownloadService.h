@@ -2,6 +2,7 @@
 
 #include "downloads/DownloadEngine.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -42,6 +43,10 @@ public:
 
     [[nodiscard]] bool setDownloadRoot(const QString& root);
     [[nodiscard]] QString downloadRoot() const;
+    /// Free space on the download folder's drive, measured on the engine
+    /// thread (a network share or a sleeping disk can take a while to say)
+    /// at most once a second as downloads change; empty when it cannot be.
+    [[nodiscard]] std::optional<quint64> freeBytes() const;
     [[nodiscard]] QStringList approvedRoots() const;
 
     void attachSubtitle(const QString& jobId, const SubtitleRequest& subtitle);
@@ -92,6 +97,10 @@ private:
     QHash<QString, Record> records_;
     QString root_;
     QStringList roots_;
+    std::optional<quint64> freeBytes_;
+    /// Engine thread only: when free space was last measured, and where.
+    QElapsedTimer measured_;
+    QString measuredRoot_;
 };
 
 }  // namespace halo::core::downloads

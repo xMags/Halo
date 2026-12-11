@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QStorageInfo>
 #include <QTest>
 #include <QThread>
 
@@ -200,6 +201,17 @@ private slots:
         QVERIFY(service.setDownloadRoot(folder));
         QCOMPARE(service.downloadRoot(), folder);
         QVERIFY(service.approvedRoots().contains(folder));
+    }
+
+    // Free space is measured on the engine's thread and read from the copy,
+    // there from the start.
+    void freeSpaceIsReadFromTheCopy() {
+        DownloadService service(options(u"s-free"_s));
+        const QStorageInfo volume(service.downloadRoot());
+        QVERIFY(volume.isValid());
+        const std::optional<quint64> free = service.freeBytes();
+        QVERIFY(free.has_value());
+        QVERIFY(*free > 0);
     }
 
     void readsFromManyThreadsAtOnceAreSafe() {
