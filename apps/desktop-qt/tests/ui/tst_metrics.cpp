@@ -411,6 +411,25 @@ private slots:
         QCOMPARE(art->property("current").toString(), u"https://example.org/c.jpg"_s);
     }
 
+    // A search result's metahub poster (small) and its metahub fallback
+    // (medium) both size to the small poster. Each address is tried once,
+    // so a dead poster fails on to the placeholder instead of waiting on a
+    // repeat of the address that already failed.
+    void artTriesEachAddressOnce() {
+        const std::unique_ptr<QObject> art = create("ArtImage { width: 100; height: 150 }");
+        QVERIFY(art);
+        const QString small = u"https://images.metahub.space/poster/small/tt1/img"_s;
+        const QString medium = u"https://images.metahub.space/poster/medium/tt1/img"_s;
+        art->setProperty("source", small);
+        art->setProperty("fallback", medium);
+        QCOMPARE(art->property("sources").toStringList(), QStringList({small, medium}));
+
+        art->setProperty("failures", 1);
+        QCOMPARE(art->property("current").toString(), medium);
+        art->setProperty("failures", 2);
+        QCOMPARE(art->property("current").toString(), QString());
+    }
+
     // Fonts outside the Windows Segoe bold policy retain the size-based renderer.
     void appTextRenderTypeFollowsTheSize_data() {
         QTest::addColumn<QByteArray>("font");
