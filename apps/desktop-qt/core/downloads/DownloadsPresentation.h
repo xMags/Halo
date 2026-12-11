@@ -119,7 +119,7 @@ struct DownloadRow {
 /// `3 · 53.4 GB`.
 [[nodiscard]] QString readyHeadline(int count, quint64 bytes);
 
-/// Every transfer's rate together, in megabytes per second.
+/// The rates of the transfers that are downloading, together, in megabytes per second.
 [[nodiscard]] double aggregateRate(const QList<Record>& records);
 /// Transfers that are queued or moving.
 [[nodiscard]] int activeCount(const QList<Record>& records);

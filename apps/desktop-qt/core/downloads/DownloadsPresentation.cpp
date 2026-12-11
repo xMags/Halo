@@ -340,7 +340,10 @@ QString readyHeadline(int count, quint64 bytes) {
 double aggregateRate(const QList<Record>& records) {
     double total = 0.0;
     for (const Record& record : records) {
-        total += static_cast<double>(record.bytesPerSecond);
+        // A rate is only news while the transfer runs.
+        if (record.status == Status::Downloading) {
+            total += static_cast<double>(record.bytesPerSecond);
+        }
     }
     return total / (1024.0 * 1024.0);
 }

@@ -53,6 +53,9 @@ class DownloadsModel : public QAbstractListModel {
     Q_PROPERTY(QObject* runningList READ runningList CONSTANT FINAL)
     Q_PROPERTY(QObject* waitingList READ waitingList CONSTANT FINAL)
     Q_PROPERTY(QObject* readyList READ readyList CONSTANT FINAL)
+    /// Why the last download action (opening or changing the folder) failed;
+    /// empty when it worked.
+    Q_PROPERTY(QString actionError READ actionError NOTIFY actionErrorChanged FINAL)
 
 public:
     enum Role {
@@ -94,6 +97,14 @@ public:
     [[nodiscard]] QObject* runningList() { return &runningList_; }
     [[nodiscard]] QObject* waitingList() { return &waitingList_; }
     [[nodiscard]] QObject* readyList() { return &readyList_; }
+    [[nodiscard]] const QString& actionError() const noexcept { return actionError_; }
+    /// Shows why an action failed; empty clears it.
+    Q_INVOKABLE void setActionError(const QString& message);
+    /// Opens the download folder in the system file manager.
+    Q_INVOKABLE void openFolder();
+    /// Queues every failed download a retry can fix again, whatever the
+    /// filter shows.
+    Q_INVOKABLE void retryFailed();
     /// Stops every transfer that moves, or restarts the ones "Pause all" stopped.
     Q_INVOKABLE void togglePauseAll();
     /// Deletes every download of the account, finished ones included.
@@ -138,6 +149,7 @@ signals:
     void countChanged();
     void viewChanged();
     void pageChanged();
+    void actionErrorChanged();
 
 private:
     [[nodiscard]] QString accountKey() const;
@@ -170,6 +182,7 @@ private:
     /// The last minute's throughput, megabytes per second, oldest first.
     QList<double> throughput_;
     QTimer sampler_;
+    QString actionError_;
 };
 
 }  // namespace halo::app

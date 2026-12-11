@@ -7,7 +7,8 @@ import Halo.Ui
 // The right-click menu. One instance serves a whole window: call `openAt`
 // with the pointer's position in the window and the entries to show.
 //
-// An entry is `{ label, icon, danger, action }`, or `{ separator: true }`.
+// An entry is `{ label, icon, danger, enabled, action }` (`enabled` true
+// when left out), or `{ separator: true }`.
 // Separators may be emitted freely: leading, trailing and doubled ones are
 // dropped.
 T.Popup {
@@ -152,6 +153,7 @@ T.Popup {
                         text: slot.modelData.label
                         iconName: slot.modelData.icon ?? ""
                         danger: slot.modelData.danger === true
+                        enabled: slot.modelData.enabled !== false
                         gap: 12
                         onClicked: {
                             const action = slot.modelData.action

@@ -411,6 +411,36 @@ void DownloadsModel::togglePauseAll() {
     emit viewChanged();
 }
 
+void DownloadsModel::setActionError(const QString& message) {
+    if (message == actionError_) {
+        return;
+    }
+    actionError_ = message;
+    emit actionErrorChanged();
+}
+
+void DownloadsModel::openFolder() {
+    const QString folder = engine_.downloadRoot();
+    if (folder.isEmpty() || !QDir().mkpath(folder)) {
+        setActionError(tr("The download folder is not available yet."));
+        return;
+    }
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(folder))) {
+        setActionError(tr("The download folder could not be opened."));
+        return;
+    }
+    setActionError({});
+}
+
+void DownloadsModel::retryFailed() {
+    for (const Record& record : std::as_const(rows_)) {
+        if (record.status == Status::Failed &&
+            !(record.failure.has_value() && requiresNewSource(*record.failure))) {
+            engine_.resume(record.jobId);
+        }
+    }
+}
+
 void DownloadsModel::removeAll() {
     const QList<Record> rows = rows_;
     for (const Record& record : rows) {

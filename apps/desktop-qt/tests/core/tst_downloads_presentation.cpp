@@ -135,6 +135,18 @@ private slots:
         QCOMPARE(rowOf(withStatus(Status::Done)).lead, u"READY FOR OFFLINE PLAYBACK"_s);
     }
 
+    void theSpeedCountsOnlyTransfersThatAreDownloading() {
+        Record moving = withStatus(Status::Downloading);
+        moving.bytesPerSecond = 2 * kMiB;
+        // A rate left on a record that stopped is not news.
+        Record paused = withStatus(Status::Paused);
+        paused.bytesPerSecond = 3 * kMiB;
+        Record failed = withStatus(Status::Failed, Failure::Network);
+        failed.bytesPerSecond = 5 * kMiB;
+        QCOMPARE(aggregateRate({moving, paused, failed}), 2.0);
+        QCOMPARE(aggregateRate({paused, failed}), 0.0);
+    }
+
     void aRetryableFailureResumesAnExpiredOneNeedsANewSource() {
         const DownloadRow retryable = rowOf(withStatus(Status::Failed, Failure::ServerUnavailable));
         QVERIFY(retryable.canResume);
