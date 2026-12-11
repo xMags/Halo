@@ -85,6 +85,7 @@ private:
         opts.dataDir = dir_.filePath(u"engine"_s);
         opts.downloadRoot = dir_.filePath(u"files"_s);
         opts.protector = &protector_;
+        opts.account = earlierKey();
         opts.spaceReserve = 1024;
         opts.retryDelayMs = 20;
         opts.durableMs = 50;

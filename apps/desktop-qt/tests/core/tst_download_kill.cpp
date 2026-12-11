@@ -89,6 +89,7 @@ private:
         options.dataDir = data;
         options.downloadRoot = files;
         options.protector = &protector_;
+        options.account = u"account-one"_s;
         options.spaceReserve = 1024;
         options.durableMs = 50;
         options.maxConnections = connections;

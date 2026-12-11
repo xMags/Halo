@@ -4,6 +4,7 @@
 #include "downloads/Naming.h"
 #include "downloads/RateWindow.h"
 #include "downloads/Redirect.h"
+#include "downloads/SpaceWatch.h"
 
 #include <QDir>
 #include <QTemporaryDir>
@@ -22,6 +23,30 @@ const QString kAccount = u"fedcba9876543210fedcba9876543210fedcba9876543210fedcb
 class NamingTest : public QObject {
     Q_OBJECT
 private slots:
+    void theSpaceNeededIsWhatIsStillToComeUnlessThePartHoldsItAll() {
+        constexpr quint64 kMiB = 1024ULL * 1024;
+        // Held on the volume already: only the chunk in hand.
+        QCOMPARE(spaceNeeded(true, 4096, 10 * kMiB, 100 * kMiB, std::nullopt), quint64{4096});
+        // Sparse or growing: everything still to come.
+        QCOMPARE(spaceNeeded(false, 4096, 10 * kMiB, 100 * kMiB, std::nullopt), 90 * kMiB);
+        // No stated size: the add-on's estimate stands in for it.
+        QCOMPARE(spaceNeeded(false, 4096, 10 * kMiB, 0, 50 * kMiB), 40 * kMiB);
+        // Past every estimate, or with none: never less than the chunk.
+        QCOMPARE(spaceNeeded(false, 4096, 60 * kMiB, 0, 50 * kMiB), quint64{4096});
+        QCOMPARE(spaceNeeded(false, 4096, 60 * kMiB, 0, std::nullopt), quint64{4096});
+    }
+
+    void headersThatBelongToTheTransferAreNeverTakenFromAnAddon() {
+        QVERIFY(ownedByTransfer("Range"));
+        QVERIFY(ownedByTransfer("accept-encoding"));
+        QVERIFY(ownedByTransfer(" If-Range "));
+        QVERIFY(ownedByTransfer("Transfer-Encoding"));
+        QVERIFY(ownedByTransfer("Host"));
+        QVERIFY(!ownedByTransfer("Referer"));
+        QVERIFY(!ownedByTransfer("Authorization"));
+        QVERIFY(!ownedByTransfer("X-Range"));
+    }
+
     void fileNamesAreSingleSafeComponentsWithKnownExtensions() {
         QString name =
             downloadFileName(u"../../bad name.exe"_s, u"movie:1"_s, kSource, kAccount, 1);

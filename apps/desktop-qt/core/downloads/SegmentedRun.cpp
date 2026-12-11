@@ -38,6 +38,8 @@ SegmentedRun::SegmentedRun(QFile& part, SegmentTable table, SegmentedConfig conf
       part_(part),
       table_(std::move(table)),
       config_(std::move(config)),
+      space_(QFileInfo(config_.partPath).absolutePath(), config_.spaceReserve,
+             config_.spaceCheckMs),
       budget_(config_.maxConnections, config_.rampInterval, ConnectionBudget::Clock::now()) {
     stall_.setSingleShot(true);
     connect(&stall_, &QTimer::timeout, this, [this] { fail(Failure::Network); });
@@ -184,7 +186,9 @@ void SegmentedRun::send(Connection& connection) {
     request.setRawHeader("Accept-Encoding", "identity");
     if (!connection.crossOrigin) {
         for (const auto& [name, value] : config_.headers) {
-            request.setRawHeader(name, value);
+            if (!ownedByTransfer(name)) {
+                request.setRawHeader(name, value);
+            }
         }
     }
     // A little past the segment's end, for the overlap check.
@@ -311,6 +315,14 @@ void SegmentedRun::onData(Connection& connection) {
     const quint64 room = segment->end > segment->position ? segment->end - segment->position : 0;
     const qsizetype inside = static_cast<qsizetype>(std::min<quint64>(chunk.size(), room));
     if (inside > 0) {
+        const auto size = static_cast<quint64>(inside);
+        if (!space_.admit(size,
+                          spaceNeeded(config_.preallocated, size, table_.received(), config_.total,
+                                      std::nullopt),
+                          clock_.elapsed())) {
+            fail(Failure::StorageFull);
+            return;
+        }
         if (!part_.seek(static_cast<qint64>(segment->position)) ||
             part_.write(chunk.constData(), inside) != inside) {
             const QStorageInfo storage(QFileInfo(config_.partPath).absolutePath());

@@ -2,6 +2,7 @@
 #include "downloads/DownloadEngine.h"
 #include "downloads/Naming.h"
 
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -71,6 +72,7 @@ private:
         opts.dataDir = dir_.filePath(name);
         opts.downloadRoot = dir_.filePath(name + u"-files"_s);
         opts.protector = &protector_;
+        opts.account = account_;
         opts.spaceReserve = 1024;
         opts.retryDelayMs = 20;
         opts.durableMs = 50;
@@ -158,6 +160,8 @@ private slots:
         const auto ownFilm = startedOf(engine.start(request(source.url(), u"tt1"_s), account_));
         QVERIFY(ownFilm.has_value());
         QVERIFY(waitForStatus(engine, ownFilm->jobId, Status::Done));
+        // Used without an account for a while: its downloads run then.
+        engine.setActiveAccount(device);
         StartRequest duplicate = request(source.url(), u"tt1"_s);
         duplicate.media.filename = u"Test.Film.720p.mkv"_s;
         const auto deviceCopy = startedOf(engine.start(duplicate, device));
@@ -171,6 +175,8 @@ private slots:
         const QString losingFile = engine.find(deviceCopy->jobId)->target();
         QVERIFY(QFileInfo::exists(losingFile));
 
+        // Signing in: the account is active, then takes the device's downloads.
+        engine.setActiveAccount(account_);
         QSignalSpy removed(&engine, &DownloadEngine::removed);
         engine.adoptAccount(device, account_);
         // Both copies of tt1 were finished: the account keeps its own, and the
@@ -709,6 +715,7 @@ private slots:
         QCOMPARE(engine.list(account_).size(), 1);
         QVERIFY(engine.list(u"someone-else"_s).isEmpty());
         // Two accounts saving one source get two files.
+        engine.setActiveAccount(u"someone-else"_s);
         const auto other = startedOf(engine.start(request(source.url()), u"someone-else"_s));
         QVERIFY(other.has_value());
         QVERIFY(waitForStatus(engine, other->jobId, Status::Done));
@@ -818,6 +825,53 @@ private slots:
         QVERIFY(!QFileInfo::exists(subtitle));
     }
 
+    void anAssSubtitleKeepsItsFormatAndASafeLanguage() {
+        TestHttpSource video;
+        TestHttpSource captions;
+        QVERIFY(video.listen() && captions.listen());
+        video.body = pattern(20'000);
+        captions.body = "[Script Info]";
+        DownloadEngine engine(options(u"sub-ass"_s));
+        StartRequest start = request(video.url());
+        start.source.subtitle =
+            SubtitleRequest{captions.url(u"/en.ass?x=1"_s), u"pt/BR"_s, u"s1"_s, {}};
+        const auto started = startedOf(engine.start(start, account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QTRY_VERIFY(engine.subtitleFile(started->jobId).has_value());
+        const QString subtitle = *engine.subtitleFile(started->jobId);
+        QVERIFY(subtitle.endsWith(u".ass"_s));
+        QVERIFY(!QFileInfo(subtitle).fileName().contains(u'/'));
+        QCOMPARE(engine.find(started->jobId)->subtitleLang, safeLanguage(u"pt/BR"_s));
+    }
+
+    void theSealedRequestStaysUntilTheSubtitleHasBeenTried() {
+        TestHttpSource video;
+        TestHttpSource captions;
+        QVERIFY(video.listen() && captions.listen());
+        video.body = pattern(20'000);
+        captions.body = "1";
+        // The subtitle host does not answer until the test lets it.
+        captions.silentRequests = 1;
+        const DownloadEngine::Options opts = options(u"sub-vault"_s);
+        const QString vault = opts.dataDir + u"/download-requests/"_s;
+        QString jobId;
+        {
+            DownloadEngine engine(opts);
+            StartRequest start = request(video.url());
+            start.source.subtitle =
+                SubtitleRequest{captions.url(u"/en.srt"_s), u"eng"_s, u"s1"_s, {}};
+            jobId = startedOf(engine.start(start, account_))->jobId;
+            QVERIFY(waitForStatus(engine, jobId, Status::Done));
+            QVERIFY(QTest::qWaitFor([&] { return captions.seen.size() == 1; }, 5000));
+            // Done, the subtitle still on its way: the request is kept.
+            QVERIFY(QFileInfo::exists(vault + jobId + u".bin"_s));
+        }
+        // The app closed before the subtitle came: the next launch tries again.
+        DownloadEngine again(opts);
+        QTRY_VERIFY(again.subtitleFile(jobId).has_value());
+        QTRY_VERIFY(!QFileInfo::exists(vault + jobId + u".bin"_s));
+    }
+
     void aSubtitleThatCannotBeHadNeverFailsTheDownload() {
         TestHttpSource video;
         TestHttpSource captions;
@@ -832,6 +886,9 @@ private slots:
         QTest::qWait(150);
         QVERIFY(!engine.subtitleFile(started->jobId).has_value());
         QCOMPARE(engine.find(started->jobId)->status, Status::Done);
+        // Tried: the sealed request is gone.
+        QVERIFY(!QFileInfo::exists(options(u"d21"_s).dataDir + u"/download-requests/"_s +
+                                   started->jobId + u".bin"_s));
     }
 
     void withoutAProtectorNothingIsStarted() {
@@ -1240,6 +1297,135 @@ private slots:
         QCOMPARE(engine.find(started->jobId)->media.landscapeArtwork,
                  std::optional(u"https://example.com/a.jpg"_s));
         QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+    }
+
+    void aSourceThatStatesNoSizeStillStopsWhenTheDiskFills() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.statesLength = false;
+        source.chunk = 16'000;
+        // No volume has this much to spare, so the first look refuses.
+        auto opts = options(u"space-unknown"_s);
+        opts.spaceReserve = 1ULL << 62;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::StorageFull));
+    }
+
+    void aResumeTrustsOnlyTheBytesSyncedToTheDisk() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 16'000;
+        const auto opts = options(u"synced"_s);
+        QString jobId;
+        {
+            DownloadEngine engine(opts);
+            jobId = startedOf(engine.start(request(source.url()), account_))->jobId;
+            QVERIFY(QTest::qWaitFor([&] { return engine.find(jobId)->downloadedBytes > 60'000; },
+                                    8000));
+            engine.pause(jobId);
+        }
+        DownloadEngine again(opts);
+        const Record paused = *again.find(jobId);
+        const quint64 stored = paused.downloadedBytes;
+        QVERIFY(stored > 0);
+        // The part's length covers more than the stored count, as after a
+        // power cut that kept the length but not the bytes: those are zeros.
+        {
+            QFile part(paused.partPath());
+            QVERIFY(part.open(QIODevice::Append));
+            QCOMPARE(part.write(QByteArray(30'000, '\0')), qint64{30'000});
+        }
+        source.seen.clear();
+        again.resume(jobId);
+        QVERIFY(waitForStatus(again, jobId, Status::Done));
+        QCOMPARE(source.seen.front().range, "bytes=" + QByteArray::number(stored) + "-");
+        QCOMPARE(readAll(again.find(jobId)->target()), source.body);
+    }
+
+    void aFileHeldOpenElsewhereKeepsItsTombstoneUntilTheNextLaunch() {
+#ifndef Q_OS_WIN
+        QSKIP("Only Windows refuses to delete a file another program holds open.");
+#else
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(20'000);
+        const auto opts = options(u"held"_s);
+        QString target;
+        {
+            DownloadEngine engine(opts);
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+            target = engine.find(started->jobId)->target();
+            QSignalSpy incomplete(&engine, &DownloadEngine::deletionIncomplete);
+            // Opened with no delete sharing, as a player holding the file would.
+            const std::wstring path = QDir::toNativeSeparators(target).toStdWString();
+            HANDLE const held = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            QVERIFY(held != INVALID_HANDLE_VALUE);
+            engine.remove(started->jobId);
+            CloseHandle(held);
+            QCOMPARE(incomplete.size(), 1);
+            QVERIFY(QFileInfo::exists(target));
+            QVERIFY(engine.list(account_).isEmpty());
+        }
+        // The next launch finishes the deletion.
+        DownloadEngine again(opts);
+        QTRY_VERIFY(!QFileInfo::exists(target));
+        QVERIFY(again.list(account_).isEmpty());
+#endif
+    }
+
+    void anAddonCannotSetTheRangeOrTheEncoding() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(20'000);
+        DownloadEngine engine(options(u"owned-headers"_s));
+        StartRequest start = request(source.url());
+        start.source.headers.insert(u"Range"_s, u"bytes=5000-"_s);
+        start.source.headers.insert(u"Accept-Encoding"_s, u"gzip"_s);
+        start.source.headers.insert(u"X-Token"_s, u"kept"_s);
+        const auto started = startedOf(engine.start(start, account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const auto& first = source.seen.front();
+        QVERIFY(first.range.isEmpty());
+        QCOMPARE(first.headers.value("accept-encoding"), QByteArray("identity"));
+        QCOMPARE(first.headers.value("x-token"), QByteArray("kept"));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void onlyTheActiveAccountsDownloadsRun() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 8'000;
+        source.tickMs = 10;
+        DownloadEngine engine(options(u"accounts"_s));
+        // Another account's download waits for that account.
+        const auto other =
+            startedOf(engine.start(request(source.url(u"/b.mkv"_s), u"tt2"_s), u"account-two"_s));
+        const auto mine = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor([&] { return engine.find(mine->jobId)->downloadedBytes > 0; },
+                                5000));
+        QCOMPARE(engine.find(other->jobId)->status, Status::Queued);
+        // Signed out: the transfer stops and waits in the queue, not paused.
+        engine.setActiveAccount(QString());
+        QCOMPARE(engine.find(mine->jobId)->status, Status::Queued);
+        const quint64 stoppedAt = engine.find(mine->jobId)->downloadedBytes;
+        QTest::qWait(200);
+        QCOMPARE(engine.find(mine->jobId)->downloadedBytes, stoppedAt);
+        QCOMPARE(engine.find(other->jobId)->status, Status::Queued);
+        // The other account: only its download runs.
+        engine.setActiveAccount(u"account-two"_s);
+        QVERIFY(waitForStatus(engine, other->jobId, Status::Done));
+        QCOMPARE(engine.find(mine->jobId)->status, Status::Queued);
+        // Back again: it goes on.
+        engine.setActiveAccount(account_);
+        QVERIFY(waitForStatus(engine, mine->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(mine->jobId)->target()), source.body);
     }
 };
 

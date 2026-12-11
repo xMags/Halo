@@ -121,6 +121,8 @@ halo_add_library(halo_core
         downloads/PictureEncoder.h
         downloads/FileSync.cpp
         downloads/FileSync.h
+        downloads/SpaceWatch.cpp
+        downloads/SpaceWatch.h
         downloads/SegmentedRun.cpp
         downloads/SegmentedRun.h
         downloads/SegmentPlan.cpp

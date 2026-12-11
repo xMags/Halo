@@ -59,6 +59,9 @@ public:
         QString dataDir;
         /// Where new downloads go: a folder per title inside it.
         QString downloadRoot;
+        /// The account whose downloads may run, until `setActiveAccount`
+        /// names another. Empty: nobody is signed in, and nothing runs.
+        QString account;
         /// Folders earlier downloads were saved in: their files are still
         /// the app's to open and to delete, but nothing new goes there.
         QStringList formerRoots;
@@ -151,9 +154,17 @@ public:
     /// files kept when its drive is away.
     void adoptAccount(const QString& from, const QString& to);
 
+    /// Only the active account's downloads run. When it changes (a sign-out,
+    /// another account), the transfer of the account that left goes back to
+    /// the queue, and goes on when that account is active again.
+    void setActiveAccount(const QString& accountKey);
+
 signals:
     void changed(const QString& jobId);
     void removed(const QString& jobId);
+    /// A download was removed but a file of it could not be deleted (another
+    /// program holds it open); the next launch tries again.
+    void deletionIncomplete(const QString& jobId);
 
 private:
     struct Transfer;
@@ -203,7 +214,10 @@ private:
     void reportRate(Transfer& transfer);
     void complete(Transfer& transfer);
     void stopTransfer(bool keepPart);
-    void deleteFiles(const Record& record);
+    /// Syncs a one-connection part to the disk, so its stored count may move up.
+    void syncPart();
+    /// False when a file of it is still there afterwards.
+    [[nodiscard]] bool deleteFiles(const Record& record);
     /// Stops `jobId`, deletes its files and sealed request and forgets it,
     /// leaving whatever it was replacing hidden.
     void discard(const QString& jobId);
@@ -217,7 +231,10 @@ private:
     void onSegmentedProgress(Transfer& transfer);
     /// Saves the chosen subtitle beside the finished video, best effort: a
     /// subtitle that cannot be had never fails the download.
-    void fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle);
+    /// What happens to the sealed request once a subtitle has been tried.
+    enum class SubtitleEnd { KeepRequest, ReleaseRequest };
+    void fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle,
+                       SubtitleEnd end = SubtitleEnd::KeepRequest);
     /// Fetches the logo and the art of every finished download that lacks
     /// them, at most once a minute each.
     void savePictures();

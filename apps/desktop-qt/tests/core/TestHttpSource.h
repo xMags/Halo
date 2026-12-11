@@ -29,6 +29,8 @@ public:
     QByteArray body;
     QByteArray etag = "\"v1\"";
     bool supportRanges = true;
+    /// Send `Content-Length`; without it a whole-file answer ends at the close.
+    bool statesLength = true;
     /// Serve a range even when `If-Range` names another validator, as a
     /// source that ignores the header would.
     bool ignoreIfRange = false;
@@ -143,8 +145,10 @@ private:
             head += "Content-Range: bytes " + QByteArray::number(from) + "-" +
                     QByteArray::number(to) + "/" + QByteArray::number(body.size()) + "\r\n";
         }
-        head +=
-            "Content-Length: " + QByteArray::number(slice.size()) + "\r\nAccept-Ranges: bytes\r\n";
+        if (statesLength || partial) {
+            head += "Content-Length: " + QByteArray::number(slice.size()) + "\r\n";
+        }
+        head += "Accept-Ranges: bytes\r\n";
         if (!etag.isEmpty()) {
             head += "ETag: " + etag + "\r\n";
         }

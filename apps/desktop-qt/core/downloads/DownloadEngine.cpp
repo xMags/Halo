@@ -8,6 +8,7 @@
 #include "downloads/Redirect.h"
 #include "downloads/SegmentTable.h"
 #include "downloads/SegmentedRun.h"
+#include "downloads/SpaceWatch.h"
 
 #include "art/ArtworkUrl.h"
 
@@ -108,6 +109,12 @@ bool writeTable(const QString& partPath, const SegmentTable& table, quint64 tota
     return out.commit();
 }
 
+/// The part's length, or the stored count when that is shorter and not 0.
+quint64 trustedLength(qint64 onDisk, quint64 stored) {
+    const auto length = static_cast<quint64>(std::max<qint64>(onDisk, 0));
+    return stored > 0 && stored < length ? stored : length;
+}
+
 /// Every byte arrived in an earlier run, which stopped before the rename (a
 /// rename that failed, or a crash just before it): the file only needs its
 /// name. A readable table says so itself; a part that once had a table that
@@ -118,7 +125,19 @@ bool arrivedWhole(const Record& record, qint64 onDisk, const Restored& restored)
         return restored.table->isComplete();
     }
     return !restored.partUntrusted && record.totalBytes > 0 &&
-           onDisk == static_cast<qint64>(record.totalBytes);
+           trustedLength(onDisk, record.downloadedBytes) == record.totalBytes;
+}
+
+/// Where a part without a table resumes: its length, unless the stored count
+/// (written only after the part was synced) is shorter, since past it the
+/// length may cover bytes a power cut lost. A count of 0 tells nothing.
+quint64 resumeOffset(const Record& record, qint64 onDisk, const Restored& restored) {
+    if (restored.table.has_value()) {
+        return restored.table->received();
+    }
+    return !restored.partUntrusted && record.validator.has_value() && onDisk > 0
+               ? trustedLength(onDisk, record.downloadedBytes)
+               : 0;
 }
 
 }  // namespace
@@ -155,6 +174,12 @@ struct DownloadEngine::Transfer {
     std::unique_ptr<SegmentedRun> run;
     /// The source ignored a range request: one connection for this transfer.
     bool noSegments = false;
+    /// On one connection: the bytes known to be on the disk, not just handed
+    /// to the system. Only this count is stored, so a resume after a power
+    /// cut never trusts bytes that were lost with it.
+    quint64 synced = 0;
+    /// Looks at the volume's free space while bytes arrive on one connection.
+    std::optional<SpaceWatch> space;
 };
 
 QStringList DownloadEngine::approvedRoots() const {
@@ -200,6 +225,7 @@ DownloadEngine::DownloadEngine(Options options, QObject* parent)
         if (indexHeld_ && !takeHeldIndex()) {
             return;
         }
+        syncPart();
         if (dirty_) {
             save();
         }
@@ -210,6 +236,12 @@ DownloadEngine::DownloadEngine(Options options, QObject* parent)
 }
 
 DownloadEngine::~DownloadEngine() {
+    // Subtitle and picture requests still in flight answer to nothing from
+    // here on: the network manager is a member, so it tears its replies down
+    // while this engine is half destroyed.
+    for (QNetworkReply* reply : network_.findChildren<QNetworkReply*>()) {
+        reply->disconnect(this);
+    }
     stopTransfer(true);
     // What the file holds is kept with what this run did; the next start
     // settles it.
@@ -361,6 +393,22 @@ void DownloadEngine::load() {
     }
     settleLeftovers(loaded);
     reconcileFiles();
+    // A finished download whose subtitle was not tried before the app
+    // closed still has its sealed request: the subtitle is tried now.
+    for (const QString& jobId : std::as_const(loaded)) {
+        const auto record = records_.constFind(jobId);
+        if (record == records_.constEnd() || record->status != Status::Done ||
+            !QFileInfo::exists(vaultPath(jobId))) {
+            continue;
+        }
+        const std::optional<SourceRequest> request = readRequest(jobId);
+        if (request.has_value() && request->subtitle.has_value() &&
+            isHttpUrl(request->subtitle->url) && !record->subtitleFileName.has_value()) {
+            fetchSubtitle(jobId, *request->subtitle, SubtitleEnd::ReleaseRequest);
+        } else {
+            removeRequest(jobId);
+        }
+    }
 }
 
 void DownloadEngine::setLandscapeArtwork(const QString& jobId, const QString& url) {
@@ -508,6 +556,14 @@ void DownloadEngine::save() {
         return a.createdAt != b.createdAt ? a.createdAt < b.createdAt : a.jobId < b.jobId;
     });
     for (const Record& record : sorted) {
+        // A transfer on one connection stores only what was synced.
+        if (active_ && active_->jobId == record.jobId && !active_->run &&
+            active_->synced < record.downloadedBytes) {
+            Record stored = record;
+            stored.downloadedBytes = active_->synced;
+            entries.append(stored.toJson());
+            continue;
+        }
         entries.append(record.toJson());
     }
     QSaveFile file(indexPath());
@@ -728,7 +784,7 @@ void DownloadEngine::resume(const QString& jobId) {
     QTimer::singleShot(0, this, &DownloadEngine::pump);
 }
 
-void DownloadEngine::deleteFiles(const Record& record) {
+bool DownloadEngine::deleteFiles(const Record& record) {
     // Only inside the download folder, and never through a link.
     const QStringList roots = resolveRoots(approvedRoots());
     QStringList files{record.target(), record.partPath(), tablePath(record.partPath()),
@@ -739,9 +795,11 @@ void DownloadEngine::deleteFiles(const Record& record) {
     if (record.subtitleFileName.has_value()) {
         files.append(QDir(record.rootPath).filePath(*record.subtitleFileName));
     }
+    bool deletedAll = true;
     for (const QString& path : files) {
-        if (QFileInfo::exists(path) && isContained(path, roots)) {
-            QFile::remove(path);
+        if (QFileInfo::exists(path) && isContained(path, roots) && !QFile::remove(path) &&
+            QFileInfo::exists(path)) {
+            deletedAll = false;
         }
     }
     // The title's folder goes with its last file.
@@ -752,6 +810,7 @@ void DownloadEngine::deleteFiles(const Record& record) {
     if (isContained(record.rootPath, roots) && folder.isEmpty() && !isRootItself) {
         QDir().rmdir(record.rootPath);
     }
+    return deletedAll;
 }
 
 void DownloadEngine::discard(const QString& jobId) {
@@ -766,8 +825,15 @@ void DownloadEngine::discard(const QString& jobId) {
     found->pendingDeletion = true;
     save();
     const Record record = *found;
-    deleteFiles(record);
+    const bool deleted = deleteFiles(record);
     removeRequest(jobId);
+    if (!deleted) {
+        // A file another program holds open stays, and so does the
+        // tombstone: hidden from the list, it is deleted at the next launch.
+        qCWarning(lcDownloads) << "a download's files could not all be deleted; kept for later";
+        emit deletionIncomplete(jobId);
+        return;
+    }
     records_.remove(jobId);
 }
 
@@ -925,15 +991,37 @@ void DownloadEngine::adoptAccount(const QString& from, const QString& to) {
     QTimer::singleShot(0, this, &DownloadEngine::pump);
 }
 
+void DownloadEngine::setActiveAccount(const QString& accountKey) {
+    if (accountKey == options_.account) {
+        return;
+    }
+    options_.account = accountKey;
+    if (active_ && records_.value(active_->jobId).accountKey != accountKey) {
+        const QString jobId = active_->jobId;
+        stopTransfer(true);
+        Record& record = records_[jobId];
+        // Waiting for its account, not paused by anyone.
+        if (record.status == Status::Downloading) {
+            record.status = Status::Queued;
+        }
+        record.bytesPerSecond = 0;
+        touch(record);
+        save();
+        announce(record);
+    }
+    QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
 void DownloadEngine::pump() {
-    if (active_) {
+    if (active_ || options_.account.isEmpty()) {
         return;
     }
     const Record* next = nullptr;
     for (const Record& record : records_) {
-        // A download hidden behind its replacement never starts.
+        // A download hidden behind its replacement never starts, nor does
+        // one of an account that is not signed in.
         if (record.status == Status::Queued && !record.explicitPause && !record.pendingDeletion &&
-            record.replacedBy.isEmpty() &&
+            record.replacedBy.isEmpty() && record.accountKey == options_.account &&
             (next == nullptr || record.createdAt < next->createdAt ||
              (record.createdAt == next->createdAt && record.jobId < next->jobId))) {
             next = &record;
@@ -996,20 +1084,21 @@ void DownloadEngine::begin(const QString& jobId) {
         complete(transfer);
         return;
     }
-    if (restored.table.has_value()) {
-        transfer.offset = restored.table->received();
-    } else {
-        transfer.offset = !restored.partUntrusted && record.validator.has_value() && onDisk > 0
-                              ? static_cast<quint64>(onDisk)
-                              : 0;
-    }
+    transfer.offset = resumeOffset(record, onDisk, restored);
     const bool keepsPart = restored.table.has_value() || transfer.offset > 0;
     if (!transfer.part.open(keepsPart ? QIODevice::ReadWrite
                                       : QIODevice::WriteOnly | QIODevice::Truncate)) {
         fail(transfer, Failure::Unknown);
         return;
     }
+    // Past the trusted count the part is cut back, so its length never
+    // vouches for bytes that may not be there.
+    if (!restored.table.has_value() && transfer.offset < static_cast<quint64>(onDisk)) {
+        transfer.part.resize(static_cast<qint64>(transfer.offset));
+    }
     transfer.part.seek(static_cast<qint64>(transfer.offset));
+    transfer.synced = transfer.offset;
+    transfer.space.emplace(record.rootPath, options_.spaceReserve, kProgressMs);
     record.status = Status::Downloading;
     record.explicitPause = false;
     record.failure.reset();
@@ -1040,6 +1129,9 @@ void DownloadEngine::startSegmented(Transfer& transfer, SegmentTable table) {
     config.minSplitBytes = options_.minSplitBytes;
     config.rampInterval = options_.rampInterval;
     config.retryUnit = options_.retryUnit;
+    config.spaceReserve = options_.spaceReserve;
+    config.spaceCheckMs = static_cast<int>(kProgressMs);
+    config.preallocated = isPreallocated(transfer.part);
     // The source's headers stop at the first hop that left its origin.
     if (!transfer.crossOrigin) {
         for (auto it = transfer.source.headers.cbegin(); it != transfer.source.headers.cend();
@@ -1109,6 +1201,7 @@ void DownloadEngine::startSegmented(Transfer& transfer, SegmentTable table) {
             removeTable(record.partPath());
             transfer.offset = keep;
             record.downloadedBytes = keep;
+            transfer.synced = syncFile(transfer.part) ? keep : 0;
             transfer.rate->reset(transfer.clock.elapsed(), keep);
             send(transfer);
         },
@@ -1159,7 +1252,9 @@ void DownloadEngine::send(Transfer& transfer) {
     if (!transfer.crossOrigin) {
         for (auto it = transfer.source.headers.cbegin(); it != transfer.source.headers.cend();
              ++it) {
-            request.setRawHeader(it.key().toLatin1(), it.value().toLatin1());
+            if (!ownedByTransfer(it.key().toLatin1())) {
+                request.setRawHeader(it.key().toLatin1(), it.value().toLatin1());
+            }
         }
     }
     if (transfer.offset > 0) {
@@ -1236,6 +1331,7 @@ void DownloadEngine::onHeaders(Transfer& transfer) {
         transfer.part.resize(0);
         transfer.part.seek(0);
         transfer.offset = 0;
+        transfer.synced = 0;
         record.downloadedBytes = 0;
         transfer.rate->reset(transfer.clock.elapsed(), 0);
     };
@@ -1325,6 +1421,9 @@ void DownloadEngine::onHeaders(Transfer& transfer) {
         // which of its bytes are real.
         transfer.part.flush();
         SegmentTable table = SegmentTable::contiguous(transfer.offset, total);
+        // Sparse first, so later writes far into the part do not wait while
+        // the system zero-fills everything before them.
+        markSparse(transfer.part);
         if (writeTable(record.partPath(), table, total, *record.validator) &&
             transfer.part.resize(static_cast<qint64>(total))) {
             transfer.superseded = true;
@@ -1346,6 +1445,17 @@ void DownloadEngine::onData(Transfer& transfer) {
     Record& record = records_[transfer.jobId];
     const QByteArray chunk = reply->readAll();
     if (chunk.isEmpty()) {
+        return;
+    }
+    const auto size = static_cast<quint64>(chunk.size());
+    if (transfer.space.has_value() &&
+        !transfer.space->admit(size,
+                               spaceNeeded(false, size, record.downloadedBytes, record.totalBytes,
+                                           record.media.videoSize),
+                               transfer.clock.elapsed())) {
+        transfer.superseded = true;
+        reply->abort();
+        fail(transfer, Failure::StorageFull);
         return;
     }
     if (transfer.part.write(chunk) != chunk.size()) {
@@ -1421,17 +1531,12 @@ void DownloadEngine::tryAgain(Transfer& transfer) {
         complete(transfer);
         return;
     }
-    if (restored.table.has_value()) {
-        transfer.offset = restored.table->received();
-    } else {
-        transfer.offset = !restored.partUntrusted && record.validator.has_value() && onDisk > 0
-                              ? static_cast<quint64>(onDisk)
-                              : 0;
-    }
-    if (transfer.offset == 0) {
-        transfer.part.resize(0);
+    transfer.offset = resumeOffset(record, onDisk, restored);
+    if (!restored.table.has_value() && transfer.offset < static_cast<quint64>(onDisk)) {
+        transfer.part.resize(static_cast<qint64>(transfer.offset));
     }
     transfer.part.seek(static_cast<qint64>(transfer.offset));
+    transfer.synced = std::min(transfer.synced, transfer.offset);
     record.downloadedBytes = transfer.offset;
     transfer.crossOrigin = false;
     transfer.hops = 0;
@@ -1468,14 +1573,20 @@ void DownloadEngine::complete(Transfer& transfer) {
     record.bytesPerSecond = 0;
     record.totalBytes = std::max(record.totalBytes, record.downloadedBytes);
     touch(record);
-    removeRequest(transfer.jobId);
     const std::optional<SubtitleRequest> subtitle = transfer.source.subtitle;
+    const bool fetchesSubtitle = subtitle.has_value() && isHttpUrl(subtitle->url);
+    // The sealed request goes once the subtitle has been tried: until then it
+    // holds the subtitle's address, so a quit in between tries again at the
+    // next launch rather than losing it.
+    if (!fetchesSubtitle) {
+        removeRequest(transfer.jobId);
+    }
     const Record done = record;
     stopTransfer(true);
     save();
     announce(done);
-    if (subtitle.has_value() && isHttpUrl(subtitle->url)) {
-        fetchSubtitle(done.jobId, *subtitle);
+    if (fetchesSubtitle) {
+        fetchSubtitle(done.jobId, *subtitle, SubtitleEnd::ReleaseRequest);
     }
     savePictures();
     // The file this one replaced goes now that the new one is whole.
@@ -1525,7 +1636,8 @@ std::optional<QString> DownloadEngine::subtitleFile(const QString& jobId) const 
     return path;
 }
 
-void DownloadEngine::fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle) {
+void DownloadEngine::fetchSubtitle(const QString& jobId, const SubtitleRequest& subtitle,
+                                   SubtitleEnd end) {
     constexpr qint64 kMaximumSubtitleBytes = 5LL * 1024 * 1024;
     QNetworkRequest request{QUrl(subtitle.url)};
     request.setTransferTimeout(30'000);
@@ -1543,38 +1655,49 @@ void DownloadEngine::fetchSubtitle(const QString& jobId, const SubtitleRequest& 
             reply->abort();
         }
     });
-    const QPointer<DownloadEngine> self(this);
-    connect(reply, &QNetworkReply::finished, this, [self, reply, jobId, subtitle] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, jobId, subtitle, end] {
         reply->deleteLater();
-        if (!self || reply->error() != QNetworkReply::NoError) {
+        // Tried, whatever came of it: the request is not needed any more.
+        if (end == SubtitleEnd::ReleaseRequest && records_.contains(jobId) &&
+            records_.value(jobId).status == Status::Done) {
+            removeRequest(jobId);
+        }
+        if (reply->error() != QNetworkReply::NoError) {
             return;
         }
         const QByteArray body = reply->read(kMaximumSubtitleBytes + 1);
-        const auto found = self->records_.find(jobId);
-        if (body.isEmpty() || body.size() > kMaximumSubtitleBytes ||
-            found == self->records_.end() || found->status != Status::Done) {
+        const auto found = records_.find(jobId);
+        if (body.isEmpty() || body.size() > kMaximumSubtitleBytes || found == records_.end() ||
+            found->status != Status::Done) {
             return;
         }
         // Named after the video, with the language, in the video's own folder.
-        const QString path = QUrl(subtitle.url).path().toLower();
-        const QString extension = path.endsWith(u".vtt"_s) ? u"vtt"_s : u"srt"_s;
-        const QString language = subtitle.lang.isEmpty() ? u"und"_s : subtitle.lang;
+        const QString extension = subtitleExtension(subtitle.url);
+        const QString language = safeLanguage(subtitle.lang);
         QString stem = found->fileName;
         stem.truncate(stem.lastIndexOf(u'.') > 0 ? stem.lastIndexOf(u'.') : stem.size());
-        const QString name = u"%1.%2.%3"_s.arg(stem, downloadFolderName(language), extension);
+        const QString name = u"%1.%2.%3"_s.arg(stem, language, extension);
         const QString target = QDir(found->rootPath).filePath(name);
-        if (!isContained(target, resolveRoots(self->approvedRoots()))) {
+        if (!isContained(target, resolveRoots(approvedRoots()))) {
             return;
         }
         QSaveFile file(target);
         if (!file.open(QIODevice::WriteOnly) || file.write(body) != body.size() || !file.commit()) {
             return;
         }
+        // A subtitle saved before under another name (another language or
+        // format) gives way to this one.
+        if (found->subtitleFileName.has_value() && *found->subtitleFileName != name) {
+            const QString previous = QDir(found->rootPath).filePath(*found->subtitleFileName);
+            if (isContained(previous, resolveRoots(approvedRoots()))) {
+                QFile::remove(previous);
+            }
+        }
         found->subtitleFileName = name;
         found->subtitleLang = language;
-        self->touch(*found);
-        self->save();
-        self->announce(*found);
+        touch(*found);
+        save();
+        announce(*found);
     });
 }
 
@@ -1589,6 +1712,18 @@ void DownloadEngine::fail(Transfer& transfer, Failure failure) {
     save();
     announce(failed);
     QTimer::singleShot(0, this, &DownloadEngine::pump);
+}
+
+void DownloadEngine::syncPart() {
+    if (!active_ || active_->run || !active_->part.isOpen() || !active_->headersOk) {
+        return;
+    }
+    Transfer& transfer = *active_;
+    const quint64 written = records_.value(transfer.jobId).downloadedBytes;
+    if (written != transfer.synced && syncFile(transfer.part)) {
+        transfer.synced = written;
+        dirty_ = true;
+    }
 }
 
 void DownloadEngine::stopTransfer(bool keepPart) {
@@ -1606,6 +1741,10 @@ void DownloadEngine::stopTransfer(bool keepPart) {
         // Saves the table, so a paused download resumes by piece.
         transfer.run->stop();
         transfer.run.reset();
+    }
+    // What arrived is on the disk before its count is stored.
+    if (keepPart) {
+        syncPart();
     }
     transfer.part.flush();
     transfer.part.close();

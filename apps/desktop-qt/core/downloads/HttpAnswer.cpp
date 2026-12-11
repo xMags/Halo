@@ -2,6 +2,10 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
+#include <array>
+#include <string_view>
+
 namespace halo::core::downloads {
 
 using Qt::Literals::StringLiterals::operator""_s;
@@ -51,6 +55,20 @@ bool continuesObject(const std::optional<ContentRange>& range, const QByteArray&
     }
     return expected.validator.isEmpty() || freshValidator.isEmpty() ||
            freshValidator == expected.validator;
+}
+
+bool ownedByTransfer(QByteArrayView name) {
+    static constexpr std::array<std::string_view, 14> kOwned{
+        "accept-encoding",     "connection",       "content-length", "host",
+        "if-range",            "keep-alive",       "proxy-authenticate",
+        "proxy-authorization", "proxy-connection", "range",
+        "te",                  "trailer",          "transfer-encoding",
+        "upgrade"};
+    const QByteArray lower = name.toByteArray().trimmed().toLower();
+    return std::ranges::any_of(kOwned, [&lower](std::string_view owned) {
+        return QByteArrayView(lower) ==
+               QByteArrayView(owned.data(), static_cast<qsizetype>(owned.size()));
+    });
 }
 
 Classified classify(int status) {

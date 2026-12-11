@@ -29,6 +29,8 @@ DownloadService::DownloadService(DownloadEngine::Options options, QObject* paren
                 publish();
                 emit removed(jobId);
             });
+            connect(engine_, &DownloadEngine::deletionIncomplete, &anchor_,
+                    [this](const QString& jobId) { emit deletionIncomplete(jobId); });
             publish();
         },
         Qt::BlockingQueuedConnection);
@@ -159,6 +161,10 @@ void DownloadService::reconcileFiles() {
 void DownloadService::setLandscapeArtwork(const QString& jobId, const QString& url) {
     postToEngine(
         [jobId, url](DownloadEngine& engine) { engine.setLandscapeArtwork(jobId, url); });
+}
+
+void DownloadService::setActiveAccount(const QString& accountKey) {
+    postToEngine([accountKey](DownloadEngine& engine) { engine.setActiveAccount(accountKey); });
 }
 
 void DownloadService::adoptAccount(const QString& from, const QString& to) {

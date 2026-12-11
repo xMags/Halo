@@ -6,8 +6,10 @@
 #include "browse/SourcePresentation.h"
 #include "downloads/DownloadsPresentation.h"
 #include "downloads/Naming.h"
+#include "rules/RequestHeaders.h"
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
+#include "subtitles/VideoHash.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -87,9 +89,20 @@ DownloadsModel::DownloadsModel(DownloadService& engine, AppData& data, QObject* 
         pictures_.remove(jobId);
         reload();
     });
-    connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] { reload(); });
-    connect(&data_.session(), &core::SessionManager::downloadOwnerChanged, this,
-            [this] { reload(); });
+    connect(&engine_, &DownloadService::deletionIncomplete, this, [this] {
+        setActionError(tr("Halo could not delete every file for this download. It will try "
+                          "again the next time Halo starts."));
+    });
+    // Only the signed-in account's downloads run.
+    connect(&data_.session(), &core::SessionManager::stateChanged, this, [this] {
+        engine_.setActiveAccount(accountKey());
+        reload();
+    });
+    connect(&data_.session(), &core::SessionManager::downloadOwnerChanged, this, [this] {
+        engine_.setActiveAccount(accountKey());
+        reload();
+    });
+    engine_.setActiveAccount(accountKey());
     sampler_.setInterval(kThroughputSampleMilliseconds);
     connect(&sampler_, &QTimer::timeout, this, &DownloadsModel::sample);
     reload();
@@ -539,20 +552,29 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
         request.media.videoSize = *size;
     }
     request.media.streamName = optionalText(source, u"file"_s);
+    request.media.addonId = optionalText(source, u"addonId"_s);
+    const QString title = stream.value(u"title"_s).toString();
+    const QString description = stream.value(u"description"_s).toString();
+    if (!title.isEmpty() || !description.isEmpty()) {
+        request.media.streamTitle = !title.isEmpty() ? title : description;
+    }
+    if (const QString hash = hints.value(u"videoHash"_s).toString(); !hash.isEmpty()) {
+        request.media.videoHash = hash;
+    }
     request.source.url = source.value(u"url"_s).toString();
-    // Headers the add-on says the file needs.
+    // Headers the add-on says the file needs, checked as playback checks
+    // them: none that belongs to the connection or the transfer.
     const QJsonObject headers =
         hints.value(u"proxyHeaders"_s).toObject().value(u"request"_s).toObject();
-    for (auto it = headers.begin(); it != headers.end(); ++it) {
-        if (it.value().isString()) {
-            request.source.headers.insert(it.key(), it.value().toString());
-        }
+    for (const auto& [name, value] : core::playbackHeaders(headers)) {
+        request.source.headers.insert(name, value);
     }
     request.replaceExisting = replace;
+    const StartRequest asked = request;
     const StartOutcome outcome = engine_.start(std::move(request), key);
     reload();
     if (const auto* started = std::get_if<Started>(&outcome)) {
-        saveSubtitleOf(started->download.jobId, subject);
+        saveSubtitleOf(started->download.jobId, asked, stream);
         return {};
     }
     if (std::holds_alternative<AlreadyExists>(outcome)) {
@@ -564,35 +586,86 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
     return std::get<StartError>(outcome).message;
 }
 
-void DownloadsModel::saveSubtitleOf(const QString& jobId, const QVariantMap& subject) {
+void DownloadsModel::saveSubtitleOf(const QString& jobId, const StartRequest& request,
+                                    const QJsonObject& stream) {
     // The account's subtitle language, when it has one, is saved with the video.
     const QString wanted = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
-    core::Backend* const client = data_.backend();
-    const QString type = subject.value(u"type"_s).toString();
-    const QString videoId = subject.value(u"videoId"_s).toString();
-    if (wanted.isEmpty() || client == nullptr || type.isEmpty() || videoId.isEmpty()) {
+    const QString type = request.media.mediaType;
+    const QString videoId = request.media.videoId;
+    if (wanted.isEmpty() || type.isEmpty() || videoId.isEmpty()) {
         return;
     }
+    // The stream's own subtitle in that language is made for this file.
+    for (const QJsonValue& value : stream.value(u"subtitles"_s).toArray()) {
+        const QJsonObject row = value.toObject();
+        const QString url = row.value(u"url"_s).toString();
+        if (core::languageMatches(row.value(u"lang"_s).toString(), wanted) &&
+            (url.startsWith(u"https://"_s) || url.startsWith(u"http://"_s))) {
+            engine_.attachSubtitle(jobId, SubtitleRequest{url, row.value(u"lang"_s).toString(),
+                                                          row.value(u"id"_s).toVariant().toString(),
+                                                          {}});
+            return;
+        }
+    }
+    // Else the add-ons are asked by the file's hash, size and name, so the
+    // subtitle is timed to this release and not just to the title.
     const QPointer<DownloadsModel> self(this);
-    static_cast<void>(client->getSubtitles(
-        type, videoId, {}, [self, jobId, wanted](core::Result<QJsonObject> answer) {
-            if (!self || !answer.has_value()) {
-                return;
-            }
-            for (const QJsonValue& group : answer->value(u"results"_s).toArray()) {
-                for (const QJsonValue& value : group.toObject().value(u"subtitles"_s).toArray()) {
-                    const QJsonObject row = value.toObject();
-                    if (core::languageMatches(row.value(u"lang"_s).toString(), wanted)) {
-                        self->engine_.attachSubtitle(
-                            jobId, SubtitleRequest{row.value(u"url"_s).toString(),
-                                                   row.value(u"lang"_s).toString(),
-                                                   row.value(u"id"_s).toVariant().toString(),
-                                                   {}});
-                        return;
+    const auto ask = [self, jobId, wanted, type, videoId](const core::SubtitleQuery& query) {
+        core::Backend* const client = self ? self->data_.backend() : nullptr;
+        if (client == nullptr) {
+            return;
+        }
+        static_cast<void>(client->getSubtitles(
+            type, videoId, query, [self, jobId, wanted](core::Result<QJsonObject> answer) {
+                if (!self || !answer.has_value()) {
+                    return;
+                }
+                for (const QJsonValue& group : answer->value(u"results"_s).toArray()) {
+                    for (const QJsonValue& value :
+                         group.toObject().value(u"subtitles"_s).toArray()) {
+                        const QJsonObject row = value.toObject();
+                        if (core::languageMatches(row.value(u"lang"_s).toString(), wanted)) {
+                            self->engine_.attachSubtitle(
+                                jobId, SubtitleRequest{row.value(u"url"_s).toString(),
+                                                       row.value(u"lang"_s).toString(),
+                                                       row.value(u"id"_s).toVariant().toString(),
+                                                       {}});
+                            return;
+                        }
                     }
                 }
+            }));
+    };
+    core::SubtitleQuery query;
+    query.filename = request.media.filename.value_or(QString());
+    // The add-on's own hash and size, when it gave both.
+    if (request.media.videoHash.has_value() && request.media.videoSize.has_value()) {
+        query.videoHash = *request.media.videoHash;
+        query.videoSize = static_cast<qint64>(*request.media.videoSize);
+        ask(query);
+        return;
+    }
+    // Else from the file itself, by range requests; by name only when the
+    // host refuses them.
+    const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
+    if (!transport) {
+        ask(query);
+        return;
+    }
+    QList<QPair<QByteArray, QByteArray>> headers;
+    for (auto it = request.source.headers.cbegin(); it != request.source.headers.cend(); ++it) {
+        headers.append({it.key().toUtf8(), it.value().toUtf8()});
+    }
+    static_cast<void>(core::computeVideoHash(
+        *transport, request.source.url,
+        [ask, query](core::Result<core::VideoHash> hashed) mutable {
+            if (hashed.has_value()) {
+                query.videoHash = hashed->hash;
+                query.videoSize = hashed->size;
             }
-        }));
+            ask(query);
+        },
+        std::move(headers)));
 }
 
 void DownloadsModel::pause(const QString& jobId) {

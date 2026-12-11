@@ -52,6 +52,12 @@ struct Classified {
     Failure failure = Failure::Unknown;
 };
 
+/// Whether a request header belongs to the transfer itself (its range, its
+/// encoding, the connection) and so is never taken from an add-on: one that
+/// set its own `Range` or `Accept-Encoding` would make the bytes that arrive
+/// differ from the bytes asked for.
+[[nodiscard]] bool ownedByTransfer(QByteArrayView name);
+
 /// What a status means for a transfer: 401 and 403 mean the link expired and
 /// a retry of it can never succeed; 404 and other refusals leave a retry to
 /// the person.
