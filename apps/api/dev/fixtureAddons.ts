@@ -317,6 +317,10 @@ const streamManifest: Manifest = {
  * A third addon that has catalogs but keeps them out of discovery, seeded with
  * the flag already set. Its manifest reaches clients with `catalogs` emptied by
  * the server, so it is the case that tells "hidden" apart from "has none".
+ *
+ * Configurable, as debrid addons are: it also answers under a settings
+ * segment (`{base}/key=…/manifest.json`), so a client can change its address
+ * to a configured one.
  */
 const cloudManifest: Manifest = {
   id: 'test.halo.cloud',
@@ -327,6 +331,7 @@ const cloudManifest: Manifest = {
   types: ['movie'],
   idPrefixes: ['tt'],
   catalogs: [{ type: 'movie', id: 'cloud', name: 'My Cloud' }],
+  behaviorHints: { configurable: true },
 }
 
 /**
@@ -444,6 +449,10 @@ export function fixtureAddonFetch(
 
     const path = new URL(href).pathname.replace(/^\//, '')
     const segments = path.split('/').map((segment) => decodeURIComponent(segment))
+    // A configurable addon's settings ride in a leading `k=v` segment.
+    if (addon.manifest.behaviorHints?.configurable && segments.length > 1 && segments[0]!.includes('=')) {
+      segments.shift()
+    }
     const last = segments.length - 1
     if (!segments[last]?.endsWith('.json')) return json({ error: 'not an addon resource' }, 404)
     segments[last] = segments[last].slice(0, -'.json'.length)
