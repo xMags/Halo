@@ -26,6 +26,8 @@
 #include <QCoreApplication>
 #include <QTextStream>
 
+#include <optional>
+
 namespace halo::diagnostics {
 
 using app::AppSession;
@@ -664,6 +666,123 @@ void AuthSmoke::poll() {
             settings.addAddon(installedUrl_, true);
         } else if (browseStep_ == 2 && globals().size() == baseline_) {
             finish(true, u"an add-on for everyone was removed and installed again"_s);
+        }
+        return;
+    }
+    if (phase_ == u"addonchange"_s) {
+        // Changes the fixture's configurable add-on (your own, its catalogs
+        // hidden) to a configured address through the settings model, then
+        // back: it keeps its place and stays hidden both times.
+        if (!session_.showApp() || pages_.settings == nullptr || !pages_.data->addons.loaded()) {
+            return;
+        }
+        SettingsModel& settings = *pages_.settings;
+        // Signed in, the server reaches the canned add-on by its own name;
+        // without an account the device asks the fixture server's plain-HTTP
+        // copy, installed here first and removed at the end.
+        const bool device = session_.withoutAccount();
+        const QString hosted = session_.serverUrl() + u"/dev/addons/cloud"_s;
+        const QString original =
+            device ? hosted + u"/manifest.json"_s : u"https://cloud.fixture.test/manifest.json"_s;
+        const QString configured = device ? hosted + u"/key=NEW/manifest.json"_s
+                                          : u"https://cloud.fixture.test/key=NEW/manifest.json"_s;
+        // An install link names an https address; the fixture's own copy is
+        // plain HTTP, so that one is pasted as it is.
+        const QString pasted =
+            device ? configured : u" stremio://cloud.fixture.test/key=NEW/manifest.json"_s;
+        const auto own = [&settings] {
+            QVariantList list;
+            for (const QVariant& entry : settings.addons()) {
+                if (!entry.toMap().value(u"global"_s).toBool()) {
+                    list.append(entry);
+                }
+            }
+            return list;
+        };
+        const auto placeOf = [&own](const QString& url) {
+            const QVariantList list = own();
+            for (qsizetype at = 0; at < list.size(); ++at) {
+                if (list.at(at).toMap().value(u"url"_s).toString() == url) {
+                    return std::optional(at);
+                }
+            }
+            return std::optional<qsizetype>();
+        };
+        const auto hiddenAt = [&own](qsizetype at) {
+            return own().at(at).toMap().value(u"hidden"_s).toBool();
+        };
+        if (browseStep_ == 0 && device) {
+            const std::optional<qsizetype> at = placeOf(original);
+            if (!at.has_value()) {
+                if (!installRequested_) {
+                    installRequested_ = true;
+                    settings.addAddon(original);
+                }
+                return;
+            }
+            if (!hiddenAt(*at)) {
+                if (!hideRequested_) {
+                    hideRequested_ = true;
+                    settings.setCatalogsHidden(own().at(*at).toMap().value(u"id"_s).toString(), true,
+                                               false);
+                }
+                return;
+            }
+        }
+        if (browseStep_ == 0) {
+            const std::optional<qsizetype> at = placeOf(original);
+            if (!at.has_value()) {
+                finish(false, u"the fixture's configurable add-on is not installed"_s);
+                return;
+            }
+            const QVariantMap entry = own().at(*at).toMap();
+            if (!entry.value(u"configurable"_s).toBool() || !entry.value(u"hidden"_s).toBool()) {
+                finish(false, u"the fixture's add-on is not offered as configurable and hidden"_s);
+                return;
+            }
+            for (const QVariant& other : settings.addons()) {
+                const QVariantMap global = other.toMap();
+                if (global.value(u"global"_s).toBool() &&
+                    (global.value(u"configurable"_s).toBool() ||
+                     global.value(u"configureNote"_s).toString().isEmpty())) {
+                    finish(false, u"an add-on for everyone is offered as configurable"_s);
+                    return;
+                }
+            }
+            baseline_ = static_cast<int>(*at);
+            browseStep_ = 1;
+            // As the add-on's own page hands it over: an install link.
+            settings.replaceAddon(original, pasted);
+        } else if (browseStep_ == 1) {
+            const std::optional<qsizetype> at = placeOf(configured);
+            if (!at.has_value() || !hiddenAt(*at)) {
+                return;
+            }
+            if (*at != baseline_ || placeOf(original).has_value()) {
+                finish(false, u"the changed add-on moved, or the old address stayed"_s);
+                return;
+            }
+            browseStep_ = 2;
+            settings.replaceAddon(configured, original);
+        } else if (browseStep_ == 2) {
+            const std::optional<qsizetype> at = placeOf(original);
+            if (!at.has_value() || !hiddenAt(*at)) {
+                return;
+            }
+            if (*at != baseline_ || placeOf(configured).has_value()) {
+                finish(false, u"the add-on did not return to its place"_s);
+                return;
+            }
+            if (!device) {
+                finish(true,
+                       u"an add-on was changed to a configured address and back, keeping its place and its hidden catalogs"_s);
+                return;
+            }
+            browseStep_ = 3;
+            settings.removeAddon(original);
+        } else if (browseStep_ == 3 && !placeOf(original).has_value()) {
+            finish(true,
+                   u"without an account, an add-on was changed to a configured address and back, keeping its place and its hidden catalogs"_s);
         }
         return;
     }

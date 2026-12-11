@@ -107,6 +107,9 @@ private:
     int baseline_ = 0;
     bool prefSet_ = false;
     QString installedUrl_;
+    /// `addonchange` without an account: its setup was asked for once.
+    bool installRequested_ = false;
+    bool hideRequested_ = false;
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;
