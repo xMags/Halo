@@ -109,10 +109,12 @@ bool writeTable(const QString& partPath, const SegmentTable& table, quint64 tota
     return out.commit();
 }
 
-/// The part's length, or the stored count when that is shorter and not 0.
+/// The part's length, or the stored count when that is shorter. The count
+/// is written only after the part was synced, so past it the length may
+/// cover bytes a power cut lost; a count of 0 means nothing was synced yet.
 quint64 trustedLength(qint64 onDisk, quint64 stored) {
     const auto length = static_cast<quint64>(std::max<qint64>(onDisk, 0));
-    return stored > 0 && stored < length ? stored : length;
+    return std::min(stored, length);
 }
 
 /// Every byte arrived in an earlier run, which stopped before the rename (a
@@ -130,7 +132,7 @@ bool arrivedWhole(const Record& record, qint64 onDisk, const Restored& restored)
 
 /// Where a part without a table resumes: its length, unless the stored count
 /// (written only after the part was synced) is shorter, since past it the
-/// length may cover bytes a power cut lost. A count of 0 tells nothing.
+/// length may cover bytes a power cut lost.
 quint64 resumeOffset(const Record& record, qint64 onDisk, const Restored& restored) {
     if (restored.table.has_value()) {
         return restored.table->received();
@@ -248,11 +250,32 @@ DownloadEngine::~DownloadEngine() {
     if (indexHeld_) {
         static_cast<void>(mergeHeldIndex());
     }
+    if (indexHeld_) {
+        // Held for the whole run: what it did goes beside the index, or its
+        // downloads (files, sealed requests) would belong to no record.
+        QList<Record> kept = records_.values();
+        QList<Record> earlier;
+        if (readIndex(pendingIndexPath(), earlier, 1) == IndexRead::Read) {
+            for (const Record& record : std::as_const(earlier)) {
+                if (!records_.contains(record.jobId)) {
+                    kept.append(record);
+                }
+            }
+        }
+        if (!writeIndex(pendingIndexPath(), kept)) {
+            qCWarning(lcDownloads) << "the downloads of this run could not be kept";
+        }
+        return;
+    }
     save();
 }
 
 QString DownloadEngine::indexPath() const {
     return options_.dataDir + u"/downloads-index.json"_s;
+}
+
+QString DownloadEngine::pendingIndexPath() const {
+    return options_.dataDir + u"/downloads-index.pending.json"_s;
 }
 
 QString DownloadEngine::vaultPath(const QString& jobId) const {
@@ -298,9 +321,10 @@ bool DownloadEngine::writeRequest(const QString& jobId, const SourceRequest& req
     return file.commit();
 }
 
-DownloadEngine::IndexRead DownloadEngine::readIndex(QList<Record>& records, int attempts) {
+DownloadEngine::IndexRead DownloadEngine::readIndex(const QString& path, QList<Record>& records,
+                                                    int attempts) {
     constexpr int kOpenRetryMs = 100;
-    QFile file(indexPath());
+    QFile file(path);
     if (!file.exists()) {
         return IndexRead::Missing;
     }
@@ -319,9 +343,9 @@ DownloadEngine::IndexRead DownloadEngine::readIndex(QList<Record>& records, int 
     if (index.value(u"version"_s).toInt() != kIndexVersion) {
         qCWarning(lcDownloads) << "the download index is unreadable or of another version";
         // Set aside, not overwritten by the empty list that starts in its place.
-        const QString aside = indexPath() + u".unreadable"_s;
+        const QString aside = path + u".unreadable"_s;
         QFile::remove(aside);
-        QFile::rename(indexPath(), aside);
+        QFile::rename(path, aside);
         return IndexRead::Unreadable;
     }
     for (const QJsonValue& value : index.value(u"entries"_s).toArray()) {
@@ -341,7 +365,7 @@ DownloadEngine::IndexRead DownloadEngine::readIndex(QList<Record>& records, int 
 
 std::optional<QStringList> DownloadEngine::mergeHeldIndex() {
     QList<Record> found;
-    const IndexRead read = readIndex(found, 1);
+    const IndexRead read = readIndex(indexPath(), found, 1);
     if (read == IndexRead::Held) {
         return std::nullopt;
     }
@@ -354,8 +378,33 @@ std::optional<QStringList> DownloadEngine::mergeHeldIndex() {
             taken.append(record.jobId);
         }
     }
+    for (const QString& jobId : mergePendingIndex()) {
+        if (!taken.contains(jobId)) {
+            taken.append(jobId);
+        }
+    }
     qCInfo(lcDownloads) << "the download index could be read again;" << taken.size()
                         << "downloads taken in";
+    return taken;
+}
+
+QStringList DownloadEngine::mergePendingIndex() {
+    QList<Record> pending;
+    if (readIndex(pendingIndexPath(), pending, 1) != IndexRead::Read) {
+        return {};
+    }
+    QStringList taken;
+    for (const Record& record : std::as_const(pending)) {
+        const auto known = records_.constFind(record.jobId);
+        if (known == records_.constEnd() || known->updatedAt < record.updatedAt) {
+            records_.insert(record.jobId, record);
+            taken.append(record.jobId);
+        }
+    }
+    // Gone only once the index itself lists them.
+    if (save()) {
+        QFile::remove(pendingIndexPath());
+    }
     return taken;
 }
 
@@ -376,20 +425,25 @@ bool DownloadEngine::takeHeldIndex() {
 void DownloadEngine::load() {
     constexpr int kOpenAttempts = 5;
     QList<Record> found;
-    const IndexRead read = readIndex(found, kOpenAttempts);
+    const IndexRead read = readIndex(indexPath(), found, kOpenAttempts);
     if (read == IndexRead::Held) {
         qCWarning(lcDownloads) << "the download index cannot be opened; it is read again "
                                   "before anything is saved over it";
         indexHeld_ = true;
         return;
     }
-    if (read != IndexRead::Read) {
-        return;
-    }
     QStringList loaded;
     for (const Record& record : std::as_const(found)) {
         records_.insert(record.jobId, record);
         loaded.append(record.jobId);
+    }
+    for (const QString& jobId : mergePendingIndex()) {
+        if (!loaded.contains(jobId)) {
+            loaded.append(jobId);
+        }
+    }
+    if (loaded.isEmpty()) {
+        return;
     }
     settleLeftovers(loaded);
     reconcileFiles();
@@ -542,16 +596,20 @@ void DownloadEngine::settleLeftovers(const QStringList& jobIds) {
     }
 }
 
-void DownloadEngine::save() {
+bool DownloadEngine::save() {
     // Never saved over an index that has not been read: the durable timer
     // takes it in once it can, and saves then.
     if (indexHeld_) {
         dirty_ = true;
-        return;
+        return false;
     }
     dirty_ = false;
+    return writeIndex(indexPath(), records_.values());
+}
+
+bool DownloadEngine::writeIndex(const QString& path, const QList<Record>& records) const {
     QJsonArray entries;
-    QList<Record> sorted = records_.values();
+    QList<Record> sorted = records;
     std::ranges::sort(sorted, [](const Record& a, const Record& b) {
         return a.createdAt != b.createdAt ? a.createdAt < b.createdAt : a.jobId < b.jobId;
     });
@@ -566,16 +624,18 @@ void DownloadEngine::save() {
         }
         entries.append(record.toJson());
     }
-    QSaveFile file(indexPath());
+    QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
         qCWarning(lcDownloads) << "the download index cannot be written:" << file.errorString();
-        return;
+        return false;
     }
     file.write(QJsonDocument(QJsonObject{{u"version"_s, kIndexVersion}, {u"entries"_s, entries}})
                    .toJson(QJsonDocument::Indented));
     if (!file.commit()) {
         qCWarning(lcDownloads) << "the download index cannot be saved:" << file.errorString();
+        return false;
     }
+    return true;
 }
 
 void DownloadEngine::touch(Record& record) {

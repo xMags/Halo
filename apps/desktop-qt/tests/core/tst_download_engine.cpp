@@ -1413,6 +1413,94 @@ private slots:
         QCOMPARE(readAll(again.find(jobId)->target()), source.body);
     }
 
+    // Stopped before its first sync (a power cut in a download's first
+    // seconds), the index says 0: none of the part is trusted.
+    void aResumeWithNothingSyncedStartsFromTheBeginning() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 16'000;
+        const auto opts = options(u"synced-none"_s);
+        QString jobId;
+        {
+            DownloadEngine engine(opts);
+            jobId = startedOf(engine.start(request(source.url()), account_))->jobId;
+            QVERIFY(QTest::qWaitFor([&] { return engine.find(jobId)->downloadedBytes > 60'000; },
+                                    8000));
+            engine.pause(jobId);
+        }
+        // What the index holds when the run ended before anything was synced.
+        const QString index = opts.dataDir + u"/downloads-index.json"_s;
+        QFile file(index);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        QJsonArray entries = root.value(u"entries"_s).toArray();
+        QCOMPARE(entries.size(), 1);
+        QJsonObject entry = entries.at(0).toObject();
+        entry.insert(u"downloaded_bytes"_s, 0);
+        entries.replace(0, entry);
+        root.insert(u"entries"_s, entries);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(root).toJson());
+        file.close();
+
+        DownloadEngine again(opts);
+        QVERIFY(QFileInfo(again.find(jobId)->partPath()).size() > 0);
+        source.seen.clear();
+        again.resume(jobId);
+        QVERIFY(waitForStatus(again, jobId, Status::Done));
+        QVERIFY(source.seen.front().range.isEmpty() ||
+                source.seen.front().range == QByteArray("bytes=0-"));
+        QCOMPARE(readAll(again.find(jobId)->target()), source.body);
+    }
+
+    // A run that could never open the index keeps its downloads beside it,
+    // and the next start takes them in.
+    void aRunThatNeverCouldSaveKeepsItsDownloadsForTheNextStart() {
+#ifndef Q_OS_WIN
+        QSKIP("holding a file shut against other programs is a Windows lock");
+#else
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        const QString name = u"held-whole-run"_s;
+        QString earlierId;
+        {
+            DownloadEngine engine(options(name));
+            const auto started = startedOf(engine.start(request(source.url()), account_));
+            QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+            earlierId = started->jobId;
+        }
+        const QString index = options(name).dataDir + u"/downloads-index.json"_s;
+        const QString pending = options(name).dataDir + u"/downloads-index.pending.json"_s;
+        const HANDLE held = CreateFileW(reinterpret_cast<LPCWSTR>(index.utf16()), GENERIC_READ,
+                                        0, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(held != INVALID_HANDLE_VALUE);
+        QString laterId;
+        {
+            DownloadEngine engine(options(name));
+            const auto other = startedOf(
+                engine.start(request(source.url(u"/other.mkv"_s), u"tt2"_s), account_));
+            QVERIFY(other.has_value());
+            laterId = other->jobId;
+            QVERIFY(waitForStatus(engine, laterId, Status::Done));
+        }
+        CloseHandle(held);
+        QVERIFY(QFileInfo::exists(pending));
+        {
+            DownloadEngine engine(options(name));
+            QVERIFY(engine.find(earlierId).has_value());
+            QVERIFY(engine.find(laterId).has_value());
+            QCOMPARE(engine.find(laterId)->status, Status::Done);
+            QVERIFY(!QFileInfo::exists(pending));
+        }
+        // Now in the index itself.
+        DownloadEngine engine(options(name));
+        QVERIFY(engine.find(laterId).has_value());
+#endif
+    }
+
     void aFileHeldOpenElsewhereKeepsItsTombstoneUntilTheNextLaunch() {
 #ifndef Q_OS_WIN
         QSKIP("Only Windows refuses to delete a file another program holds open.");
