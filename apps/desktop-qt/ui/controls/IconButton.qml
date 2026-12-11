@@ -30,6 +30,9 @@ T.Button {
     implicitWidth: controlSize
     implicitHeight: controlSize
     hoverEnabled: true
+    // Disabled, it fades as a standard button does; a red one greys its
+    // glyph instead.
+    opacity: enabled || danger ? 1 : 0.45
 
     contentItem: Item {
         Icon {

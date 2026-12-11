@@ -290,9 +290,6 @@ Item {
                             controlSize: 32
                             iconName: "settings"
                             enabled: addonRow.modelData.configurable
-                            // Greyed as a disabled button is: the icon button
-                            // only greys its glyph on its own when it is red.
-                            opacity: enabled ? 1 : 0.45
                             Accessible.name: qsTr("Configure %1").arg(addonRow.modelData.name)
                             Accessible.description: addonRow.modelData.configureNote
                             onClicked: root.configure(addonRow.modelData, "", "")
