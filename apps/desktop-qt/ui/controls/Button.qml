@@ -23,9 +23,13 @@ T.Button {
     property string iconName: ""
     /// The icon's colour, when it differs from the label's (a gold star).
     property color iconColor: ink
+    property real iconSize: 16
     /// 28, 30, 32, 34 or 36.
     property int controlHeight: 32
     property real fontSize: controlHeight === 28 ? 13 : 14
+    /// Semibold on the filled kinds, as the app's accent buttons are; a
+    /// button copying the system's plain accent button sets Font.Normal.
+    property int fontWeight: strong ? Font.DemiBold : Font.Normal
 
     readonly property bool subtle: kind === Button.Kind.Subtle || kind === Button.Kind.SubtleDanger
     readonly property bool strong: kind === Button.Kind.Accent || kind === Button.Kind.DangerFill
@@ -123,6 +127,7 @@ T.Button {
                 visible: control.iconName.length > 0
                 name: control.iconName.length > 0 ? control.iconName : "add"
                 color: control.iconColor
+                size: control.iconSize
             }
 
             Label {
@@ -131,7 +136,7 @@ T.Button {
                 text: control.text
                 color: control.ink
                 font.pixelSize: control.fontSize
-                font.weight: control.strong ? Font.DemiBold : Font.Normal
+                font.weight: control.fontWeight
             }
         }
     }

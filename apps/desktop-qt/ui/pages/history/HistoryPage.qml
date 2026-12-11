@@ -422,8 +422,15 @@ Item {
                                     visible: entryRow.hot
                                     spacing: 8
 
+                                    // As Halo Desktop's history row: the system's
+                                    // plain accent button, regular weight, with a
+                                    // 12 px glyph.
                                     Button {
                                         kind: Button.Kind.Accent
+                                        fontWeight: Font.Normal
+                                        iconName: entryRow.modelData.finished ? "retry" : "play"
+                                        iconSize: 12
+                                        spacing: 8
                                         text: entryRow.modelData.finished ? qsTr("Play again") : qsTr("Resume")
                                         onClicked: root.play(entryRow.modelData)
                                     }
