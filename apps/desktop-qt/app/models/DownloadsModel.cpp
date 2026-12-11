@@ -511,6 +511,7 @@ void DownloadsModel::reload() {
         active_ = active;
         emit activeChanged();
     }
+    emit recordsChanged();
     // What the filter counts, the bulk button and the empty text read from the rows.
     emit viewChanged();
     const bool moving = std::ranges::any_of(

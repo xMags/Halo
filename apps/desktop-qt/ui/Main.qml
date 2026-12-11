@@ -25,6 +25,7 @@ Window {
     required property PlaybackSession playback
     required property PlayerTracks tracks
     required property DownloadsModel downloads
+    required property DownloadAttention downloadAttention
     required property LibraryModel library
     required property HistoryModel history
     required property SearchModel search
@@ -116,6 +117,28 @@ Window {
         id: clipboardField
 
         visible: false
+    }
+
+    // A "Ready to watch" notification was clicked: its Play button plays the
+    // saved video, the notification itself opens Downloads.
+    Connections {
+        target: root.downloadAttention
+
+        function onPlayRequested(jobId) {
+            const file = root.downloads.fileOf(jobId)
+            if (file.length === 0) {
+                root.navigator.setRoot("downloads")
+                return
+            }
+            root.playback.start(root.downloads.subjectOf(jobId),
+                                { url: file, subtitle: root.downloads.subtitleOf(jobId) })
+            if (root.navigator.screen.name !== "player")
+                root.navigator.push({ name: "player" })
+        }
+
+        function onDownloadsRequested() {
+            root.navigator.setRoot("downloads")
+        }
     }
 
     // Saves a source's video on this device. Another saved source of the

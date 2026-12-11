@@ -27,6 +27,7 @@
 #include "models/AppVolume.h"
 #include "models/CatalogPager.h"
 #include "models/DetailModel.h"
+#include "models/DownloadAttentionPresenter.h"
 #include "models/DownloadsModel.h"
 #include "models/HistoryModel.h"
 #include "models/HomeModel.h"
@@ -54,6 +55,7 @@
 #include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
+#include "attention/AttentionSurface.h"
 #include "window/AppWindow.h"
 #include "window/InitialWindowSize.h"
 #include "window/TextFocusRelease.h"
@@ -477,6 +479,8 @@ int main(int argc, char* argv[]) {
     downloadOptions.pictures = &sidecarPictures;
     halo::core::downloads::DownloadService downloadEngine(downloadOptions);
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
+    // The taskbar button's progress and the "Ready to watch" notification.
+    halo::app::DownloadAttentionPresenter downloadAttention(downloadsModel, *appWindow);
     // This PC's data of Halo without an account moves into the account
     // signed in to, downloads included.
     halo::app::DeviceDataMove deviceDataMove(sessions, downloadEngine, settings);
@@ -577,6 +581,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("catalogPager"), QVariant::fromValue(&catalogPager)},
         {QStringLiteral("playback"), QVariant::fromValue(&playback)},
         {QStringLiteral("downloads"), QVariant::fromValue(&downloadsModel)},
+        {QStringLiteral("downloadAttention"), QVariant::fromValue(&downloadAttention)},
         {QStringLiteral("library"), QVariant::fromValue(&libraryModel)},
         {QStringLiteral("history"), QVariant::fromValue(&historyModel)},
         {QStringLiteral("search"), QVariant::fromValue(&searchModel)},
@@ -607,6 +612,13 @@ int main(int argc, char* argv[]) {
     }
 
     appWindow->attach(*interfaceWindow);
+    // Check runs never show a notification: they are nobody's downloads.
+    downloadAttention.attach(halo::platform::makeAttentionSurface(
+        *interfaceWindow,
+        {QStringLiteral("HaloPreview.App"), QStringLiteral("Halo Preview"),
+         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
+             QStringLiteral("/notification-icon.png"),
+         !scripted}));
     halo::app::TextFocusRelease::install(*interfaceWindow);
     halo::diagnostics::reportDisplay(*interfaceWindow);
     // A size the person chose is kept for the next start: a plain window
