@@ -1,6 +1,7 @@
 #include "downloads/DownloadService.h"
 
 #include <QMetaObject>
+#include <QStorageInfo>
 
 #include <algorithm>
 
@@ -53,14 +54,32 @@ DownloadService::~DownloadService() {
 }
 
 void DownloadService::publish() {
+    constexpr qint64 kFreeSpaceIntervalMs = 1000;
     QHash<QString, Record> records;
     for (const Record& record : engine_->snapshot()) {
         records.insert(record.jobId, record);
     }
+    const QString root = engine_->downloadRoot();
+    // Measured outside the lock: the GUI thread reads the last figure
+    // meanwhile instead of waiting on the drive.
+    std::optional<std::optional<quint64>> free;
+    if (root != measuredRoot_ || !measured_.isValid() ||
+        measured_.hasExpired(kFreeSpaceIntervalMs)) {
+        const QStorageInfo volume(root);
+        free.emplace();
+        if (volume.isValid() && volume.isReady() && volume.bytesAvailable() >= 0) {
+            free->emplace(static_cast<quint64>(volume.bytesAvailable()));
+        }
+        measuredRoot_ = root;
+        measured_.start();
+    }
     const std::lock_guard lock(mutex_);
     records_ = std::move(records);
-    root_ = engine_->downloadRoot();
+    root_ = root;
     roots_ = engine_->approvedRoots();
+    if (free.has_value()) {
+        freeBytes_ = *free;
+    }
 }
 
 template <typename Result>
@@ -90,6 +109,11 @@ bool DownloadService::setDownloadRoot(const QString& root) {
 QString DownloadService::downloadRoot() const {
     const std::lock_guard lock(mutex_);
     return root_;
+}
+
+std::optional<quint64> DownloadService::freeBytes() const {
+    const std::lock_guard lock(mutex_);
+    return freeBytes_;
 }
 
 QStringList DownloadService::approvedRoots() const {
