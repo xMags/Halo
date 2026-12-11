@@ -21,6 +21,7 @@ import moe.ditto.halo.browse.SearchEngine
 import moe.ditto.halo.browse.PosterProbe
 import moe.ditto.halo.cache.HaloKey
 import moe.ditto.halo.cache.QueryCache
+import moe.ditto.halo.device.AccountBackend
 import moe.ditto.halo.device.DefaultAddonUrls
 import moe.ditto.halo.device.DeviceBackend
 import moe.ditto.halo.device.PlatformDeviceStore
@@ -120,8 +121,11 @@ internal class SessionGraph(
     private val deviceBackend: DeviceBackend? =
         if (accountClient == null) DeviceBackend(httpClient, deviceStore, clock, tmdbKeys = tmdbKeys, tmdbHttp = tmdbHttp) else null
 
-    /** What every screen asks: the account's server, or the phone itself without one. */
-    val backend: HaloBackend = accountClient ?: checkNotNull(deviceBackend)
+    /**
+     * What every screen asks: the account's server, with the account's own
+     * addons asked from the phone, or the phone itself without an account.
+     */
+    val backend: HaloBackend = accountClient?.let { AccountBackend(it, httpClient, clock) } ?: checkNotNull(deviceBackend)
 
     val signedIn: Boolean
         get() = accountClient != null

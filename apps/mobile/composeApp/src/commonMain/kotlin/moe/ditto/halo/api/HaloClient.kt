@@ -147,11 +147,14 @@ class HaloClient(
     ).withoutActions() // Filtered here too: the server may pass addon actions through.
 
     /** First effective addon that can describe this type/id wins; 404 when none can. */
-    override suspend fun getMeta(type: String, id: String): MetaResponse = request(
+    override suspend fun getMeta(type: String, id: String): MetaResponse = getMeta(type, id, ServerAddons.All)
+
+    /** [getMeta], asking the server for [addons] only. */
+    suspend fun getMeta(type: String, id: String, addons: ServerAddons): MetaResponse = request(
         HttpMethod.Get,
         "/meta",
         MetaResponse.serializer(),
-        query = mapOf("type" to type, "id" to id),
+        query = mapOf("type" to type, "id" to id) + addons.query(),
     )
 
     /**
@@ -160,7 +163,16 @@ class HaloClient(
      * the server reads as unknown, and the answer records what it was asked
      * for so a reader whose ranking has since changed ranks it itself.
      */
-    override suspend fun getStreams(type: String, videoId: String, ranking: StreamRankingInput): StreamsResult {
+    override suspend fun getStreams(type: String, videoId: String, ranking: StreamRankingInput): StreamsResult =
+        getStreams(type, videoId, ranking, ServerAddons.All)
+
+    /** [getStreams], asking the server for [addons] only. */
+    suspend fun getStreams(
+        type: String,
+        videoId: String,
+        ranking: StreamRankingInput,
+        addons: ServerAddons,
+    ): StreamsResult {
         val rankedFor = normalizeRankingInput(ranking)
         val query = buildMap {
             put("type", type)
@@ -168,6 +180,7 @@ class HaloClient(
             if (rankedFor.lineMbps > 0) put("lineMbps", rankingQueryValue(rankedFor.lineMbps))
             if (rankedFor.screenHeight > 0) put("screenHeight", rankingQueryValue(rankedFor.screenHeight))
             if (rankedFor.runtimeSeconds > 0) put("runtimeSeconds", rankingQueryValue(rankedFor.runtimeSeconds))
+            putAll(addons.query())
         }
         return request(HttpMethod.Get, "/streams", StreamsResult.serializer(), query = query)
             .withoutActions()
@@ -186,6 +199,16 @@ class HaloClient(
         videoId: String,
         addonId: String?,
         bingeGroup: String?,
+    ): NextEpisodeResult = getNextEpisode(type, metaId, videoId, addonId, bingeGroup, ServerAddons.All)
+
+    /** [getNextEpisode], asking the server for [addons] only. */
+    suspend fun getNextEpisode(
+        type: String,
+        metaId: String,
+        videoId: String,
+        addonId: String?,
+        bingeGroup: String?,
+        addons: ServerAddons,
     ): NextEpisodeResult = request(
         HttpMethod.Get,
         "/next-episode",
@@ -198,6 +221,7 @@ class HaloClient(
             // no addon offered (a pasted magnet's file) has an empty addon id.
             addonId?.takeIf { it.isNotEmpty() }?.let { put("addon", it) }
             bingeGroup?.takeIf { it.isNotEmpty() }?.let { put("bingeGroup", it) }
+            putAll(addons.query())
         },
     ).withoutActions()
 
@@ -212,6 +236,16 @@ class HaloClient(
         videoHash: String?,
         videoSize: Long?,
         filename: String?,
+    ): SubtitlesResult = getSubtitles(type, videoId, videoHash, videoSize, filename, ServerAddons.All)
+
+    /** [getSubtitles], asking the server for [addons] only. */
+    suspend fun getSubtitles(
+        type: String,
+        videoId: String,
+        videoHash: String?,
+        videoSize: Long?,
+        filename: String?,
+        addons: ServerAddons,
     ): SubtitlesResult = request(
         HttpMethod.Get,
         "/subtitles",
@@ -222,6 +256,7 @@ class HaloClient(
             videoHash?.let { put("videoHash", it) }
             videoSize?.let { put("videoSize", it.toString()) }
             filename?.let { put("filename", it) }
+            putAll(addons.query())
         },
     )
 
@@ -536,4 +571,18 @@ internal fun String.encodeUriComponent(): String = buildString {
             append('%').append(HexDigits[code shr 4]).append(HexDigits[code and 0x0F])
         }
     }
+}
+
+/**
+ * Which of the account's addons a resolution request has the server ask.
+ * [Global]: only the addons for everyone (`ownAddons=device`), because the app
+ * asks the account's own addons itself, from this device; only a server whose
+ * capabilities name `ownAddonsOnDevice` honours it.
+ */
+enum class ServerAddons {
+    All,
+    Global,
+    ;
+
+    internal fun query(): Map<String, String> = if (this == Global) mapOf("ownAddons" to "device") else emptyMap()
 }

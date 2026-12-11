@@ -30,6 +30,8 @@ data class Capabilities(
     val magnets: Boolean = false,
     /** Only an explicit false says uncached torrents may be fetched. */
     val magnetsCachedOnly: Boolean = true,
+    /** The server leaves the account's own addons to the app when asked (`ownAddons=device`). */
+    val ownAddonsOnDevice: Boolean = false,
 ) {
     companion object {
         val None = Capabilities()
@@ -208,6 +210,7 @@ fun readCapabilities(value: JsonElement): Capabilities {
         lookup = flag(obj["lookup"]) == true,
         magnets = flag(magnets?.get("enabled")) == true,
         magnetsCachedOnly = flag(magnets?.get("cachedOnly")) != false,
+        ownAddonsOnDevice = flag(obj["ownAddonsOnDevice"]) == true,
     )
 }
 

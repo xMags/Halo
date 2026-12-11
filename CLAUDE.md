@@ -67,7 +67,8 @@ environment, which beats the built-in one. Check runs (`--smoke`,
   account's own add-ons are asked from the PC (`ownAddons=device`, offered
   by a server whose `/capabilities` names `ownAddonsOnDevice`), so the server
   keeps the list but never fetches a personal add-on to play. The phone and
-  TV apps still have the server ask them. Without an account, `DeviceBackend`
+  TV apps do the same through their own `AccountBackend` (`apps/mobile`,
+  `device/`). Without an account, `DeviceBackend`
   (`core/device/`) answers the same `Backend` interface on the PC, and pages
   never tell the two apart. Signing in moves the PC's data and downloads into
   the account (`AccountMove`, `DownloadEngine::adoptAccount`). Each folder is one
