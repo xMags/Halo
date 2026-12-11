@@ -39,6 +39,8 @@ halo_add_library(halo_core
         art/ArtworkUrl.h
         api/Codec.cpp
         api/Codec.h
+        api/AccountBackend.cpp
+        api/AccountBackend.h
         api/HaloClient.cpp
         api/HaloClient.h
         api/Backend.h

@@ -22,6 +22,10 @@ halo_add_test(tst_core_device_backend
     SOURCES core/tst_device_backend.cpp core/RouteTransport.h
     DEPENDS halo_core)
 
+halo_add_test(tst_core_account_backend
+    SOURCES core/tst_account_backend.cpp core/RouteTransport.h
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_tmdb
     SOURCES core/tst_tmdb.cpp core/RouteTransport.h
     DEPENDS halo_core)
