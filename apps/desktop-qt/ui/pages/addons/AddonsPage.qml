@@ -130,7 +130,8 @@ Item {
                 width: parent.width
                 text: row.label
                 font.pixelSize: 14
-                font.weight: Font.DemiBold
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
                 elide: Text.ElideRight
             }
 
@@ -174,27 +175,29 @@ Item {
             width: parent.width
             height: 32
 
-            AppText {
+            Label {
+                id: listTitle
+
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 4
                 text: list.title
-                color: HaloTheme.palette.textPrimary
-                font.family: HaloTheme.displayFamily
-                font.pixelSize: 20
+                font.pixelSize: 14
                 font.weight: Font.DemiBold
-                textFormat: Text.PlainText
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
 
             Label {
                 anchors.right: parent.right
                 // Over the switches, which end 16 in from the cards' edge.
                 anchors.rightMargin: 16
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 6
+                anchors.baseline: listTitle.baseline
                 text: qsTr("Catalogs on Home")
-                font.pixelSize: 12
-                color: HaloTheme.palette.textSecondary
+                font.pixelSize: 13
+                color: HaloTheme.palette.textTertiary
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
 
