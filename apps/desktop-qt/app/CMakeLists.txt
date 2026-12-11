@@ -15,6 +15,8 @@ qt_add_qml_module(halo_app
         art/CachedNetworkFactory.h
         art/LocalPictures.cpp
         art/LocalPictures.h
+        art/SidecarPictures.cpp
+        art/SidecarPictures.h
         art/HeroLogoJudge.cpp
         art/HeroLogoJudge.h
         models/AppData.cpp

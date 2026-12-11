@@ -1,5 +1,7 @@
 #pragma once
 
+#include "downloads/DownloadTypes.h"
+
 #include <QString>
 
 namespace halo::core::downloads {
@@ -40,8 +42,18 @@ inline constexpr int kMaxFolderChars = 80;
 /// fragment. Anything that is not a known subtitle format is saved as SRT.
 [[nodiscard]] QString subtitleExtension(const QString& url);
 
-/// The picture saved beside a finished video: the video's path without its
-/// extension, then `.poster.jpg`. It is deleted with the video.
+/// The poster earlier builds saved beside a finished video: the video's path
+/// without its extension, then `.poster.jpg`. Still shown when no art was
+/// saved, and deleted with the video.
 [[nodiscard]] QString posterSidecarPath(const QString& videoPath);
+
+/// A picture saved beside a finished video, named as media centres expect:
+/// the video's name without its extension, then `-clearlogo.png` or
+/// `-fanart.jpg`. Deleted with the video.
+[[nodiscard]] QString sidecarPath(const QString& videoPath, SidecarKind kind);
+
+/// Whether a picture may be fetched from `url` to be saved: an HTTPS address
+/// with a host, of a sane length.
+[[nodiscard]] bool isSidecarSourceUrl(const QString& url);
 
 }  // namespace halo::core::downloads

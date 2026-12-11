@@ -9,6 +9,8 @@
 #include "downloads/SegmentTable.h"
 #include "downloads/SegmentedRun.h"
 
+#include "art/ArtworkUrl.h"
+
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -361,6 +363,106 @@ void DownloadEngine::load() {
     reconcileFiles();
 }
 
+void DownloadEngine::setLandscapeArtwork(const QString& jobId, const QString& url) {
+    const auto found = records_.find(jobId);
+    if (found == records_.end() || found->pendingDeletion || !isSidecarSourceUrl(url) ||
+        found->media.landscapeArtwork == url) {
+        return;
+    }
+    found->media.landscapeArtwork = url;
+    touch(*found);
+    save();
+    announce(*found);
+    savePictures();
+}
+
+void DownloadEngine::savePictures() {
+    if (options_.pictures == nullptr) {
+        return;
+    }
+    constexpr qint64 kAskAgainMs = 60'000;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const Record& record : std::as_const(records_)) {
+        if (record.status != Status::Done || record.pendingDeletion) {
+            continue;
+        }
+        for (const SidecarKind kind : {SidecarKind::Logo, SidecarKind::Art}) {
+            // The logo by the title's IMDb id; the art at the width a card draws.
+            const QString url =
+                kind == SidecarKind::Logo
+                    ? core::metahubLogoUrl(record.media.metaId.value_or(QString()))
+                    : core::cardArtworkUrl(record.media.landscapeArtwork.value_or(QString()),
+                                           1280);
+            if (!isSidecarSourceUrl(url)) {
+                continue;
+            }
+            const QString key = record.jobId + (kind == SidecarKind::Logo ? u"|logo"_s : u"|art"_s);
+            const auto asked = picturesAsked_.constFind(key);
+            if (asked != picturesAsked_.constEnd() && now - *asked < kAskAgainMs) {
+                continue;
+            }
+            picturesAsked_.insert(key, now);
+            if (QFileInfo::exists(sidecarPath(record.target(), kind))) {
+                continue;
+            }
+            fetchPicture(record.jobId, kind, url);
+        }
+    }
+}
+
+void DownloadEngine::fetchPicture(const QString& jobId, SidecarKind kind, const QString& url) {
+    constexpr qint64 kMaximumPictureBytes = 10LL * 1024 * 1024;
+    QNetworkRequest request{QUrl(url)};
+    request.setTransferTimeout(20'000);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply* const reply = network_.get(request);
+    // Stopped as soon as it is known to be too large, not once it is all in.
+    connect(reply, &QNetworkReply::downloadProgress, this, [reply](qint64 received, qint64 total) {
+        if (received > kMaximumPictureBytes || total > kMaximumPictureBytes) {
+            reply->abort();
+        }
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, jobId, kind] {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            // Offline or no such picture: asked again a minute later at the soonest.
+            return;
+        }
+        const QByteArray body = reply->read(kMaximumPictureBytes + 1);
+        if (body.isEmpty() || body.size() > kMaximumPictureBytes) {
+            return;
+        }
+        const std::optional<QByteArray> encoded = options_.pictures->reencode(body, kind);
+        if (encoded.has_value()) {
+            static_cast<void>(saveSidecar(jobId, kind, *encoded));
+        }
+    });
+}
+
+bool DownloadEngine::saveSidecar(const QString& jobId, SidecarKind kind,
+                                 const QByteArray& encoded) {
+    constexpr qsizetype kMaximumSidecarBytes = 10LL * 1024 * 1024;
+    const auto found = records_.constFind(jobId);
+    if (found == records_.constEnd() || found->status != Status::Done || found->pendingDeletion ||
+        encoded.isEmpty() || encoded.size() > kMaximumSidecarBytes) {
+        return false;
+    }
+    const QString target = sidecarPath(found->target(), kind);
+    if (!QFileInfo(found->rootPath).isDir() ||
+        !isContained(target, resolveRoots(approvedRoots()))) {
+        return false;
+    }
+    QSaveFile file(target);
+    if (!file.open(QIODevice::WriteOnly) || file.write(encoded) != encoded.size() ||
+        !file.commit()) {
+        return false;
+    }
+    // The card reads the picture from now on.
+    announce(*found);
+    return true;
+}
+
 void DownloadEngine::settleLeftovers(const QStringList& jobIds) {
     QStringList finishing;
     for (const QString& jobId : jobIds) {
@@ -477,7 +579,10 @@ StartOutcome DownloadEngine::start(StartRequest request, const QString& accountK
     if (!isHttpUrl(request.source.url)) {
         return StartError{tr("Choose a valid HTTP(S) source.")};
     }
-    request.media.landscapeArtwork.reset();
+    // Only a picture address that may be fetched is kept.
+    if (!isSidecarSourceUrl(request.media.landscapeArtwork.value_or(QString()))) {
+        request.media.landscapeArtwork.reset();
+    }
     const QString fingerprint = fingerprintOf(request.source.url);
     // A finished copy deleted outside the app is not "already saved".
     reconcileFiles();
@@ -628,7 +733,9 @@ void DownloadEngine::deleteFiles(const Record& record) {
     const QStringList roots = resolveRoots(approvedRoots());
     QStringList files{record.target(), record.partPath(), tablePath(record.partPath()),
                       tableTempPath(tablePath(record.partPath())),
-                      posterSidecarPath(record.target())};
+                      posterSidecarPath(record.target()),
+                      sidecarPath(record.target(), SidecarKind::Logo),
+                      sidecarPath(record.target(), SidecarKind::Art)};
     if (record.subtitleFileName.has_value()) {
         files.append(QDir(record.rootPath).filePath(*record.subtitleFileName));
     }
@@ -761,6 +868,8 @@ void DownloadEngine::reconcileFiles() {
         touch(record);
         changedIds.append(record.jobId);
     }
+    // A picture that could not be had earlier (offline) is asked for again.
+    savePictures();
     if (changedIds.isEmpty()) {
         return;
     }
@@ -1368,6 +1477,7 @@ void DownloadEngine::complete(Transfer& transfer) {
     if (subtitle.has_value() && isHttpUrl(subtitle->url)) {
         fetchSubtitle(done.jobId, *subtitle);
     }
+    savePictures();
     // The file this one replaced goes now that the new one is whole.
     QStringList backups;
     for (const Record& other : records_) {

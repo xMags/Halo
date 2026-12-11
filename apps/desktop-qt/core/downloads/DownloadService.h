@@ -58,6 +58,7 @@ public:
     void cancel(const QString& jobId);
     /// Checks that finished files are still on disk (`DownloadEngine::reconcileFiles`).
     void reconcileFiles();
+    void setLandscapeArtwork(const QString& jobId, const QString& url);
     /// Moves one partition's downloads into another (`DownloadEngine::adoptAccount`)
     /// and waits until it is done.
     void adoptAccount(const QString& from, const QString& to);

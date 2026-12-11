@@ -1196,6 +1196,51 @@ private slots:
         QVERIFY(!QFileInfo::exists(poster));
         QVERIFY(!QFileInfo::exists(done.rootPath));
     }
+
+    void theLogoAndTheArtAreSavedBesideAFinishedVideoAndDeletedWithIt() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        source.chunk = 2'000;
+        source.tickMs = 10;
+        DownloadEngine engine(options(u"sidecars"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Downloading));
+        // Nothing is saved beside a video that is not whole yet.
+        QVERIFY(!engine.saveSidecar(started->jobId, SidecarKind::Art, "picture"));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const Record done = *engine.find(started->jobId);
+        QSignalSpy changed(&engine, &DownloadEngine::changed);
+        QVERIFY(engine.saveSidecar(done.jobId, SidecarKind::Art, "art bytes"));
+        QVERIFY(engine.saveSidecar(done.jobId, SidecarKind::Logo, "logo bytes"));
+        QVERIFY(!changed.isEmpty());
+        const QString art = sidecarPath(done.target(), SidecarKind::Art);
+        const QString logo = sidecarPath(done.target(), SidecarKind::Logo);
+        QCOMPARE(readAll(art), QByteArray("art bytes"));
+        QCOMPARE(readAll(logo), QByteArray("logo bytes"));
+        QVERIFY(!engine.saveSidecar(done.jobId, SidecarKind::Art, QByteArray()));
+        engine.remove(done.jobId);
+        QVERIFY(!QFileInfo::exists(art));
+        QVERIFY(!QFileInfo::exists(logo));
+        QVERIFY(!QFileInfo::exists(done.rootPath));
+    }
+
+    void onlyAnHttpsLandscapePictureIsKept() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(30'000);
+        DownloadEngine engine(options(u"landscape"_s));
+        StartRequest start = request(source.url());
+        start.media.landscapeArtwork = u"file:///C:/Windows/win.ini"_s;
+        const auto started = startedOf(engine.start(start, account_));
+        QVERIFY(!engine.find(started->jobId)->media.landscapeArtwork.has_value());
+        engine.setLandscapeArtwork(started->jobId, u"http://example.com/a.jpg"_s);
+        QVERIFY(!engine.find(started->jobId)->media.landscapeArtwork.has_value());
+        engine.setLandscapeArtwork(started->jobId, u"https://example.com/a.jpg"_s);
+        QCOMPARE(engine.find(started->jobId)->media.landscapeArtwork,
+                 std::optional(u"https://example.com/a.jpg"_s));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+    }
 };
 
 QTEST_MAIN(DownloadEngineTest)

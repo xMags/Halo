@@ -1,6 +1,7 @@
 #include "art/ArtworkImageProvider.h"
 #include "art/CachedNetworkFactory.h"
 #include "art/HeroLogoJudge.h"
+#include "art/SidecarPictures.h"
 #include "art/LocalPictures.h"
 #include "auth/AccountPicture.h"
 #include "auth/AppSession.h"
@@ -471,6 +472,9 @@ int main(int argc, char* argv[]) {
             : settings.value(QStringLiteral("downloads/folder"), defaultFolder).toString();
     downloadOptions.formerRoots = settings.value(QStringLiteral("downloads/former")).toStringList();
     downloadOptions.protector = protector.get();
+    // The logo and the 16:9 picture saved beside each finished video.
+    const halo::app::SidecarPictures sidecarPictures;
+    downloadOptions.pictures = &sidecarPictures;
     halo::core::downloads::DownloadService downloadEngine(downloadOptions);
     halo::app::DownloadsModel downloadsModel(downloadEngine, appData);
     // This PC's data of Halo without an account moves into the account
