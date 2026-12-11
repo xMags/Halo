@@ -172,9 +172,13 @@ private:
     void load();
     /// What reading the index found.
     enum class IndexRead { Missing, Held, Unreadable, Read };
-    /// Reads the index into `records`, trying `attempts` times to open it.
-    /// An index that opens but cannot be understood is set aside.
-    IndexRead readIndex(QList<Record>& records, int attempts);
+    /// Reads the index at `path` into `records`, trying `attempts` times to
+    /// open it. An index that opens but cannot be understood is set aside.
+    IndexRead readIndex(const QString& path, QList<Record>& records, int attempts);
+    /// Takes in what a run that could never save its index kept beside it:
+    /// of two copies of a download, the one changed last wins. The ids it
+    /// added or replaced; the side file goes once the index holds them.
+    QStringList mergePendingIndex();
     /// While the index is held, adds what it lists once it can be opened, so
     /// a save adds to those downloads instead of replacing them. The ids
     /// added; nothing while it is still held.
@@ -186,10 +190,15 @@ private:
     /// Finishes what a previous run left half done among `jobIds`, already
     /// in `records_`: removals it began, and files kept for a replacement.
     void settleLeftovers(const QStringList& jobIds);
-    void save();
+    /// Saves the index; false when it is held or cannot be written.
+    bool save();
+    /// Writes every record in the index's format to `path`.
+    bool writeIndex(const QString& path, const QList<Record>& records) const;
     void touch(Record& record);
     void announce(const Record& record);
     [[nodiscard]] QString indexPath() const;
+    /// Where a run that ends while the index is still held keeps its records.
+    [[nodiscard]] QString pendingIndexPath() const;
     [[nodiscard]] QString vaultPath(const QString& jobId) const;
     [[nodiscard]] std::optional<SourceRequest> readRequest(const QString& jobId) const;
     bool writeRequest(const QString& jobId, const SourceRequest& request) const;
