@@ -71,16 +71,20 @@ Item {
     // when its picture has fully arrived, so only the smoothed edge shows.
     readonly property bool underlayShown: !(tilted && exactCorners && picture.shown && picture.opacity >= 1)
     /// Each link as sized for the frame (`Artwork.cardUrl`), then as the
-    /// add-on gave it, should the sized copy fail.
+    /// add-on gave it, should the sized copy fail. Each link appears once:
+    /// a source and its fallback often size to the same link (metahub's
+    /// small and medium posters both size to small), and a failed link
+    /// repeated would leave the picture on the same address, which never
+    /// loads again, so it would never fail on to the placeholder.
     readonly property list<string> sources: {
         const links = []
         for (const url of [root.source, root.fallback]) {
             if (url.length === 0)
                 continue
-            const sized = Artwork.cardUrl(url, root.fetchWidth)
-            links.push(sized)
-            if (sized !== url)
-                links.push(url)
+            for (const link of [Artwork.cardUrl(url, root.fetchWidth), url]) {
+                if (!links.includes(link))
+                    links.push(link)
+            }
         }
         return links
     }
