@@ -19,7 +19,8 @@ namespace halo::core::downloads {
 
 namespace {
 
-/// How often one segment is asked for again before the run gives up.
+/// How often one segment is asked for again, with no other connection
+/// receiving, before the run gives up.
 constexpr int kSegmentAttempts = 5;
 constexpr qint64 kProgressMs = 250;
 
@@ -106,6 +107,16 @@ SegmentedRun::Connection* SegmentedRun::find(quint64 id, const QNetworkReply* re
         return nullptr;
     }
     return found->second.get();
+}
+
+int SegmentedRun::answeredCount(quint64 except) const {
+    int count = 0;
+    for (const auto& [id, connection] : connections_) {
+        if (connection->id != except && connection->headersOk) {
+            ++count;
+        }
+    }
+    return count;
 }
 
 int SegmentedRun::receivingCount(quint64 except) const {
@@ -237,6 +248,14 @@ void SegmentedRun::onHeaders(Connection& connection) {
         return;
     }
     const Classified verdict = classify(status);
+    // Some hosts turn away one connection too many with 403 or 404. While
+    // others still receive that is a limit, not an expired link; the last
+    // connection meeting it still ends the download.
+    if (verdict.verdict == Verdict::Permanent && (status == 403 || status == 404) &&
+        answeredCount(connection.id) > 0) {
+        retryLater(connection, retryAfterSeconds(*reply), true);
+        return;
+    }
     if (verdict.verdict == Verdict::Permanent) {
         fail(verdict.failure);
         return;
@@ -361,7 +380,9 @@ void SegmentedRun::retryLater(Connection& connection, std::optional<quint64> ret
             segment->attempts = 0;
         }
         ++segment->attempts;
-        if (segment->attempts > kSegmentAttempts) {
+        // While other connections still receive, the segment waits its turn
+        // again; only a connection left on its own gives up.
+        if (segment->attempts > kSegmentAttempts && answeredCount(connection.id) == 0) {
             fail(refused ? Failure::ServerUnavailable : Failure::Network);
             return;
         }

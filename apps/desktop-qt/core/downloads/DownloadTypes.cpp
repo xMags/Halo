@@ -30,6 +30,7 @@ constexpr Named kFailures[] = {
     {static_cast<int>(Failure::ServerUnavailable), u"server_unavailable"},
     {static_cast<int>(Failure::SourceRejected), u"source_rejected"},
     {static_cast<int>(Failure::ProtectedRequestCorrupt), u"protected_request_corrupt"},
+    {static_cast<int>(Failure::SourceNotReady), u"source_not_ready"},
     {static_cast<int>(Failure::Unknown), u"unknown"}};
 
 void put(QJsonObject& object, const QString& key, const std::optional<QString>& value) {
@@ -105,6 +106,9 @@ QString failureMessage(Failure failure) {
     case Failure::ProtectedRequestCorrupt:
         return QObject::tr(
             "The protected download request could not be read. Choose the source again.");
+    case Failure::SourceNotReady:
+        return QObject::tr("This source is not ready yet: it sent a short placeholder instead of "
+                           "the video. Try again later or choose another source.");
     case Failure::Unknown:
         break;
     }
@@ -114,6 +118,15 @@ QString failureMessage(Failure failure) {
 bool requiresNewSource(Failure failure) {
     return failure == Failure::SourceExpired || failure == Failure::ProtectedRequestCorrupt ||
            failure == Failure::InvalidRange || failure == Failure::MissingFile;
+}
+
+bool isStandInForVideo(quint64 statedTotal, std::optional<quint64> sizeHint) {
+    constexpr quint64 kSmallestJudgedHint = 500ULL * 1024 * 1024;
+    constexpr quint64 kLargestStandIn = 5ULL * 1024 * 1024;
+    if (statedTotal == 0 || !sizeHint.has_value() || *sizeHint < kSmallestJudgedHint) {
+        return false;
+    }
+    return statedTotal < kLargestStandIn && statedTotal < *sizeHint / 100;
 }
 
 QJsonObject Media::toJson() const {

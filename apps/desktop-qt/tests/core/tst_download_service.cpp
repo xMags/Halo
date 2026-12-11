@@ -151,6 +151,29 @@ private slots:
         QVERIFY(service.list(account_).isEmpty());
     }
 
+    void aDownloadBeingReplacedIsNotListed() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(120'000);
+        DownloadService service(options(u"s-replace"_s));
+        const auto first = startedOf(service.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(service, first->jobId, Status::Done));
+        source.chunk = 4'000;
+        source.tickMs = 20;
+        StartRequest replace = request(source.url(u"/other.mkv"_s));
+        replace.replaceExisting = true;
+        const auto second = startedOf(service.start(replace, account_));
+        QVERIFY(second.has_value());
+        // Under way, only the replacement is listed; the old copy waits unseen.
+        QTRY_VERIFY_WITH_TIMEOUT(service.find(first->jobId).has_value() &&
+                                     !service.find(first->jobId)->replacedBy.isEmpty(),
+                                 5000);
+        const QList<Record> listed = service.list(account_);
+        QCOMPARE(listed.size(), 1);
+        QCOMPARE(listed.first().jobId, second->jobId);
+        QVERIFY(waitForStatus(service, second->jobId, Status::Done));
+    }
+
     void whatIsDoneSurvivesTheServiceBeingDestroyed() {
         TestHttpSource source;
         QVERIFY(source.listen());

@@ -117,6 +117,15 @@ public:
     void resume(const QString& jobId);
     /// Stops it and deletes its files and sealed request.
     void remove(const QString& jobId);
+    /// `remove` for a download that is not finished yet; a finished one is
+    /// left alone, so a cancel confirmed after the transfer ended keeps the
+    /// video.
+    void cancel(const QString& jobId);
+    /// Marks a finished download whose file was deleted outside the app as
+    /// failed (missing file), and one whose file came back, whole, as
+    /// finished again. A download folder that is away (an unplugged drive)
+    /// says nothing either way.
+    void reconcileFiles();
 
     /// A finished download's file, when it is still there.
     [[nodiscard]] std::optional<QString> playableFile(const QString& jobId) const;
@@ -163,6 +172,10 @@ private:
     /// Deletes a job's sealed request, letting the protector forget it first.
     void removeRequest(const QString& jobId) const;
 
+    /// The download folder `rootPath` lies in, the one whose absence means
+    /// a drive is away rather than a file deleted.
+    [[nodiscard]] static QString presenceFolder(const QString& rootPath,
+                                                const QStringList& roots);
     void pump();
     void begin(const QString& jobId);
     void send(Transfer& transfer);
@@ -171,6 +184,10 @@ private:
     void onFinished(Transfer& transfer);
     void fail(Transfer& transfer, Failure failure);
     void retryOrFail(Transfer& transfer, Failure failure);
+    /// The next attempt, once `retryOrFail`'s wait is over.
+    void tryAgain(Transfer& transfer);
+    /// Publishes the byte count and the rate, at most every progress interval.
+    void reportRate(Transfer& transfer);
     void complete(Transfer& transfer);
     void stopTransfer(bool keepPart);
     void deleteFiles(const Record& record);

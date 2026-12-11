@@ -397,7 +397,7 @@ private slots:
     void aLinkThatNoLongerResolvesFailsAtOnceAndNeedsANewSource() {
         TestHttpSource source;
         QVERIFY(source.listen());
-        source.statuses = {404};
+        source.statuses = {403};
         DownloadEngine engine(options(u"d5"_s));
         const auto started = startedOf(engine.start(request(source.url()), account_));
         QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
@@ -406,6 +406,158 @@ private slots:
         QCOMPARE(source.seen.size(), size_t{1});
         engine.resume(started->jobId);
         QCOMPARE(engine.find(started->jobId)->status, Status::Failed);
+    }
+
+    void aMissingFileIsRefusedAndOffersARetry() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        source.statuses = {404};
+        DownloadEngine engine(options(u"d5-404"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        QCOMPARE(engine.find(started->jobId)->failure, std::optional(Failure::SourceRejected));
+        QCOMPARE(source.seen.size(), size_t{1});
+        // The person may try the same link again.
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void aPlaceholderClipIsRefusedBeforeAnythingIsKept() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(200'000);
+        DownloadEngine engine(options(u"stand-in"_s));
+        StartRequest start = request(source.url());
+        start.media.videoSize = 2ULL * 1024 * 1024 * 1024;
+        // The free-space check reads the hint: this test is not about space.
+        const auto outcome = engine.start(start, account_);
+        if (const auto* refused = std::get_if<StartError>(&outcome)) {
+            QSKIP(qPrintable(u"not enough free space for the size hint: "_s + refused->message));
+        }
+        const auto started = startedOf(outcome);
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Failed));
+        const Record failed = *engine.find(started->jobId);
+        QCOMPARE(failed.failure, std::optional(Failure::SourceNotReady));
+        QVERIFY(!requiresNewSource(*failed.failure));
+        QVERIFY(!QFileInfo::exists(failed.target()));
+        QCOMPARE(QFileInfo(failed.partPath()).size(), qint64(0));
+    }
+
+    void pausingAndResumingDuringARetryWaitSendsOneRequest() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        // Slow enough that the second request is still under way when the
+        // first wait would have ended.
+        source.body = pattern(60'000);
+        source.chunk = 2'000;
+        source.tickMs = 25;
+        source.statuses = {503};
+        DownloadEngine::Options opts = options(u"retry-wait"_s);
+        opts.retryDelayMs = 400;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        // Waiting to try again after the 503.
+        QVERIFY(QTest::qWaitFor([&] { return source.seen.size() == 1; }, 8000));
+        QTest::qWait(50);
+        engine.pause(started->jobId);
+        engine.resume(started->jobId);
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        // The wait the paused transfer left behind starts nothing.
+        QTest::qWait(600);
+        QCOMPARE(source.seen.size(), size_t{2});
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void theSpeedFallsWhileNothingArrives() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(2'000'000);
+        source.chunk = 20'000;
+        source.tickMs = 10;
+        source.stallAfter = 400'000;
+        DownloadEngine::Options opts = options(u"stall-rate"_s);
+        opts.stallMs = 10'000;
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(QTest::qWaitFor(
+            [&] { return engine.find(started->jobId)->bytesPerSecond > 0; }, 8000));
+        QVERIFY(QTest::qWaitFor(
+            [&] {
+                const Record record = *engine.find(started->jobId);
+                return record.status == Status::Downloading && record.bytesPerSecond == 0;
+            },
+            8000));
+        engine.remove(started->jobId);
+    }
+
+    void aFinishedFileDeletedOutsideTheAppIsMissingUntilItComesBack() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(60'000);
+        DownloadEngine engine(options(u"missing"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        const QString target = engine.find(started->jobId)->target();
+        const QString aside = target + u".aside"_s;
+        QVERIFY(QFile::rename(target, aside));
+        engine.reconcileFiles();
+        Record record = *engine.find(started->jobId);
+        QCOMPARE(record.status, Status::Failed);
+        QCOMPARE(record.failure, std::optional(Failure::MissingFile));
+        QVERIFY(!engine.playableFile(record.jobId).has_value());
+        // Saving it again is not "already saved".
+        QVERIFY(std::holds_alternative<ReplacementRequired>(
+            engine.start(request(source.url()), account_)));
+        QVERIFY(QFile::rename(aside, target));
+        engine.reconcileFiles();
+        record = *engine.find(started->jobId);
+        QCOMPARE(record.status, Status::Done);
+        QVERIFY(!record.failure.has_value());
+    }
+
+    void aFinishedFileInAFolderThatIsAwayIsLeftAlone() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(60'000);
+        DownloadEngine::Options opts = options(u"away"_s);
+        DownloadEngine engine(opts);
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        // The whole download folder is gone, as an unplugged drive's would be.
+        const QString root = opts.downloadRoot;
+        QVERIFY(QDir().rename(root, root + u"-unplugged"_s));
+        engine.reconcileFiles();
+        QCOMPARE(engine.find(started->jobId)->status, Status::Done);
+        QVERIFY(QDir().rename(root + u"-unplugged"_s, root));
+    }
+
+    void cancellingAFinishedDownloadKeepsIt() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(50'000);
+        DownloadEngine engine(options(u"cancel-done"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        engine.cancel(started->jobId);
+        QVERIFY(engine.find(started->jobId).has_value());
+        QVERIFY(QFileInfo::exists(engine.find(started->jobId)->target()));
+    }
+
+    void cancellingATransferRemovesIt() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        source.body = pattern(400'000);
+        source.chunk = 2'000;
+        source.tickMs = 20;
+        DownloadEngine engine(options(u"cancel-running"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Downloading));
+        engine.cancel(started->jobId);
+        QVERIFY(!engine.find(started->jobId).has_value());
+        QVERIFY(!QFileInfo::exists(started->partPath()));
     }
 
     void aBusySourceIsRetriedAndThenGivesUp() {

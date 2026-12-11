@@ -108,6 +108,34 @@ private:
 private slots:
     void initTestCase() { QVERIFY(dir_.isValid()); }
 
+    void anExtraConnectionTurnedAwayWith404IsALimitNotAnExpiredLink() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        // The whole-file request and the run's first connection are served;
+        // the next connection is refused while that one receives.
+        source.passFirst = 2;
+        source.statuses = {404};
+        DownloadEngine engine(options(u"refused-404"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    void anExtraConnectionTurnedAwayWith403IsALimitNotAnExpiredLink() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.passFirst = 2;
+        source.statuses = {403, 403};
+        DownloadEngine engine(options(u"refused-403"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
     void aBigFileArrivesWholeOverSeveralConnections() {
         TestHttpSource source;
         QVERIFY(source.listen());

@@ -54,6 +54,10 @@ public:
     void pause(const QString& jobId);
     void resume(const QString& jobId);
     void remove(const QString& jobId);
+    /// Stops and deletes a download that is not finished; a finished one stays.
+    void cancel(const QString& jobId);
+    /// Checks that finished files are still on disk (`DownloadEngine::reconcileFiles`).
+    void reconcileFiles();
     /// Moves one partition's downloads into another (`DownloadEngine::adoptAccount`)
     /// and waits until it is done.
     void adoptAccount(const QString& from, const QString& to);

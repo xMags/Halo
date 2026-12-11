@@ -57,7 +57,7 @@ Classified classify(int status) {
     if (status == 200 || status == 206) {
         return {Verdict::Ok, Failure::Unknown};
     }
-    if (status == 401 || status == 403 || status == 404) {
+    if (status == 401 || status == 403) {
         return {Verdict::Permanent, Failure::SourceExpired};
     }
     if (status == 416) {
