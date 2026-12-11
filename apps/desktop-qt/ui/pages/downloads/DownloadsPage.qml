@@ -117,19 +117,23 @@ Item {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     }
 
-    function retryFailed() {
-        for (const row of root.page.attention || []) {
-            if (row.canRetry)
-                root.model.resume(row.jobId)
-        }
-    }
-
     FolderDialog {
         id: folderPicker
 
         title: qsTr("Choose where videos are saved")
         currentFolder: root.settings.downloadFolderUrl
         onAccepted: root.settings.setDownloadFolder(selectedFolder)
+    }
+
+    // A folder change answers here: its failure shows on this page, its
+    // success clears what an earlier failure said.
+    Connections {
+        target: root.settings
+
+        function onActionFinished(what, error) {
+            if (what === "downloads")
+                root.model.setActionError(error)
+        }
     }
 
     // ── Shared pieces ──
@@ -184,6 +188,7 @@ Item {
 
         property string iconName: ""
         property bool danger: false
+        property string tip: ""
 
         implicitHeight: 32
         implicitWidth: text.length > 0 ? subtleRow.implicitWidth + 22 : 32
@@ -225,6 +230,11 @@ Item {
                     textFormat: Text.PlainText
                 }
             }
+        }
+
+        ToolTip {
+            visible: subtle.hovered && subtle.tip.length > 0
+            text: subtle.tip
         }
     }
 
@@ -308,7 +318,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             iconName: "folder"
             text: qsTr("Open folder")
-            onClicked: root.settings.openDownloadFolder()
+            onClicked: root.model.openFolder()
         }
 
         SubtleButton {
@@ -316,15 +326,16 @@ Item {
 
             anchors.verticalCenter: parent.verticalCenter
             iconName: "more"
+            tip: qsTr("More download actions")
             Accessible.name: qsTr("More download actions")
             onClicked: {
                 const at = moreButton.mapToItem(null, 0, moreButton.height + 4)
                 root.contextMenu.openAt(at.x, at.y, [
                     { label: qsTr("Change download folder…"), icon: "changeFolder", action: () => folderPicker.open() },
-                    { label: qsTr("Retry all failed"), icon: "retry", action: () => root.retryFailed() },
+                    { label: qsTr("Retry all failed"), icon: "retry", action: () => root.model.retryFailed() },
                     { separator: true },
                     { label: qsTr("Delete all downloads…"), icon: "delete", danger: true,
-                      action: () => root.deleteAll() }
+                      enabled: root.model.count > 0, action: () => root.deleteAll() }
                 ], false)
             }
         }
@@ -356,6 +367,19 @@ Item {
             topPadding: head.implicitHeight + 4 + 12
             bottomPadding: 40
             spacing: 4
+
+            InfoBar {
+                visible: root.model.actionError.length > 0
+                width: parent.width
+                title: qsTr("Download action failed")
+                message: root.model.actionError
+            }
+
+            Item {
+                visible: root.model.actionError.length > 0
+                width: 1
+                height: 4
+            }
 
             // The status card: what is going on, opening on speed and storage.
             CardBox {
@@ -478,42 +502,53 @@ Item {
                                     }
                                 }
 
-                                // 28 bars against the window's peak.
-                                Row {
+                                // 28 bars against the window's peak. The bars stay; each
+                                // reads its own slot, so a new reading eases them.
+                                Item {
                                     id: chart
 
                                     readonly property var bars: root.page.bars || []
+                                    readonly property int slots: 28
+                                    // Eased from the second reading on: the first is
+                                    // drawn where it stands.
+                                    property bool eased: false
 
                                     width: parent.width
                                     height: 56
-                                    spacing: 2
                                     Accessible.role: Accessible.Graphic
                                     Accessible.name: qsTr("Throughput over the last minute")
+                                    onBarsChanged: if (bars.length > 0 && !eased) Qt.callLater(() => chart.eased = true)
 
                                     Repeater {
-                                        model: chart.bars
+                                        model: chart.slots
 
                                         Item {
-                                            required property var modelData
+                                            required property int index
+                                            readonly property var bar: chart.bars[index] || ({ fraction: 0, opacity: 0 })
+                                            // Whole pixels, 2 apart; the rounding shared out.
+                                            readonly property real pitch: (chart.width + 2) / chart.slots
 
-                                            width: (chart.width - (chart.bars.length - 1) * 2) / Math.max(1, chart.bars.length)
+                                            x: Math.round(index * pitch)
+                                            width: Math.round((index + 1) * pitch) - x - 2
                                             height: chart.height
 
                                             Rectangle {
                                                 anchors.bottom: parent.bottom
                                                 width: parent.width
-                                                height: parent.height * parent.modelData.fraction
+                                                height: parent.height * parent.bar.fraction
                                                 topLeftRadius: 3
                                                 topRightRadius: 3
                                                 bottomLeftRadius: 1
                                                 bottomRightRadius: 1
-                                                opacity: parent.modelData.opacity
+                                                opacity: parent.bar.opacity
                                                 gradient: Gradient {
                                                     GradientStop { position: 0; color: colors.accentLight }
                                                     GradientStop { position: 1; color: colors.accent }
                                                 }
 
                                                 Behavior on height {
+                                                    enabled: chart.eased
+
                                                     NumberAnimation {
                                                         duration: 500
                                                         easing.type: Easing.BezierSpline
@@ -693,10 +728,17 @@ Item {
                             height: 74
 
                             CardHeader {
+                                id: runHeader
+
                                 width: parent.width - actions.width - 8
                                 height: parent.height
                                 Accessible.name: runCard.entry.name
                                 onClicked: root.expandedId = runCard.open ? "" : runCard.entry.jobId
+
+                                ToolTip {
+                                    visible: runHeader.hovered
+                                    text: qsTr("Details")
+                                }
 
                                 contentItem: Item {
                                     ArtImage {
@@ -778,18 +820,26 @@ Item {
                                 spacing: 4
 
                                 Button {
+                                    id: runPause
+
                                     visible: runCard.entry.canPause || runCard.paused
                                     width: 36
                                     iconName: runCard.paused ? "play" : "pause"
                                     Accessible.name: runCard.paused ? qsTr("Resume transfer") : qsTr("Pause transfer")
                                     onClicked: runCard.paused ? root.model.resume(runCard.entry.jobId)
                                                               : root.model.pause(runCard.entry.jobId)
+
+                                    ToolTip {
+                                        visible: runPause.hovered
+                                        text: runCard.paused ? qsTr("Resume") : qsTr("Pause")
+                                    }
                                 }
 
                                 SubtleButton {
                                     id: runMore
 
                                     iconName: "more"
+                                    tip: qsTr("More actions")
                                     Accessible.name: qsTr("More actions")
                                     onClicked: {
                                         const at = runMore.mapToItem(null, 0, runMore.height + 4)
@@ -814,10 +864,12 @@ Item {
                                 { label: qsTr("Downloaded"), value: runCard.entry.downloadedLine },
                                 { label: qsTr("Subtitle"), value: runCard.entry.subs },
                                 { label: qsTr("Added"), value: runCard.entry.added },
-                                { label: qsTr("File"), value: runCard.entry.fileName }
+                                { label: qsTr("File"), value: runCard.entry.fileName, tip: true }
                             ] : []
 
                             Item {
+                                id: factRow
+
                                 required property var modelData
 
                                 width: runColumn.width
@@ -843,6 +895,8 @@ Item {
                                 }
 
                                 AppText {
+                                    id: factValue
+
                                     anchors.right: parent.right
                                     anchors.rightMargin: 16
                                     anchors.verticalCenter: parent.verticalCenter
@@ -854,6 +908,17 @@ Item {
                                     font.family: HaloTheme.sansFamily
                                     font.pixelSize: 14
                                     textFormat: Text.PlainText
+
+                                    HoverHandler {
+                                        id: factHover
+
+                                        enabled: factRow.modelData.tip === true
+                                    }
+
+                                    ToolTip {
+                                        visible: factHover.hovered
+                                        text: factValue.text
+                                    }
                                 }
                             }
                         }
@@ -968,6 +1033,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 iconName: "delete"
                                 danger: true
+                                tip: qsTr("Remove from the queue")
                                 Accessible.name: qsTr("Remove from the queue")
                                 onClicked: root.cancel(waitingRow.entry.jobId)
                             }
@@ -1180,7 +1246,7 @@ Item {
                                     }
                                 }
 
-                                // Play, on the art's corner, under the pointer.
+                                // Play, on the art's corner, under the pointer or the focus.
                                 Rectangle {
                                     x: parent.width - width - 10
                                     y: readyCard.artHeight - height - 10
@@ -1188,7 +1254,16 @@ Item {
                                     height: 34
                                     radius: 17
                                     color: Qt.rgba(244 / 255, 246 / 255, 251 / 255, 0.92)
-                                    opacity: readyCard.hovered ? 1 : 0
+                                    opacity: readyCard.hovered || readyCard.visualFocus ? 1 : 0
+
+                                    HoverHandler {
+                                        id: playHover
+                                    }
+
+                                    ToolTip {
+                                        visible: playHover.hovered
+                                        text: qsTr("Play offline")
+                                    }
 
                                     Behavior on opacity {
                                         NumberAnimation {
@@ -1310,7 +1385,7 @@ Item {
                         model: [
                             qsTr("Open a movie or an episode from Library or Search."),
                             qsTr("Pick a source, then choose Save for offline instead of Play."),
-                            qsTr("Keep Halo open until the transfer finishes. It resumes if you close it.")
+                            qsTr("It downloads in the background and picks up again if you close Halo.")
                         ]
 
                         CardBox {
@@ -1320,7 +1395,7 @@ Item {
                             required property int index
 
                             width: parent.width
-                            height: 52
+                            height: Math.max(52, stepText.implicitHeight + 28)
 
                             Rectangle {
                                 x: 16
@@ -1343,10 +1418,12 @@ Item {
                             }
 
                             AppText {
+                                id: stepText
+
                                 x: 16 + 22 + 16
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - x - 16
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                                 text: step.modelData
                                 color: colors.text
                                 font.family: HaloTheme.sansFamily
