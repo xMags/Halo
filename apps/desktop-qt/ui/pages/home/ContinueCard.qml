@@ -5,10 +5,10 @@ import Halo.Ui
 
 // A continue-watching card: the episode's still (else the title's backdrop,
 // else its poster) in a 16:9 frame on a soft shadow, the title's logo at its
-// foot on the left and the time left on the right, over a dark fade, and the
-// progress as a thin line along the edge. Under it, the name, or the episode
-// once the logo already names the title. It grows a little under the
-// pointer, as Home's poster cards do.
+// foot on the left and the time left on the right, over a dark fade, the
+// episode in the top left corner, and the progress as a thin line along the
+// edge. Under it, the title's name. It grows a little under the pointer, as
+// Home's poster cards do.
 T.AbstractButton {
     id: control
 
@@ -23,8 +23,6 @@ T.AbstractButton {
     /// The progress strip is drawn by `shaders/card_progress.frag` where
     /// shaders are built (Windows).
     readonly property bool exactStrip: Qt.platform.os === "windows"
-    /// The logo is drawn, so the caption need not name the title again.
-    readonly property bool logoShown: titleLogo.drawn
     /// The still fades in as it arrives (`ArtImage.fadeIn`).
     property bool artFadeIn: true
 
@@ -126,6 +124,42 @@ T.AbstractButton {
                 }
             }
 
+            // Darkens the top behind the episode, as the foot is darkened.
+            Rectangle {
+                anchors.fill: parent
+                radius: 10
+                visible: art.loaded && episodeText.visible
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: Qt.rgba(0, 0, 0, 0.5)
+                    }
+                    GradientStop {
+                        position: 0.35
+                        color: "transparent"
+                    }
+                }
+            }
+
+            AppText {
+                id: episodeText
+
+                x: 14
+                y: 12
+                width: parent.width - 28
+                elide: Text.ElideRight
+                visible: text.length > 0
+                text: control.episode
+                textFormat: Text.PlainText
+                color: art.loaded ? "#ffffff" : HaloTheme.palette.textPrimary
+                font.family: HaloTheme.sansFamily
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+                style: Text.Raised
+                styleColor: art.loaded ? Qt.rgba(0, 0, 0, 0.45) : "transparent"
+            }
+
             TitleLogo {
                 id: titleLogo
 
@@ -205,27 +239,9 @@ T.AbstractButton {
             height: 20
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
-            // The logo names the title; the episode takes its place.
-            text: control.logoShown ? control.episode : control.item.name
+            text: control.item.name
             font.pixelSize: 15
             font.weight: Font.DemiBold
-        }
-
-        AppText {
-            x: 1
-            y: control.artHeight + 8 + 20 + 3
-            width: parent.width - 2
-            height: 16
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            // The time left is on the picture now.
-            visible: !control.logoShown
-            text: control.episode
-            textFormat: Text.PlainText
-            color: HaloTheme.palette.textTertiary
-            font.family: HaloTheme.sansFamily
-            font.pixelSize: 13
-            font.features: { "tnum": 1 }
         }
 
         FocusRing {
