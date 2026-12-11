@@ -26,6 +26,12 @@ namespace detail {
 struct ClientShared;
 }
 
+/// Which of the account's add-ons a resolution request has the server ask.
+/// `Global`: only the add-ons for everyone (`ownAddons=device`), because the
+/// app asks the account's own add-ons itself, from this device; only a
+/// server whose capabilities name `ownAddonsOnDevice` honours it.
+enum class ServerAddons { All, Global };
+
 /// Typed client for the Halo API: every endpoint the apps use.
 ///
 /// Every request carries the provider's bearer token. A 401 asks the
@@ -80,6 +86,15 @@ public:
     Call getNextEpisode(const NextEpisodeQuery& query, Reply<QJsonObject> reply) override;
     Call getSubtitles(const QString& type, const QString& videoId, const SubtitleQuery& query,
                       Reply<QJsonObject> reply) override;
+    /// The same requests, asking the server for `addons` only.
+    Call getMeta(ServerAddons addons, const QString& type, const QString& id,
+                 Reply<QJsonObject> reply);
+    Call getStreams(ServerAddons addons, const QString& type, const QString& videoId,
+                    const StreamRankingInput& ranking, Reply<QJsonObject> reply);
+    Call getNextEpisode(ServerAddons addons, const NextEpisodeQuery& query,
+                        Reply<QJsonObject> reply);
+    Call getSubtitles(ServerAddons addons, const QString& type, const QString& videoId,
+                      const SubtitleQuery& query, Reply<QJsonObject> reply);
 
     // Synced data.
     Call getLibrary(Reply<QList<LibraryItem>> reply) override;

@@ -86,7 +86,7 @@ struct SessionManager::RestoreRun {
 Backend* SessionManager::backend() noexcept {
     switch (state_) {
     case State::SignedIn:
-        return client_.get();
+        return account_.get();
     case State::Device:
         return device_ != nullptr ? device_->backend() : nullptr;
     case State::Starting:
@@ -212,6 +212,7 @@ void SessionManager::enterDevice() {
     kind_ = Kind::None;
     addonMode_.clear();
     accountId_.clear();
+    account_.reset();
     client_.reset();
     state_ = State::Device;
     emit stateChanged();
@@ -251,6 +252,7 @@ void SessionManager::activate(Kind kind, const QString& addonMode) {
 }
 
 void SessionManager::bindClient() {
+    account_.reset();
     client_ = std::make_unique<HaloClient>(HaloClient::Options{
         serverUrl(), transport_, std::shared_ptr<TokenProvider>(tokens(), [](TokenProvider*) {}),
         [this] {
@@ -268,6 +270,10 @@ void SessionManager::bindClient() {
                 },
                 Qt::QueuedConnection);
         }});
+    AccountBackend::Options account;
+    account.client = client_.get();
+    account.transport = transport_;
+    account_ = std::make_unique<AccountBackend>(std::move(account));
 }
 
 void SessionManager::endSession() {
@@ -297,6 +303,7 @@ void SessionManager::endSession() {
     kind_ = Kind::None;
     addonMode_.clear();
     accountId_.clear();
+    account_.reset();
     client_.reset();
     state_ = State::SignedOut;
     emit stateChanged();
@@ -329,6 +336,7 @@ void SessionManager::signOut() {
     kind_ = Kind::None;
     addonMode_.clear();
     accountId_.clear();
+    account_.reset();
     client_.reset();
     state_ = State::SignedOut;
     emit stateChanged();

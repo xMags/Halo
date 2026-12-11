@@ -1,5 +1,6 @@
 #pragma once
 
+#include "api/AccountBackend.h"
 #include "api/HaloClient.h"
 #include "async/Reply.h"
 #include "auth/LocalAuth.h"
@@ -165,6 +166,10 @@ private:
     QString addonMode_;
     QString accountId_;
     std::unique_ptr<HaloClient> client_;
+    /// Signed in, the backend pages use: the client, with the account's own
+    /// add-ons asked from this device. Declared after the client it points
+    /// to, so it goes first.
+    std::unique_ptr<AccountBackend> account_;
     device::DeviceMode* device_ = nullptr;
 };
 

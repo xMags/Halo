@@ -469,14 +469,36 @@ Call HaloClient::getCatalog(const QString& addonId, const QString& type, const Q
         std::move(reply));
 }
 
+namespace {
+
+/// Asks the server to leave the account's own add-ons out.
+void addServerAddons(Query& query, ServerAddons addons) {
+    if (addons == ServerAddons::Global) {
+        query.add(u"ownAddons"_s, u"device"_s);
+    }
+}
+
+}  // namespace
+
 Call HaloClient::getMeta(const QString& type, const QString& id, Reply<QJsonObject> reply) {
+    return getMeta(ServerAddons::All, type, id, std::move(reply));
+}
+
+Call HaloClient::getMeta(ServerAddons addons, const QString& type, const QString& id,
+                         Reply<QJsonObject> reply) {
     Query query;
     query.add(u"type"_s, type).add(u"id"_s, id);
+    addServerAddons(query, addons);
     return fetch<QJsonObject>(shared_, "GET", u"/meta"_s, query.text(), std::nullopt, objectOf,
                               std::move(reply));
 }
 
 Call HaloClient::getStreams(const QString& type, const QString& videoId,
+                            const StreamRankingInput& rankingInput, Reply<QJsonObject> reply) {
+    return getStreams(ServerAddons::All, type, videoId, rankingInput, std::move(reply));
+}
+
+Call HaloClient::getStreams(ServerAddons addons, const QString& type, const QString& videoId,
                             const StreamRankingInput& rankingInput, Reply<QJsonObject> reply) {
     const StreamRankingInput ranking = normalizeRankingInput(rankingInput);
     Query query;
@@ -490,6 +512,7 @@ Call HaloClient::getStreams(const QString& type, const QString& videoId,
     if (ranking.runtimeSeconds > 0) {
         query.add(u"runtimeSeconds"_s, QString::number(ranking.runtimeSeconds));
     }
+    addServerAddons(query, addons);
     return fetch<QJsonObject>(
         shared_, "GET", u"/streams"_s, query.text(), std::nullopt,
         [](const HttpResponse& response) -> Result<QJsonObject> {
@@ -501,6 +524,11 @@ Call HaloClient::getStreams(const QString& type, const QString& videoId,
 }
 
 Call HaloClient::getNextEpisode(const NextEpisodeQuery& episode, Reply<QJsonObject> reply) {
+    return getNextEpisode(ServerAddons::All, episode, std::move(reply));
+}
+
+Call HaloClient::getNextEpisode(ServerAddons addons, const NextEpisodeQuery& episode,
+                                Reply<QJsonObject> reply) {
     Query query;
     query.add(u"type"_s, episode.type)
         .add(u"metaId"_s, episode.metaId)
@@ -511,6 +539,7 @@ Call HaloClient::getNextEpisode(const NextEpisodeQuery& episode, Reply<QJsonObje
     if (!episode.bingeGroup.isEmpty()) {
         query.add(u"bingeGroup"_s, episode.bingeGroup);
     }
+    addServerAddons(query, addons);
     return fetch<QJsonObject>(
         shared_, "GET", u"/next-episode"_s, query.text(), std::nullopt,
         [](const HttpResponse& response) -> Result<QJsonObject> {
@@ -523,6 +552,11 @@ Call HaloClient::getNextEpisode(const NextEpisodeQuery& episode, Reply<QJsonObje
 
 Call HaloClient::getSubtitles(const QString& type, const QString& videoId,
                               const SubtitleQuery& subtitle, Reply<QJsonObject> reply) {
+    return getSubtitles(ServerAddons::All, type, videoId, subtitle, std::move(reply));
+}
+
+Call HaloClient::getSubtitles(ServerAddons addons, const QString& type, const QString& videoId,
+                              const SubtitleQuery& subtitle, Reply<QJsonObject> reply) {
     Query query;
     query.add(u"type"_s, type).add(u"videoId"_s, videoId);
     if (!subtitle.videoHash.isEmpty()) {
@@ -534,6 +568,7 @@ Call HaloClient::getSubtitles(const QString& type, const QString& videoId,
     if (!subtitle.filename.isEmpty()) {
         query.add(u"filename"_s, subtitle.filename);
     }
+    addServerAddons(query, addons);
     return fetch<QJsonObject>(shared_, "GET", u"/subtitles"_s, query.text(), std::nullopt, objectOf,
                               std::move(reply));
 }
