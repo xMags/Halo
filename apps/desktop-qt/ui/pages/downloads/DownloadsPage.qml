@@ -150,10 +150,16 @@ Item {
     }
 
     component Strong: AppText {
+        // Match the small Segoe semibold headings used in History on Windows.
+        readonly property bool tuneWeight: isWindowsVariableSegoe(HaloTheme.sansFamily)
+
         color: colors.text
         font.family: HaloTheme.sansFamily
         font.pixelSize: 14
-        font.weight: Font.DemiBold
+        font.weight: tuneWeight ? 525 : Font.DemiBold
+        font.letterSpacing: tuneWeight ? 0.12 : 0
+        PixelAlign.enabled: tuneWeight
+        PixelAlign.baseline: true
         textFormat: Text.PlainText
     }
 
@@ -1288,16 +1294,12 @@ Item {
                                     width: parent.width - 4
                                     spacing: 3
 
-                                    AppText {
+                                    Strong {
                                         width: parent.width
                                         visible: !cardLogo.shown
                                         elide: Text.ElideRight
                                         text: readyCard.entry.name
-                                        color: colors.text
-                                        font.family: HaloTheme.sansFamily
                                         font.pixelSize: 15
-                                        font.weight: Font.DemiBold
-                                        textFormat: Text.PlainText
                                     }
 
                                     AppText {
