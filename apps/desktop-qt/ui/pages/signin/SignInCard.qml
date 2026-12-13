@@ -97,9 +97,9 @@ Item {
             height: 32
         }
 
-        // "Stream it your way.", the second line in the accent. Segoe UI
-        // Variable has no italic face (Qt would fall to a thin one), so the
-        // line is slanted the way a browser synthesizes an oblique.
+        // "Stream it your way.", the second line in the accent. Both upright:
+        // a slanted line would be drawn through a transform, which loses the
+        // hinted, pixel-aligned text the rest of the app is drawn with.
         Column {
             width: parent.width
 
@@ -127,19 +127,11 @@ Item {
                 color: root.accent
                 font.family: HaloTheme.displayFamily
                 font.pixelSize: 52
-                font.weight: Font.Bold
+                font.weight: Font.ExtraBold
+                font.variableAxes: ({ "wght": 800 })
                 font.letterSpacing: -1.8
                 lineHeightMode: Text.FixedHeight
                 lineHeight: 53
-                transform: Matrix4x4 {
-                    // A 14 degree slant about the line's baseline.
-                    readonly property real slant: -0.25
-                    readonly property real baseline: 42
-                    matrix: Qt.matrix4x4(1, slant, 0, -slant * baseline,
-                                         0, 1, 0, 0,
-                                         0, 0, 1, 0,
-                                         0, 0, 0, 1)
-                }
             }
         }
 
@@ -160,7 +152,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
-                text: qsTr("Stream your addons, download for later, pick up on any device.")
+                text: qsTr("Bring your own addons, download for later, pick up on any device.")
                 color: "#ccffffff"
                 font.family: HaloTheme.monoFamily
                 font.pixelSize: 14

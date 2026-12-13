@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -399,7 +398,7 @@ private fun Title(wide: Boolean) {
     Text(
         text = buildAnnotatedString {
             append("Stream it\n")
-            withStyle(SpanStyle(color = Teal, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold)) {
+            withStyle(SpanStyle(color = Teal)) {
                 append("your way.")
             }
         },
@@ -421,7 +420,7 @@ private fun Title(wide: Boolean) {
 private fun Intro() {
     // In the mono face of the app's shelf captions, short enough for two lines.
     Text(
-        "Stream your addons, download for later,\npick up on any device.",
+        "Bring your own addons, download for later,\npick up on any device.",
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
         style = monoStyle(13.sp, FontWeight.Normal, color = Ink2).copy(lineHeight = 21.sp, textAlign = TextAlign.Center),
     )
