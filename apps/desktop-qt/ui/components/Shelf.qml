@@ -7,10 +7,9 @@ import Halo.App
 import Halo.Ui
 
 // A horizontal shelf: a header, then a strip of cards that scrolls
-// sideways. The chevrons keep their place in the header but show only
-// while the pointer is on the shelf (or one of them has the focus); the one
-// pointing at an end already in view is disabled. The page's own vertical
-// scrolling is left alone.
+// sideways. The chevrons always show in the header; the one pointing at an
+// end already in view is disabled. The page's own vertical scrolling is left
+// alone.
 //
 // A whole number of cards fills the strip exactly, so none is ever cut at
 // its edge: `minimumCardWidth` is the layout step's card width, and the
@@ -145,7 +144,6 @@ Item {
     /// grows into it under the pointer, its shadow spreads into it. Narrower
     /// than the gap, so no card beyond either end shows in it.
     readonly property real room: 12
-    readonly property bool chevronsShown: shelfHover.hovered || previous.activeFocus || next.activeFocus
     /// Sub-pixel slack: a strip scrolled to its end can stop a little short.
     readonly property real edgeSlack: 1
     readonly property bool atStart: strip.contentX - strip.originX <= edgeSlack
@@ -220,10 +218,6 @@ Item {
 
     implicitHeight: head.height + 14 + cardHeight + 4
 
-    HoverHandler {
-        id: shelfHover
-    }
-
     Item {
         id: head
 
@@ -278,7 +272,7 @@ Item {
                 iconName: "chevronLeft"
                 quiet: true
                 enabled: !root.atStart
-                opacity: root.chevronsShown ? (enabled ? 1 : 0.4) : 0
+                opacity: enabled ? 1 : 0.4
                 Accessible.name: qsTr("Scroll left")
 
                 Behavior on opacity {
@@ -297,7 +291,7 @@ Item {
                 iconName: "chevronRight"
                 quiet: true
                 enabled: !root.atEnd
-                opacity: root.chevronsShown ? (enabled ? 1 : 0.4) : 0
+                opacity: enabled ? 1 : 0.4
                 Accessible.name: qsTr("Scroll right")
 
                 Behavior on opacity {
