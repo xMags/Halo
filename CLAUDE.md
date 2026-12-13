@@ -1,11 +1,11 @@
 # Halo — agent guide
 
 Open media center: Stremio addon protocol, iOS-first, device-local downloads
-for offline watching (the feature Stremio lacks). Single user, self-hosted API
-(its address lives only in git-ignored local config). Server never stores media and the apps never run
-a torrent client: streams come from debrid/HTTP addons as direct URLs, and a
-magnet pasted into Search plays only through a server's debrid account when
-its `/capabilities` offers magnets (this API reports them off).
+for offline watching (the feature Stremio lacks). Single user, self-hosted API.
+Server never stores media and the apps never run a torrent client: streams
+come from debrid/HTTP addons as direct URLs, and a magnet pasted into Search
+plays only through a server's debrid account when its `/capabilities` offers
+magnets (this API reports them off).
 
 ## Layout & commands
 
