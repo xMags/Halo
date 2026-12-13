@@ -6,7 +6,9 @@ import Halo.App
 // A caption drawn the way the subtitle appearance settings draw it: size
 // scaled like the player's, an outline ringing the glyphs, and a drop shadow
 // under them. The stage stays dark whatever the theme, as it stands in for a
-// frame of video.
+// frame of video. `framed` makes it one: a still (`assets/subtitle-preview.jpg`)
+// fills the stage and the caption sits low on it, sized to the frame as the
+// player sizes it.
 Rectangle {
     id: root
 
@@ -17,14 +19,20 @@ Rectangle {
     /// A font family, or empty for the default.
     property string family: ""
     property string sample: qsTr("The quick brown fox jumps over the lazy dog.")
-
-    readonly property real outlineWidth: [0, 1, 1.5, 2.5][Math.max(0, Math.min(3, outlineStep))]
-    readonly property real pixelSize: 20 * Math.max(50, Math.min(200, scalePercent)) / 100
+    /// Draws the caption on a frame of video rather than the plain stage.
+    property bool framed: false
+    /// The caption at 100 %: on a frame, a share of its height as in the
+    /// player; on the plain stage, a fixed size.
+    readonly property real basePixels: framed ? Math.max(16, height * 0.072) : 20
+    readonly property real pixelSize: basePixels * Math.max(50, Math.min(200, scalePercent)) / 100
+    /// The outline and shadow grow with the caption, as the player's do.
+    readonly property real strokeScale: pixelSize / 20
+    readonly property real outlineWidth: [0, 1, 1.5, 2.5][Math.max(0, Math.min(3, outlineStep))] * strokeScale
 
     implicitWidth: 360
     implicitHeight: 96
     radius: 8
-    color: "#10131A"
+    color: framed ? "transparent" : "#10131A"
     border.width: PixelAlign.grid.pixels(1)
     PixelAlign.enabled: true
     border.color: HaloTheme.palette.cardStroke
@@ -48,9 +56,26 @@ Rectangle {
 
     readonly property string resolvedFamily: family.length > 0 ? family : HaloTheme.displayFamily
 
-    Item {
+    RoundedClip {
         anchors.fill: parent
-        anchors.bottomMargin: 12
+        radius: root.radius
+        visible: root.framed
+
+        Image {
+            anchors.fill: parent
+            source: root.framed ? "../assets/subtitle-preview.jpg" : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            mipmap: true
+        }
+    }
+
+    Item {
+        id: captionArea
+
+        anchors.fill: parent
+        anchors.bottomMargin: root.framed ? Math.round(root.height * 0.08) : 12
 
         // The drop shadow, under everything.
         Caption {
@@ -58,9 +83,11 @@ Rectangle {
             fontFamily: root.resolvedFamily
             line: root.sample
             visible: root.shadow
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: 2
-            anchors.horizontalCenterOffset: 2
+            anchors.verticalCenter: root.framed ? undefined : parent.verticalCenter
+            anchors.bottom: root.framed ? parent.bottom : undefined
+            anchors.verticalCenterOffset: 2 * root.strokeScale
+            anchors.bottomMargin: -2 * root.strokeScale
+            anchors.horizontalCenterOffset: 2 * root.strokeScale
             color: "#A6000000"
         }
 
@@ -75,8 +102,10 @@ Rectangle {
                 fontFamily: root.resolvedFamily
                 line: root.sample
 
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: root.framed ? undefined : parent.verticalCenter
+                anchors.bottom: root.framed ? parent.bottom : undefined
                 anchors.verticalCenterOffset: modelData[1] * root.outlineWidth
+                anchors.bottomMargin: -modelData[1] * root.outlineWidth
                 anchors.horizontalCenterOffset: modelData[0] * root.outlineWidth
                 color: "#F0000000"
             }
@@ -86,7 +115,8 @@ Rectangle {
             pixels: root.pixelSize
             fontFamily: root.resolvedFamily
             line: root.sample
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: root.framed ? undefined : parent.verticalCenter
+            anchors.bottom: root.framed ? parent.bottom : undefined
             color: "#FFFFFF"
         }
     }

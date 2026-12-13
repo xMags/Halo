@@ -49,7 +49,6 @@ theme's colour.
 | `play` | `ic_fluent_play_20_regular` |
 | `playSolid` | `ic_fluent_play_20_filled` |
 | `plugin` | `ic_fluent_puzzle_piece_20_regular` |
-| `preview` | `ic_fluent_eye_20_regular` |
 | `queue` | `ic_fluent_apps_list_20_regular` |
 | `radioBullet` | `ic_fluent_circle_20_filled` |
 | `resume` | `ic_fluent_history_20_regular` |
