@@ -27,7 +27,6 @@ export function loadEnv(): Env {
     port: Number(process.env.PORT ?? 8787),
     corsOrigins: [
       'http://localhost:5173',
-      'https://halo.example.com',
       ...(process.env.CORS_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean) ?? []),
     ],
     ...(addonEgress ? { addonEgress } : {}),
