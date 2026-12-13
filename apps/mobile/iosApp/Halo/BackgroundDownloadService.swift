@@ -7,7 +7,7 @@ import UserNotifications
 /// Swift-owned durable transfer service. Kotlin sees only opaque job IDs and
 /// sanitized state; resolved URLs remain in ThisDeviceOnly Keychain records.
 final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
-    static let sessionIdentifier = "moe.ditto.halo.background-downloads.v1"
+    static let sessionIdentifier = "com.lastprojects.halo.background-downloads.v1"
 
     private enum JobState: String, Codable {
         case stored
@@ -40,10 +40,10 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
         let failureCode: String?
     }
 
-    private let stateQueue = DispatchQueue(label: "moe.ditto.halo.background-download-state")
+    private let stateQueue = DispatchQueue(label: "com.lastprojects.halo.background-download-state")
     private let delegateQueue: OperationQueue = {
         let queue = OperationQueue()
-        queue.name = "moe.ditto.halo.background-download-delegate"
+        queue.name = "com.lastprojects.halo.background-download-delegate"
         queue.maxConcurrentOperationCount = 1
         return queue
     }()
@@ -528,7 +528,7 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
         )
     }
 
-    private static let keychainService = "moe.ditto.halo.background-download-request.v1"
+    private static let keychainService = "com.lastprojects.halo.background-download-request.v1"
 }
 
 extension BackgroundDownloadService: URLSessionDownloadDelegate, URLSessionTaskDelegate {

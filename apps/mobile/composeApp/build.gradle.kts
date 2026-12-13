@@ -44,12 +44,12 @@ abstract class GenerateRuleVectorsTask : DefaultTask() {
     fun generate() {
         val files = vectorsDir.get().asFile.listFiles { file -> file.extension == "json" }.orEmpty().sortedBy { it.name }
         check(files.isNotEmpty()) { "No rule vectors found in ${vectorsDir.get().asFile}" }
-        val out = outputDir.get().asFile.resolve("moe/ditto/halo/vectors")
+        val out = outputDir.get().asFile.resolve("com/lastprojects/halo/vectors")
         out.deleteRecursively()
         out.mkdirs()
         val body = StringBuilder()
         body.appendLine("// Generated from packages/core/test/vectors by generateRuleVectors. Do not edit.")
-        body.appendLine("package moe.ditto.halo.vectors")
+        body.appendLine("package com.lastprojects.halo.vectors")
         body.appendLine()
         body.appendLine("internal object RuleVectors {")
         for (file in files) {
@@ -258,15 +258,15 @@ kotlin {
 // it, rather than defaulting to a package derived from the Android namespace.
 compose.resources {
     publicResClass = false
-    packageOfResClass = "moe.ditto.halo.resources"
+    packageOfResClass = "com.lastprojects.halo.resources"
 }
 
 android {
-    namespace = "moe.ditto.halo"
+    namespace = "com.lastprojects.halo"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "moe.ditto.halo"
+        applicationId = "com.lastprojects.halo"
         minSdk = 26
         targetSdk = 36
         versionCode = 4

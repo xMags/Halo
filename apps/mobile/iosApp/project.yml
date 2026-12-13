@@ -1,6 +1,6 @@
 name: Halo
 options:
-  bundleIdPrefix: moe.ditto.halo
+  bundleIdPrefix: com.lastprojects.halo
   deploymentTarget:
     iOS: "15.1"
 # Standard product — never MPVKit-GPL (the GPL variant only adds Samba
@@ -18,7 +18,7 @@ packages:
     path: ../../../../mpvkit-resize-build
 settings:
   base:
-    PRODUCT_BUNDLE_IDENTIFIER: moe.ditto.halo
+    PRODUCT_BUNDLE_IDENTIFIER: com.lastprojects.halo
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     # No team is configured here on purpose: simulator builds need no signing
@@ -59,7 +59,7 @@ targets:
       - target: Halo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: moe.ditto.halo.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.lastprojects.halo.tests
         GENERATE_INFOPLIST_FILE: YES
   HaloUITests:
     type: bundle.ui-testing
@@ -70,6 +70,6 @@ targets:
       - target: Halo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: moe.ditto.halo.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.lastprojects.halo.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Halo
