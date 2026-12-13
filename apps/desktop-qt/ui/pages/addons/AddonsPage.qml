@@ -5,330 +5,121 @@ import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// Add-ons: the field to add one by its address, then two lists, your own and
-// the server's for everyone, each row with the switch that shows its catalogs
-// on Home and, on your own, the red button that removes it. The server's are
-// managed on the server: only an admin switches their catalogs, and none is
-// removed here. Your own copy of an add-on the server also installs for
-// everyone is listed greyed: the server uses its copy.
+// Add-ons: a line on how many are installed and how many show on Home, then
+// two groups of cards, your own and the server's for everyone. Each card
+// opens the add-on's page. The header finds an add-on by its name or by what
+// it adds, and opens the dialog that adds one.
+//
+// The server's add-ons are managed on the server: only an admin switches
+// their catalogs, and none is uninstalled here. Your own copy of an add-on
+// the server also installs for everyone is greyed: the server uses its copy.
 Item {
     id: root
 
     required property SettingsModel model
+    required property Navigator navigator
     required property Breakpoints breakpoints
-    required property var dialogs
+    required property AddonActions actions
+    required property AddAddonDialog addDialog
 
-    // Asked first: the address often carries the debrid key, and it is gone
-    // from the account once removed.
-    function askRemove(name, url, global) {
-        dialogs.show({
-            title: qsTr("Remove %1?").arg(name),
-            body: qsTr("Halo stops using this add-on. To bring it back you need its address again."),
-            primary: qsTr("Remove"),
-            close: qsTr("Cancel"),
-            destructive: true
-        }, confirmed => {
-            if (confirmed)
-                model.removeAddon(url, global)
-        })
-    }
-
-    // Opens the add-on's settings page in the browser, then asks for the link
-    // it gives back. A failed save asks again with what was pasted and why.
-    // The add-on's current address is never shown: it often carries a key.
-    function configure(entry, pasted, error) {
-        if (error.length === 0 && !model.configureAddon(entry.url))
-            return
-        dialogs.show({
-            title: qsTr("Configure %1").arg(entry.name),
-            body: error.length > 0 ? error
-                                   : qsTr("Finish on the add-on's page in your browser, then paste the link it gives you here."),
-            bodyIsError: error.length > 0,
-            field: { placeholder: qsTr("Paste the new link"), text: pasted },
-            primary: qsTr("Save"),
-            close: qsTr("Cancel"),
-            defaultButton: "primary"
-        }, (confirmed, text) => {
-            if (!confirmed)
-                return
-            root.changing = { entry: entry, pasted: text }
-            model.replaceAddon(entry.url, text)
-        })
-    }
-
-    // One column, capped and centred on a wide window; the header's title
-    // starts where it does.
-    readonly property real gutter: Math.max(breakpoints.gutter, (width - 860) / 2)
+    readonly property real gutter: Math.max(breakpoints.gutter, (width - 1028) / 2)
     readonly property real columnWidth: width - 2 * gutter
-    property string addonError: ""
-    /// The address being added. The field keeps it until the add succeeds:
-    /// it often carries a key, and a failed add must not lose it.
-    property string adding: ""
-    /// The add-on being changed and the link pasted for it, until the save
-    /// answers.
-    property var changing: null
+    readonly property int columns: columnWidth >= 720 ? 2 : 1
+    readonly property string query: search.text.trim().toLowerCase()
+    readonly property var shown: root.model.addons.filter(entry => root.matches(entry))
+    readonly property int onHome: root.model.addons.filter(entry => entry.hasCatalogs && !entry.hidden).length
 
-    Connections {
-        target: root.model
-
-        function onActionFinished(what, error) {
-            if (what === "addonChange") {
-                const change = root.changing
-                root.changing = null
-                if (error.length === 0)
-                    return
-                if (change) {
-                    root.configure(change.entry, change.pasted, error)
-                    return
-                }
-                root.dialogs.show({ title: qsTr("That didn't work"), body: error, close: qsTr("Close") },
-                                  () => {})
-                return
-            }
-            if (what !== "addons")
-                return
-            root.addonError = error
-            if (error.length === 0 && root.adding.length > 0 && addonUrl.text === root.adding)
-                addonUrl.text = ""
-            root.adding = ""
-        }
+    function matches(entry) {
+        if (root.query.length === 0)
+            return true
+        if (entry.name.toLowerCase().indexOf(root.query) >= 0)
+            return true
+        return entry.kinds.some(kind => kindWords.labelOf(kind).toLowerCase().indexOf(root.query) >= 0)
     }
 
-    // One row on its own card: the add-on's logo on a tile (a glyph when it
-    // has none, or it fails), its name and one short line under it, and the
-    // row's controls on the right.
-    component AddonRow: Item {
-        id: row
-
-        property string label
-        property string hint
-        property string iconName: "plugin"
-        /// The add-on's own logo; empty for the glyph.
-        property string logo: ""
-        property bool hintIsError: false
-        default property alias control: slot.data
-
-        width: parent.width
-        height: Math.max(68, text.height + 24, slot.height + 24)
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 6
-            color: HaloTheme.palette.cardFill
-            border.width: PixelAlign.grid.pixels(1)
-            PixelAlign.enabled: true
-            border.color: HaloTheme.palette.cardStroke
-        }
-
-        Rectangle {
-            id: tile
-
-            x: 14
-            anchors.verticalCenter: parent.verticalCenter
-            width: 40
-            height: 40
-            radius: 8
-            color: HaloTheme.palette.subtleHover
-            PixelAlign.enabled: true
-
-            Image {
-                id: logoImage
-
-                anchors.fill: parent
-                anchors.margins: 5
-                visible: status === Image.Ready
-                source: row.logo
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                // A logo is often a large square; decoded near its drawn size.
-                sourceSize.width: 60
-                sourceSize.height: 60
-                smooth: true
-                mipmap: true
-            }
-
-            Icon {
-                anchors.centerIn: parent
-                visible: !logoImage.visible
-                name: row.iconName
-                size: 18
-                color: HaloTheme.palette.textSecondary
-            }
-        }
-
-        Column {
-            id: text
-
-            anchors.left: parent.left
-            anchors.leftMargin: 14 + 40 + 14
-            anchors.right: slot.left
-            anchors.rightMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-
-            Label {
-                width: parent.width
-                text: row.label
-                font.pixelSize: 14
-                PixelAlign.enabled: true
-                PixelAlign.baseline: true
-                elide: Text.ElideRight
-            }
-
-            Label {
-                width: parent.width
-                visible: row.hint.length > 0
-                text: row.hint
-                font.pixelSize: 12
-                color: row.hintIsError ? HaloTheme.palette.critical : HaloTheme.palette.textSecondary
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-            }
-        }
-
-        Item {
-            id: slot
-
-            anchors.right: parent.right
-            anchors.rightMargin: 16
-            anchors.verticalCenter: parent.verticalCenter
-            width: childrenRect.width
-            height: childrenRect.height
-        }
+    function open(entry) {
+        root.navigator.push({ name: "addon", id: entry.id, global: entry.global })
     }
 
-    // One list of add-ons under its heading, which also names the column of
-    // switches at the right.
-    component AddonList: Column {
-        id: list
+    // Only for the chips' names, which the search also finds.
+    AddonKinds {
+        id: kindWords
+
+        visible: false
+    }
+
+    // One group of add-ons: its name, how many, a hairline to the edge, then
+    // its cards in one or two columns.
+    component AddonGroup: Column {
+        id: group
 
         property string title
         property var entries: []
 
         width: parent.width
-        spacing: 8
-        topPadding: 20
+        spacing: 14
         visible: entries.length > 0
 
         Item {
             width: parent.width
-            height: 32
+            height: 22
 
             Label {
-                id: listTitle
+                id: groupTitle
 
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 4
-                text: list.title
-                font.pixelSize: 14
+                anchors.verticalCenter: parent.verticalCenter
+                text: group.title
+                font.pixelSize: 15
                 font.weight: Font.DemiBold
-                PixelAlign.enabled: true
-                PixelAlign.baseline: true
             }
 
             Label {
-                anchors.right: parent.right
-                // Over the switches, which end 16 in from the cards' edge.
-                anchors.rightMargin: 16
-                anchors.baseline: listTitle.baseline
-                text: qsTr("Catalogs on Home")
-                font.pixelSize: 13
+                id: groupCount
+
+                anchors.left: groupTitle.right
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: group.entries.length
+                font.family: HaloTheme.monoFamily
+                font.pixelSize: 11
                 color: HaloTheme.palette.textTertiary
+            }
+
+            Rectangle {
+                anchors.left: groupCount.right
+                anchors.leftMargin: 12
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                height: PixelAlign.hairline
+                color: HaloTheme.palette.divider
                 PixelAlign.enabled: true
-                PixelAlign.baseline: true
             }
         }
 
-        Repeater {
-            model: list.entries
+        Grid {
+            id: cards
 
-            delegate: AddonRow {
-                id: addonRow
+            width: parent.width
+            columns: root.columns
+            columnSpacing: 16
+            rowSpacing: 16
 
-                required property var modelData
-                // The admin's add-ons are theirs to change; your own are yours.
-                readonly property bool editable: !modelData.global || root.model.isAdmin
+            Repeater {
+                model: group.entries
 
-                label: modelData.name
-                logo: modelData.logo
-                // One short line: the version, and what is off about it.
-                hint: [modelData.version.length > 0 ? "v" + modelData.version : "",
-                       modelData.shadowed ? qsTr("Not in use: also installed for everyone") : "",
-                       modelData.hidden && modelData.hasCatalogs ? qsTr("Catalogs hidden on Home") : ""]
-                      .filter(part => part.length > 0).join(" · ")
-                // Not used while the global copy is installed: greyed, and
-                // nothing to change on it.
-                opacity: modelData.shadowed ? 0.5 : 1
+                delegate: AddonCard {
+                    id: card
 
-                // The switch comes last, so every switch on the page lines up
-                // at the cards' edge; the remove button, where a row has one,
-                // sits just before it.
-                Row {
-                    spacing: 12
+                    required property var modelData
 
-                    // Your own add-ons with a settings page open it; the rest
-                    // keep the button greyed, its tooltip saying why. A
-                    // disabled button gets no hover, so the wrapper takes it.
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 32
-                        height: 32
-
-                        HoverHandler {
-                            id: configureHover
-                        }
-
-                        ToolTip {
-                            visible: configureHover.hovered
-                            text: addonRow.modelData.configurable ? qsTr("Configure")
-                                                                  : addonRow.modelData.configureNote
-                        }
-
-                        IconButton {
-                            anchors.fill: parent
-                            controlSize: 32
-                            iconName: "settings"
-                            enabled: addonRow.modelData.configurable
-                            Accessible.name: qsTr("Configure %1").arg(addonRow.modelData.name)
-                            Accessible.description: addonRow.modelData.configureNote
-                            onClicked: root.configure(addonRow.modelData, "", "")
-                        }
-                    }
-
-                    // Removing an add-on is destructive: red, with a trash can.
-                    // Only your own: the server's add-ons are managed on the
-                    // server, and the built-ins stay, as Halo needs them to
-                    // browse at all.
-                    IconButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !addonRow.modelData.global && !addonRow.modelData.builtIn
-                        controlSize: 32
-                        danger: true
-                        iconName: "delete"
-                        Accessible.name: qsTr("Remove add-on")
-                        onClicked: root.askRemove(addonRow.modelData.name, addonRow.modelData.url,
-                                                  addonRow.modelData.global)
-                    }
-
-                    // A row without catalogs keeps the switch's room empty.
-                    Item {
-                        width: catalogs.implicitWidth
-                        height: 32
-
-                        Toggle {
-                            id: catalogs
-
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: addonRow.modelData.hasCatalogs
-                            checked: !addonRow.modelData.hidden
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Show %1 catalogs on Home").arg(addonRow.modelData.name)
-                            enabled: addonRow.editable
-                            onToggled: root.model.setCatalogsHidden(addonRow.modelData.id, !checked, addonRow.modelData.global)
-                        }
-                    }
+                    width: (cards.width - (root.columns - 1) * cards.columnSpacing) / root.columns
+                    entry: card.modelData
+                    admin: root.model.isAdmin
+                    onClicked: root.open(card.modelData)
+                    onConfigureRequested: root.actions.configure(card.modelData, "", "")
+                    onUninstallRequested: root.actions.uninstall(card.modelData, null)
+                    onHomeToggled: shown => root.model.setCatalogsHidden(card.modelData.id, !shown,
+                                                                         card.modelData.global)
                 }
             }
         }
@@ -340,6 +131,24 @@ Item {
         width: parent.width
         title: qsTr("Add-ons")
         gutter: root.gutter
+        // Above the list, which scrolls up under its glass.
+        z: 1
+        scrolled: scroller.contentY + scroller.topMargin
+        backdrop: scroller
+
+        SearchBox {
+            id: search
+
+            width: Math.min(240, Math.max(140, root.columnWidth - 420))
+            placeholderText: qsTr("Find an add-on")
+        }
+
+        Button {
+            kind: Button.Kind.Accent
+            iconName: "add"
+            text: qsTr("Add add-on")
+            onClicked: root.addDialog.show()
+        }
     }
 
     SmoothWheel {
@@ -349,65 +158,52 @@ Item {
     Flickable {
         id: scroller
 
-        anchors.top: head.bottom
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
+        // From the page's top: the content starts below the header and
+        // passes under it.
+        anchors.fill: parent
+        topMargin: head.height
         contentWidth: width
-        contentHeight: page.height + 48
+        contentHeight: page.height + 64
         boundsBehavior: Flickable.StopAtBounds
-        T.ScrollBar.vertical: ScrollBar {}
+        T.ScrollBar.vertical: ScrollBar {
+            topPadding: head.height + 3
+        }
         clip: true
 
         Column {
             id: page
 
             x: root.gutter
+            // Room for a card's lift and its shadow under the pointer.
+            y: 4
             width: root.columnWidth
-            spacing: 8
+            spacing: 32
 
-            AddonRow {
-                label: qsTr("Add an add-on")
-                iconName: "add"
-                hint: root.addonError.length > 0 ? root.addonError : qsTr("Paste its address; it ends in manifest.json")
-                hintIsError: root.addonError.length > 0
-
-                Row {
-                    spacing: 8
-
-                    TextField {
-                        id: addonUrl
-
-                        width: Math.min(300, Math.max(160, page.width - 420))
-                        placeholderText: qsTr("https://example.com/manifest.json")
-                        onAccepted: addButton.clicked()
-                    }
-
-                    Button {
-                        id: addButton
-
-                        kind: Button.Kind.Accent
-                        text: qsTr("Add")
-                        enabled: addonUrl.text.trim().length > 0
-                        onClicked: {
-                            root.addonError = ""
-                            // Your own list only: the server's add-ons are
-                            // managed on the server.
-                            root.adding = addonUrl.text
-                            root.model.addAddon(addonUrl.text, false)
-                        }
-                    }
-                }
+            Label {
+                text: qsTr("%n installed", "", root.model.addons.length) + " · "
+                      + qsTr("%n showing on Home", "", root.onHome)
+                font.pixelSize: 14
+                color: HaloTheme.palette.textSecondary
             }
 
-            AddonList {
+            AddonGroup {
                 title: qsTr("Yours")
-                entries: root.model.addons.filter(entry => !entry.global)
+                entries: root.shown.filter(entry => !entry.global)
             }
 
-            AddonList {
+            AddonGroup {
                 title: qsTr("For everyone")
-                entries: root.model.addons.filter(entry => entry.global)
+                entries: root.shown.filter(entry => entry.global)
+            }
+
+            Label {
+                width: parent.width
+                visible: root.shown.length === 0 && root.query.length > 0
+                topPadding: 40
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("No add-on matches “%1”.").arg(search.text.trim())
+                font.pixelSize: 14
+                color: HaloTheme.palette.textSecondary
             }
         }
     }

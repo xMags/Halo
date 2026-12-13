@@ -16,6 +16,9 @@ import Halo.Ui
 // this header's full height of empty room at the top of its content, puts
 // this header above the view, so the two move together, and names the view
 // as the glass's `backdrop`.
+//
+// A page without tabs can do the same: its whole header stays, and the glass
+// comes in under it as the content scrolls beneath.
 Item {
     id: root
 
@@ -31,7 +34,7 @@ Item {
     readonly property bool hasTabs: tabs.length > 0
     /// How far the page's content has scrolled from its top.
     property real scrolled: 0
-    /// The scrolling view under the pinned tab row, which its glass frosts.
+    /// The scrolling view under the pinned header, which its glass frosts.
     property Item backdrop: null
     /// How far the title rides up before the tab row stops: the tab row
     /// then sits 12 from the top. None without tabs.
@@ -49,14 +52,15 @@ Item {
     // Nothing of the title shows above the page.
     clip: collapsed > 0
 
-    // The pinned tab row's glass: in as the content reaches it.
+    // The pinned header's glass: in as the content reaches it.
     Item {
         id: strip
 
         width: root.width
         height: root.pinnedHeight
-        visible: root.hasTabs && root.backdrop !== null && opacity > 0
-        opacity: Math.max(0, Math.min(1, (root.scrolled - root.collapseRange + 8) / 24))
+        visible: root.backdrop !== null && opacity > 0
+        opacity: Math.max(0, Math.min(1, root.hasTabs ? (root.scrolled - root.collapseRange + 8) / 24
+                                                      : root.scrolled / 24))
 
         Glass {
             anchors.fill: parent

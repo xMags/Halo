@@ -575,6 +575,29 @@ bool SettingsModel::configureAddon(const QString& url) {
     return true;
 }
 
+QString SettingsModel::configureSite(const QString& url) const {
+    const core::AddonEntry* const entry = ownEntry(url);
+    if (entry == nullptr || core::defaultAddonUrls().contains(url)) {
+        return {};
+    }
+    const QString page = core::addons::configureUrl(url, entry->manifest);
+    return page.isEmpty() ? QString() : QUrl(page, QUrl::TolerantMode).host().toLower();
+}
+
+bool SettingsModel::siteTrusted(const QString& site) const {
+    return !site.isEmpty() &&
+           settings_.value(u"addons/trustedSites"_s).toStringList().contains(site.toLower());
+}
+
+void SettingsModel::trustSite(const QString& site) {
+    if (site.isEmpty() || siteTrusted(site)) {
+        return;
+    }
+    QStringList sites = settings_.value(u"addons/trustedSites"_s).toStringList();
+    sites.append(site.toLower());
+    settings_.setValue(u"addons/trustedSites"_s, sites);
+}
+
 void SettingsModel::replaceAddon(const QString& oldUrl, const QString& pasted) {
     // Built from the list as the server has it now, as every save is. The
     // model may go before an answer arrives (the app closing).
