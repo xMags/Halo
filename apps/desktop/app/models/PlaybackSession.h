@@ -75,8 +75,11 @@ signals:
     void changed();
     /// Any video is being opened from `url`, a pasted link or magnet file
     /// too (its ids are then empty): what belonged to the last one is over.
+    /// `savedSubtitle` is the subtitle file saved beside a downloaded video
+    /// (checked to lie in a download folder), else empty.
     void opened(const QString& type, const QString& videoId, const QString& url,
-                const QString& filename, const QStringList& headerLines, const QString& itemId);
+                const QString& filename, const QStringList& headerLines, const QString& itemId,
+                const QString& savedSubtitle);
     /// A video with an identity started playing from `url`: its subtitles can be asked for.
     void started(const QString& type, const QString& videoId, const QString& url,
                  const QString& filename, const QStringList& headerLines, const QString& itemId);
@@ -102,7 +105,7 @@ private:
     QVariantMap subject_;
     /// The source `start` was last given, for `retry`.
     QVariantMap source_;
-    /// A subtitle file saved with a download, added once the video is in.
+    /// A subtitle file saved with a download, for `PlayerTracks` to add.
     QString localSubtitle_;
     bool active_ = false;
     bool seeked_ = false;

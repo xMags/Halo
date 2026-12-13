@@ -112,9 +112,11 @@ public:
     /// from `url`, matched by the file's hash when its host allows ranges.
     /// They join the subtitle list when they arrive, and the preferred
     /// language is applied when the file has no subtitle of its own in it.
+    /// `savedSubtitle`, the subtitle saved with a download, is put on once
+    /// the file is in, as the first choice: only one chosen by hand beats it.
     void loadExternal(const QString& type, const QString& videoId, const QString& url,
                       const QString& filename, const QStringList& headerLines,
-                      const QString& itemId);
+                      const QString& itemId, const QString& savedSubtitle);
 
 signals:
     void changed();
@@ -151,6 +153,8 @@ private:
     [[nodiscard]] QList<Track> read() const;
 
     void applyExternalPreference();
+    /// Puts on the subtitle saved with a download, once its file is in.
+    void addSavedSubtitle();
     /// The languages wanted, from the synced settings' first and second
     /// choice keys; empty when no first choice is set (a second alone means
     /// nothing).
@@ -205,6 +209,9 @@ private:
     int hiddenFileSubtitles_ = 0;
     int hiddenAddonSubtitles_ = 0;
     bool restorePending_ = false;
+    /// The subtitle saved with this download, and its `sub-add` while it runs.
+    QString savedSubtitle_;
+    quint64 savedSubtitleCommand_ = 0;
     bool externalsReady_ = false;
     QList<External> externals_;
     /// Add-on subtitles whose `sub-add` is still running, by command id.

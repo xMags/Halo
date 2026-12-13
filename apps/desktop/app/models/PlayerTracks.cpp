@@ -78,6 +78,7 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
         setDelay(0.0);
         setAudioDelay(0.0);
         applyPreferences(read());
+        addSavedSubtitle();
         refresh();
         restoreRemembered();
         applyExternalPreference();
@@ -97,6 +98,14 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
         }
     });
     connect(&player_, &mpv::MpvPlayer::commandFinished, this, [this](quint64 id, int status) {
+        if (savedSubtitleCommand_ != 0 && id == savedSubtitleCommand_) {
+            savedSubtitleCommand_ = 0;
+            if (status < 0) {
+                emit notice(tr("Could not load the subtitle saved with this download."));
+            }
+            refresh();
+            return;
+        }
         const auto found = adding_.constFind(id);
         if (found == adding_.constEnd()) {
             return;
@@ -559,10 +568,12 @@ void PlayerTracks::chooseSubtitle(int id) {
 
 void PlayerTracks::loadExternal(const QString& type, const QString& videoId, const QString& url,
                                 const QString& filename, const QStringList& headerLines,
-                                const QString& itemId) {
+                                const QString& itemId, const QString& savedSubtitle) {
     ++generation_;
     videoId_ = videoId;
     itemId_ = itemId;
+    savedSubtitle_ = savedSubtitle;
+    savedSubtitleCommand_ = 0;
     // What the file and the add-ons have said so far belongs to the last video.
     fileReady_ = false;
     externalsReady_ = false;
@@ -682,6 +693,18 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
             ask(base);
         },
         core::headersFromLines(headerLines));
+}
+
+void PlayerTracks::addSavedSubtitle() {
+    if (savedSubtitle_.isEmpty()) {
+        return;
+    }
+    // After the preferences, which set `sid` at once: added first, a quick
+    // local file could be selected and then turned off by them. As the first
+    // choice it keeps the add-ons' subtitles from taking over when they come.
+    autoSubtitleRank_ = 0;
+    savedSubtitleCommand_ = player_.commandAsync(
+        {u"sub-add"_s, savedSubtitle_, u"select"_s, u"Downloaded"_s});
 }
 
 void PlayerTracks::applyExternalPreference() {

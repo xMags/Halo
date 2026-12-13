@@ -234,7 +234,7 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | --- | --- |
 | `browse` | Home rows, a title page, its sources, a "See all" grid |
 | `play` | Plays the first source, chooses an add-on subtitle, stops, reads the saved position back from the server |
-| `download` | Saves a source, waits for it, plays the saved file, deletes it (set `HALO_DOWNLOADS` to a scratch folder) |
+| `download` | Saves a source, waits for it, plays the saved file with its saved subtitle on, deletes it (set `HALO_DOWNLOADS` to a scratch folder) |
 | `library` | Adds a title to the library, finds it, removes it; plays one into the history, finds it, forgets it |
 | `search` | Searches for a known title, then reads a magnet and a web link as cards |
 | `volume` | Plays, sets the volume slider to 40 and reads the Windows mixer session back (Windows only) |
