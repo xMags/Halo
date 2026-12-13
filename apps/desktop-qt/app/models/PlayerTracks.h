@@ -39,6 +39,9 @@ class PlayerTracks : public QObject {
     /// preferred language first then alphabetical, variants in the add-on's
     /// own order (its best guess first).
     Q_PROPERTY(QVariantList addonSubtitles READ addonSubtitles NOTIFY changed FINAL)
+    /// Add-on subtitles left out of both lists because they are in none of
+    /// the languages wanted and Settings shows only those.
+    Q_PROPERTY(int hiddenAddonSubtitles READ hiddenAddonSubtitles NOTIFY changed FINAL)
     /// `none` (the video has no identity to ask about), `searching` or `done`.
     Q_PROPERTY(QString addonState READ addonState NOTIFY changed FINAL)
     /// The add-ons were asked with the file's hash, so their results match
@@ -64,6 +67,7 @@ public:
     [[nodiscard]] QVariantList subtitles() const { return subtitles_; }
     [[nodiscard]] QVariantList addonSubtitles() const { return addonSubtitles_; }
     [[nodiscard]] QString addonState() const { return addonState_; }
+    [[nodiscard]] int hiddenAddonSubtitles() const noexcept { return hiddenAddonSubtitles_; }
     [[nodiscard]] bool hashMatched() const noexcept { return hashMatched_; }
     [[nodiscard]] QString activeSubtitleLabel() const { return activeSubtitleLabel_; }
     [[nodiscard]] QString activeSubtitleCodec() const { return activeSubtitleCodec_; }
@@ -136,6 +140,10 @@ private:
     [[nodiscard]] QStringList wantedLanguages(const QString& firstKey,
                                               const QString& secondKey) const;
     [[nodiscard]] QStringList wantedSubtitleLanguages() const;
+    /// Whether the add-on subtitle at `index` is listed: always when it is
+    /// selected or Settings lists every language, else only in a language
+    /// wanted.
+    [[nodiscard]] bool externalListed(qsizetype index, bool selected) const;
     /// Puts back what was chosen by hand for this video (or its title), when
     /// it can be found; true when one was found, so no preference overrides it.
     bool applyRemembered(bool externalsToo);
@@ -175,6 +183,7 @@ private:
     QString activeSubtitleCodec_;
     QString activeAudioLabel_;
     QVariantList addonSubtitles_;
+    int hiddenAddonSubtitles_ = 0;
     bool restorePending_ = false;
     bool externalsReady_ = false;
     QList<External> externals_;

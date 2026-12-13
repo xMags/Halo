@@ -124,6 +124,7 @@ QString settingsProblem(const QJsonObject& value, qint64 updatedAt) {
         {u"subtitleShadow"_s, [](const QJsonValue& v) { return v.isBool(); }},
         {u"subtitleColor"_s, oneOf({u"white"_s, u"yellow"_s, u"grey"_s})},
         {u"subtitleBackground"_s, [](const QJsonValue& v) { return v.isBool(); }},
+        {u"subtitlePreferredOnly"_s, [](const QJsonValue& v) { return v.isBool(); }},
         {u"subtitlePositionPercent"_s,
          [](const QJsonValue& v) {
              if (!v.isDouble()) {

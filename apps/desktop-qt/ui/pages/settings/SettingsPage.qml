@@ -878,6 +878,18 @@ Item {
                 }
 
                 Row2 {
+                    label: qsTr("Only these subtitle languages")
+                    iconName: "filter"
+                    hint: qsTr("Hides add-on subtitles in other languages")
+                    enabled: root.model.ready && root.model.subtitleLanguage.length > 0
+
+                    Toggle {
+                        checked: root.model.subtitlePreferredOnly
+                        onToggled: root.model.setSubtitlePreferredOnly(checked)
+                    }
+                }
+
+                Row2 {
                     label: qsTr("Play the next episode")
                     iconName: "autoplay"
                     hint: qsTr("Starts the next episode when one ends")

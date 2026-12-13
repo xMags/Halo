@@ -77,7 +77,13 @@ PlayerTracks::PlayerTracks(AppData& data, mpv::MpvPlayer& player, core::Subtitle
         applyStyle();
     });
     // A change in Settings shows on the playing file at once.
-    connect(&data_.settings, &core::SyncedSettings::changed, this, [this] { applyStyle(); });
+    connect(&data_.settings, &core::SyncedSettings::changed, this, [this] {
+        applyStyle();
+        // Which add-on subtitles are listed follows the languages wanted.
+        if (fileReady_) {
+            refresh();
+        }
+    });
     connect(&prefs_, &core::LocalPrefs::changed, this, [this](const QString& key) {
         if (key == u"subtitleTrackStyling"_s) {
             applyStyle();
@@ -132,6 +138,15 @@ QStringList PlayerTracks::wantedLanguages(const QString& firstKey,
 
 QStringList PlayerTracks::wantedSubtitleLanguages() const {
     return wantedLanguages(u"preferredSubtitleLang"_s, u"secondarySubtitleLang"_s);
+}
+
+bool PlayerTracks::externalListed(qsizetype index, bool selected) const {
+    const QStringList wanted = wantedSubtitleLanguages();
+    if (selected || wanted.isEmpty() ||
+        !data_.settings.value().value(u"subtitlePreferredOnly"_s).toBool(false)) {
+        return true;
+    }
+    return core::languageRank(externals_.at(index).language, wanted) >= 0;
 }
 
 void PlayerTracks::applyPreferences(const QList<Track>& tracks) {
@@ -229,9 +244,14 @@ void PlayerTracks::refresh() {
             subtitles_.append(entry);
         }
     }
+    hiddenAddonSubtitles_ = 0;
     for (qsizetype index = 0; index < externals_.size(); ++index) {
         const External& external = externals_.at(index);
         const bool selected = selectedExternals.contains(static_cast<int>(index));
+        if (!externalListed(index, selected)) {
+            ++hiddenAddonSubtitles_;
+            continue;
+        }
         if (selected) {
             turnOff();
             activeSubtitleLabel_ = core::languageLabel(external.language);
@@ -265,6 +285,9 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
     QHash<QString, QString> addonNames;
     for (qsizetype index = 0; index < externals_.size(); ++index) {
         const External& external = externals_.at(index);
+        if (!externalListed(index, selected.contains(static_cast<int>(index)))) {
+            continue;
+        }
         if (!addonOrder.contains(external.addonId)) {
             addonOrder.append(external.addonId);
             addonNames.insert(external.addonId, external.addonName);

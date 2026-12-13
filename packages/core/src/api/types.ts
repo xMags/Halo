@@ -87,6 +87,8 @@ export interface UserSettings {
   secondaryAudioLang?: string
   /** Subtitle language used when none in `preferredSubtitleLang` is found. */
   secondarySubtitleLang?: string
+  /** List add-on subtitles in the two languages above only; unset = off. */
+  subtitlePreferredOnly?: boolean
   /** Player framing preference; cover crops proportionally, contain preserves the full frame. */
   videoFitMode?: 'cover' | 'contain'
   /** VLC subtitle text scale percentage. */
