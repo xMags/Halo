@@ -29,7 +29,7 @@ struct OidcSession: Codable {
 /// one namespace and `AfterFirstUnlock` keeps future background work able to
 /// read), but a distinct account key — the arms must never share an item.
 final class OidcSessionStore {
-    private let service = "moe.ditto.halo"
+    private let service = "com.lastprojects.halo"
     private let account = "halo.oidcSession"
 
     func load() -> OidcSession? {

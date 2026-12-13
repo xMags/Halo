@@ -66,7 +66,7 @@
             android:exported="true"
             android:banner="@drawable/tv_banner"
             android:launchMode="singleTask"
-            android:taskAffinity="moe.ditto.halo.tv"
+            android:taskAffinity="com.lastprojects.halo.tv"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|smallestScreenSize|density|uiMode|fontScale|locale|layoutDirection"
             android:screenOrientation="landscape">
             <intent-filter>

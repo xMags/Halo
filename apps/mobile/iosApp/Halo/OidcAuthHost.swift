@@ -49,7 +49,7 @@ final class OidcAuthHost: NSObject, HaloIosAuthHost, ASWebAuthenticationPresenta
     // the single-flight refresh latch, and the generation counter that lets a
     // sign-out or re-sign-in racing an in-flight refresh win over its late
     // write-back (the Swift analogue of LocalSessionManager's identity check).
-    private let sessionQueue = DispatchQueue(label: "moe.ditto.halo.oidc-session")
+    private let sessionQueue = DispatchQueue(label: "com.lastprojects.halo.oidc-session")
     private let sessionStore = OidcSessionStore()
     private var session: OidcSession?
     private var sessionGeneration: UInt64 = 0

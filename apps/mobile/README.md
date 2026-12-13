@@ -21,7 +21,7 @@ reached from Settings and is absent from a build that is not debuggable.
 - Targets: `iosArm64`, `iosSimulatorArm64`, `androidTarget` (Android kept
   compiling as one-codebase insurance; feature work is iOS-first)
 - Static `ComposeApp` framework consumed by the XcodeGen host in `iosApp/`
-  (bundle id `moe.ditto.halo`, iOS 15.1 floor)
+  (bundle id `com.lastprojects.halo`, iOS 15.1 floor)
 - Swift-owned hosts behind Kotlin-exported protocols: the libmpv player
   (`MPVCore` + `MPVPlayerHost`, MoltenVK `wid` embed with the live-resize
   patch), and OIDC auth (`ASWebAuthenticationSession` + PKCE + hand-built
@@ -82,7 +82,7 @@ launcher activity.
 The same APK carries a TV app: `tv/TvActivity` is the `LEANBACK_LAUNCHER`
 activity (with its own `taskAffinity` and banner), so a TV launcher lists only
 it and a phone launcher only `MainActivity`. Its code lives in
-`composeApp/src/androidMain/kotlin/moe/ditto/halo/tv/`: a small remote-driven
+`composeApp/src/androidMain/kotlin/com/lastprojects/halo/tv/`: a small remote-driven
 component kit (`kit/`), the shell and rail, the browse screens, the player
 (`player/`: remote controls, media session, audio focus, frame-rate matching
 and surround passthrough), sign-in with a QR code approved on a phone
@@ -105,7 +105,7 @@ on every attached device:
 
 ```powershell
 $env:ANDROID_SERIAL = "emulator-5580"
-.\gradlew.bat :composeApp:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.package=moe.ditto.halo.tv"
+.\gradlew.bat :composeApp:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.package=com.lastprojects.halo.tv"
 ```
 
 A TV build for 32-bit sticks adds the older ABI:
