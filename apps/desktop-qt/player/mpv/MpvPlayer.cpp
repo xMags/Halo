@@ -193,6 +193,7 @@ void MpvPlayer::drainEvents() {
                 }
                 emit playbackErrorChanged();
             }
+            emit fileEnded();
             break;
         }
         case MPV_EVENT_COMMAND_REPLY:
