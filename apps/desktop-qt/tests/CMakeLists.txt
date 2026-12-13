@@ -373,6 +373,11 @@ halo_add_test(tst_ui_near_slot GUI
     SOURCES ui/tst_near_slot.cpp
     DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
 
+# A fill-width grid shares the whole row, also after a resize.
+halo_add_test(tst_ui_fill_grid GUI
+    SOURCES ui/tst_fill_grid.cpp
+    DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin)
+
 # Card hover waits for a scroll to settle.
 halo_add_test(tst_ui_scroll_hover GUI
     SOURCES ui/tst_scroll_hover.cpp
