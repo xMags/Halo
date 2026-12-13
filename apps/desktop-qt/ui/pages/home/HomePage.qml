@@ -20,6 +20,8 @@ Item {
     required property HeroLogoJudge heroLogo
 
     readonly property real gutter: breakpoints.gutter
+    /// The scrollbar is being dragged and has moved the page.
+    property bool scrubbing: false
     /// The page fills from the top down: the carousel, then each shelf in
     /// turn once the one above it has revealed (or held things up long
     /// enough). Shelves at or past this index wait.
@@ -51,7 +53,15 @@ Item {
         contentHeight: page.height + 48
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        T.ScrollBar.vertical: ScrollBar {}
+        T.ScrollBar.vertical: ScrollBar {
+            id: scrollBar
+
+            onPressedChanged: if (!pressed) root.scrubbing = false
+        }
+
+        // A drag of the scrollbar crosses rows faster than their cards are
+        // built, so the rows show their skeletons until it lets go.
+        onContentYChanged: if (scrollBar.pressed) root.scrubbing = true
 
         Column {
             id: page
@@ -167,6 +177,7 @@ Item {
                         // stay off Home.
                         source: ""
                         pending: row.pending
+                        veiled: root.scrubbing
                         skeletonAspect: row.kind === "continue" ? 9 / 16 : 1.5
                         canReveal: root.heroReleased && root.releasedRows >= row.index
                         onReleasedChanged: if (released) root.releasedRows = Math.max(root.releasedRows, row.index + 1)
