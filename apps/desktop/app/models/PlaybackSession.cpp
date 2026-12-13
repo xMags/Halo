@@ -21,8 +21,12 @@ constexpr int kStatusProbeMilliseconds = 8000;
 }  // namespace
 
 PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoots savedRoots,
-                                 QObject* parent)
-    : QObject(parent), data_(data), player_(player), savedRoots_(std::move(savedRoots)) {
+                                 ResumesSaved resumesSaved, QObject* parent)
+    : QObject(parent),
+      data_(data),
+      player_(player),
+      savedRoots_(std::move(savedRoots)),
+      resumesSaved_(std::move(resumesSaved)) {
     stageTimer_.setInterval(kStageMilliseconds);
     reportTimer_.setInterval(kReportMilliseconds);
     connect(&stageTimer_, &QTimer::timeout, this, [this] { stage(false); });
@@ -117,8 +121,9 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     title_ = subject.value(u"title"_s).toString();
     subtitle_ = core::episodeLabel(subject.value(u"episodeLabel"_s).toString());
     resumeAt_ = 0.0;
+    const bool resumes = !resumesSaved_ || resumesSaved_();
     if (const auto saved = data_.watchStates.forVideo(videoId_);
-        saved.has_value() && !core::isFinishedWatchState(*saved)) {
+        resumes && saved.has_value() && !core::isFinishedWatchState(*saved)) {
         resumeAt_ = saved->positionSec;
     }
     seeked_ = false;

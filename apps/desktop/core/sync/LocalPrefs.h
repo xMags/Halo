@@ -13,7 +13,7 @@ enum class ThemeChoice { System, Light, Dark };
 ///
 ///   theme                  which palette this install paints in
 ///   hardwareDecoding       mpv `hwdec`; depends on the GPU in this machine
-///   resumePlayback         whether a stream opens at its saved position
+///   resumePlayback         whether a video opens at its saved position
 ///   subtitleTrackStyling   mpv `sub-ass-override`; a rendering choice only
 ///                          this client makes
 ///   measuredLineMbps       the fastest sustained download this machine has
