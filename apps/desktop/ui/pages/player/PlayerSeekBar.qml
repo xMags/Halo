@@ -35,7 +35,6 @@ T.Slider {
 
     from: 0
     to: Math.max(1, player.duration)
-    value: player.position
     live: false
     enabled: seekable
     leftPadding: 8
@@ -43,7 +42,36 @@ T.Slider {
     implicitHeight: 32
     focusPolicy: Qt.TabFocus
     Accessible.name: qsTr("Seek")
-    onMoved: player.seekAbsolute(value)
+    // With `live` off, a drag's `moved` comes before `value` follows the
+    // knob, and none comes at a release where the last move left it. So the
+    // pointer seeks once, when it lets go: Qt sets `value` to the drop point
+    // while `pressed` still holds, which is kept here. The wheel sets
+    // `value` first and seeks through `moved`.
+    onMoved: {
+        if (!pressed)
+            player.seekAbsolute(value)
+    }
+    /// The drop point of the press under way; -1 while the knob has not moved.
+    property real dropValue: -1
+    onValueChanged: {
+        if (pressed)
+            dropValue = value
+    }
+    onPressedChanged: {
+        if (pressed) {
+            dropValue = -1
+            return
+        }
+        if (seekable && dropValue >= 0)
+            player.seekAbsolute(dropValue)
+    }
+    // Follows playback, or the point a seek is on its way to, except under
+    // the pointer: a drag keeps its knob.
+    Binding on value {
+        when: !control.pressed
+        value: control.player.intendedPosition
+        restoreMode: Binding.RestoreNone
+    }
 
     Keys.onLeftPressed: event => player.seekRelative(-(event.modifiers & Qt.ShiftModifier ? shortStep : step))
     Keys.onRightPressed: event => player.seekRelative(event.modifiers & Qt.ShiftModifier ? shortStep : step)
@@ -98,13 +126,24 @@ T.Slider {
         }
     }
 
-    handle: Rectangle {
-        x: control.leftPadding + (control.seekable ? control.visualPosition : 0) * control.availableWidth - width / 2
-        y: control.topPadding + control.availableHeight / 2 - height / 2
-        width: 16
-        height: 16
-        radius: 8
-        color: "#ffffff"
+    // The slider maps the pointer over its width less the handle's: a handle
+    // of no width makes that the whole track, the one the knob, the played
+    // part and the hover card are drawn on, so a click lands on the time the
+    // card showed. The knob is drawn around it.
+    handle: Item {
+        x: control.leftPadding + (control.seekable ? control.visualPosition : 0) * control.availableWidth
+        y: control.topPadding + control.availableHeight / 2
+        width: 0
+        height: 0
+
+        Rectangle {
+            x: -width / 2
+            y: -height / 2
+            width: 16
+            height: 16
+            radius: 8
+            color: "#ffffff"
+        }
     }
 
     HoverHandler {

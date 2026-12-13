@@ -175,8 +175,10 @@ private slots:
 
         // Before mpv says anything: the point asked for, and a relative
         // seek counted from it.
+        QSignalSpy headed(&player, &halo::mpv::MpvPlayer::intendedPositionChanged);
         player.seekAbsolute(12.0);
         QCOMPARE(player.intendedPosition(), 12.0);
+        QCOMPARE(headed.count(), 1);
         player.seekRelative(3.0);
         QCOMPARE(player.intendedPosition(), 15.0);
         // Never past either end.
