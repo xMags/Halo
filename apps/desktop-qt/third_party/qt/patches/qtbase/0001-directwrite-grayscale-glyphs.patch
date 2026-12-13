@@ -1,0 +1,231 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dev <196850619+MrDevFX@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 16:41:31 +0530
+Subject: [PATCH] Render grayscale DirectWrite glyphs with grayscale
+ antialiasing
+
+---
+ .../windows/qwindowsfontenginedirectwrite.cpp | 174 +++++++++++++++++-
+ .../windows/qwindowsfontenginedirectwrite_p.h |  12 ++
+ 2 files changed, 185 insertions(+), 1 deletion(-)
+
+diff --git a/src/gui/text/windows/qwindowsfontenginedirectwrite.cpp b/src/gui/text/windows/qwindowsfontenginedirectwrite.cpp
+index d98a40f9..878e78d7 100644
+--- a/src/gui/text/windows/qwindowsfontenginedirectwrite.cpp
++++ b/src/gui/text/windows/qwindowsfontenginedirectwrite.cpp
+@@ -750,10 +750,176 @@ qreal QWindowsFontEngineDirectWrite::maxCharWidth() const
+     return m_maxAdvanceWidth.toReal();
+ }
+ 
++/*
++    Grayscale (Format_A8) glyphs are rendered with DirectWrite's own grayscale
++    antialiasing, in the rendering mode DirectWrite recommends for the font
++    face and size. Deriving them from the ClearType texture
++    instead spreads every stroke sideways through ClearType's filter.
++
++    The coverage is returned linear, with no gamma curve applied: contrast and
++    gamma correction depend on the text colour, so they belong to whoever
++    blends the glyph (see Qt Quick's 8-bit text mask shaders).
++*/
++bool QWindowsFontEngineDirectWrite::usesGrayscaleAnalysis() const
++{
++    return glyphFormat != QFontEngine::Format_ARGB
++        && !(fontDef.styleStrategy & QFont::NoAntialias);
++}
++
++DWRITE_MATRIX QWindowsFontEngineDirectWrite::glyphTransform(const QFixedPoint &subPixelPosition,
++                                                           const QTransform &originalTransform) const
++{
++    QTransform xform = originalTransform;
++    if (fontDef.stretch != 100 && fontDef.stretch != QFont::AnyStretch)
++        xform.scale(fontDef.stretch / 100.0, 1.0);
++
++    DWRITE_MATRIX transform;
++    transform.dx = subPixelPosition.x.toReal();
++    transform.dy = 0;
++    transform.m11 = xform.m11();
++    transform.m12 = xform.m12();
++    transform.m21 = xform.m21();
++    transform.m22 = xform.m22();
++    return transform;
++}
++
++void QWindowsFontEngineDirectWrite::grayscaleRenderingMode(const DWRITE_GLYPH_RUN &glyphRun,
++                                                           const DWRITE_MATRIX &transform,
++                                                           DWRITE_RENDERING_MODE *renderMode,
++                                                           DWRITE_GRID_FIT_MODE *gridFitMode) const
++{
++    if (determineHinting(fontDef) == QFont::PreferVerticalHinting) {
++        // Ask the font face for its recommended mode. Only the natural modes are
++        // kept, so the glyph images match the natural advances Qt lays out with.
++        ComPtr<IDWriteFontFace2> face2;
++        ComPtr<IDWriteRenderingParams> params;
++        if (SUCCEEDED(m_directWriteFontFace->QueryInterface(__uuidof(IDWriteFontFace2), &face2))
++            && SUCCEEDED(m_fontEngineData->directWriteFactory->CreateRenderingParams(&params))
++            && SUCCEEDED(face2->GetRecommendedRenderingMode(glyphRun.fontEmSize, 96.0f, 96.0f,
++                                                            &transform, glyphRun.isSideways,
++                                                            DWRITE_OUTLINE_THRESHOLD_ANTIALIASED,
++                                                            DWRITE_MEASURING_MODE_NATURAL,
++                                                            params.Get(), renderMode, gridFitMode))) {
++            if (*renderMode != DWRITE_RENDERING_MODE_NATURAL)
++                *renderMode = DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC;
++            return;
++        }
++        *renderMode = DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC;
++        *gridFitMode = DWRITE_GRID_FIT_MODE_DEFAULT;
++        return;
++    }
++
++    *renderMode = hintingPreferenceToRenderingMode(fontDef);
++    *gridFitMode = fontDef.hintingPreference == QFont::PreferNoHinting
++            ? DWRITE_GRID_FIT_MODE_DISABLED
++            : DWRITE_GRID_FIT_MODE_DEFAULT;
++}
++
++bool QWindowsFontEngineDirectWrite::createGrayscaleGlyphAnalysis(glyph_t glyph,
++                                                                 const DWRITE_MATRIX &transform,
++                                                                 IDWriteGlyphRunAnalysis **analysis) const
++{
++    ComPtr<IDWriteFactory2> factory2;
++    if (FAILED(m_fontEngineData->directWriteFactory->QueryInterface(__uuidof(IDWriteFactory2),
++                                                                    &factory2))) {
++        return false;
++    }
++
++    UINT16 glyphIndex = glyph;
++    FLOAT glyphAdvance = 0;
++    DWRITE_GLYPH_OFFSET glyphOffset;
++    glyphOffset.advanceOffset = 0;
++    glyphOffset.ascenderOffset = 0;
++
++    DWRITE_GLYPH_RUN glyphRun;
++    glyphRun.fontFace = m_directWriteFontFace;
++    glyphRun.fontEmSize = fontDef.pixelSize;
++    glyphRun.glyphCount = 1;
++    glyphRun.glyphIndices = &glyphIndex;
++    glyphRun.glyphAdvances = &glyphAdvance;
++    glyphRun.isSideways = false;
++    glyphRun.bidiLevel = 0;
++    glyphRun.glyphOffsets = &glyphOffset;
++
++    DWRITE_RENDERING_MODE renderMode;
++    DWRITE_GRID_FIT_MODE gridFitMode;
++    grayscaleRenderingMode(glyphRun, transform, &renderMode, &gridFitMode);
++    if (renderMode == DWRITE_RENDERING_MODE_ALIASED)
++        return false;
++
++    const HRESULT hr = factory2->CreateGlyphRunAnalysis(&glyphRun,
++                                                        &transform,
++                                                        renderMode,
++                                                        renderModeToMeasureMode(renderMode),
++                                                        gridFitMode,
++                                                        DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE,
++                                                        0.0, 0.0,
++                                                        analysis);
++    return SUCCEEDED(hr);
++}
++
++QRect QWindowsFontEngineDirectWrite::grayscaleTextureBounds(glyph_t glyph,
++                                                            const DWRITE_MATRIX &transform) const
++{
++    ComPtr<IDWriteGlyphRunAnalysis> analysis;
++    if (!createGrayscaleGlyphAnalysis(glyph, transform, &analysis))
++        return QRect{};
++
++    RECT rect;
++    const HRESULT hr = analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &rect);
++    if (FAILED(hr) || rect.left == rect.right || rect.top == rect.bottom)
++        return QRect{};
++
++    // Same off-by-one convention as alphaTextureBounds().
++    return QRect(QPoint(rect.left, rect.top), QPoint(rect.right, rect.bottom));
++}
++
++QImage QWindowsFontEngineDirectWrite::grayscaleAlphaMap(glyph_t glyph,
++                                                        const DWRITE_MATRIX &transform)
++{
++    ComPtr<IDWriteGlyphRunAnalysis> analysis;
++    if (!createGrayscaleGlyphAnalysis(glyph, transform, &analysis))
++        return QImage();
++
++    RECT bounds;
++    HRESULT hr = analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds);
++    if (FAILED(hr) || bounds.left == bounds.right || bounds.top == bounds.bottom)
++        return QImage();
++
++    // The same rectangle alphaMapBoundingBox() reports for Format_A8.
++    const int margin = glyphMargin(QFontEngine::Format_A8);
++    RECT rect;
++    rect.left = bounds.left - margin;
++    rect.top = bounds.top - margin;
++    rect.right = bounds.right + margin;
++    rect.bottom = bounds.bottom + margin;
++    const int width = rect.right - rect.left;
++    const int height = rect.bottom - rect.top;
++
++    QVarLengthArray<BYTE, 1024> coverage(width * height);
++    hr = analysis->CreateAlphaTexture(DWRITE_TEXTURE_ALIASED_1x1, &rect, coverage.data(),
++                                      UINT32(coverage.size()));
++    if (FAILED(hr)) {
++        qErrnoWarning(hr, "%s: CreateAlphaTexture failed", __FUNCTION__);
++        return QImage();
++    }
++
++    QImage alphaMap(width, height, QImage::Format_Alpha8);
++    for (int y = 0; y < height; ++y)
++        memcpy(alphaMap.scanLine(y), coverage.constData() + y * width, width);
++    return alphaMap;
++}
++
+ QImage QWindowsFontEngineDirectWrite::alphaMapForGlyph(glyph_t glyph,
+                                                        const QFixedPoint &subPixelPosition,
+                                                        const QTransform &t)
+ {
++    if (usesGrayscaleAnalysis()) {
++        QImage alphaMap = grayscaleAlphaMap(glyph, glyphTransform(subPixelPosition, t));
++        if (!alphaMap.isNull())
++            return alphaMap;
++    }
++
+     QImage im = imageForGlyph(glyph, subPixelPosition, glyphMargin(Format_A8), t);
+ 
+     if (!im.isNull()) {
+@@ -2041,8 +2207,14 @@ glyph_metrics_t QWindowsFontEngineDirectWrite::alphaMapBoundingBox(glyph_t glyph
+     transform.m21 = matrix.m21();
+     transform.m22 = matrix.m22();
+ 
++    // Grayscale glyphs come from grayscaleAlphaMap(): report its bounds.
++    QRect rect;
++    if (format == QFontEngine::Format_A8 && usesGrayscaleAnalysis())
++        rect = grayscaleTextureBounds(glyph, transform);
++
+     // Try COLRv1 approach first
+-    QRect rect = paintGraphBounds(glyph, transform);
++    if (rect.isEmpty())
++        rect = paintGraphBounds(glyph, transform);
+ 
+     // Then try general approach (works with regular truetype glyphs as well as COLRv0)
+     if (rect.isEmpty())
+diff --git a/src/gui/text/windows/qwindowsfontenginedirectwrite_p.h b/src/gui/text/windows/qwindowsfontenginedirectwrite_p.h
+index d00558a2..7ca7139a 100644
+--- a/src/gui/text/windows/qwindowsfontenginedirectwrite_p.h
++++ b/src/gui/text/windows/qwindowsfontenginedirectwrite_p.h
+@@ -130,6 +130,18 @@ private:
+     QRect paintGraphBounds(glyph_t glyph, const DWRITE_MATRIX &transform) const;
+     QRect alphaTextureBounds(glyph_t glyph, const DWRITE_MATRIX &transform);
+     QRect colorBitmapBounds(glyph_t glyph, const DWRITE_MATRIX &transform);
++    bool usesGrayscaleAnalysis() const;
++    DWRITE_MATRIX glyphTransform(const QFixedPoint &subPixelPosition,
++                                 const QTransform &originalTransform) const;
++    void grayscaleRenderingMode(const DWRITE_GLYPH_RUN &glyphRun,
++                                const DWRITE_MATRIX &transform,
++                                DWRITE_RENDERING_MODE *renderMode,
++                                DWRITE_GRID_FIT_MODE *gridFitMode) const;
++    bool createGrayscaleGlyphAnalysis(glyph_t glyph,
++                                      const DWRITE_MATRIX &transform,
++                                      IDWriteGlyphRunAnalysis **analysis) const;
++    QRect grayscaleTextureBounds(glyph_t glyph, const DWRITE_MATRIX &transform) const;
++    QImage grayscaleAlphaMap(glyph_t glyph, const DWRITE_MATRIX &transform);
+     bool renderColr0GlyphRun(QImage *image,
+                              const DWRITE_COLOR_GLYPH_RUN *colorGlyphRun,
+                              const DWRITE_MATRIX &transform,

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dev <196850619+MrDevFX@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 16:41:31 +0530
+Subject: [PATCH 2/3] Default to grayscale glyphs for native text on Windows
+
+---
+ src/quick/scenegraph/qsgdefaultglyphnode_p.cpp | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp b/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp
+index 3d6cabe6fc..25db4a418a 100644
+--- a/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp
++++ b/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp
+@@ -362,9 +362,17 @@ void QSGTextMaskMaterial::updateCache(QFontEngine::GlyphFormat glyphFormat)
+     QRawFontPrivate *fontD = QRawFontPrivate::get(m_font);
+     if (QFontEngine *fontEngine = fontD->fontEngine) {
+         if (glyphFormat == QFontEngine::Format_None) {
++#ifdef Q_OS_WIN
++            // Grayscale by default: the 8-bit path renders DirectWrite's
++            // grayscale coverage and blends it with contrast and gamma
++            // correction, which the ClearType path lacks.
++            constexpr auto defaultFormat = QFontEngine::Format_A8;
++#else
++            constexpr auto defaultFormat = QFontEngine::Format_A32;
++#endif
+             glyphFormat = fontEngine->glyphFormat != QFontEngine::Format_None
+                         ? fontEngine->glyphFormat
+-                        : QFontEngine::Format_A32;
++                        : defaultFormat;
+         }
+ 
+         qreal devicePixelRatio;

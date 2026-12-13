@@ -1,0 +1,2 @@
+# Byte-exact: git apply needs the patches as Qt's sources have them (LF).
+*.patch -text

@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dev <196850619+MrDevFX@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 16:41:30 +0530
+Subject: [PATCH 1/3] Blend 8-bit text masks with DirectWrite's grayscale contrast
+ and gamma correction
+
+---
+ .../scenegraph/shaders_ng/8bittextmask.frag   | 20 ++++++++++++++++++-
+ .../scenegraph/shaders_ng/8bittextmask_a.frag | 20 ++++++++++++++++++-
+ .../scenegraph/shaders_ng/styledtext.frag     | 20 ++++++++++++++++++-
+ .../scenegraph/shaders_ng/styledtext_a.frag   | 20 ++++++++++++++++++-
+ 4 files changed, 76 insertions(+), 4 deletions(-)
+
+diff --git a/src/quick/scenegraph/shaders_ng/8bittextmask.frag b/src/quick/scenegraph/shaders_ng/8bittextmask.frag
+index 530ebd69ef..3b549eafe3 100644
+--- a/src/quick/scenegraph/shaders_ng/8bittextmask.frag
++++ b/src/quick/scenegraph/shaders_ng/8bittextmask.frag
+@@ -20,7 +20,25 @@ layout(std140, binding = 0) uniform buf {
+     vec4 color;
+ };
+ 
++// Grayscale contrast and gamma correction from DirectWrite's text rendering
++// parameters: enhanced contrast for dark text, then an alpha correction that
++// depends on the text's brightness. The constants are DirectWrite's defaults
++// (gamma 1.8, grayscale enhanced contrast 1.0). Expects linear coverage.
++float qt_correctedCoverage(float coverage, vec4 premultipliedColor)
++{
++    const vec4 gammaRatios = vec4(0.148054, -0.894595, 1.475908, -0.324668);
++    const float grayscaleEnhancedContrast = 1.0;
++    vec3 c = premultipliedColor.a > 0.0 ? premultipliedColor.rgb / premultipliedColor.a : vec3(0.0);
++    float k = grayscaleEnhancedContrast
++              * clamp(4.0 * (0.75 - dot(c, vec3(0.30, 0.59, 0.11))), 0.0, 1.0);
++    float a = coverage * (k + 1.0) / (coverage * k + 1.0);
++    float f = dot(c, vec3(0.25, 0.5, 0.25));
++    a = a + a * (1.0 - a) * ((gammaRatios.x * f + gammaRatios.y) * a
++                             + (gammaRatios.z * f + gammaRatios.w));
++    return clamp(a, 0.0, 1.0);
++}
++
+ void main()
+ {
+-    fragColor = color * texture(_qt_texture, sampleCoord).r;
++    fragColor = color * qt_correctedCoverage(texture(_qt_texture, sampleCoord).r, color);
+ }
+diff --git a/src/quick/scenegraph/shaders_ng/8bittextmask_a.frag b/src/quick/scenegraph/shaders_ng/8bittextmask_a.frag
+index d6ace867a3..70fa793955 100644
+--- a/src/quick/scenegraph/shaders_ng/8bittextmask_a.frag
++++ b/src/quick/scenegraph/shaders_ng/8bittextmask_a.frag
+@@ -20,7 +20,25 @@ layout(std140, binding = 0) uniform buf {
+     vec4 color;
+ };
+ 
++// Grayscale contrast and gamma correction from DirectWrite's text rendering
++// parameters: enhanced contrast for dark text, then an alpha correction that
++// depends on the text's brightness. The constants are DirectWrite's defaults
++// (gamma 1.8, grayscale enhanced contrast 1.0). Expects linear coverage.
++float qt_correctedCoverage(float coverage, vec4 premultipliedColor)
++{
++    const vec4 gammaRatios = vec4(0.148054, -0.894595, 1.475908, -0.324668);
++    const float grayscaleEnhancedContrast = 1.0;
++    vec3 c = premultipliedColor.a > 0.0 ? premultipliedColor.rgb / premultipliedColor.a : vec3(0.0);
++    float k = grayscaleEnhancedContrast
++              * clamp(4.0 * (0.75 - dot(c, vec3(0.30, 0.59, 0.11))), 0.0, 1.0);
++    float a = coverage * (k + 1.0) / (coverage * k + 1.0);
++    float f = dot(c, vec3(0.25, 0.5, 0.25));
++    a = a + a * (1.0 - a) * ((gammaRatios.x * f + gammaRatios.y) * a
++                             + (gammaRatios.z * f + gammaRatios.w));
++    return clamp(a, 0.0, 1.0);
++}
++
+ void main()
+ {
+-    fragColor = color * texture(_qt_texture, sampleCoord).a; // take .a instead of .r
++    fragColor = color * qt_correctedCoverage(texture(_qt_texture, sampleCoord).a, color); // take .a instead of .r
+ }
+diff --git a/src/quick/scenegraph/shaders_ng/styledtext.frag b/src/quick/scenegraph/shaders_ng/styledtext.frag
+index e55e10b05e..4419761869 100644
+--- a/src/quick/scenegraph/shaders_ng/styledtext.frag
++++ b/src/quick/scenegraph/shaders_ng/styledtext.frag
+@@ -25,10 +25,28 @@ layout(std140, binding = 0) uniform buf {
+     vec2 shift;
+ };
+ 
++// Grayscale contrast and gamma correction from DirectWrite's text rendering
++// parameters: enhanced contrast for dark text, then an alpha correction that
++// depends on the text's brightness. The constants are DirectWrite's defaults
++// (gamma 1.8, grayscale enhanced contrast 1.0). Expects linear coverage.
++float qt_correctedCoverage(float coverage, vec4 premultipliedColor)
++{
++    const vec4 gammaRatios = vec4(0.148054, -0.894595, 1.475908, -0.324668);
++    const float grayscaleEnhancedContrast = 1.0;
++    vec3 c = premultipliedColor.a > 0.0 ? premultipliedColor.rgb / premultipliedColor.a : vec3(0.0);
++    float k = grayscaleEnhancedContrast
++              * clamp(4.0 * (0.75 - dot(c, vec3(0.30, 0.59, 0.11))), 0.0, 1.0);
++    float a = coverage * (k + 1.0) / (coverage * k + 1.0);
++    float f = dot(c, vec3(0.25, 0.5, 0.25));
++    a = a + a * (1.0 - a) * ((gammaRatios.x * f + gammaRatios.y) * a
++                             + (gammaRatios.z * f + gammaRatios.w));
++    return clamp(a, 0.0, 1.0);
++}
++
+ void main()
+ {
+     float glyph = texture(_qt_texture, sampleCoord).r;
+     float style = clamp(texture(_qt_texture, shiftedSampleCoord).r - glyph,
+                         0.0, 1.0);
+-    fragColor = style * styleColor + glyph * color;
++    fragColor = style * styleColor + qt_correctedCoverage(glyph, color) * color;
+ }
+diff --git a/src/quick/scenegraph/shaders_ng/styledtext_a.frag b/src/quick/scenegraph/shaders_ng/styledtext_a.frag
+index 6a684c2abb..b6256a0c95 100644
+--- a/src/quick/scenegraph/shaders_ng/styledtext_a.frag
++++ b/src/quick/scenegraph/shaders_ng/styledtext_a.frag
+@@ -25,10 +25,28 @@ layout(std140, binding = 0) uniform buf {
+     vec2 shift;
+ };
+ 
++// Grayscale contrast and gamma correction from DirectWrite's text rendering
++// parameters: enhanced contrast for dark text, then an alpha correction that
++// depends on the text's brightness. The constants are DirectWrite's defaults
++// (gamma 1.8, grayscale enhanced contrast 1.0). Expects linear coverage.
++float qt_correctedCoverage(float coverage, vec4 premultipliedColor)
++{
++    const vec4 gammaRatios = vec4(0.148054, -0.894595, 1.475908, -0.324668);
++    const float grayscaleEnhancedContrast = 1.0;
++    vec3 c = premultipliedColor.a > 0.0 ? premultipliedColor.rgb / premultipliedColor.a : vec3(0.0);
++    float k = grayscaleEnhancedContrast
++              * clamp(4.0 * (0.75 - dot(c, vec3(0.30, 0.59, 0.11))), 0.0, 1.0);
++    float a = coverage * (k + 1.0) / (coverage * k + 1.0);
++    float f = dot(c, vec3(0.25, 0.5, 0.25));
++    a = a + a * (1.0 - a) * ((gammaRatios.x * f + gammaRatios.y) * a
++                             + (gammaRatios.z * f + gammaRatios.w));
++    return clamp(a, 0.0, 1.0);
++}
++
+ void main()
+ {
+     float glyph = texture(_qt_texture, sampleCoord).a; // take .a instead of .r
+     float style = clamp(texture(_qt_texture, shiftedSampleCoord).a - glyph,
+                         0.0, 1.0);
+-    fragColor = style * styleColor + glyph * color;
++    fragColor = style * styleColor + qt_correctedCoverage(glyph, color) * color;
+ }
