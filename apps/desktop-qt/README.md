@@ -15,8 +15,8 @@ matched by the file's hash, the subtitle style, next episode, HDR), Downloads
 playback), Library, History, Search (the reveal-once results board, library
 matches, recent searches, pasted links, ids and magnets), Settings (account,
 theme, playback, add-ons, download folder), Discord presence, the three ways
-of signing in (OIDC, local accounts, sign-in add-ons) and an all-users
-installer. Windows x64 first; Linux builds as best effort.
+of signing in (OIDC, local accounts, sign-in add-ons) and an installer that
+updates the app. Windows x64 first; Linux builds as best effort.
 
 ## How video is shown
 
@@ -60,10 +60,11 @@ include what it does not link.
 | `platform/protect/` | `halo_platform_protect` | QtCore | Sealing small secrets for this user (DPAPI on Windows); the download request vault uses it |
 | `platform/instance/` | `halo_platform_instance` | QtCore, QtNetwork | One Halo Preview per session (a named mutex or lock file) and the local-socket hand-over a second launch uses to bring the first forward |
 | `platform/process/` | `halo_platform_process` | QtCore | Refusing other programs' hook DLLs (the first thing `main` does) and recording unhandled exceptions to `crash.log` |
+| `platform/update/` | `halo_platform_update` | QtCore | The installed app's updates through Velopack (Windows; nothing elsewhere) and finding the retired Halo app it replaces |
 | `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `models/` (what the pages read: home, detail, sources, playback, tracks, downloads, library, history, search, settings), `diagnostics/` (self-tests), `main.cpp` |
 | `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery, sign-in, home, detail, catalog, sources, player, downloads, library, history, search, settings) |
 | `tests/` | `tst_*` | Qt Test | One folder per library |
-| `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` (pinned fetch) |
+| `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` and `Velopack.cmake` (pinned fetches) |
 | `third_party/mpv/include` | | | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
 
 Types from the lower libraries reach QML through `app/qml/ForeignTypes.h`;
@@ -267,12 +268,41 @@ ends at once and the first comes forward.
 ## Install and package
 
 `cmake --install build/windows-msvc-release --prefix <folder>` makes a runnable
-folder (`bin/` with the executable, libmpv, Qt, the C++ runtime, `plugins/`,
-`qml/` and the subtitle `fonts/`) that needs no Qt on the PATH. Use the cmake
-Visual Studio ships when none is on the PATH.
+folder (`bin/` with the executable, Qt linked into it, libmpv, the C++ runtime
+and the subtitle `fonts/`). Use the cmake Visual Studio ships when none is on
+the PATH.
 
-`scripts/package.ps1` runs the checks, installs to `build/package/stage` and
-builds the all-users installer (NSIS, taken from `NSIS_DIR` or from
-`%LOCALAPPDATA%/tauri/NSIS`). `scripts/package.sh` builds the `.deb` with
+**Windows releases** are made with [Velopack](https://velopack.io) (MIT):
+`scripts\package.ps1` runs the checks, installs to `build\package\stage` and
+packs that with `vpk` (installed at the library's version into `build\tools`
+on first use; needs the .NET SDK). It publishes nothing. `build\package\releases`
+then holds what a GitHub release carries: `Halo-win-Setup.exe`, the full
+package, a delta from the newest published release (`-NoDelta` skips it), the
+feed `releases.win.json` and a portable zip; `build\package\Halo_<version>_x64-setup.exe`
+is the installer under the name the product site links.
+
+The installer is one click and needs no administrator rights: it installs
+for the person running it, into `%LOCALAPPDATA%\Halo`, with a Start menu
+shortcut and an entry in Apps & features. The installed app checks the
+repository's releases (`HALO_UPDATE_FEED`, a CMake cache variable) 30 s after
+it starts and every 6 hours, downloads a newer one in the background, and
+offers "Restart to update" in the title bar and in Settings; a release it
+downloaded is otherwise applied the next time it starts. A build folder or a
+check run never updates. `HALO_UPDATE_FEED` in the environment points a run at
+another feed, such as a folder `vpk pack` wrote, to try an update locally.
+The retired Halo 1.1.0 (installed for all users) is not replaced in place:
+the app asks once whether to remove it, and Settings offers it while it is
+there. Its own uninstaller leaves its downloads and data behind, and this app
+cannot use them, so once an uninstall started from Halo has removed it, Halo
+deletes the files 1.1.0's download list names, its folders under
+`moe.ditto.halo.desktop` in app data, and its download folders when they are
+left empty. Other files in those folders stay.
+
+Publishing a release uploads `build\package\releases` to a GitHub release
+(`vpk upload github --repoUrl https://github.com/xMags/Halo --outputDir build\package\releases --token <token> --tag v<version>`);
+the app finds its updates in the ten newest releases that carry the feed, so
+a release with only the Android app does not hide them.
+
+`scripts/package.sh` builds the `.deb` with
 `cpack` (`dpkg -i` installs it; it depends on the distribution's Qt 6 and
 `libmpv2`). Under WSL set `HALO_MPV_SOFTWARE_GL=1` when there is no GPU.
