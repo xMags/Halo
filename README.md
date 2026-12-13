@@ -1,10 +1,13 @@
 <div align="center">
-  <img
-    src=".github/halo-logo.png"
-    alt="Halo logo"
-    width="150"
-    height="150"
-  >
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/halo-logo-dark.png">
+    <img
+      src=".github/halo-logo-light.png"
+      alt="Halo logo"
+      width="180"
+      height="180"
+    >
+  </picture>
 
   <h1>Halo</h1>
 
