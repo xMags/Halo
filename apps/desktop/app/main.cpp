@@ -524,9 +524,12 @@ int main(int argc, char* argv[]) {
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
         QStringLiteral("/account-picture");
     halo::app::AccountPicture accountPicture(appSession, accountPictureDirectory);
-    halo::app::PlaybackSession playback(appData, player, [&downloadEngine] {
-        return halo::core::downloads::resolveRoots(downloadEngine.approvedRoots());
-    });
+    halo::app::PlaybackSession playback(
+        appData, player,
+        [&downloadEngine] {
+            return halo::core::downloads::resolveRoots(downloadEngine.approvedRoots());
+        },
+        [&prefs] { return prefs.resumePlayback(); });
     halo::core::SubtitleMemory subtitleMemory(settings);
     halo::app::PlayerTracks tracks(appData, player, subtitleMemory, prefs);
     halo::app::PlayerChapters chapters(player);

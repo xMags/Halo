@@ -42,10 +42,13 @@ public:
 
     /// The download folders, resolved, that a saved file must lie in.
     using SavedRoots = std::function<QStringList()>;
+    /// Whether a video opens at its saved position (the device's choice),
+    /// read at each start.
+    using ResumesSaved = std::function<bool()>;
 
     /// Only web addresses and files inside `savedRoots` are ever opened.
     PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoots savedRoots,
-                    QObject* parent = nullptr);
+                    ResumesSaved resumesSaved, QObject* parent = nullptr);
 
     [[nodiscard]] bool active() const noexcept { return active_; }
     [[nodiscard]] QString title() const { return title_; }
@@ -90,6 +93,7 @@ private:
     AppData& data_;
     mpv::MpvPlayer& player_;
     SavedRoots savedRoots_;
+    ResumesSaved resumesSaved_;
     QVariantMap notReady_;
     std::shared_ptr<core::HttpCall> probe_;
     quint64 startGeneration_ = 0;
