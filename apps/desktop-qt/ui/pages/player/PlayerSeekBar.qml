@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import Halo.App
@@ -6,7 +8,8 @@ import Halo.Ui
 // The seek bar: a 6 px track with what is read ahead and what is played, and
 // a white knob. Dragging moves the knob and seeks once, on release, so a scrub
 // across a remote stream asks for one seek, not dozens. While the pointer is
-// over it a card above shows the picture and the time under the pointer.
+// over it a card above shows the picture, the chapter's name and the time
+// under the pointer. A file's chapters part the track with small gaps.
 // Until the file reports a length the bar shows empty and does not seek.
 T.Slider {
     id: control
@@ -18,6 +21,8 @@ T.Slider {
     /// Seconds an arrow key skips, and with Shift held.
     property int step: 10
     property int shortStep: 3
+    /// The file's chapters, `{start, title}` (`PlayerChapters`); none: no marks.
+    property PlayerChapters chapters: null
 
     readonly property bool seekable: player.duration > 0
     readonly property real hoverFraction: hover.hovered
@@ -26,6 +31,7 @@ T.Slider {
     readonly property real hoverSeconds: hoverFraction * Math.max(1, player.duration)
     /// The pointer is over the bar with its card up.
     readonly property bool previewing: hover.hovered && seekable
+    readonly property string hoverChapter: chapters && previewing ? chapters.titleAt(hoverSeconds) : ""
 
     from: 0
     to: Math.max(1, player.duration)
@@ -43,6 +49,8 @@ T.Slider {
     Keys.onRightPressed: event => player.seekRelative(event.modifiers & Qt.ShiftModifier ? shortStep : step)
 
     background: Rectangle {
+        id: track
+
         x: control.leftPadding
         y: control.topPadding + control.availableHeight / 2 - height / 2
         width: control.availableWidth
@@ -64,6 +72,23 @@ T.Slider {
             height: parent.height
             radius: 3
             color: "#60cdff"
+        }
+
+        // A gap where each chapter after the first begins.
+        Repeater {
+            model: control.seekable && control.chapters ? control.chapters.chapters.slice(1) : []
+
+            Rectangle {
+                id: mark
+
+                required property var modelData
+
+                x: Math.round(track.width * Math.min(1, mark.modelData.start / control.player.duration)) - 1
+                width: 3
+                height: track.height
+                color: "#000000"
+                opacity: 0.85
+            }
         }
 
         FocusRing {
@@ -103,7 +128,7 @@ T.Slider {
 
         visible: control.previewing
         width: 200
-        height: 4 + 112 + timeLabel.implicitHeight + 6
+        height: 4 + 112 + (chapterLabel.visible ? 3 + chapterLabel.implicitHeight : 0) + timeLabel.implicitHeight + 6
         x: Math.max(0, Math.min(control.width - width,
                                 control.leftPadding + control.hoverFraction * control.availableWidth - width / 2))
         y: control.topPadding + control.availableHeight / 2 - 3 - 20 - height
@@ -143,10 +168,27 @@ T.Slider {
         }
 
         AppText {
+            id: chapterLabel
+
+            x: 8
+            y: picture.y + picture.height + 4
+            width: parent.width - 16
+            visible: control.hoverChapter.length > 0
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: control.hoverChapter
+            textFormat: Text.PlainText
+            color: Qt.rgba(1, 1, 1, 0.72)
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 12
+        }
+
+        AppText {
             id: timeLabel
 
             anchors.horizontalCenter: parent.horizontalCenter
-            y: picture.y + picture.height + 3
+            y: chapterLabel.visible ? chapterLabel.y + chapterLabel.implicitHeight + 1
+                                    : picture.y + picture.height + 3
             text: control.formatTime(control.hoverSeconds)
             textFormat: Text.PlainText
             color: "#ffffff"

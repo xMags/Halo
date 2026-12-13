@@ -5,14 +5,16 @@ import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// The player's controls over the video, which shows through everything else
-// (`player.css`). At the top the way back and what is playing, with the
-// picture's quality medal at the right; at the bottom the chips that open the
-// Playback panel (subtitles, audio, speed) beside the key hints, the seek
-// bar, and the transport row. They show while the pointer moves or rests on
-// them, while paused, while scrubbing and while the panel is open, and fade
-// after three seconds. A click on the video pauses (after a beat, so a double click can
-// mean fullscreen instead), or closes the panel when it is open.
+// The player's controls over the video. At the top the way back and what is
+// playing, with the picture's quality medal at the right; at the bottom the
+// seek bar between the time played and the time left, and one row of
+// controls: play, the ten-second steps and the volume at the left; at the
+// right the buttons that open the Subtitles, Audio and Speed menus (each
+// saying what is chosen), Up next, the keys, the picture's fit and
+// fullscreen. They show while the pointer moves or rests on them, while
+// paused, while scrubbing and while a menu is open, and fade after three
+// seconds. A click on the video pauses (after a beat, so a double click can
+// mean fullscreen instead), or closes the menu that is open.
 Item {
     id: root
 
@@ -23,6 +25,7 @@ Item {
     required property AppWindow windowFrame
     required property SettingsModel settings
     required property NextEpisode nextEpisode
+    required property PlayerChapters chapters
     /// Room the window's own title bar takes at the top (0 in fullscreen).
     property real topInset: 0
     /// The video item, which the controls' glass frosts and takes the colour
@@ -38,16 +41,20 @@ Item {
     property bool pinned: false
     /// There is a sources sheet to go back to (not with `--player`).
     property bool canGoBack: true
-    /// The open part of the Playback panel: `audio`, `subtitles`, `speed`, or empty.
-    property string panelTab: ""
-    readonly property bool panelOpen: panelTab.length > 0
-    /// Which half of the subtitles tab the panel opens on: `tracks` or `appearance`.
-    property string panelSubtitleTab: "tracks"
-    /// What went wrong with a choice in the panel, until dismissed.
+    /// The open menu of the control row: `subtitles`, `audio`, `speed`, or empty.
+    property string menu: ""
+    readonly property bool menuOpen: menu.length > 0
+    /// Which page the Subtitles menu opens on: `tracks` or `style`.
+    property string subtitlePage: "tracks"
+    /// The card of the player's keys is up.
+    property bool shortcutsOpen: false
+    /// The clock at the seek bar's right says the time left; else the length.
+    property bool showRemaining: true
+    /// What went wrong with a choice in a menu, until dismissed.
     property string notice: ""
-    /// The Up next card was opened from its chip.
+    /// The Up next card was opened from its button.
     property bool upNextOpen: false
-    /// The Up next card shows: opened from its chip, or counting down at the end.
+    /// The Up next card shows: opened from its button, or counting down at the end.
     readonly property bool upNextShown: nextEpisode.available && (upNextOpen || nextEpisode.counting)
 
     /// Asks to leave the player for the sources.
@@ -56,7 +63,7 @@ Item {
     // A pointer resting on the controls, or dragging the volume, keeps them:
     // only the picture's own area times out.
     readonly property bool controlsShown: pinned || player.paused || hideTimer.running || seekBar.pressed
-                                          || seekBar.previewing || panelOpen
+                                          || seekBar.previewing || menuOpen || shortcutsOpen
                                           || topBarHover.hovered || bottomBarHover.hovered
                                           || volumeSlider.pressed
     readonly property string speedLabel: {
@@ -75,9 +82,11 @@ Item {
         return (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(s)
     }
 
-    /// Opens `tab` of the panel, or closes the panel when `tab` is open.
-    function togglePanel(tab) {
-        panelTab = panelTab === tab ? "" : tab
+    /// Opens the menu `name`, or closes it when it is open.
+    function toggleMenu(name) {
+        menu = menu === name ? "" : name
+        if (menuOpen)
+            upNextOpen = false
     }
 
     function poke() {
@@ -103,11 +112,11 @@ Item {
 
         function onChanged() {
             // A new episode starts with the card put away; the end closes the
-            // panel so the countdown is seen.
+            // menu so the countdown is seen.
             if (!root.nextEpisode.available)
                 root.upNextOpen = false
             if (root.nextEpisode.counting)
-                root.panelTab = ""
+                root.menu = ""
         }
     }
 
@@ -127,8 +136,8 @@ Item {
         cursorShape: root.controlsShown ? Qt.ArrowCursor : Qt.BlankCursor
         onPositionChanged: root.poke()
         onClicked: {
-            if (root.panelOpen) {
-                root.panelTab = ""
+            if (root.menuOpen) {
+                root.menu = ""
                 return
             }
             clickTimer.restart()
@@ -160,19 +169,24 @@ Item {
     Shortcut { sequence: "F"; enabled: root.visible; onActivated: root.windowFrame.toggleFullscreen() }
     // Fill the window with the picture, cropping what does not fit.
     Shortcut { sequence: "Z"; enabled: root.visible; onActivated: root.player.fill = !root.player.fill }
-    // Escape peels one layer: a row opened in the panel first, then the
-    // panel, then fullscreen.
+    Shortcut { sequence: "?"; enabled: root.visible; onActivated: root.shortcutsOpen = !root.shortcutsOpen }
+    // Escape peels one layer: the keys' card; what is open inside a menu (a
+    // language's versions, its second page), then the menu; then fullscreen.
     Shortcut {
         sequence: "Escape"
-        enabled: root.visible && (root.panelOpen || root.windowFrame.fullscreen)
+        enabled: root.visible && (root.shortcutsOpen || root.menuOpen || root.windowFrame.fullscreen)
         onActivated: {
-            const panel = panelLoader.item as PlaybackPanel
-            if (panel && panel.expandedRow.length > 0)
-                panel.expandedRow = ""
-            else if (root.panelOpen)
-                root.panelTab = ""
-            else
-                root.windowFrame.fullscreen = false
+            if (root.shortcutsOpen) {
+                root.shortcutsOpen = false
+                return
+            }
+            if (root.menuOpen) {
+                const open = menuLoader.item as PlayerMenu
+                if (!open || !open.peel())
+                    root.menu = ""
+                return
+            }
+            root.windowFrame.fullscreen = false
         }
     }
 
@@ -188,7 +202,7 @@ Item {
         onChooseAnotherRequested: root.backRequested()
     }
 
-    // A choice in the panel that could not be carried out.
+    // A choice in a menu that could not be carried out.
     Item {
         anchors.centerIn: parent
         visible: root.notice.length > 0
@@ -348,12 +362,12 @@ Item {
     }
 
     // The decoded picture's medal: about the whole file, so it does not fade
-    // with the controls. The panel's close button takes its corner.
+    // with the controls.
     QualityMedal {
         anchors.right: parent.right
         anchors.rightMargin: 24
-        y: root.topInset + 18 + (34 - height) / 2
-        visible: root.quality.plate !== undefined && !root.panelOpen
+        y: root.topInset + 18 + (36 - height) / 2
+        visible: root.quality.plate !== undefined
         plate: root.quality.plate || ""
         tag: root.quality.tag || ""
         finish: root.quality.finish || "plain"
@@ -408,243 +422,155 @@ Item {
         }
 
         Column {
+            id: bottomBar
+
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 26
-            anchors.rightMargin: 26
-            anchors.bottomMargin: 22
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            anchors.bottomMargin: 14
+            spacing: 2
 
             HoverHandler {
                 id: bottomBarHover
             }
 
-            // The chips that open the panel, and the keys at the right.
+            // The seek bar, between the time played and, at its right, the
+            // time left or the whole length (a click switches them).
             Item {
                 width: parent.width
-                height: chips.height
+                height: seekBar.implicitHeight
 
-                Row {
-                    id: chips
+                TextMetrics {
+                    id: clockWidth
 
-                    spacing: 10
-
-                    PlayerChip {
-                        backdrop: root.video
-                        kicker: qsTr("SUBTITLES")
-                        value: root.tracks.activeSubtitleLabel.length > 0 ? root.tracks.activeSubtitleLabel : qsTr("Off")
-                        on: root.panelTab === "subtitles"
-                        onClicked: root.togglePanel("subtitles")
-                    }
-
-                    PlayerChip {
-                        backdrop: root.video
-                        kicker: qsTr("AUDIO")
-                        value: root.tracks.activeAudioLabel.length > 0 ? root.tracks.activeAudioLabel : qsTr("Default")
-                        on: root.panelTab === "audio"
-                        onClicked: root.togglePanel("audio")
-                    }
-
-                    PlayerChip {
-                        backdrop: root.video
-                        kicker: qsTr("SPEED")
-                        value: root.speedLabel
-                        on: root.panelTab === "speed"
-                        onClicked: root.togglePanel("speed")
-                    }
-
-                    PlayerChip {
-                        backdrop: root.video
-                        visible: root.nextEpisode.available
-                        kicker: qsTr("UP NEXT")
-                        value: root.nextEpisode.tag.length > 0
-                               ? (root.nextEpisode.tag + " " + root.nextEpisode.title).trim()
-                               : qsTr("Next episode")
-                        on: root.upNextShown
-                        onClicked: root.upNextOpen = !root.upNextOpen
-                    }
+                    font.family: HaloTheme.monoFamily
+                    font.pixelSize: 13
+                    text: "\u2212" + root.formatTime(root.player.duration)
                 }
 
                 AppText {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 8
-                    visible: parent.width - chips.width > implicitWidth + 24
-                    text: qsTr("SPACE PLAY · ←/→ 10 S · F FULL SCREEN · Z FILL · ESC EXIT")
+                    id: playedTime
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: clockWidth.advanceWidth + 4
+                    text: root.formatTime(seekBar.pressed ? seekBar.value : root.player.position)
                     textFormat: Text.PlainText
-                    color: Qt.rgba(1, 1, 1, 0.44)
+                    color: Qt.rgba(1, 1, 1, 0.86)
                     font.family: HaloTheme.monoFamily
-                    font.pixelSize: 12
+                    font.pixelSize: 13
+                    font.features: { "tnum": 1 }
+                }
+
+                PlayerSeekBar {
+                    id: seekBar
+
+                    anchors.left: playedTime.right
+                    anchors.right: endTime.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    player: root.player
+                    scrubPreview: root.scrubPreview
+                    chapters: root.chapters
+                    formatTime: root.formatTime
+                    step: root.settings.seekStep
+                    shortStep: root.shortSkip
+                }
+
+                T.AbstractButton {
+                    id: endTime
+
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: clockWidth.advanceWidth + 4
+                    height: 28
+                    hoverEnabled: true
+                    focusPolicy: Qt.TabFocus
+                    Accessible.name: root.showRemaining ? qsTr("Time left. Show the length instead")
+                                                        : qsTr("Length. Show the time left instead")
+                    onClicked: root.showRemaining = !root.showRemaining
+
+                    background: FocusRing {
+                        controlRadius: 4
+                        visible: endTime.visualFocus
+                    }
+
+                    contentItem: AppText {
+                        horizontalAlignment: Text.AlignRight
+                        verticalAlignment: Text.AlignVCenter
+                        text: root.showRemaining
+                              ? "\u2212" + root.formatTime(Math.max(0, root.player.duration - root.player.position))
+                              : root.formatTime(root.player.duration)
+                        textFormat: Text.PlainText
+                        color: Qt.rgba(1, 1, 1, endTime.hovered ? 0.9 : 0.62)
+                        font.family: HaloTheme.monoFamily
+                        font.pixelSize: 13
+                        font.features: { "tnum": 1 }
+                    }
                 }
             }
 
+            // Play, the ten-second steps and the volume; at the right the
+            // menus, Up next, the keys, the picture's fit and fullscreen.
             Item {
-                width: 1
-                height: 4
-            }
+                id: controlRow
 
-            PlayerSeekBar {
-                id: seekBar
+                // A narrow window keeps the menus' glyphs and drops their words.
+                readonly property bool compact: width < 900
 
-                width: parent.width
-                player: root.player
-                scrubPreview: root.scrubPreview
-                formatTime: root.formatTime
-                step: root.settings.seekStep
-                shortStep: root.shortSkip
-            }
-
-            Item {
-                width: 1
-                height: 2
-            }
-
-            // Play, the ten-second steps, the time; at the right the volume,
-            // the picture's fit and fullscreen.
-            Item {
                 width: parent.width
                 height: 44
 
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
 
-                    T.AbstractButton {
+                    PlayerButton {
                         id: playButton
 
                         anchors.verticalCenter: parent.verticalCenter
                         width: 44
                         height: 44
-                        hoverEnabled: true
-                        focusPolicy: Qt.TabFocus
-                        Accessible.name: root.player.paused ? qsTr("Play") : qsTr("Pause")
+                        round: false
+                        iconName: root.player.paused ? "play" : "pause"
+                        iconSize: 18
+                        tip: root.player.paused ? qsTr("Play") : qsTr("Pause")
                         onClicked: root.player.togglePause()
-
-                        background: Rectangle {
-                            radius: 22
-                            color: "#ffffff"
-                            opacity: playButton.down ? 0.8 : (playButton.hovered ? 0.9 : 1)
-
-                            FocusRing {
-                                controlRadius: 22
-                                visible: playButton.visualFocus
-                            }
-                        }
-
-                        contentItem: Item {
-                            Icon {
-                                anchors.centerIn: parent
-                                set: "player"
-                                name: root.player.paused ? "play" : "pause"
-                                size: 16
-                                color: "#000000"
-                            }
-                        }
-
-                        ToolTip {
-                            visible: playButton.hovered
-                            text: qsTr("Play or pause")
-                        }
-                    }
-
-                    Item {
-                        width: 14
-                        height: 1
                     }
 
                     PlayerButton {
                         anchors.verticalCenter: parent.verticalCenter
+                        round: false
                         iconName: "replay10"
+                        iconSize: 18
                         tip: qsTr("Back 10 seconds")
                         onClicked: root.player.seekRelative(-10)
                     }
 
-                    Item {
-                        width: 10
-                        height: 1
-                    }
-
                     PlayerButton {
                         anchors.verticalCenter: parent.verticalCenter
+                        round: false
                         iconName: "forward10"
+                        iconSize: 18
                         tip: qsTr("Forward 10 seconds")
                         onClicked: root.player.seekRelative(10)
                     }
 
-                    Row {
+                    // The volume: the glyph mutes, the slider sets it.
+                    PlayerButton {
                         anchors.verticalCenter: parent.verticalCenter
-                        leftPadding: 14
-                        spacing: 7
-
-                        AppText {
-                            text: root.formatTime(seekBar.pressed ? seekBar.value : root.player.position)
-                            textFormat: Text.PlainText
-                            color: Qt.rgba(1, 1, 1, 0.82)
-                            font.family: HaloTheme.monoFamily
-                            font.pixelSize: 14
-                            font.features: { "tnum": 1 }
-                        }
-
-                        AppText {
-                            text: "/"
-                            textFormat: Text.PlainText
-                            color: Qt.rgba(1, 1, 1, 0.4)
-                            font.family: HaloTheme.monoFamily
-                            font.pixelSize: 14
-                        }
-
-                        AppText {
-                            text: root.formatTime(root.player.duration)
-                            textFormat: Text.PlainText
-                            color: Qt.rgba(1, 1, 1, 0.4)
-                            font.family: HaloTheme.monoFamily
-                            font.pixelSize: 14
-                            font.features: { "tnum": 1 }
-                        }
-                    }
-                }
-
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    // The volume: the glyph mutes, the slider sets it, the figure says it.
-                    T.AbstractButton {
-                        id: muteButton
-
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 22
-                        height: 36
-                        hoverEnabled: true
-                        focusPolicy: Qt.TabFocus
-                        Accessible.name: root.player.muted ? qsTr("Unmute") : qsTr("Mute")
+                        round: false
+                        iconName: root.player.muted || root.appVolume.volume === 0 ? "volumeOff" : "volume"
+                        iconSize: 18
+                        tip: root.player.muted ? qsTr("Unmute") : qsTr("Mute")
                         onClicked: root.player.muted = !root.player.muted
-
-                        background: FocusRing {
-                            controlRadius: 4
-                            visible: muteButton.visualFocus
-                        }
-
-                        contentItem: Item {
-                            Icon {
-                                anchors.centerIn: parent
-                                set: "player"
-                                name: root.player.muted || root.appVolume.volume === 0 ? "volumeOff" : "volume"
-                                size: 16
-                                color: muteButton.hovered ? "#ffffff" : Qt.rgba(1, 1, 1, 0.8)
-                            }
-                        }
-
-                        ToolTip {
-                            visible: muteButton.hovered
-                            text: muteButton.Accessible.name
-                        }
                     }
 
                     Slider {
                         id: volumeSlider
 
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 96 + 20
+                        width: 88 + 20
                         leftPadding: 10
                         rightPadding: 10
                         from: 0
@@ -656,21 +582,86 @@ Item {
                             root.appVolume.setVolume(Math.round(value))
                         }
                     }
+                }
 
-                    AppText {
+                Row {
+                    id: menuButtons
+
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+
+                    PlayerLabelButton {
+                        id: subtitlesButton
+
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 34
-                        text: (root.player.muted ? 0 : Math.round(root.appVolume.volume)) + "%"
-                        textFormat: Text.PlainText
-                        color: "#ffffff"
-                        font.family: HaloTheme.monoFamily
-                        font.pixelSize: 14
-                        font.features: { "tnum": 1 }
+                        iconName: "captions"
+                        tip: qsTr("Subtitles")
+                        label: controlRow.compact ? ""
+                               : (root.tracks.activeSubtitleLabel.length > 0 ? root.tracks.activeSubtitleLabel : qsTr("Off"))
+                        on: root.menu === "subtitles"
+                        onClicked: root.toggleMenu("subtitles")
                     }
 
-                    Item {
-                        width: 10
-                        height: 1
+                    PlayerLabelButton {
+                        id: audioButton
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "audio"
+                        tip: qsTr("Audio")
+                        label: controlRow.compact ? ""
+                               : (root.tracks.activeAudioLabel.length > 0 ? root.tracks.activeAudioLabel : qsTr("Default"))
+                        on: root.menu === "audio"
+                        onClicked: root.toggleMenu("audio")
+                    }
+
+                    PlayerLabelButton {
+                        id: speedButton
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconName: "speed"
+                        tip: qsTr("Speed")
+                        label: controlRow.compact ? "" : root.speedLabel
+                        on: root.menu === "speed"
+                        onClicked: root.toggleMenu("speed")
+                    }
+
+                    PlayerLabelButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.nextEpisode.available
+                        iconName: "next"
+                        tip: root.nextEpisode.tag.length > 0
+                             ? qsTr("Up next: %1").arg((root.nextEpisode.tag + " " + root.nextEpisode.title).trim())
+                             : qsTr("Up next")
+                        label: controlRow.compact ? "" : qsTr("Next")
+                        on: root.upNextShown
+                        onClicked: {
+                            root.menu = ""
+                            root.upNextOpen = !root.upNextOpen
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 13
+                        height: 20
+                        color: "transparent"
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: PixelAlign.grid.pixels(1)
+                            height: parent.height
+                            color: Qt.rgba(1, 1, 1, 0.18)
+                        }
+                    }
+
+                    PlayerButton {
+                        anchors.verticalCenter: parent.verticalCenter
+                        round: false
+                        iconName: "keyboard"
+                        iconSize: 18
+                        tip: qsTr("Keyboard shortcuts")
+                        onClicked: root.shortcutsOpen = true
                     }
 
                     PlayerButton {
@@ -680,11 +671,6 @@ Item {
                         iconName: root.player.fill ? "fitFill" : "fitContain"
                         tip: root.player.fill ? qsTr("Fit the whole picture") : qsTr("Crop to fill the window")
                         onClicked: root.player.fill = !root.player.fill
-                    }
-
-                    Item {
-                        width: 10
-                        height: 1
                     }
 
                     PlayerButton {
@@ -701,29 +687,29 @@ Item {
     }
 
     // ── Up next ───────────────────────────────────────────────────────────
-    // Ready from the chip while the episode plays; at its end it counts down
-    // and the next one plays. Its Close leaves the card while playing, and
-    // leaves the player once the episode has ended.
+    // Ready from its button while the episode plays; at its end it counts
+    // down, along a line at its foot, and the next one plays. Close leaves
+    // the card while playing; Exit leaves the player once the episode has
+    // ended.
     Item {
         id: upNext
 
         anchors.right: parent.right
-        anchors.rightMargin: 26
+        anchors.rightMargin: 24
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 190
-        width: 340
+        anchors.bottomMargin: bottomBar.height + 14 + 12
+        width: 400
         height: upNextColumn.implicitHeight + 32
-        visible: root.upNextShown && !root.panelOpen
+        visible: root.upNextShown && !root.menuOpen
 
         Glass {
             anchors.fill: parent
-            radius: 10
+            radius: 14
             backdrop: root.video
-            shadow: false
             blurRadius: 28
             ground: "black"
-            fill: Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.66)
-            edge: Qt.rgba(1, 1, 1, 0.14)
+            fill: Qt.rgba(20 / 255, 21 / 255, 27 / 255, 0.86)
+            edge: Qt.rgba(1, 1, 1, 0.12)
             shine: Qt.rgba(1, 1, 1, 0.06)
             tinted: true
         }
@@ -750,163 +736,133 @@ Item {
             x: 16
             y: 16
             width: parent.width - 32
-
-            Item {
-                width: parent.width
-                height: 22
-
-                Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-
-                    AppText {
-                        text: qsTr("UP NEXT")
-                        textFormat: Text.PlainText
-                        color: Qt.rgba(1, 1, 1, 0.5)
-                        font.family: HaloTheme.monoFamily
-                        font.pixelSize: 12
-                        font.weight: Font.Bold
-                        font.letterSpacing: 1.92
-                    }
-
-                    AppText {
-                        text: root.nextEpisode.counting ? qsTr("IN %1 S").arg(root.nextEpisode.secondsLeft)
-                                                        : qsTr("READY")
-                        textFormat: Text.PlainText
-                        color: Qt.rgba(1, 1, 1, 0.5)
-                        font.family: HaloTheme.monoFamily
-                        font.pixelSize: 12
-                        font.features: { "tnum": 1 }
-                    }
-                }
-
-                T.AbstractButton {
-                    id: upNextClose
-
-                    anchors.right: parent.right
-                    width: 22
-                    height: 22
-                    hoverEnabled: true
-                    focusPolicy: Qt.TabFocus
-                    Accessible.name: qsTr("Dismiss")
-                    onClicked: upNext.dismiss()
-
-                    background: Rectangle {
-                        radius: 4
-                        color: upNextClose.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
-
-                        FocusRing {
-                            controlRadius: 4
-                            visible: upNextClose.visualFocus
-                        }
-                    }
-
-                    contentItem: Item {
-                        Icon {
-                            anchors.centerIn: parent
-                            set: "player"
-                            name: "x"
-                            size: 11
-                            color: "#ffffff"
-                        }
-                    }
-                }
-            }
-
-            Item {
-                width: 1
-                height: 12
-            }
+            spacing: 16
 
             Row {
                 width: parent.width
-                spacing: 12
+                spacing: 16
 
                 ArtImage {
-                    width: 104
-                    height: 59
-                    radius: 6
+                    width: 160
+                    height: 90
+                    radius: 8
                     source: root.nextEpisode.thumbnail
                     placeholder: "series"
                 }
 
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 104 - parent.spacing
-                    spacing: 3
-
-                    AppText {
-                        text: root.nextEpisode.tag.length > 0 ? root.nextEpisode.tag : qsTr("Next")
-                        textFormat: Text.PlainText
-                        color: "#ffffff"
-                        font.family: HaloTheme.sansFamily
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
-                    }
+                    width: parent.width - 160 - parent.spacing
+                    spacing: 5
 
                     AppText {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: root.nextEpisode.title
+                        text: root.nextEpisode.tag.length > 0 ? qsTr("UP NEXT · %1").arg(root.nextEpisode.tag)
+                                                              : qsTr("UP NEXT")
                         textFormat: Text.PlainText
-                        color: Qt.rgba(1, 1, 1, 0.5)
+                        color: Qt.rgba(1, 1, 1, 0.55)
+                        font.family: HaloTheme.monoFamily
+                        font.pixelSize: 11
+                        font.weight: Font.Bold
+                        font.letterSpacing: 1.54
+                    }
+
+                    AppText {
+                        width: parent.width
+                        maximumLineCount: 2
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        text: root.nextEpisode.title.length > 0 ? root.nextEpisode.title : qsTr("Next episode")
+                        textFormat: Text.PlainText
+                        color: "#ffffff"
+                        font.family: HaloTheme.sansFamily
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                    }
+
+                    AppText {
+                        visible: root.nextEpisode.counting
+                        text: qsTr("Plays in %1 s").arg(root.nextEpisode.secondsLeft)
+                        textFormat: Text.PlainText
+                        color: Qt.rgba(1, 1, 1, 0.62)
                         font.family: HaloTheme.sansFamily
                         font.pixelSize: 13
+                        font.features: { "tnum": 1 }
                     }
                 }
-            }
-
-            Item {
-                width: 1
-                height: 12
-            }
-
-            // The countdown: full when the next episode starts.
-            Rectangle {
-                width: parent.width
-                height: 3
-                radius: 2
-                color: Qt.rgba(1, 1, 1, 0.16)
-                clip: true
-
-                Rectangle {
-                    width: parent.width * (root.nextEpisode.counting
-                        ? Math.max(0, 1 - root.nextEpisode.secondsLeft / root.nextEpisode.countdownSeconds) : 0)
-                    height: parent.height
-                    color: "#60cdff"
-
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: 1000
-                        }
-                    }
-                }
-            }
-
-            Item {
-                width: 1
-                height: 12
             }
 
             Row {
+                width: parent.width
                 spacing: 8
+
+                T.AbstractButton {
+                    id: playNext
+
+                    width: (parent.width - parent.spacing) / 2
+                    height: 40
+                    hoverEnabled: true
+                    focusPolicy: Qt.TabFocus
+                    Accessible.name: qsTr("Play now")
+                    onClicked: {
+                        root.upNextOpen = false
+                        root.nextEpisode.playNow()
+                    }
+
+                    background: Rectangle {
+                        radius: 8
+                        color: "#ffffff"
+                        opacity: playNext.down ? 0.8 : (playNext.hovered ? 0.9 : 1)
+
+                        FocusRing {
+                            controlRadius: 8
+                            visible: playNext.visualFocus
+                        }
+                    }
+
+                    contentItem: Item {
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 8
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                set: "player"
+                                name: "play"
+                                size: 12
+                                color: "#0a0c11"
+                            }
+
+                            AppText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Play now")
+                                textFormat: Text.PlainText
+                                color: "#0a0c11"
+                                font.family: HaloTheme.sansFamily
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+                }
 
                 T.AbstractButton {
                     id: upNextDismiss
 
-                    width: dismissLabel.implicitWidth + 28
-                    height: 34
+                    width: (parent.width - parent.spacing) / 2
+                    height: 40
                     hoverEnabled: true
                     focusPolicy: Qt.TabFocus
                     Accessible.name: dismissLabel.text
                     onClicked: upNext.dismiss()
 
                     background: Rectangle {
-                        radius: 6
-                        color: Qt.rgba(1, 1, 1, upNextDismiss.hovered ? 0.18 : 0.1)
+                        radius: 8
+                        color: Qt.rgba(1, 1, 1, upNextDismiss.down ? 0.18 : (upNextDismiss.hovered ? 0.13 : 0.08))
 
                         FocusRing {
-                            controlRadius: 6
+                            controlRadius: 8
                             visible: upNextDismiss.visualFocus
                         }
                     }
@@ -920,41 +876,114 @@ Item {
                         textFormat: Text.PlainText
                         color: "#ffffff"
                         font.family: HaloTheme.sansFamily
-                        font.pixelSize: 15
+                        font.pixelSize: 14
                     }
                 }
+            }
+        }
 
-                Button {
-                    kind: Button.Kind.Accent
-                    controlHeight: 34
-                    iconName: "play"
-                    text: qsTr("Play now")
-                    onClicked: {
-                        root.upNextOpen = false
-                        root.nextEpisode.playNow()
+        // The countdown: full when the next episode starts.
+        Item {
+            anchors.fill: parent
+            visible: root.nextEpisode.counting
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                x: 14
+                width: parent.width - 28
+                height: 3
+                radius: 1.5
+                color: Qt.rgba(1, 1, 1, 0.1)
+
+                Rectangle {
+                    width: parent.width * Math.max(0, 1 - root.nextEpisode.secondsLeft / root.nextEpisode.countdownSeconds)
+                    height: parent.height
+                    radius: 1.5
+                    color: "#60cdff"
+
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: 1000
+                        }
                     }
                 }
             }
         }
     }
 
-    // ── The Playback panel ────────────────────────────────────────────────
+    // ── The menus of the control row ──────────────────────────────────────
+    // Opened above their button, kept inside the window, and never taller
+    // than the room between the top bar and the seek bar.
     Loader {
-        id: panelLoader
+        id: menuLoader
 
-        anchors.fill: parent
-        anchors.topMargin: root.topInset
-        active: root.panelOpen
-        sourceComponent: PlaybackPanel {
+        readonly property Item button: root.menu === "subtitles" ? subtitlesButton
+                                      : root.menu === "audio" ? audioButton
+                                      : root.menu === "speed" ? speedButton : null
+        readonly property real maxHeight: Math.max(160, bottomBar.y - root.topInset - 72)
+
+        active: root.menuOpen
+        readonly property PlayerMenu menuItem: item as PlayerMenu
+
+        width: menuItem ? menuItem.implicitWidth : 0
+        height: menuItem ? menuItem.implicitHeight : 0
+        // Its right edge under its button's, within the window.
+        x: button ? Math.max(12, Math.min(root.width - width - 12,
+                                          bottomBar.x + menuButtons.x + button.x + button.width - width))
+                  : 0
+        y: bottomBar.y - height - 8
+        sourceComponent: root.menu === "subtitles" ? subtitlesMenu
+                         : root.menu === "audio" ? audioMenu : speedMenu
+        onLoaded: menuItem.forceActiveFocus()
+    }
+
+    Component {
+        id: subtitlesMenu
+
+        SubtitlesMenu {
             backdrop: root.video
-            player: root.player
             tracks: root.tracks
             settings: root.settings
-            tab: root.panelTab
-            subtitleTab: root.panelSubtitleTab
-            onTabRequested: tab => root.panelTab = tab
-            onCloseRequested: root.panelTab = ""
+            controls: PlayerPolicy.subtitleControls(root.tracks.activeSubtitleCodec,
+                                                    root.settings.subtitleTrackStyling)
+            page: root.subtitlePage
+            maxHeight: menuLoader.maxHeight
             onPoked: root.poke()
+        }
+    }
+
+    Component {
+        id: audioMenu
+
+        AudioMenu {
+            backdrop: root.video
+            tracks: root.tracks
+            maxHeight: menuLoader.maxHeight
+            onPoked: root.poke()
+        }
+    }
+
+    Component {
+        id: speedMenu
+
+        SpeedMenu {
+            backdrop: root.video
+            player: root.player
+            maxHeight: menuLoader.maxHeight
+            onPoked: root.poke()
+        }
+    }
+
+    // ── The keys ──────────────────────────────────────────────────────────
+    Loader {
+        anchors.fill: parent
+        anchors.topMargin: root.topInset
+        active: root.shortcutsOpen
+        sourceComponent: ShortcutsCard {
+            backdrop: root.video
+            seekStep: root.settings.seekStep
+            shortStep: root.shortSkip
+            onCloseRequested: root.shortcutsOpen = false
         }
     }
 }
