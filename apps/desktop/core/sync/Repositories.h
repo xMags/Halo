@@ -62,12 +62,24 @@ private:
     quint64 generation_ = 0;
 };
 
-/// The account's watch progress.
+/// The account's watch progress: the server's list, with this device's
+/// progress not sent yet laid over it, so a reader never sees an older
+/// place than the one kept here (offline, or between reports).
 class WatchStateRepository : public QObject {
     Q_OBJECT
 
 public:
-    explicit WatchStateRepository(BackendSource client, QObject* parent = nullptr);
+    /// The progress staged on this device and not sent yet; empty when none
+    /// belongs to the account.
+    using PendingSource = std::function<QList<WatchState>()>;
+
+    explicit WatchStateRepository(BackendSource client, PendingSource pending = nullptr,
+                                  QObject* parent = nullptr);
+
+    /// `server` with each row of `pending` that is newer laid over it, in
+    /// the server's order; rows only `pending` has come after.
+    [[nodiscard]] static QList<WatchState> withPending(QList<WatchState> server,
+                                                       const QList<WatchState>& pending);
 
     [[nodiscard]] const QList<WatchState>& all() const noexcept { return states_; }
     [[nodiscard]] std::optional<WatchState> forVideo(const QString& videoId) const;
@@ -81,6 +93,8 @@ public:
     /// `askedAt`. An answer for an account that has since signed out is
     /// dropped, so it never replaces the next account's list.
     void adopt(QList<WatchState> states, quint64 askedAt);
+    /// Lays the progress staged since over the list again.
+    void showPending();
     void reset();
 
 signals:
@@ -88,8 +102,13 @@ signals:
 
 private:
     void take(QList<WatchState> states);
+    /// Rebuilds `states_` from `server_` and the pending rows; true when it changed.
+    bool rebuild();
 
     BackendSource client_;
+    PendingSource pending_;
+    /// The server's list as it last came.
+    QList<WatchState> server_;
     QList<WatchState> states_;
     bool loaded_ = false;
     quint64 generation_ = 0;

@@ -53,6 +53,8 @@ struct WatchState {
     /// tombstone that forgets its progress.
     std::optional<qint64> removedAt;
     qint64 updatedAt = 0;
+
+    bool operator==(const WatchState&) const = default;
 };
 
 /// The synced preferences. Fields the app does not know are kept and sent

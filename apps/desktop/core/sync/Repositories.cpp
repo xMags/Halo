@@ -150,8 +150,37 @@ void LibraryRepository::reset() {
 
 // ------------------------------------------------------------ Watch states
 
-WatchStateRepository::WatchStateRepository(BackendSource client, QObject* parent)
-    : QObject(parent), client_(std::move(client)) {}
+WatchStateRepository::WatchStateRepository(BackendSource client, PendingSource pending,
+                                           QObject* parent)
+    : QObject(parent), client_(std::move(client)), pending_(std::move(pending)) {}
+
+QList<WatchState> WatchStateRepository::withPending(QList<WatchState> server,
+                                                    const QList<WatchState>& pending) {
+    for (const WatchState& state : pending) {
+        const auto found = std::ranges::find(server, state.videoId, &WatchState::videoId);
+        if (found == server.end()) {
+            server.append(state);
+        } else if (state.updatedAt > found->updatedAt) {
+            *found = state;
+        }
+    }
+    return server;
+}
+
+bool WatchStateRepository::rebuild() {
+    QList<WatchState> view = pending_ ? withPending(server_, pending_()) : server_;
+    if (view == states_) {
+        return false;
+    }
+    states_ = std::move(view);
+    return true;
+}
+
+void WatchStateRepository::showPending() {
+    if (rebuild()) {
+        emit changed();
+    }
+}
 
 std::optional<WatchState> WatchStateRepository::forVideo(const QString& videoId) const {
     const auto found = std::ranges::find(states_, videoId, &WatchState::videoId);
@@ -169,7 +198,8 @@ void WatchStateRepository::adopt(QList<WatchState> states, quint64 askedAt) {
 }
 
 void WatchStateRepository::take(QList<WatchState> states) {
-    states_ = std::move(states);
+    server_ = std::move(states);
+    rebuild();
     loaded_ = true;
     emit changed();
 }
@@ -187,6 +217,8 @@ void WatchStateRepository::refresh(Reply<std::monostate> reply) {
                 return;
             }
             if (!answer) {
+                // Unreachable (offline): what this device kept still shows.
+                showPending();
                 finish(reply, std::unexpected(std::move(answer.error())));
                 return;
             }
@@ -197,6 +229,7 @@ void WatchStateRepository::refresh(Reply<std::monostate> reply) {
 
 void WatchStateRepository::reset() {
     ++generation_;
+    server_.clear();
     states_.clear();
     loaded_ = false;
     emit changed();

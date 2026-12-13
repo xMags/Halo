@@ -786,6 +786,42 @@ private slots:
         QCOMPARE(videos(states.all()), QStringList{u"c"_s});
     }
 
+    void progressNotSentYetShowsOverTheServersOlderRow() {
+        // Played offline: the server still has 5 s, this device 40 s.
+        const QList<WatchState> server{row(u"a"_s, 5, 100), row(u"b"_s, 9, 300)};
+        const QList<WatchState> pending{row(u"a"_s, 40, 200), row(u"b"_s, 1, 250),
+                                        row(u"c"_s, 7, 150)};
+        const QList<WatchState> view = WatchStateRepository::withPending(server, pending);
+        // The server's order kept, the newer row for each video, new videos after.
+        QCOMPARE(videos(view), (QStringList{u"a"_s, u"b"_s, u"c"_s}));
+        QCOMPARE(view.at(0).positionSec, 40.0);
+        QCOMPARE(view.at(1).positionSec, 9.0);
+        QCOMPARE(view.at(2).positionSec, 7.0);
+    }
+
+    void theListShowsPendingProgressAfterEachAnswerAndWhenAsked() {
+        Account account;
+        QList<WatchState> pending;
+        WatchStateRepository states(account.source, [&pending] { return pending; });
+        // The server's answer, with this device's newer place laid over it.
+        pending = {row(u"a"_s, 40, 200)};
+        states.adopt({row(u"a"_s, 5, 100)}, states.generation());
+        QCOMPARE(states.forVideo(u"a"_s)->positionSec, 40.0);
+        // Progress staged later shows when asked, and announces it.
+        QSignalSpy changed(&states, &WatchStateRepository::changed);
+        pending = {row(u"a"_s, 55, 300)};
+        states.showPending();
+        QCOMPARE(states.forVideo(u"a"_s)->positionSec, 55.0);
+        QCOMPARE(changed.count(), 1);
+        // Asked again with nothing new: no change, no signal.
+        states.showPending();
+        QCOMPARE(changed.count(), 1);
+        // Sent and settled: the server's newer answer stands alone.
+        pending.clear();
+        states.adopt({row(u"a"_s, 55, 300)}, states.generation());
+        QCOMPARE(states.forVideo(u"a"_s)->positionSec, 55.0);
+    }
+
     void watchStatesAreReadAndLookedUpByVideo() {
         Account account;
         WatchStateRepository states(account.source);
