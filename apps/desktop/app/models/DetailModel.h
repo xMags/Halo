@@ -2,6 +2,7 @@
 
 #include "history/WatchMarks.h"
 #include "models/AppData.h"
+#include "sync/LocalPrefs.h"
 
 #include <QJsonObject>
 #include <QObject>
@@ -49,7 +50,9 @@ public:
     /// One shelf's worth: enough to page through, not a whole catalog.
     static constexpr int kSimilarLimit = 20;
 
-    explicit DetailModel(AppData& data, QObject* parent = nullptr);
+    /// `prefs` says whether a video opens at its saved place, which the main
+    /// button's wording follows.
+    DetailModel(AppData& data, core::LocalPrefs& prefs, QObject* parent = nullptr);
 
     [[nodiscard]] bool loading() const noexcept { return loading_; }
     [[nodiscard]] QString error() const { return error_; }
@@ -98,6 +101,7 @@ private:
     void rebuild();
 
     AppData& data_;
+    core::LocalPrefs& prefs_;
     QString type_;
     QString id_;
     QJsonObject meta_;
