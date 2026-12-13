@@ -117,15 +117,15 @@ QSize initialSizeFrom(const QString& text) {
 }
 
 /// The name settings, the saved session and app data are kept under:
-/// `HaloPreview` for the person's own runs, `HaloPreview-check` for check
-/// runs, and `HaloPreview-<name>` when HALO_PROFILE names one (letters,
+/// `Halo` for the person's own runs, `Halo-check` for check runs, and
+/// `Halo-<name>` when HALO_PROFILE names one (letters,
 /// digits and dashes, at most 32; anything else is ignored).
 QString profileNameFor(const QString& requested, bool scripted) {
     static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9-]{1,32}\\z"));
     if (valid.match(requested).hasMatch()) {
-        return QStringLiteral("HaloPreview-") + requested;
+        return QStringLiteral("Halo-") + requested;
     }
-    return scripted ? QStringLiteral("HaloPreview-check") : QStringLiteral("HaloPreview");
+    return scripted ? QStringLiteral("Halo-check") : QStringLiteral("Halo");
 }
 
 }  // namespace
@@ -201,7 +201,12 @@ int main(int argc, char* argv[]) {
     // or text item exists.
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     const QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
+    // The publisher's folder holds the app's data (`%APPDATA%\Last Projects\Halo`,
+    // `%LOCALAPPDATA%\Last Projects\Halo`): a bare `Halo` folder in the local
+    // app data is where the installer puts the program, which an uninstall
+    // removes.
+    QGuiApplication::setOrganizationName(QStringLiteral("Last Projects"));
+    QGuiApplication::setApplicationName(QStringLiteral("Halo"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HALO_APP_VERSION));
     // Closing is decided by the app window's close path (which saves the
@@ -323,9 +328,9 @@ int main(int argc, char* argv[]) {
             std::fprintf(stderr, "%s\n", qPrintable(message));
         });
 
-    // One Halo Preview at a time: a second launch brings the first forward
+    // One Halo at a time: a second launch brings the first forward
     // and ends. Check runs (scripted flags) never take part.
-    const QString instanceName = QStringLiteral("halo-preview-desktop-instance");
+    const QString instanceName = QStringLiteral("halo-desktop-instance");
     halo::platform::InstanceGuard instanceGuard(instanceName);
     std::optional<halo::platform::ActivationServer> activation;
     if (!scripted) {
@@ -340,7 +345,8 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, profileName, profileName);
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                       QGuiApplication::organizationName(), profileName);
     halo::core::LocalPrefs prefs(settings);
 
     // Check runs open at the size they name, or the fixed check size; the
@@ -660,7 +666,7 @@ int main(int argc, char* argv[]) {
     // Check runs never show a notification: they are nobody's downloads.
     downloadAttention.attach(halo::platform::makeAttentionSurface(
         *interfaceWindow,
-        {QStringLiteral("HaloPreview.App"), QStringLiteral("Halo"),
+        {QStringLiteral("LastProjects.Halo"), QStringLiteral("Halo"),
          QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
              QStringLiteral("/notification-icon.png"),
          !scripted}));

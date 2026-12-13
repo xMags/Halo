@@ -57,7 +57,7 @@ The desktop app has no server screen: its server is built in from
 usable one. Point a run at the fixture server by setting that variable in the
 environment, which beats the built-in one. Check runs (`--smoke`,
 `--snapshot`, `--open`, ...) keep their settings and session under
-`HaloPreview-check`, apart from the person's own, and open off-screen.
+`Halo-check`, apart from the person's own, and open off-screen.
 
 ## Architecture invariants
 

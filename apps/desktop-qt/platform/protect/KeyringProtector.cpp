@@ -78,7 +78,7 @@ void KeyringProtector::noteIfNotPersistent() const {
     }
     warned_ = true;
     qCWarning(lcKeyring) << "No credential service: download requests are kept in memory, so an"
-                            " interrupted download cannot resume after Halo Preview restarts.";
+                            " interrupted download cannot resume after Halo restarts.";
 }
 
 std::optional<QByteArray> KeyringProtector::protect(QByteArrayView plain) const {

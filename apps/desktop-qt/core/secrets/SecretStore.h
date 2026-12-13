@@ -61,7 +61,7 @@ private:
 /// that one request and changes nothing else.
 class KeychainSecretStore final : public SecretStore {
 public:
-    /// `service` names this app's entries, such as `HaloPreview`.
+    /// `service` names this app's entries, such as `Halo`.
     explicit KeychainSecretStore(QString service);
     ~KeychainSecretStore() override;
 
