@@ -36,7 +36,7 @@ Item {
         case Updates.UpToDate:
             return qsTr("Up to date")
         case Updates.Downloading:
-            return qsTr("Downloading Halo %1 · %2%").arg(updates.version).arg(updates.progress)
+            return qsTr("Downloading Halo %1 Â· %2%").arg(updates.version).arg(updates.progress)
         case Updates.Ready:
             return qsTr("Halo %1 is ready").arg(updates.version)
         case Updates.Restarting:
@@ -1026,7 +1026,7 @@ Item {
                     iconName: "info"
                     hint: {
                         const status = root.updateStatus()
-                        return qsTr("Version %1").arg(root.model.version) + (status.length > 0 ? " · " + status : "")
+                        return qsTr("Version %1").arg(root.model.version) + (status.length > 0 ? " Â· " + status : "")
                     }
 
                     Button {
