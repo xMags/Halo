@@ -97,7 +97,7 @@ Item {
             height: 32
         }
 
-        // "Your shows, everywhere.", the second line in the accent. Segoe UI
+        // "Stream it your way.", the second line in the accent. Segoe UI
         // Variable has no italic face (Qt would fall to a thin one), so the
         // line is slanted the way a browser synthesizes an oblique.
         Column {
@@ -107,7 +107,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
-                text: qsTr("Your shows,")
+                text: qsTr("Stream it")
                 color: "#ffffff"
                 font.family: HaloTheme.displayFamily
                 font.pixelSize: 52
@@ -123,7 +123,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
-                text: qsTr("everywhere.")
+                text: qsTr("your way.")
                 color: root.accent
                 font.family: HaloTheme.displayFamily
                 font.pixelSize: 52
@@ -253,7 +253,7 @@ Item {
             AppText {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: "© 2026 LAST PROJECTS & SHY"
+                text: "© 2026 LAST PROJECTS"
                 textFormat: Text.PlainText
                 color: "#9effffff"
                 font.family: HaloTheme.monoFamily
