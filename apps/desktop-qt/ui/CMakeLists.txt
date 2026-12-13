@@ -86,17 +86,24 @@ qt_add_qml_module(halo_ui
         pages/home/FeaturedHero.qml
         pages/home/HeroSkeleton.qml
         pages/home/HomePage.qml
+        pages/player/AudioMenu.qml
+        pages/player/MenuHint.qml
+        pages/player/MenuKicker.qml
+        pages/player/MenuLabel.qml
+        pages/player/MenuRow.qml
         pages/player/PanelCard.qml
         pages/player/PanelStepper.qml
-        pages/player/PanelTrackRow.qml
         pages/player/PanelTray.qml
-        pages/player/PlaybackPanel.qml
         pages/player/PlayerAlertCard.qml
         pages/player/PlayerButton.qml
-        pages/player/PlayerChip.qml
         pages/player/PlayerControls.qml
+        pages/player/PlayerLabelButton.qml
+        pages/player/PlayerMenu.qml
         pages/player/PlayerSeekBar.qml
         pages/player/PlayerTopBar.qml
+        pages/player/ShortcutsCard.qml
+        pages/player/SpeedMenu.qml
+        pages/player/SubtitlesMenu.qml
         pages/person/PersonPage.qml
         pages/search/SearchPage.qml
         pages/settings/SettingsPage.qml

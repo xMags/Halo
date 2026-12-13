@@ -24,6 +24,7 @@ Window {
     required property CatalogPager catalogPager
     required property PlaybackSession playback
     required property PlayerTracks tracks
+    required property PlayerChapters chapters
     required property DownloadsModel downloads
     required property DownloadAttention downloadAttention
     required property LibraryModel library
@@ -292,8 +293,9 @@ Window {
                 visible: root.playing || root.playerMode
                 pinned: root.checkAction === "controls" || root.checkAction.startsWith("player-")
                 // `player-audio`, `player-subtitles`, `player-appearance` and
-                // `player-speed` open that part of the Playback panel.
-                panelTab: {
+                // `player-speed` open that menu (the Subtitles menu's style
+                // page for `player-appearance`); `player-keys` the keys' card.
+                menu: {
                     switch (root.checkAction) {
                     case "player-audio":
                         return "audio"
@@ -305,7 +307,8 @@ Window {
                     }
                     return ""
                 }
-                panelSubtitleTab: root.checkAction === "player-appearance" ? "appearance" : "tracks"
+                subtitlePage: root.checkAction === "player-appearance" ? "style" : "tracks"
+                shortcutsOpen: root.checkAction === "player-keys"
                 canGoBack: !root.playerMode
                 onBackRequested: root.closePlayer()
                 topInset: root.titleBarShown ? root.titleBarHeight : 0
@@ -318,6 +321,7 @@ Window {
                 nextEpisode: root.nextEpisode
                 player: root.player
                 tracks: root.tracks
+                chapters: root.chapters
                 appVolume: root.appVolume
                 scrubPreview: root.scrubPreview
                 windowFrame: root.windowFrame
@@ -344,7 +348,7 @@ Window {
             // then the player itself.
             Shortcut {
                 sequence: "Escape"
-                enabled: root.playing && !root.windowFrame.fullscreen && !playerControls.panelOpen
+                enabled: root.playing && !root.windowFrame.fullscreen && !playerControls.menuOpen && !playerControls.shortcutsOpen
                 onActivated: root.closePlayer()
             }
 

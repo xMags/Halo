@@ -128,7 +128,8 @@ project's checkable C++ rules: `clang-tidy -p build/<preset> <file.cpp>`.
 without signing in (mpv's generated test pattern when no file is given).
 `HALO_LIBMPV` overrides where libmpv is loaded from (not when the app runs
 as administrator); `HALO_MPV_LOG=<file>` writes mpv's verbose log. Keys:
-Space, Left/Right (10 s), Up/Down (volume), M, F, Z, Esc.
+Space, Left/Right (the step chosen in Settings; 3 s with Shift), Up/Down
+(volume), M, F, Z, `?` (the keys' card), Esc.
 
 **The server** the app signs in to is built in: the CMake cache variable
 `HALO_SERVER_URL`, which defaults to `HALO_SERVER_URL` of the git-ignored
@@ -251,7 +252,9 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 `--open <section>` (or `<type:id>`) and `--search <text>` open a page for
 `--snapshot`. `--check <action>` shows a state no other check run reaches:
 `delete-all` (the Downloads confirmation), `title-menu` (the shared poster
-menu), `controls` (the player controls pinned, with `--player`) and
+menu), `controls` (the player controls pinned, with `--player`; `player-audio`,
+`player-subtitles`, `player-appearance` and `player-speed` open that menu,
+`player-keys` the keys' card) and
 `sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
 `--open-sheet`) and `soak` (tours the pages every 1.2 s until the run ends, for
 watching memory) and `browse-soak` (searches a word, opens its first three

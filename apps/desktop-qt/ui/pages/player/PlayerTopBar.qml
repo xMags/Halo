@@ -3,9 +3,9 @@ import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// The player's top row: the way back, then what is playing. The show leads;
-// an episode sits on its own line beneath it, its tag in mono first. A
-// film's title is its only line.
+// The player's top row: a round way back, then what is playing on one line:
+// the show, then an episode's tag in mono and its name. A film's title stands
+// alone.
 Row {
     id: root
 
@@ -25,15 +25,15 @@ Row {
 
         anchors.verticalCenter: parent.verticalCenter
         visible: root.canGoBack
-        width: 34
-        height: 34
+        width: 36
+        height: 36
         hoverEnabled: true
         focusPolicy: Qt.TabFocus
         Accessible.name: qsTr("Back")
         onClicked: root.backRequested()
 
         background: Rectangle {
-            radius: 4
+            radius: height / 2
             color: back.hovered ? Qt.rgba(40 / 255, 40 / 255, 46 / 255, 0.7)
                                 : Qt.rgba(20 / 255, 20 / 255, 24 / 255, 0.5)
             border.width: PixelAlign.grid.pixels(1)
@@ -41,7 +41,7 @@ Row {
             border.color: Qt.rgba(1, 1, 1, 0.12)
 
             FocusRing {
-                controlRadius: 4
+                controlRadius: height / 2
                 visible: back.visualFocus
             }
         }
@@ -62,14 +62,21 @@ Row {
         }
     }
 
-    Column {
+    // On one line: the show, then the episode's tag and name, quieter.
+    Item {
+        id: line
+
+        readonly property real room: Math.max(0, root.width - (back.visible ? back.width + root.spacing : 0))
+
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, root.width - (back.visible ? back.width + root.spacing : 0))
-        spacing: 3
+        width: room
+        height: heading.implicitHeight
         visible: root.heading.length > 0
 
         AppText {
-            width: Math.min(implicitWidth, parent.width)
+            id: heading
+
+            width: Math.min(implicitWidth, line.room * 0.6)
             elide: Text.ElideRight
             text: root.heading
             textFormat: Text.PlainText
@@ -79,36 +86,34 @@ Row {
             font.weight: Font.DemiBold
         }
 
-        Row {
-            visible: root.episodeName.length > 0 || root.episodeTag.length > 0
-            width: parent.width
-            spacing: 8
+        AppText {
+            id: tag
 
-            AppText {
-                id: tag
+            x: heading.width + 12
+            anchors.baseline: heading.baseline
+            visible: root.episodeTag.length > 0
+            text: root.episodeTag
+            textFormat: Text.PlainText
+            color: Qt.rgba(1, 1, 1, 0.66)
+            font.family: HaloTheme.monoFamily
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            font.letterSpacing: 0.78
+        }
 
-                anchors.baseline: name.baseline
-                visible: root.episodeTag.length > 0
-                text: root.episodeTag
-                textFormat: Text.PlainText
-                color: Qt.rgba(1, 1, 1, 0.58)
-                font.family: HaloTheme.monoFamily
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                font.letterSpacing: 0.72
-            }
+        AppText {
+            readonly property real start: tag.visible ? tag.x + tag.implicitWidth : heading.width
 
-            AppText {
-                id: name
-
-                width: Math.min(implicitWidth, parent.width - (tag.visible ? tag.width + parent.spacing : 0))
-                elide: Text.ElideRight
-                text: root.episodeName
-                textFormat: Text.PlainText
-                color: Qt.rgba(1, 1, 1, 0.78)
-                font.family: HaloTheme.sansFamily
-                font.pixelSize: 14
-            }
+            x: start + (tag.visible ? 4 : 12)
+            anchors.baseline: heading.baseline
+            width: Math.max(0, line.room - x)
+            visible: root.episodeName.length > 0
+            elide: Text.ElideRight
+            text: (tag.visible ? "· " : "") + root.episodeName
+            textFormat: Text.PlainText
+            color: Qt.rgba(1, 1, 1, 0.66)
+            font.family: HaloTheme.sansFamily
+            font.pixelSize: 14
         }
     }
 }
