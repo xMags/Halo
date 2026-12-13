@@ -2,6 +2,7 @@
 
 #include "downloads/Redirect.h"
 
+#include <QFile>
 #include <QRegularExpression>
 
 #include <array>
@@ -241,6 +242,26 @@ private:
 VideoHash computeVideoHashFromChunks(qint64 size, QByteArrayView head, QByteArrayView tail) {
     const std::uint64_t hash = static_cast<std::uint64_t>(size) + sumWords(head) + sumWords(tail);
     return {QStringLiteral("%1").arg(hash, 16, 16, QLatin1Char('0')), size};
+}
+
+std::optional<VideoHash> computeVideoHashOfFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    const qint64 size = file.size();
+    if (size < 2 * kVideoHashChunkBytes) {
+        return std::nullopt;
+    }
+    const QByteArray head = file.read(kVideoHashChunkBytes);
+    if (head.size() != kVideoHashChunkBytes || !file.seek(size - kVideoHashChunkBytes)) {
+        return std::nullopt;
+    }
+    const QByteArray tail = file.read(kVideoHashChunkBytes);
+    if (tail.size() != kVideoHashChunkBytes) {
+        return std::nullopt;
+    }
+    return computeVideoHashFromChunks(size, head, tail);
 }
 
 Call computeVideoHash(HttpTransport& transport, const QString& url, Reply<VideoHash> reply,

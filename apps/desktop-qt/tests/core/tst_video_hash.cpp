@@ -4,8 +4,10 @@
 #include "subtitles/VideoHash.h"
 #include "vectors.h"
 
+#include <QFile>
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace halo::core;
@@ -92,6 +94,40 @@ private slots:
             QVERIFY2(hash.hash == entry.value(u"hash"_s).toString(),
                      qPrintable(entry.value(u"name"_s).toString()));
         }
+    }
+
+    void aFileOnDiskHashesAsItsLinkWould() {
+        const qint64 size = 3 * kVideoHashChunkBytes + 17;
+        QByteArray bytes;
+        for (qint64 at = 0; at < size; ++at) {
+            bytes.append(static_cast<char>(at % 251));
+        }
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(u"video.mkv"_s);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(bytes), size);
+        file.close();
+
+        const auto local = computeVideoHashOfFile(path);
+        QVERIFY(local.has_value());
+        QCOMPARE(*local, computeVideoHashFromChunks(size, bytes.first(kVideoHashChunkBytes),
+                                                    bytes.last(kVideoHashChunkBytes)));
+        // The same file behind a link gives the same hash.
+        FakeTransport transport;
+        transport.fallback = server(size);
+        const auto remote = run<VideoHash>(
+            [&](auto reply) { static_cast<void>(computeVideoHash(transport, kPlayLink, reply)); });
+        QVERIFY(remote.has_value());
+        QCOMPARE(*local, *remote);
+
+        QVERIFY(!computeVideoHashOfFile(dir.filePath(u"missing.mkv"_s)).has_value());
+        QFile small(dir.filePath(u"small.mkv"_s));
+        QVERIFY(small.open(QIODevice::WriteOnly));
+        small.write(bytes.first(kVideoHashChunkBytes));
+        small.close();
+        QVERIFY(!computeVideoHashOfFile(small.fileName()).has_value());
     }
 
     void theSizeComesFromARangedGetNeverAHead() {

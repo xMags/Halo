@@ -5,9 +5,13 @@
 #include "subtitles/SubtitleLook.h"
 #include "subtitles/VideoHash.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QLoggingCategory>
+#include <QPointer>
 #include <QSet>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 
@@ -18,6 +22,8 @@
 namespace halo::app {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lcTracks, "halo.tracks")
 
 using Qt::Literals::StringLiterals::operator""_s;
 
@@ -597,10 +603,36 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     };
     core::SubtitleQuery base;
     base.filename = filename;
-    // The file's hash makes the match exact; a host that refuses ranges, or a
-    // local file, is asked about by name only.
+    // The file's hash makes the match exact; a host that refuses ranges is
+    // asked about by name only.
     const bool remote = url.startsWith(u"http://"_s) || url.startsWith(u"https://"_s);
-    if (!remote || !transport) {
+    if (!remote) {
+        // A saved file is read from disk, away from the GUI thread. The answer
+        // comes back through the application object, which outlives the pool's
+        // threads, and goes no further if this object is gone; `ask` drops it
+        // when another video has started meanwhile.
+        const QUrl link(url);
+        const QString path = link.isLocalFile() ? link.toLocalFile() : url;
+        QPointer<PlayerTracks> self(this);
+        QThreadPool::globalInstance()->start([self, path, ask, base]() mutable {
+            const std::optional<core::VideoHash> hashed = core::computeVideoHashOfFile(path);
+            QMetaObject::invokeMethod(
+                QCoreApplication::instance(),
+                [self, ask, base, hashed]() mutable {
+                    if (self.isNull()) {
+                        return;
+                    }
+                    if (hashed.has_value()) {
+                        base.videoHash = hashed->hash;
+                        base.videoSize = hashed->size;
+                    }
+                    ask(base);
+                },
+                Qt::QueuedConnection);
+        });
+        return;
+    }
+    if (!transport) {
         ask(base);
         return;
     }
@@ -610,6 +642,12 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
             if (hashed.has_value()) {
                 base.videoHash = hashed->hash;
                 base.videoSize = hashed->size;
+            } else {
+                // The kind and status only: the message names the play link,
+                // which can carry an account's key.
+                qCInfo(lcTracks).noquote()
+                    << "no fingerprint for this stream; subtitles matched by name:"
+                    << core::errorKindName(hashed.error().kind) << hashed.error().status;
             }
             ask(base);
         },
