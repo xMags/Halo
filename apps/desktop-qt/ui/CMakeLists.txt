@@ -50,6 +50,7 @@ qt_add_qml_module(halo_ui
         controls/ProgressBar.qml
         controls/ProgressRing.qml
         controls/SearchBox.qml
+        controls/ScrollBar.qml
         controls/Segmented.qml
         controls/SelectorBar.qml
         controls/Skeleton.qml
