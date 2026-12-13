@@ -363,6 +363,7 @@ Item {
         contentWidth: width
         contentHeight: body.height
         boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: ScrollBar {}
         clip: true
 
         Column {

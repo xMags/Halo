@@ -250,6 +250,7 @@ Item {
         anchors.left: root.railShown ? rail.right : parent.left
         anchors.right: parent.right
         clip: true
+        T.ScrollBar.vertical: ScrollBar {}
         contentWidth: width
         contentHeight: sections.height + 32
 

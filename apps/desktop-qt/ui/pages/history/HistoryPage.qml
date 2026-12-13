@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
@@ -180,6 +181,7 @@ Item {
         anchors.right: parent.right
         topMargin: head.implicitHeight + (failure.visible ? failure.height + 8 : 16)
         clip: true
+        T.ScrollBar.vertical: ScrollBar {}
         spacing: 28
         model: root.model.groups
         bottomMargin: 40

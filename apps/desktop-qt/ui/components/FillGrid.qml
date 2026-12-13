@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Templates as T
 import Halo.App
 
 // A grid whose columns share the whole row: as many as fit at
@@ -40,6 +41,9 @@ Item {
     property real room: 12
     /// Empty room above the first row, scrolled away with it.
     property real topSpace: 0
+    /// How far right of the grid its scrollbar sits: the page's gutter, so
+    /// the bar runs along the page's edge, not beside the cards.
+    property real scrollBarRoom: 0
     /// How far the cells have scrolled from the top.
     readonly property real scrolled: view.contentY - view.originY + view.topMargin
 
@@ -65,6 +69,15 @@ Item {
             width: root.columns * cellWidth
             height: parent.height
             topMargin: root.room + root.topSpace
+
+            // Outside the clipped band, so it is not cut by it.
+            T.ScrollBar.vertical: ScrollBar {
+                parent: root
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                anchors.rightMargin: -root.scrollBarRoom
+            }
             bottomMargin: root.room
             cellWidth: root.itemWidth + root.columnGap
             cellHeight: root.itemHeight + root.rowGap

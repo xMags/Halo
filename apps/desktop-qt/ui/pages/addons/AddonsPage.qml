@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
@@ -355,6 +356,7 @@ Item {
         contentWidth: width
         contentHeight: page.height + 48
         boundsBehavior: Flickable.StopAtBounds
+        T.ScrollBar.vertical: ScrollBar {}
         clip: true
 
         Column {
