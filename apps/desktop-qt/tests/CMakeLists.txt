@@ -284,6 +284,10 @@ halo_add_test(tst_app_sidecar_pictures
     SOURCES app/tst_sidecar_pictures.cpp
     DEPENDS halo_app)
 
+halo_add_test(tst_app_sheet_subject
+    SOURCES app/tst_sheet_subject.cpp
+    DEPENDS halo_app)
+
 # The update flow as the interface sees it, over a scripted updater.
 halo_add_test(tst_app_update_controller
     SOURCES app/tst_update_controller.cpp

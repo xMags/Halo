@@ -1,5 +1,7 @@
 #include "models/DetailModel.h"
 
+#include "models/SheetSubject.h"
+
 #include "art/ArtworkUrl.h"
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
@@ -215,34 +217,11 @@ void DetailModel::toggleLibrary() {
 
 QVariantMap DetailModel::sheetSubject(const QString& videoId) const {
     const QString target = videoId.isEmpty() ? targetVideoId_ : videoId;
-    QVariantMap subject{{u"type"_s, type_},
-                        {u"videoId"_s, target},
-                        {u"itemId"_s, core::LibraryRepository::itemId(type_, id_)},
-                        {u"metaId"_s, id_},
-                        {u"title"_s, text(meta_, u"name"_s)},
-                        {u"showName"_s, text(meta_, u"name"_s)}};
-    for (const QJsonValue& value : meta_.value(u"videos"_s).toArray()) {
-        const QJsonObject video = value.toObject();
-        if (text(video, u"id"_s) != target) {
-            continue;
-        }
-        const QString name =
-            !text(video, u"title"_s).isEmpty() ? text(video, u"title"_s) : text(video, u"name"_s);
-        if (!name.isEmpty()) {
-            subject.insert(u"title"_s, name);
-        }
-        if (const auto tag =
-                core::episodeTag(numberOf(video, u"season"_s), numberOf(video, u"episode"_s))) {
-            subject.insert(u"episodeLabel"_s, *tag);
-        }
-    }
-    if (const QString poster = text(meta_, u"poster"_s); !poster.isEmpty()) {
-        subject.insert(u"poster"_s, poster);
-    }
-    if (const auto minutes = core::runtimeMinutes(text(meta_, u"runtime"_s))) {
-        subject.insert(u"runtimeMinutes"_s, *minutes);
-    }
-    return subject;
+    return completeSheetSubject({{u"type"_s, type_},
+                                 {u"videoId"_s, target},
+                                 {u"itemId"_s, core::LibraryRepository::itemId(type_, id_)},
+                                 {u"metaId"_s, id_}},
+                                meta_);
 }
 
 void DetailModel::rebuild() {

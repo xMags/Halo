@@ -24,6 +24,8 @@ qt_add_qml_module(halo_app
         models/DownloadAttentionPresenter.h
         models/DownloadsModel.cpp
         models/DownloadsModel.h
+        models/SheetSubject.cpp
+        models/SheetSubject.h
         models/HistoryModel.cpp
         models/HistoryModel.h
         models/AppVolume.cpp
