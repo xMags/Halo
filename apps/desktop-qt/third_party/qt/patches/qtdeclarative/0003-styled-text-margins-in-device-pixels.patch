@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dev <196850619+MrDevFX@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 16:41:31 +0530
+Subject: [PATCH 3/3] Grow styled glyph quads by their margins in device pixels
+
+---
+ src/quick/scenegraph/qsgdefaultglyphnode_p.cpp | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp b/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp
+index 25db4a418a..02294ff7c9 100644
+--- a/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp
++++ b/src/quick/scenegraph/qsgdefaultglyphnode_p.cpp
+@@ -475,10 +475,14 @@ void QSGTextMaskMaterial::populate(const QPointF &p,
+ 
+          *boundingRect |= QRectF(x + scaledMargin, y + scaledMargin, w, h);
+ 
+-         float cx1 = x - margins.left();
+-         float cx2 = x + w + margins.right();
+-         float cy1 = y - margins.top();
+-         float cy2 = y + h + margins.bottom();
++         // The margins are texels of the glyph cache (see tx1..ty2 below), so
++         // the quad grows by the same amount in device pixels. Growing it in
++         // logical pixels instead stretches every glyph at a device pixel ratio
++         // other than 1, and nearest sampling then doubles a row of each glyph.
++         float cx1 = x - margins.left() * glyphCacheInverseScaleX;
++         float cx2 = x + w + margins.right() * glyphCacheInverseScaleX;
++         float cy1 = y - margins.top() * glyphCacheInverseScaleY;
++         float cy2 = y + h + margins.bottom() * glyphCacheInverseScaleY;
+ 
+          float tx1 = c.x - margins.left();
+          float tx2 = c.x + c.w + margins.right();
