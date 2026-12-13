@@ -40,7 +40,7 @@ private slots:
         QVERIFY(!oldInstallFrom(renamed).has_value());
 
         UninstallEntry otherBinary = retiredApp();
-        otherBinary.mainBinaryName = QStringLiteral("halo-preview.exe");
+        otherBinary.mainBinaryName = QStringLiteral("Halo.exe");
         QVERIFY(!oldInstallFrom(otherBinary).has_value());
 
         UninstallEntry noBinary = retiredApp();
