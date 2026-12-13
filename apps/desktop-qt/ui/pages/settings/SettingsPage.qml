@@ -1045,6 +1045,40 @@ Item {
                 }
 
                 Row2 {
+                    label: qsTr("Website")
+                    iconName: "globe"
+                    hint: "halo.lastprojects.com"
+
+                    Button {
+                        iconName: "openInNewWindow"
+                        text: qsTr("Open")
+                        onClicked: Qt.openUrlExternally("https://halo.lastprojects.com")
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Help and contact")
+                    iconName: "chat"
+                    hint: qsTr("Guides for Halo, and %1 for questions").arg("info@lastprojects.com")
+
+                    Row {
+                        spacing: 8
+
+                        Button {
+                            iconName: "openInNewWindow"
+                            text: qsTr("Guides")
+                            onClicked: Qt.openUrlExternally("https://lastprojects.com/docs/halo")
+                        }
+
+                        Button {
+                            iconName: "chat"
+                            text: qsTr("Email")
+                            onClicked: Qt.openUrlExternally("mailto:info@lastprojects.com")
+                        }
+                    }
+                }
+
+                Row2 {
                     visible: root.oldApp !== null && root.oldApp.present
                     label: qsTr("Halo %1 is still installed").arg(root.oldApp !== null ? root.oldApp.version : "")
                     iconName: "info"

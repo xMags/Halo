@@ -26,6 +26,8 @@
   </p>
 
   <p>
+    <a href="https://halo.lastprojects.com">Website</a> ·
+    <a href="https://lastprojects.com/docs/halo">Guides</a> ·
     <a href="#download">Download</a> ·
     <a href="#why-halo">Why Halo</a> ·
     <a href="#features">Features</a> ·
@@ -300,6 +302,7 @@ Apple framework, host-bridge, and XCUITest verification require macOS or an iOS 
 
 ## Additional Documentation
 
+- [Halo's website](https://halo.lastprojects.com) and [guides](https://lastprojects.com/docs/halo); questions to [info@lastprojects.com](mailto:info@lastprojects.com)
 - [`apps/desktop-qt/README.md`](apps/desktop-qt/README.md): Qt desktop client layout, video and HDR, check runs and packaging
 - [`apps/mobile/README.md`](apps/mobile/README.md): native client architecture and platform verification
 - [`apps/mobile/fixtures/README.md`](apps/mobile/fixtures/README.md): local authentication and ranged-media fixtures
