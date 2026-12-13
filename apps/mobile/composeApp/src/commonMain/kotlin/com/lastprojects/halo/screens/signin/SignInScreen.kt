@@ -398,9 +398,9 @@ private fun CardMeta() {
 private fun Title(wide: Boolean) {
     Text(
         text = buildAnnotatedString {
-            append("Your shows,\n")
+            append("Stream it\n")
             withStyle(SpanStyle(color = Teal, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold)) {
-                append("everywhere.")
+                append("your way.")
             }
         },
         // Centred like everything the card says, as on the desktop.
@@ -700,7 +700,7 @@ private fun TextLink(label: String, onClick: () -> Unit) {
     }
 }
 
-private const val Copyright = "© 2026 LAST PROJECTS & SHY"
+private const val Copyright = "© 2026 LAST PROJECTS"
 
 @Composable
 private fun Footer() {
