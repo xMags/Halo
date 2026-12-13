@@ -32,6 +32,11 @@ struct LanguageOption {
 /// Brazilian Portuguese stays apart from Portuguese.
 [[nodiscard]] bool languageMatches(const QString& subtitleLanguage, const QString& preferredCode);
 
+/// Where a track's language tag stands among the languages wanted, most
+/// wanted first: the index of the first it matches, or -1 for none. An
+/// empty tag matches nothing, and an empty wanted code is skipped.
+[[nodiscard]] int languageRank(const QString& language, const QStringList& wanted);
+
 /// Every code that names the same language as `preferredCode`, the given one
 /// first: what a player's own language preference is given so it picks the
 /// track however the file tagged it. Empty for an empty code.

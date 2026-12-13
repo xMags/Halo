@@ -108,6 +108,8 @@ QString settingsProblem(const QJsonObject& value, qint64 updatedAt) {
     const std::pair<QString, Check> checks[] = {
         {u"preferredAudioLang"_s, [](const QJsonValue& v) { return shortString(v, 0, 8); }},
         {u"preferredSubtitleLang"_s, [](const QJsonValue& v) { return shortString(v, 0, 8); }},
+        {u"secondaryAudioLang"_s, [](const QJsonValue& v) { return shortString(v, 0, 8); }},
+        {u"secondarySubtitleLang"_s, [](const QJsonValue& v) { return shortString(v, 0, 8); }},
         {u"videoFitMode"_s, oneOf({u"cover"_s, u"contain"_s})},
         {u"subtitleScalePercent"_s,
          [](const QJsonValue& v) {
@@ -120,6 +122,16 @@ QString settingsProblem(const QJsonObject& value, qint64 updatedAt) {
         {u"subtitleFontFamily"_s, [](const QJsonValue& v) { return shortString(v, 1, 64); }},
         {u"subtitleOutline"_s, oneOf({u"none"_s, u"thin"_s, u"normal"_s, u"thick"_s})},
         {u"subtitleShadow"_s, [](const QJsonValue& v) { return v.isBool(); }},
+        {u"subtitleColor"_s, oneOf({u"white"_s, u"yellow"_s, u"grey"_s})},
+        {u"subtitleBackground"_s, [](const QJsonValue& v) { return v.isBool(); }},
+        {u"subtitlePositionPercent"_s,
+         [](const QJsonValue& v) {
+             if (!v.isDouble()) {
+                 return false;
+             }
+             const double n = v.toDouble();
+             return std::trunc(n) == n && n >= 0 && n <= 30;
+         }},
         {u"playbackRate"_s,
          [](const QJsonValue& v) {
              if (!v.isDouble()) {

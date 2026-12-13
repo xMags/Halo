@@ -5,6 +5,7 @@
 #include "auth/DefaultAddons.h"
 #include "browse/CatalogPaging.h"
 #include "subtitles/Languages.h"
+#include "subtitles/SubtitleLook.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -29,6 +30,13 @@ using Qt::Literals::StringLiterals::operator""_s;
 const QString kAudioKey = u"preferredAudioLang"_s;
 const QString kSubtitleKey = u"preferredSubtitleLang"_s;
 const QString kAutoplayKey = u"autoplayNextEpisode"_s;
+const QString kSecondaryAudioKey = u"secondaryAudioLang"_s;
+const QString kSecondarySubtitleKey = u"secondarySubtitleLang"_s;
+
+/// A language code to save: null clears it.
+QJsonValue codeValue(const QString& code) {
+    return code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code);
+}
 
 QString errorText(const core::Error& error) {
     return error.message.isEmpty() ? QObject::tr("The server did not accept the change.")
@@ -108,6 +116,14 @@ QString SettingsModel::subtitleLanguage() const {
     return data_.settings.value().value(kSubtitleKey).toString();
 }
 
+QString SettingsModel::secondaryAudioLanguage() const {
+    return data_.settings.value().value(kSecondaryAudioKey).toString();
+}
+
+QString SettingsModel::secondarySubtitleLanguage() const {
+    return data_.settings.value().value(kSecondarySubtitleKey).toString();
+}
+
 bool SettingsModel::autoplayNextEpisode() const {
     // On unless the person turned it off.
     return data_.settings.value().value(kAutoplayKey).toBool(true);
@@ -158,6 +174,14 @@ void SettingsModel::setAudioLanguage(const QString& code) {
 
 void SettingsModel::setSubtitleLanguage(const QString& code) {
     saveSynced({{kSubtitleKey, code.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(code)}});
+}
+
+void SettingsModel::setSecondaryAudioLanguage(const QString& code) {
+    saveSynced({{kSecondaryAudioKey, codeValue(code)}});
+}
+
+void SettingsModel::setSecondarySubtitleLanguage(const QString& code) {
+    saveSynced({{kSecondarySubtitleKey, codeValue(code)}});
 }
 
 void SettingsModel::probeServer() {
@@ -262,6 +286,58 @@ void SettingsModel::setSubtitleOutline(int step) {
 
 void SettingsModel::setSubtitleShadow(bool on) {
     saveSynced({{u"subtitleShadow"_s, on}});
+}
+
+int SettingsModel::subtitleColor() const {
+    return core::subtitleColorIndex(data_.settings.value());
+}
+
+QVariantList SettingsModel::subtitleColors() const {
+    QVariantList list;
+    for (const core::SubtitleColor& color : core::kSubtitleColors) {
+        list.append(QVariantMap{{u"name"_s, QString::fromLatin1(color.name)},
+                                {u"color"_s, QString::fromLatin1(color.hex)}});
+    }
+    return list;
+}
+
+bool SettingsModel::subtitleBackground() const {
+    return core::subtitleBackground(data_.settings.value());
+}
+
+int SettingsModel::subtitleRaise() const {
+    return core::subtitleRaise(data_.settings.value());
+}
+
+int SettingsModel::subtitleMaxRaise() const {
+    return core::kMaxSubtitleRaise;
+}
+
+QVariantList SettingsModel::seekSteps() const {
+    QVariantList list;
+    for (const int step : core::LocalPrefs::kSeekSteps) {
+        list.append(step);
+    }
+    return list;
+}
+
+void SettingsModel::setSubtitleColor(int index) {
+    const auto at = static_cast<std::size_t>(
+        std::clamp(index, 0, static_cast<int>(core::kSubtitleColors.size()) - 1));
+    saveSynced({{u"subtitleColor"_s, QString::fromLatin1(core::kSubtitleColors.at(at).name)}});
+}
+
+void SettingsModel::setSubtitleBackground(bool on) {
+    saveSynced({{u"subtitleBackground"_s, on}});
+}
+
+void SettingsModel::setSubtitleRaise(int percent) {
+    saveSynced({{u"subtitlePositionPercent"_s, std::clamp(percent, 0, core::kMaxSubtitleRaise)}});
+}
+
+void SettingsModel::setSeekStep(int seconds) {
+    prefs_.setSeekStepSeconds(seconds);
+    emit changed();
 }
 
 void SettingsModel::setAutoplayNextEpisode(bool on) {

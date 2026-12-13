@@ -83,6 +83,10 @@ export interface UserSettings {
   preferredAudioLang?: string
   /** ISO 639-2 code auto-applied for subtitles; unset = off by default. */
   preferredSubtitleLang?: string
+  /** Audio language used when no track speaks `preferredAudioLang`. */
+  secondaryAudioLang?: string
+  /** Subtitle language used when none in `preferredSubtitleLang` is found. */
+  secondarySubtitleLang?: string
   /** Player framing preference; cover crops proportionally, contain preserves the full frame. */
   videoFitMode?: 'cover' | 'contain'
   /** VLC subtitle text scale percentage. */
@@ -93,6 +97,12 @@ export interface UserSettings {
   subtitleOutline?: SubtitleOutline
   /** Subtitle drop shadow on/off; unset = on. */
   subtitleShadow?: boolean
+  /** Subtitle text colour; unset = 'white'. */
+  subtitleColor?: 'white' | 'yellow' | 'grey'
+  /** A dark box behind the subtitle text; unset = off. */
+  subtitleBackground?: boolean
+  /** How far the subtitle line is raised, in percent of the picture's height (0 to 30); unset = 0. */
+  subtitlePositionPercent?: number
   /** Playback speed multiplier. */
   playbackRate?: number
   /** Auto-advance to the next episode when one ends; unset = on. */

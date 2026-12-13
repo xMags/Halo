@@ -24,6 +24,7 @@ theme's colour.
 | `clock` | `ic_fluent_clock_20_regular` |
 | `close` | `ic_fluent_dismiss_20_regular` |
 | `cloudDownload` | `ic_fluent_cloud_arrow_down_20_regular` |
+| `color` | `ic_fluent_color_20_regular` |
 | `copy` | `ic_fluent_copy_20_regular` |
 | `decoding` | `ic_fluent_developer_board_20_regular` |
 | `delete` | `ic_fluent_delete_20_regular` |
@@ -34,11 +35,14 @@ theme's colour.
 | `font` | `ic_fluent_text_font_20_regular` |
 | `globe` | `ic_fluent_globe_20_regular` |
 | `grip` | `ic_fluent_re_order_dots_vertical_20_regular` |
+| `highlight` | `ic_fluent_highlight_20_regular` |
 | `home` | `ic_fluent_home_20_regular` |
 | `idCard` | `ic_fluent_contact_card_20_regular` |
 | `info` | `ic_fluent_info_20_regular` |
+| `keyboard` | `ic_fluent_keyboard_20_regular` |
 | `library` | `ic_fluent_library_20_regular` |
 | `link` | `ic_fluent_link_20_regular` |
+| `localLanguage` | `ic_fluent_local_language_20_regular` |
 | `lock` | `ic_fluent_lock_closed_20_regular` |
 | `menu` | `ic_fluent_navigation_20_regular` |
 | `more` | `ic_fluent_more_horizontal_20_regular` |
@@ -49,6 +53,7 @@ theme's colour.
 | `play` | `ic_fluent_play_20_regular` |
 | `playSolid` | `ic_fluent_play_20_filled` |
 | `plugin` | `ic_fluent_puzzle_piece_20_regular` |
+| `position` | `ic_fluent_arrow_autofit_height_20_regular` |
 | `queue` | `ic_fluent_apps_list_20_regular` |
 | `radioBullet` | `ic_fluent_circle_20_filled` |
 | `resume` | `ic_fluent_history_20_regular` |

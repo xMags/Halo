@@ -134,6 +134,18 @@ bool languageMatches(const QString& subtitleLanguage, const QString& preferredCo
     return languageIdentity(subtitleLanguage) == languageIdentity(preferredCode);
 }
 
+int languageRank(const QString& language, const QStringList& wanted) {
+    if (language.trimmed().isEmpty()) {
+        return -1;
+    }
+    for (qsizetype index = 0; index < wanted.size(); ++index) {
+        if (!wanted.at(index).isEmpty() && languageMatches(language, wanted.at(index))) {
+            return static_cast<int>(index);
+        }
+    }
+    return -1;
+}
+
 QStringList languageCodeVariants(const QString& preferredCode) {
     const QString given = preferredCode.trimmed().toLower();
     if (given.isEmpty()) {

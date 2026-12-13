@@ -50,6 +50,16 @@ QSize usableWindowSize(QSize size) {
     return inRange(size.width()) && inRange(size.height()) ? size : QSize();
 }
 
+/// `seconds` when it is one of the steps offered, else the default.
+int usableSeekStep(int seconds) {
+    for (const int step : LocalPrefs::kSeekSteps) {
+        if (step == seconds) {
+            return seconds;
+        }
+    }
+    return LocalPrefs::kDefaultSeekStep;
+}
+
 /// "WxH", as the store keeps it.
 QSize windowSizeFrom(const QString& text) {
     const QStringList parts = text.split(u'x');
@@ -90,6 +100,7 @@ LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
     discordPresence_ = flag(u"discordPresence"_s, true);
     fillPicture_ = flag(u"fillPicture"_s, false);
     windowSize_ = windowSizeFrom(settings_.value(u"windowSize"_s).toString());
+    seekStepSeconds_ = usableSeekStep(settings_.value(u"seekStepSeconds"_s).toInt());
     settings_.endGroup();
 }
 
@@ -136,6 +147,9 @@ void LocalPrefs::setDiscordPresence(bool value) {
 }
 void LocalPrefs::setFillPicture(bool value) {
     assign(fillPicture_, value, "fillPicture");
+}
+void LocalPrefs::setSeekStepSeconds(int value) {
+    assign(seekStepSeconds_, usableSeekStep(value), "seekStepSeconds");
 }
 void LocalPrefs::setWindowSize(QSize value) {
     assign(windowSize_, usableWindowSize(value), "windowSize");

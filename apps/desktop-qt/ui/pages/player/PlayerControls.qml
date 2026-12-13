@@ -140,8 +140,13 @@ Item {
     }
 
     Shortcut { sequence: "Space"; enabled: root.visible; onActivated: { root.poke(); root.player.togglePause() } }
-    Shortcut { sequence: "Left"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(-10) } }
-    Shortcut { sequence: "Right"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(10) } }
+    // The arrows skip the step chosen in Settings; with Shift, a short skip
+    // to find a moment.
+    readonly property int shortSkip: 3
+    Shortcut { sequence: "Left"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(-root.settings.seekStep) } }
+    Shortcut { sequence: "Right"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(root.settings.seekStep) } }
+    Shortcut { sequence: "Shift+Left"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(-root.shortSkip) } }
+    Shortcut { sequence: "Shift+Right"; enabled: root.visible; onActivated: { root.poke(); root.player.seekRelative(root.shortSkip) } }
     // The mixer's level is followed only while the player is on screen.
     Binding {
         target: root.appVolume
@@ -485,6 +490,8 @@ Item {
                 player: root.player
                 scrubPreview: root.scrubPreview
                 formatTime: root.formatTime
+                step: root.settings.seekStep
+                shortStep: root.shortSkip
             }
 
             Item {

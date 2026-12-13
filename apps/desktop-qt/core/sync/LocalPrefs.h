@@ -22,6 +22,8 @@ enum class ThemeChoice { System, Light, Dark };
 ///   fillPicture            the player crops to fill the window (`panscan`)
 ///   windowSize             the window's size after the person last resized
 ///                          it (empty until they do); this screen's choice
+///   seekStepSeconds        how far the player's arrow keys skip; a keyboard
+///                          habit of this machine
 ///
 /// One object read and written by the settings page and the player alike, so
 /// they never disagree about what is selected. A value that is missing or
@@ -45,6 +47,7 @@ public:
     [[nodiscard]] bool fillPicture() const noexcept { return fillPicture_; }
     /// Empty until the person resizes the window.
     [[nodiscard]] QSize windowSize() const noexcept { return windowSize_; }
+    [[nodiscard]] int seekStepSeconds() const noexcept { return seekStepSeconds_; }
 
     void setTheme(ThemeChoice theme);
     void setHardwareDecoding(bool value);
@@ -58,6 +61,11 @@ public:
     /// A size outside `kMinWindowSide` .. `kMaxWindowSide` on either side is
     /// stored as empty.
     void setWindowSize(QSize value);
+    /// One of `kSeekSteps`; anything else is the default, 10.
+    void setSeekStepSeconds(int value);
+
+    static constexpr int kSeekSteps[] = {5, 10, 15, 30};
+    static constexpr int kDefaultSeekStep = 10;
 
     static constexpr int kMinWindowSide = 320;
     static constexpr int kMaxWindowSide = 8192;
@@ -79,6 +87,7 @@ private:
     bool discordPresence_ = true;
     bool fillPicture_ = false;
     QSize windowSize_;
+    int seekStepSeconds_ = kDefaultSeekStep;
 };
 
 }  // namespace halo::core

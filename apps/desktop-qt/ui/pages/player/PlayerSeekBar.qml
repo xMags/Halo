@@ -15,6 +15,9 @@ T.Slider {
     required property ScrubPreview scrubPreview
     /// Formats seconds as the player's clock.
     required property var formatTime
+    /// Seconds an arrow key skips, and with Shift held.
+    property int step: 10
+    property int shortStep: 3
 
     readonly property bool seekable: player.duration > 0
     readonly property real hoverFraction: hover.hovered
@@ -36,8 +39,8 @@ T.Slider {
     Accessible.name: qsTr("Seek")
     onMoved: player.seekAbsolute(value)
 
-    Keys.onLeftPressed: player.seekRelative(-10)
-    Keys.onRightPressed: player.seekRelative(10)
+    Keys.onLeftPressed: event => player.seekRelative(-(event.modifiers & Qt.ShiftModifier ? shortStep : step))
+    Keys.onRightPressed: event => player.seekRelative(event.modifiers & Qt.ShiftModifier ? shortStep : step)
 
     background: Rectangle {
         x: control.leftPadding

@@ -5,6 +5,7 @@
 #include "rules/StatusVideo.h"
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
+#include "subtitles/SubtitleLook.h"
 #include "vectors.h"
 
 #include <QJsonArray>
@@ -77,6 +78,34 @@ private slots:
                                         entry.value(u"preferred"_s).toString()),
                         entry.value(u"match"_s).toBool());
         }
+    }
+
+    void rankAmongWanted() {
+        const QStringList wanted{u"eng"_s, u"spa"_s};
+        QCOMPARE(languageRank(u"en-US"_s, wanted), 0);
+        QCOMPARE(languageRank(u"Spanish"_s, wanted), 1);
+        QCOMPARE(languageRank(u"fre"_s, wanted), -1);
+        QCOMPARE(languageRank(QString(), wanted), -1);
+        // No first choice: the second still counts, as the second.
+        QCOMPARE(languageRank(u"es"_s, {QString(), u"spa"_s}), 1);
+        QCOMPARE(languageRank(u"eng"_s, {QString(), QString()}), -1);
+    }
+
+    void subtitleLookReadsSafely() {
+        using halo::core::kMaxSubtitleRaise;
+        using halo::core::subtitleBackground;
+        using halo::core::subtitleColorIndex;
+        using halo::core::subtitleRaise;
+        QCOMPARE(subtitleColorIndex({}), 0);
+        QCOMPARE(subtitleColorIndex({{u"subtitleColor"_s, u"yellow"_s}}), 1);
+        QCOMPARE(subtitleColorIndex({{u"subtitleColor"_s, u"#FF00FF"_s}}), 0);
+        QCOMPARE(subtitleRaise({}), 0);
+        QCOMPARE(subtitleRaise({{u"subtitlePositionPercent"_s, 12}}), 12);
+        QCOMPARE(subtitleRaise({{u"subtitlePositionPercent"_s, 400}}), kMaxSubtitleRaise);
+        QCOMPARE(subtitleRaise({{u"subtitlePositionPercent"_s, -3}}), 0);
+        QCOMPARE(subtitleRaise({{u"subtitlePositionPercent"_s, u"high"_s}}), 0);
+        QVERIFY(!subtitleBackground({}));
+        QVERIFY(subtitleBackground({{u"subtitleBackground"_s, true}}));
     }
 
     void variants() {
