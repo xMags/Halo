@@ -476,7 +476,7 @@ int main(int argc, char* argv[]) {
                   QStandardPaths::writableLocation(QStandardPaths::MoviesLocation),
                   QStandardPaths::writableLocation(QStandardPaths::HomeLocation),
                   halo::core::downloads::cloudRootsFromEnvironment(),
-                  QStringLiteral("Halo Preview"), QStringLiteral("Halo Preview Downloads"));
+                  QStringLiteral("Halo"), QStringLiteral("Halo Downloads"));
     // The folder the person chose last, and the ones they used before it.
     downloadOptions.downloadRoot =
         qEnvironmentVariableIsSet("HALO_DOWNLOADS")
