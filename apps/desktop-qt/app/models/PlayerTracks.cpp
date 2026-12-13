@@ -140,13 +140,14 @@ QStringList PlayerTracks::wantedSubtitleLanguages() const {
     return wantedLanguages(u"preferredSubtitleLang"_s, u"secondarySubtitleLang"_s);
 }
 
-bool PlayerTracks::externalListed(qsizetype index, bool selected) const {
+bool PlayerTracks::subtitleListed(const QString& language, bool selected) const {
     const QStringList wanted = wantedSubtitleLanguages();
-    if (selected || wanted.isEmpty() ||
+    // A track without a tag may be the only one, or the forced one: kept.
+    if (selected || language.trimmed().isEmpty() || wanted.isEmpty() ||
         !data_.settings.value().value(u"subtitlePreferredOnly"_s).toBool(false)) {
         return true;
     }
-    return core::languageRank(externals_.at(index).language, wanted) >= 0;
+    return core::languageRank(language, wanted) >= 0;
 }
 
 void PlayerTracks::applyPreferences(const QList<Track>& tracks) {
@@ -194,6 +195,7 @@ void PlayerTracks::refresh() {
     for (External& external : externals_) {
         external.trackId = 0;
     }
+    hiddenFileSubtitles_ = 0;
     const QList<Track> tracks = read();
     for (const Track& track : tracks) {
         if (track.type != u"sub"_s || !track.external) {
@@ -236,6 +238,10 @@ void PlayerTracks::refresh() {
             }
             audio_.append(entry);
         } else {
+            if (!subtitleListed(track.language, track.selected)) {
+                ++hiddenFileSubtitles_;
+                continue;
+            }
             if (track.selected) {
                 turnOff();
                 activeSubtitleLabel_ = title;
@@ -248,7 +254,7 @@ void PlayerTracks::refresh() {
     for (qsizetype index = 0; index < externals_.size(); ++index) {
         const External& external = externals_.at(index);
         const bool selected = selectedExternals.contains(static_cast<int>(index));
-        if (!externalListed(index, selected)) {
+        if (!subtitleListed(external.language, selected)) {
             ++hiddenAddonSubtitles_;
             continue;
         }
@@ -285,7 +291,7 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
     QHash<QString, QString> addonNames;
     for (qsizetype index = 0; index < externals_.size(); ++index) {
         const External& external = externals_.at(index);
-        if (!externalListed(index, selected.contains(static_cast<int>(index)))) {
+        if (!subtitleListed(external.language, selected.contains(static_cast<int>(index)))) {
             continue;
         }
         if (!addonOrder.contains(external.addonId)) {

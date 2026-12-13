@@ -39,8 +39,10 @@ class PlayerTracks : public QObject {
     /// preferred language first then alphabetical, variants in the add-on's
     /// own order (its best guess first).
     Q_PROPERTY(QVariantList addonSubtitles READ addonSubtitles NOTIFY changed FINAL)
-    /// Add-on subtitles left out of both lists because they are in none of
-    /// the languages wanted and Settings shows only those.
+    /// Subtitles left out of the lists because they are in none of the
+    /// languages wanted and Settings shows only those: the file's own, and
+    /// the add-ons'.
+    Q_PROPERTY(int hiddenFileSubtitles READ hiddenFileSubtitles NOTIFY changed FINAL)
     Q_PROPERTY(int hiddenAddonSubtitles READ hiddenAddonSubtitles NOTIFY changed FINAL)
     /// `none` (the video has no identity to ask about), `searching` or `done`.
     Q_PROPERTY(QString addonState READ addonState NOTIFY changed FINAL)
@@ -67,6 +69,7 @@ public:
     [[nodiscard]] QVariantList subtitles() const { return subtitles_; }
     [[nodiscard]] QVariantList addonSubtitles() const { return addonSubtitles_; }
     [[nodiscard]] QString addonState() const { return addonState_; }
+    [[nodiscard]] int hiddenFileSubtitles() const noexcept { return hiddenFileSubtitles_; }
     [[nodiscard]] int hiddenAddonSubtitles() const noexcept { return hiddenAddonSubtitles_; }
     [[nodiscard]] bool hashMatched() const noexcept { return hashMatched_; }
     [[nodiscard]] QString activeSubtitleLabel() const { return activeSubtitleLabel_; }
@@ -140,10 +143,10 @@ private:
     [[nodiscard]] QStringList wantedLanguages(const QString& firstKey,
                                               const QString& secondKey) const;
     [[nodiscard]] QStringList wantedSubtitleLanguages() const;
-    /// Whether the add-on subtitle at `index` is listed: always when it is
-    /// selected or Settings lists every language, else only in a language
-    /// wanted.
-    [[nodiscard]] bool externalListed(qsizetype index, bool selected) const;
+    /// Whether a subtitle in `language` is listed: always when it is
+    /// selected, has no language tag, or Settings lists every language;
+    /// else only in a language wanted.
+    [[nodiscard]] bool subtitleListed(const QString& language, bool selected) const;
     /// Puts back what was chosen by hand for this video (or its title), when
     /// it can be found; true when one was found, so no preference overrides it.
     bool applyRemembered(bool externalsToo);
@@ -183,6 +186,7 @@ private:
     QString activeSubtitleCodec_;
     QString activeAudioLabel_;
     QVariantList addonSubtitles_;
+    int hiddenFileSubtitles_ = 0;
     int hiddenAddonSubtitles_ = 0;
     bool restorePending_ = false;
     bool externalsReady_ = false;
