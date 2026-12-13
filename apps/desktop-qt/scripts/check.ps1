@@ -1,35 +1,48 @@
 # Configures, builds and tests the app. "Checks pass" means this exits 0.
 #   scripts\check.ps1            release build
 #   scripts\check.ps1 -Debug     debug build
-# HALO_QT_DIR names the Qt kit (default C:\Qt\6.10.3\msvc2022_64).
+# HALO_QT_DIR names the Qt kit (default C:\Qt\6.10.3-halotext, the patched
+# kit scripts\build-qt.ps1 builds).
 param([switch]$Debug)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $preset = if ($Debug) { "windows-msvc-debug" } else { "windows-msvc-release" }
+. (Join-Path $PSScriptRoot "QtKit.ps1")
 
-if (-not $env:HALO_QT_DIR) { $env:HALO_QT_DIR = "C:\Qt\6.10.3\msvc2022_64" }
+if (-not $env:HALO_QT_DIR) { $env:HALO_QT_DIR = $HaloQtDefaultDir }
 if (-not (Test-Path "$env:HALO_QT_DIR\bin\qmake.exe")) {
-    throw "No Qt kit at $env:HALO_QT_DIR. Set HALO_QT_DIR to the msvc2022_64 folder."
+    throw "No Qt kit at $env:HALO_QT_DIR. Build it with scripts\build-qt.ps1, or set HALO_QT_DIR to another kit's msvc2022_64 folder."
+}
+# The kit's text rendering comes from third_party\qt\patches: a kit built
+# from other patches would test something else than the installer ships.
+$marker = Join-Path $env:HALO_QT_DIR $HaloQtMarkerName
+if (Test-Path $marker) {
+    if ((Get-Content $marker -TotalCount 1) -ne "patches $(Get-HaloQtPatchFingerprint)") {
+        throw "The Qt kit at $env:HALO_QT_DIR was built from other patches than third_party\qt\patches. Run scripts\build-qt.ps1."
+    }
+} else {
+    Write-Warning "$env:HALO_QT_DIR is not built from third_party\qt\patches: text will not render as it does in Halo's builds."
 }
 
-# The compiler's environment, unless this is already a developer prompt.
-if (-not $env:VSCMD_VER) {
-    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    if (-not (Test-Path $vswhere)) { throw "Visual Studio was not found (no vswhere.exe)." }
-    $install = & $vswhere -latest -products * `
-        -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $install) { throw "No Visual Studio with the C++ tools was found." }
-    $vcvars = Join-Path $install "VC\Auxiliary\Build\vcvars64.bat"
-    cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
-        if ($_ -match "^([^=]+)=(.*)$") { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] }
-    }
-}
+Enter-HaloMsvcEnvironment
 
 Push-Location $root
 try {
-    cmake --preset $preset
+    # CMake keeps what it found of Qt in the cache: after a change of kit (its
+    # folder, or a kit rebuilt in place, shared to static), configure from
+    # scratch or the build stays on the old one.
+    $kit = "$env:HALO_QT_DIR`n" + $(if (Test-Path $marker) { (Get-Content $marker -Raw).Trim() } else { "unpatched" })
+    $kitFile = Join-Path $root "build\$preset\halo-qt-kit.txt"
+    $fresh = @()
+    if ((Test-Path (Join-Path $root "build\$preset\CMakeCache.txt")) -and
+        (-not (Test-Path $kitFile) -or (Get-Content $kitFile -Raw).Trim() -ne $kit.Trim())) {
+        Write-Host "The Qt kit changed; configuring $preset from scratch."
+        $fresh = @("--fresh")
+    }
+    cmake --preset $preset @fresh
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Set-Content -Path $kitFile -Value $kit
     # Keep going past a failed target, so one locked or broken target still
     # leaves every test that did build to run.
     cmake --build --preset $preset -- -k 0

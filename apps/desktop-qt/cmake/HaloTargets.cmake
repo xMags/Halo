@@ -41,10 +41,26 @@ function(halo_add_test name)
     qt_add_executable(${name} ${arg_SOURCES})
     target_link_libraries(${name} PRIVATE Qt6::Test ${arg_DEPENDS})
     halo_apply_warnings(${name})
+    if(MSVC)
+        # With a static Qt every test carries Qt's debug information: a
+        # FASTLINK PDB refers to the object files instead of copying it, so
+        # tests link faster and take a fraction of the disk. Tests never
+        # leave the build machine, so the PDB need not stand on its own. The
+        # incremental-link database (.ilk) would hold a copy of Qt per test.
+        target_link_options(${name} PRIVATE
+            "$<$<CONFIG:Debug,RelWithDebInfo>:/DEBUG:FASTLINK;/INCREMENTAL:NO>")
+    endif()
     add_test(NAME ${name} COMMAND ${name})
     if(arg_GUI)
         # No test may put a window on the desktop of whoever runs the checks.
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        # A static Qt links only the platform's own plugin into an executable;
+        # without this one the test cannot start, and Qt says so in a dialog
+        # that waits for a click.
+        get_target_property(_halo_qt_gui_type Qt6::Gui TYPE)
+        if(_halo_qt_gui_type STREQUAL "STATIC_LIBRARY")
+            qt_import_plugins(${name} INCLUDE Qt6::QOffscreenIntegrationPlugin)
+        endif()
     endif()
     if(WIN32)
         set_property(TEST ${name} APPEND PROPERTY

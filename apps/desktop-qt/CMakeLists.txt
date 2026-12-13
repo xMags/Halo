@@ -53,6 +53,11 @@ include(QtKeychain)
 
 # One tree for every QML module, so they and qmllint find each other.
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
+# With a static Qt (the Windows kit) the QML plugins an executable needs are
+# linked into it, chosen by scanning QML when configuring. The interface's QML
+# is in ui/ and is loaded by module name, which the scan cannot follow from
+# C++, so it is pointed there.
+set(QT_QML_IMPORT_SCANNER_EXTRA_ROOT_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/ui")
 
 enable_testing()
 
@@ -69,6 +74,7 @@ add_subdirectory(platform/attention)
 add_subdirectory(app)
 add_subdirectory(ui)
 add_subdirectory(tests)
+qt_finalize_target(halo-preview)
 
 # `cpack` on Linux: a .deb that uses the distribution's Qt 6 and libmpv. The
 # QML modules the interface imports are loaded at run time, so shlibdeps

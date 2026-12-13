@@ -79,13 +79,18 @@ is fetched at a pinned commit on the first configure).
 `-DHALO_MPV_LIBRARY`):
 
 ```powershell
+scripts\build-qt.ps1         # once: Qt 6.10.3 with Halo's text patches
 scripts\check.ps1            # configure, build, test (release)
 scripts\check.ps1 -Debug
-$env:PATH = "C:\Qt\6.10.3\msvc2022_64\bin;$env:PATH"
 .\build\windows-msvc-release\halo-preview.exe [file-or-url]
 ```
 
-`HALO_QT_DIR` names the Qt kit when it is not `C:\Qt\6.10.3\msvc2022_64`.
+The Windows build uses a patched, static Qt kit, `C:\Qt\6.10.3-halotext`:
+the patches change how text is drawn (`third_party/qt/README.md`), and Qt is
+linked into each executable, so the installed app is the executable, libmpv,
+the subtitle fonts and the C++ runtime. `HALO_QT_DIR` names another kit; an
+unpatched one builds, with a warning, but its text does not look like Halo's,
+and a shared one is deployed beside the executable by windeployqt.
 
 **Linux** (Ubuntu 26.04):
 

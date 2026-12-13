@@ -133,10 +133,12 @@ target_include_directories(halo_app PRIVATE
 target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_video halo_window halo_platform_protect halo_platform_instance halo_platform_process halo_platform_attention)
 halo_apply_warnings(halo_app)
 
+# Finalized in the top-level CMakeLists.txt, once ui/ is read: with a static
+# Qt that is when the QML plugins linked into it are chosen.
 if(WIN32)
-    qt_add_executable(halo-preview main.cpp halo-preview.rc halo-preview.manifest)
+    qt_add_executable(halo-preview MANUAL_FINALIZATION main.cpp halo-preview.rc halo-preview.manifest)
 else()
-    qt_add_executable(halo-preview main.cpp)
+    qt_add_executable(halo-preview MANUAL_FINALIZATION main.cpp)
 endif()
 target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin)
 target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
@@ -156,9 +158,11 @@ if(HALO_MPV_LIBRARY)
         VERBATIM)
 endif()
 
-# `cmake --install`: the executable, libmpv, and (on Windows) Qt's libraries,
-# platform plugin and QML modules as windeployqt finds them, so the folder
-# runs on a machine without Qt. The fonts are compiled into the executable.
+# `cmake --install`: the executable and libmpv, so the folder runs on a
+# machine without Qt. Qt is linked into the executable when the kit is static
+# (the Windows kit); a shared kit's libraries, platform plugin and QML modules
+# are copied beside it as windeployqt finds them. The fonts are compiled into
+# the executable.
 include(GNUInstallDirs)
 if(WIN32)
     # The C++ runtime the executable was built against, so a clean machine runs it.
@@ -172,18 +176,22 @@ if(WIN32)
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
             DESTINATION ${CMAKE_INSTALL_BINDIR}
             FILES_MATCHING PATTERN "*.otf" PATTERN "*.ttf" PATTERN "OFL-*.txt" PATTERN "OFL-*.md")
-    # windeployqt is run on the installed executable, scanning the interface
-    # module's folder for the QML imports it needs (QtQuick.Shapes, ...).
-    # The deploy helpers that Qt generates split a path with a space in it.
-    install(CODE "
-        execute_process(
-            COMMAND \"${QT6_INSTALL_PREFIX}/bin/windeployqt.exe\"
-                    \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/halo-preview.exe\"
-                    --qmldir \"${CMAKE_CURRENT_SOURCE_DIR}/../ui\"
-                    --no-translations --no-system-d3d-compiler --no-opengl-sw
-                    --no-compiler-runtime --force
-            COMMAND_ERROR_IS_FATAL ANY)
-    ")
+    # A shared kit: windeployqt is run on the installed executable, scanning
+    # the interface module's folder for the QML imports it needs
+    # (QtQuick.Shapes, ...). The deploy helpers that Qt generates split a path
+    # with a space in it.
+    get_target_property(_halo_qt_core_type Qt6::Core TYPE)
+    if(_halo_qt_core_type STREQUAL "SHARED_LIBRARY")
+        install(CODE "
+            execute_process(
+                COMMAND \"${QT6_INSTALL_PREFIX}/bin/windeployqt.exe\"
+                        \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/halo-preview.exe\"
+                        --qmldir \"${CMAKE_CURRENT_SOURCE_DIR}/../ui\"
+                        --no-translations --no-system-d3d-compiler --no-opengl-sw
+                        --no-compiler-runtime --force
+                COMMAND_ERROR_IS_FATAL ANY)
+        ")
+    endif()
 else()
     install(TARGETS halo-preview RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
