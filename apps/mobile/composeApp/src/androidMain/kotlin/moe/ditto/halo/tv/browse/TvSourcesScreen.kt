@@ -67,7 +67,6 @@ import moe.ditto.halo.browse.SourceSort
 import moe.ditto.halo.browse.SourceStatus
 import moe.ditto.halo.browse.VideoDecoderSupport
 import moe.ditto.halo.cache.QueryState
-import moe.ditto.halo.screens.rememberScreenShortSidePixels
 import moe.ditto.halo.screens.safeAddonFailure
 import moe.ditto.halo.screens.streamsContentState
 import moe.ditto.halo.screens.StreamsContentState
@@ -122,21 +121,19 @@ internal fun TvSourcesScreen(
     val scope = rememberCoroutineScope()
     val meta by remember(graph, route.type, route.metaId) { graph.browse.meta(route.type, route.metaId) }.collectAsState(QueryState())
     val runtimeSeconds = (runtimeMinutes(meta.value?.runtime) ?: 0) * 60.0
-    // The panel's own mode (2160 on a 4K set) and this TV's measured line,
-    // which the sources are ranked for, as on the phone.
-    val screenHeight = rememberScreenShortSidePixels()
+    // This TV's measured line, which the sources are ranked for, as on the phone.
     val lineMbps = remember(graph) { graph.lineSpeed.current() }
-    val device = remember(lineMbps, screenHeight) { RankingDevice(lineMbps, screenHeight.toDouble()) }
+    val device = remember(lineMbps) { RankingDevice(lineMbps) }
     val query by remember(graph, route.type, route.videoId) {
-        graph.browse.streams(route.type, route.videoId, StreamRankingInput(device.lineMbps, device.screenHeight, runtimeSeconds))
+        graph.browse.streams(route.type, route.videoId, StreamRankingInput(device.lineMbps, runtimeSeconds))
     }.collectAsState(QueryState())
     val state = streamsContentState(query)
     val answer = state as? StreamsContentState.Sources
-    val adjusted = remember(answer?.groups, answer?.failures, answer?.rankedFor, runtimeSeconds, decoders, device, dolbyVision.revision) {
+    val adjusted = remember(answer?.groups, answer?.failures, runtimeSeconds, decoders, device, dolbyVision.revision) {
         if (answer == null || decoders == null) {
             null
         } else {
-            dolbyVision.adjust(resolveSources(answer.groups, answer.failures, runtimeSeconds, decoders, device, answer.rankedFor))
+            dolbyVision.adjust(resolveSources(answer.groups, answer.failures, runtimeSeconds, decoders, device))
         }
     }
     val resolve = adjusted?.resolve

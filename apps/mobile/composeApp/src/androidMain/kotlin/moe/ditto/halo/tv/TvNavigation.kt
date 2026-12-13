@@ -38,7 +38,6 @@ import moe.ditto.halo.tv.player.TvSourceFallback
 import moe.ditto.halo.tv.player.tvVideoDecoders
 import moe.ditto.halo.screens.ShelfSnapshots
 import moe.ditto.halo.screens.TitleNavigation
-import moe.ditto.halo.screens.rememberScreenShortSidePixels
 import moe.ditto.halo.screens.rememberTitleMenuHost
 import moe.ditto.halo.shell.DetailRoute
 import moe.ditto.halo.shell.HomeRoute
@@ -93,12 +92,10 @@ internal fun TvShell(
     val decoders by produceState<VideoDecoderSupport?>(null, playbackPreferences) {
         value = tvVideoDecoders(playbackPreferences.hardwareDecodingAtStart)
     }
-    // Read when a fallback ranks, so a display mode change since is honoured.
-    val screenHeight by rememberUpdatedState(rememberScreenShortSidePixels())
     // The film's display mode, held while one player follows another.
     val displayMode = remember { TvDisplayModeHold() }
     val sourceFallback = remember(graph, playbackPreferences, dolbyVision) {
-        TvSourceFallback(graph, playbackPreferences.hardwareDecodingAtStart, screenHeight = { screenHeight }, dolbyVision = dolbyVision)
+        TvSourceFallback(graph, playbackPreferences.hardwareDecodingAtStart, dolbyVision = dolbyVision)
     }
 
     val titleMenus = rememberTitleMenuHost(

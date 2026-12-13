@@ -279,7 +279,7 @@ test('streams are ranked for the device the call describes, as the API ranks the
     },
   })
   await backend.putAddons([STREAM_A])
-  const ranked = await backend.getStreams('movie', 'tt1', { lineMbps: 20, screenHeight: 1080, runtimeSeconds: 7200 })
+  const ranked = await backend.getStreams('movie', 'tt1', { lineMbps: 20, runtimeSeconds: 7200 })
   assert.deepEqual(
     ranked.results[0]!.streams.map((stream) => stream.halo),
     [

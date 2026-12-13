@@ -316,21 +316,22 @@ class HaloClientTest {
     fun theStreamsRequestCarriesTheRankingInputAndTheAnswerSaysWhatFor() = runTest {
         val client = client { jsonResponse("""{"results":[],"errors":[]}""") }
 
-        val result = client.getStreams("movie", "tt1", StreamRankingInput(lineMbps = 37.456, screenHeight = 2160.0, runtimeSeconds = 7200.0))
+        val result = client.getStreams("movie", "tt1", StreamRankingInput(lineMbps = 37.456, runtimeSeconds = 7200.0))
 
         val url = recorded.single().url
         assertEquals("/streams", url.encodedPath)
         assertEquals("37.46", url.parameters["lineMbps"])
-        assertEquals("2160", url.parameters["screenHeight"])
         assertEquals("7200", url.parameters["runtimeSeconds"])
-        assertEquals(StreamRankingInput(37.46, 2160.0, 7200.0), result.rankedFor)
+        // The screen ranks nothing, so it is never sent.
+        assertEquals(setOf("type", "videoId", "lineMbps", "runtimeSeconds"), url.parameters.names())
+        assertEquals(StreamRankingInput(37.46, 7200.0), result.rankedFor)
     }
 
     @Test
     fun unknownRankingValuesAreLeftOutOfTheStreamsRequest() = runTest {
         val client = client { jsonResponse("""{"results":[],"errors":[]}""") }
 
-        val result = client.getStreams("movie", "tt1", StreamRankingInput(lineMbps = 0.0, screenHeight = -4.0, runtimeSeconds = Double.NaN))
+        val result = client.getStreams("movie", "tt1", StreamRankingInput(lineMbps = -4.0, runtimeSeconds = Double.NaN))
 
         val parameters = recorded.single().url.parameters
         assertEquals(setOf("type", "videoId"), parameters.names())

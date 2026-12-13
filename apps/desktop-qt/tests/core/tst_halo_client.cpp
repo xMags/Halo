@@ -182,14 +182,14 @@ private slots:
             return FakeTransport::json(200, {{u"results"_s, QJsonArray()}});
         };
         QVERIFY(run<QJsonObject>([&](auto reply) {
-                    rig.client->getStreams(u"movie"_s, u"tt1"_s, {0.0, 0, 0}, reply);
+                    rig.client->getStreams(u"movie"_s, u"tt1"_s, {0.0, 0}, reply);
                 }).has_value());
         QVERIFY(run<QJsonObject>([&](auto reply) {
-                    rig.client->getStreams(u"movie"_s, u"tt1"_s, {75.5, 1080, 7200}, reply);
+                    rig.client->getStreams(u"movie"_s, u"tt1"_s, {75.5, 7200}, reply);
                 }).has_value());
         QCOMPARE(rig.transport->requests[0].url.query(), u"type=movie&videoId=tt1"_s);
         QCOMPARE(rig.transport->requests[1].url.query(),
-                 u"type=movie&videoId=tt1&lineMbps=75.5&screenHeight=1080&runtimeSeconds=7200"_s);
+                 u"type=movie&videoId=tt1&lineMbps=75.5&runtimeSeconds=7200"_s);
     }
 
     void actionsNeverComeThroughACatalogOrAStreamList() {

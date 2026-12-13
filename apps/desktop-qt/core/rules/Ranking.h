@@ -17,42 +17,36 @@ namespace halo::core {
 /// and the Halo API order sources by. Pure, with no I/O, so the server's
 /// ranking and a client's own ranking of the same streams cannot differ.
 ///
-/// The old order (cached, then resolution, then the largest file) made the
-/// best pick on a 4K title the heaviest remux, which stalls on an ordinary
-/// line. This one still prefers a file that plays at once, but only ranks the
-/// biggest picture first when the line can carry it and the screen can show
-/// it.
+/// The best picture the line can carry leads, whatever the screen. Within one
+/// resolution, a file of a sensible size comes before an oversized one (a
+/// remux), then HDR before SDR, then the larger file.
 ///
 /// The same rule as `packages/core/src/sources/ranking.ts`, held to
 /// `packages/core/test/vectors/source-ranking.json`.
 
 /// The line speed assumed before anything has measured it, in megabits per
-/// second: an ordinary broadband line.
-inline constexpr double kAssumedLineMbps = 40.0;
+/// second: enough for a 4K file of a sensible size.
+inline constexpr double kAssumedLineMbps = 100.0;
 /// The share of the line a stream may use and still be called safe.
 inline constexpr double kLineHeadroom = 0.7;
-/// How far a picture may outgrow the screen before its extra lines count as
-/// wasted.
-inline constexpr double kScreenMargin = 1.25;
+/// The runtime a file's size is judged against when the title's own is
+/// unknown: two hours, a long film.
+inline constexpr double kAssumedRuntimeSeconds = 7200.0;
 /// Bounds of a kept line reading, in megabits per second.
 inline constexpr double kMinLineMbps = 0.5;
 inline constexpr double kMaxLineMbps = 100'000.0;
-/// Largest accepted ranking inputs; above is not a real device or title.
-inline constexpr double kMaxScreenHeight = 100'000.0;
 /// A week: longer than any title, short enough to reject nonsense.
 inline constexpr double kMaxRuntimeSeconds = 604'800.0;
 
-/// How a source sits on this device: it fits, its picture is far larger than
-/// the screen, or it needs more than the line's safe share and may buffer. A
-/// source whose bitrate is unknown fits.
-enum class SourceFit { Fits, ExceedsScreen, OverBudget };
+/// How a source sits on this line: it fits, or it needs more than the line's
+/// safe share and may buffer. A source whose bitrate is unknown fits.
+enum class SourceFit { Fits, OverBudget };
 
 [[nodiscard]] QString fitName(SourceFit fit);
 
 /// What the device says about itself; zero means unknown.
 struct RankingDevice {
     double lineMbps = 0.0;
-    double screenHeight = 0.0;
 };
 
 /// The facts of one source the rule reads.
@@ -60,6 +54,8 @@ struct RankableSource {
     /// True when already on the debrid; false and unknown rank the same.
     std::optional<bool> cached;
     std::optional<Quality> quality;
+    /// True when the release names a high dynamic range (HDR10, Dolby Vision, HLG...).
+    bool hdr = false;
     std::optional<qint64> sizeBytes;
     /// Megabits per second the file needs; 0 when its size or runtime is unknown.
     double neededMbps = 0.0;
@@ -82,6 +78,15 @@ struct SourceRank {
 
 [[nodiscard]] SourceFit sourceFit(const RankableSource& source, const RankingDevice& device);
 
+/// The bitrate, in megabits per second, above which a file of this
+/// resolution is oversized (beyond what a good encode needs, as a remux is).
+[[nodiscard]] double oversizedMbps(Quality quality);
+
+/// Whether a file is bigger than its resolution needs: its bitrate, or its
+/// size over `kAssumedRuntimeSeconds` when the runtime is unknown, is above
+/// `oversizedMbps`. A file of unknown size or resolution is never oversized.
+[[nodiscard]] bool isOversized(const RankableSource& source);
+
 /// Ranks sources best first for this device. The answer is in input order:
 /// entry `i` says where source `i` ranks and how it fits. Full ties keep
 /// their input order.
@@ -98,7 +103,7 @@ struct SourceRank {
 
 /// The ranking inputs as every caller must use them: anything missing, not a
 /// finite number, negative or out of bounds is unknown (0); the line speed is
-/// kept to two decimals and the others to whole numbers, so a value sent to
+/// kept to two decimals and the runtime to whole seconds, so a value sent to
 /// the server is always written in plain decimals and reads back the same.
 [[nodiscard]] StreamRankingInput normalizeRankingInput(const StreamRankingInput& input);
 
@@ -116,7 +121,8 @@ struct SourceRank {
 
 /// A `halo` annotation as a client may trust it: a whole, non-negative rank
 /// and a known fit. Anything else (an older server sends none; a server is
-/// still untrusted input) reads as nothing.
+/// still untrusted input) reads as nothing. An older server's
+/// `exceedsScreen` reads as fitting: the screen no longer ranks anything.
 [[nodiscard]] std::optional<SourceRank> readSourceRank(const QJsonValue& value);
 
 }  // namespace halo::core

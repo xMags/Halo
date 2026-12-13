@@ -178,7 +178,6 @@ class HaloClient(
             put("type", type)
             put("videoId", videoId)
             if (rankedFor.lineMbps > 0) put("lineMbps", rankingQueryValue(rankedFor.lineMbps))
-            if (rankedFor.screenHeight > 0) put("screenHeight", rankingQueryValue(rankedFor.screenHeight))
             if (rankedFor.runtimeSeconds > 0) put("runtimeSeconds", rankingQueryValue(rankedFor.runtimeSeconds))
             putAll(addons.query())
         }

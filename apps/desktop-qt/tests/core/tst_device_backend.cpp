@@ -403,7 +403,7 @@ private slots:
                                      {u"title"_s, u"Film.1080p.WEB 5 GB"_s}}}}});
         f.install({kStreamA});
         const auto ranked = run<QJsonObject>([&](auto reply) {
-            static_cast<void>(f.backend->getStreams(u"movie"_s, u"tt1"_s, {20.0, 1080, 7200}, reply));
+            static_cast<void>(f.backend->getStreams(u"movie"_s, u"tt1"_s, {20.0, 7200}, reply));
         });
         const QJsonArray streams =
             ranked->value(u"results"_s).toArray().at(0).toObject().value(u"streams"_s).toArray();

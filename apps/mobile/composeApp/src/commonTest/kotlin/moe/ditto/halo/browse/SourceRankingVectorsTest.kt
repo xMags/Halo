@@ -30,7 +30,8 @@ class SourceRankingVectorsTest {
         val cached = row.getValue("cached").let { if (it is JsonNull) null else it.jsonPrimitive.booleanOrNull }
         val qualityLabel = row.getValue("quality").let { if (it is JsonNull) null else it.jsonPrimitive.content }
         val size = row.getValue("sizeBytes").let { if (it is JsonNull) null else it.jsonPrimitive.long }
-        return RankableSource(cached, quality(qualityLabel), size, row.getValue("neededMbps").jsonPrimitive.double)
+        val hdr = row.getValue("hdr").jsonPrimitive.boolean
+        return RankableSource(cached, quality(qualityLabel), hdr, size, row.getValue("neededMbps").jsonPrimitive.double)
     }
 
     @Test
@@ -40,7 +41,7 @@ class SourceRankingVectorsTest {
         for (case in cases.map { it.jsonObject }) {
             val name = case.getValue("name").jsonPrimitive.content
             val device = case.getValue("device").jsonObject.let {
-                RankingDevice(it.getValue("lineMbps").jsonPrimitive.double, it.getValue("screenHeight").jsonPrimitive.double)
+                RankingDevice(it.getValue("lineMbps").jsonPrimitive.double)
             }
             val rows = case.getValue("sources").jsonArray.map { it.jsonObject }
             val ids = rows.map { it.getValue("id").jsonPrimitive.content }
