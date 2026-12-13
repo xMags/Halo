@@ -64,9 +64,13 @@ Item {
 
             // Each cell carries its trailing gap, so the view is one gap wider
             // than the row: the last column's gap falls outside the room, where
-            // the clip takes it.
+            // the clip takes it. Half a cell more again: at a fractional scale
+            // a cell is a fraction of a pixel wide, and a view exactly
+            // `columns` cells wide can divide to a hair under that, so the
+            // view laid out a column fewer and left its width empty at the
+            // right. The extra half never fits a column and the clip takes it.
             x: root.room
-            width: root.columns * cellWidth
+            width: (root.columns + 0.5) * cellWidth
             height: parent.height
             topMargin: root.room + root.topSpace
 
