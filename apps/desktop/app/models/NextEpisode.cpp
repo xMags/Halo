@@ -24,6 +24,7 @@ NextEpisode::NextEpisode(AppData& data, PlaybackSession& playback, SourcesModel&
     countdown_.setInterval(1000);
     connect(&countdown_, &QTimer::timeout, this, &NextEpisode::tick);
     connect(&player, &mpv::MpvPlayer::endReached, this, &NextEpisode::onEnded);
+    connect(&player, &mpv::MpvPlayer::endLeft, this, &NextEpisode::onEndLeft);
     connect(&playback_, &PlaybackSession::changed, this, &NextEpisode::onPlaybackChanged);
     connect(&sources_, &SourcesModel::changed, this, &NextEpisode::onSourcesChanged);
 }
@@ -145,6 +146,14 @@ void NextEpisode::onEnded() {
     secondsLeft_ = kCountdownSeconds;
     countdown_.start();
     emit changed();
+}
+
+void NextEpisode::onEndLeft() {
+    // An answer still on its way must not start the countdown either, nor
+    // sources still loading for a countdown that already ran out switch over.
+    endedWaiting_ = false;
+    awaited_.clear();
+    cancel();
 }
 
 void NextEpisode::tick() {

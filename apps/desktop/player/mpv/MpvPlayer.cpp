@@ -319,6 +319,10 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         assign(speed_, number(1.0), &MpvPlayer::speedChanged);
     } else if (std::strcmp(property.name, "eof-reached") == 0) {
         if (!flag()) {
+            // Moved back from the end it was held at: it plays on.
+            if (std::exchange(atEnd_, false)) {
+                emit endLeft();
+            }
             // Playing again (a seek back reconnects the stream): the cut it
             // was stopped at is over, so its message goes.
             if (std::exchange(stoppedShort_, false) && !playbackError_.isEmpty()) {
@@ -329,6 +333,7 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         }
         switch (fileEnd(position_, duration_, resumeTarget_.has_value())) {
         case FileEnd::PlayedOut:
+            atEnd_ = true;
             emit endReached();
             return;
         case FileEnd::PastTheEnd:
@@ -412,6 +417,7 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
     // as one item, which takes the value as it is (setting the whole list would
     // split a value at its commas). The commands run in order.
     stoppedShort_ = false;
+    atEnd_ = false;
     resumeTarget_.reset();
     forgetSeek();
     if (!playbackError_.isEmpty()) {
@@ -453,6 +459,7 @@ void MpvPlayer::setSeekPending(bool pending) {
 
 void MpvPlayer::stop() {
     resumeTarget_.reset();
+    atEnd_ = false;
     forgetSeek();
     static_cast<void>(commandAsync({QStringLiteral("stop")}));
 }
