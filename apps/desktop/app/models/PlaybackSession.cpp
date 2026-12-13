@@ -41,12 +41,6 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
     // for an account that is going away.
     connect(&data_, &AppData::accountEnding, this, [this] { stop(); });
     connect(&player_, &mpv::MpvPlayer::fileLoaded, this, [this] {
-        if (active_ && !localSubtitle_.isEmpty()) {
-            // The subtitle saved with this download, chosen when the video is in.
-            static_cast<void>(
-                player_.commandAsync({u"sub-add"_s, localSubtitle_, u"select"_s, u"Downloaded"_s}));
-            localSubtitle_.clear();
-        }
         fileIn_ = true;
         if (active_) {
             lengthWait_.start();
@@ -205,7 +199,7 @@ void PlaybackSession::open(const QString& url, const QStringList& headerLines,
                            const QString& filename) {
     player_.loadFile(url, headerLines);
     const QString type = subject_.value(u"type"_s).toString();
-    emit opened(type, videoId_, url, filename, headerLines, itemId_);
+    emit opened(type, videoId_, url, filename, headerLines, itemId_, localSubtitle_);
     if (!itemId_.isEmpty() && !videoId_.isEmpty()) {
         emit started(type, videoId_, url, filename, headerLines, itemId_);
     }

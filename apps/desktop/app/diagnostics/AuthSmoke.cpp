@@ -996,6 +996,15 @@ void AuthSmoke::poll() {
                     {{u"url"_s, file}, {u"subtitle"_s, downloads.subtitleOf(jobId_)}});
             }
         } else if (browseStep_ == 3 && pages_.player->position() > 1.0) {
+            // The subtitle saved with it is the one on, not a preference's
+            // or an add-on's choice made around it.
+            const QString on = pages_.player->propertyString("current-tracks/sub/title");
+            if (on != u"Downloaded"_s) {
+                if (pages_.player->position() > 5.0) {
+                    finish(false, u"the saved subtitle is not on (on: \"%1\")"_s.arg(on));
+                }
+                return;
+            }
             pages_.playback->stop();
             const double size =
                 downloads.data(downloads.index(0), DownloadsModel::SizeRole).toDouble();
@@ -1004,8 +1013,10 @@ void AuthSmoke::poll() {
             // The language preference was only for this check.
             pages_.data->settings.update({{u"preferredSubtitleLang"_s, QJsonValue::Null}},
                                          [](core::Result<std::monostate>) {});
-            savedNote_ = u"saved %1 bytes with a subtitle, played it offline, %2"_s.arg(size).arg(
-                keep ? u"kept it"_s : u"deleted it"_s);
+            savedNote_ =
+                u"saved %1 bytes with a subtitle, played it offline with that subtitle on, %2"_s
+                    .arg(size)
+                    .arg(keep ? u"kept it"_s : u"deleted it"_s);
             if (keep) {
                 finish(true, savedNote_);
                 return;
