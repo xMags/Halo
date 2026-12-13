@@ -706,10 +706,12 @@ int main(int argc, char* argv[]) {
     // first close owns the exit code, including a failed scripted check.
     QTimer quitTimeout;
     quitTimeout.setSingleShot(true);
-    const auto requestExit = [&quitTimeout, &player](int code) {
+    const auto requestExit = [&quitTimeout, &player, &playback](int code) {
         if (quitTimeout.isActive()) {
             return;
         }
+        // mpv's position stops coming in once it starts shutting down.
+        playback.saveProgress();
         QObject::connect(&quitTimeout, &QTimer::timeout, &quitTimeout, [code] {
             qWarning() << "Timed out waiting for mpv shutdown";
             QCoreApplication::exit(code);

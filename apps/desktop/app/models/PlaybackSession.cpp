@@ -212,7 +212,8 @@ core::WatchState PlaybackSession::snapshot(bool final) const {
     state.itemId = itemId_;
     state.durationSec = player_.duration();
     // A finished playback is the whole of it, so it never resumes from the credits.
-    state.positionSec = final ? player_.duration() : player_.position();
+    // A seek still on its way counts: closing right after one keeps its point.
+    state.positionSec = final ? player_.duration() : player_.intendedPosition();
     state.name = name_;
     state.poster = poster_;
     state.updatedAt = QDateTime::currentMSecsSinceEpoch();
@@ -229,6 +230,12 @@ void PlaybackSession::stage(bool final) {
         return;
     }
     data_.outbox.stage({snapshot(final)});
+}
+
+void PlaybackSession::saveProgress() {
+    // Staged on this PC, which keeps it through the exit; it is sent at the
+    // next report, at the latest when the app starts again.
+    stage(false);
 }
 
 void PlaybackSession::stop() {

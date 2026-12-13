@@ -123,6 +123,43 @@ private slots:
         QTRY_COMPARE(finished.count(), 1);
     }
 
+    void aSeekOnItsWayCountsAsThePlace() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString file = writeSilence(dir, QStringLiteral("long.wav"), 30);
+        QVERIFY(!file.isEmpty());
+        halo::mpv::MpvPlayer player([] { return false; });
+        QVERIFY2(player.available(), qPrintable(player.errorText()));
+        QVERIFY(player.setPropertyString("ao", "null"));
+        QSignalSpy loaded(&player, &halo::mpv::MpvPlayer::fileLoaded);
+        player.loadFile(file);
+        QTRY_COMPARE(loaded.count(), 1);
+        QTRY_VERIFY(player.duration() > 29.0);
+        player.setPaused(true);
+        QTRY_VERIFY(player.paused());
+
+        // Before mpv says anything: the point asked for, and a relative
+        // seek counted from it.
+        player.seekAbsolute(12.0);
+        QCOMPARE(player.intendedPosition(), 12.0);
+        player.seekRelative(3.0);
+        QCOMPARE(player.intendedPosition(), 15.0);
+        // Never past either end.
+        player.seekRelative(-100.0);
+        QCOMPARE(player.intendedPosition(), 0.0);
+        player.seekAbsolute(15.0);
+        QTRY_VERIFY(qAbs(player.position() - 15.0) < 0.5);
+        QVERIFY(qAbs(player.intendedPosition() - 15.0) < 0.5);
+
+        // Landed, the point is forgotten: the place follows playback.
+        player.setPaused(false);
+        QTRY_VERIFY(player.intendedPosition() > 15.5);
+        QCOMPARE(player.intendedPosition(), player.position());
+
+        QSignalSpy finished(&player, &halo::mpv::MpvPlayer::shutdownFinished);
+        player.shutdown();
+        QTRY_COMPARE(finished.count(), 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(MpvPlayerTest)

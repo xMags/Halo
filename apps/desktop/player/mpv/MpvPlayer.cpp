@@ -7,9 +7,11 @@
 #include <QMetaObject>
 #include <QStandardPaths>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -231,6 +233,14 @@ void MpvPlayer::drainEvents() {
             break;
         }
         case MPV_EVENT_COMMAND_REPLY:
+            if (seekCommand_ != 0 && event->reply_userdata == seekCommand_) {
+                seekCommand_ = 0;
+                if (event->error < 0) {
+                    seekTarget_.reset();
+                } else {
+                    seekQueued_ = true;
+                }
+            }
             emit commandFinished(event->reply_userdata, event->error);
             break;
         case MPV_EVENT_SEEK:
@@ -239,6 +249,11 @@ void MpvPlayer::drainEvents() {
         case MPV_EVENT_PLAYBACK_RESTART:
             // Playing again after opening or a seek: the picture is live.
             setSeekPending(false);
+            // A restart after mpv took the last seek is that seek landing.
+            if (seekQueued_) {
+                seekQueued_ = false;
+                seekLanded_ = true;
+            }
             if (!firstFrameReady_) {
                 firstFrameReady_ = true;
                 emit firstFrameReadyChanged();
@@ -280,6 +295,11 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
     }
     if (std::strcmp(property.name, "time-pos") == 0) {
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
+        // The first position after the seek landed is where it went.
+        if (seekLanded_) {
+            seekLanded_ = false;
+            seekTarget_.reset();
+        }
         if (resumeTarget_.has_value() && resumeConfirmed(position_, *resumeTarget_)) {
             resumeTarget_.reset();
         }
@@ -393,6 +413,7 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
     // split a value at its commas). The commands run in order.
     stoppedShort_ = false;
     resumeTarget_.reset();
+    forgetSeek();
     if (!playbackError_.isEmpty()) {
         playbackError_.clear();
         emit playbackErrorChanged();
@@ -432,7 +453,31 @@ void MpvPlayer::setSeekPending(bool pending) {
 
 void MpvPlayer::stop() {
     resumeTarget_.reset();
+    forgetSeek();
     static_cast<void>(commandAsync({QStringLiteral("stop")}));
+}
+
+double MpvPlayer::intendedPosition() const noexcept {
+    return seekTarget_.value_or(position_);
+}
+
+void MpvPlayer::forgetSeek() {
+    seekTarget_.reset();
+    seekCommand_ = 0;
+    seekQueued_ = false;
+    seekLanded_ = false;
+}
+
+void MpvPlayer::seekTo(double target, const QStringList& command) {
+    const double end = duration_ > 0.0 ? duration_ : std::numeric_limits<double>::max();
+    const quint64 id = commandAsync(command);
+    if (id == 0) {
+        return;
+    }
+    seekTarget_ = std::clamp(target, 0.0, end);
+    seekCommand_ = id;
+    seekQueued_ = false;
+    seekLanded_ = false;
 }
 
 void MpvPlayer::togglePause() {
@@ -441,14 +486,16 @@ void MpvPlayer::togglePause() {
 
 void MpvPlayer::seekRelative(double seconds) {
     resumeTarget_.reset();
-    static_cast<void>(commandAsync(
-        {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("relative")}));
+    // mpv adds a relative seek to one it has not carried out yet, so the
+    // point is counted from the last seek's, not from where it plays.
+    seekTo(intendedPosition() + seconds,
+           {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("relative")});
 }
 
 void MpvPlayer::seekAbsolute(double seconds) {
     resumeTarget_.reset();
-    static_cast<void>(commandAsync(
-        {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("absolute")}));
+    seekTo(seconds,
+           {QStringLiteral("seek"), QString::number(seconds, 'f', 3), QStringLiteral("absolute")});
 }
 
 void MpvPlayer::resumeFrom(double seconds) {
