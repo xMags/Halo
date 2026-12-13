@@ -912,15 +912,16 @@ Item {
     }
 
     // ── The menus of the control row ──────────────────────────────────────
-    // Opened above their button, kept inside the window, and never taller
-    // than the room between the top bar and the seek bar.
+    // Opened above their button, kept inside the window: at most 480 tall,
+    // and never taller than the room between the top bar and the seek bar.
+    // Longer lists scroll.
     Loader {
         id: menuLoader
 
         readonly property Item button: root.menu === "subtitles" ? subtitlesButton
                                       : root.menu === "audio" ? audioButton
                                       : root.menu === "speed" ? speedButton : null
-        readonly property real maxHeight: Math.max(160, bottomBar.y - root.topInset - 72)
+        readonly property real maxHeight: Math.max(160, Math.min(480, bottomBar.y - root.topInset - 72))
 
         active: root.menuOpen
         readonly property PlayerMenu menuItem: item as PlayerMenu
