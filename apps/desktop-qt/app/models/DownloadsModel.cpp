@@ -699,10 +699,16 @@ void DownloadsModel::showInFolder(const QString& jobId) const {
     const bool exists = QFileInfo::exists(file);
 #ifdef Q_OS_WIN
     if (exists) {
-        // `/select,` takes one argument, quoted by Qt as it needs to be.
-        QProcess::startDetached(u"explorer.exe"_s,
-                                {u"/select,"_s + QDir::toNativeSeparators(file)});
-        return;
+        // Explorer wants the quotes around the path only: `/select,"C:\a b\c"`.
+        // Qt would quote the whole argument once the path has a space, and
+        // Explorer then opens its default folder instead. A Windows path
+        // cannot hold a quote, so none needs escaping.
+        QProcess explorer;
+        explorer.setProgram(u"explorer.exe"_s);
+        explorer.setNativeArguments(u"/select,\""_s + QDir::toNativeSeparators(file) + u'"');
+        if (explorer.startDetached()) {
+            return;
+        }
     }
 #endif
     QDesktopServices::openUrl(
