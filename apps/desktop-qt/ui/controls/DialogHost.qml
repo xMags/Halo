@@ -6,16 +6,18 @@ import Halo.Ui
 // under the title bar so the window buttons keep working while it is open.
 //
 //   dialogs.show({ title, body, primary, close, defaultButton, destructive,
-//                  bodyIsError, field },
-//                (confirmed, text) => { ... })
+//                  bodyIsError, field, check },
+//                (confirmed, text, checked) => { ... })
 //
 // `primary` may be left out for a message with only a close button.
 // `defaultButton` is "primary" or "close": drawn in the accent and focused
 // first. `destructive` draws the primary button red. `bodyIsError` draws the
 // body as an error. `field` ({ placeholder, text }) adds a text field under
 // the body: it takes the focus, Enter presses the primary button, and the
-// primary button waits for some text. The callback gets true for the primary
-// button and false for the close button or Escape, and the field's text. A
+// primary button waits for some text. `check` ({ text }) adds a switch under
+// the body, off at first, for a choice such as not asking again. The
+// callback gets true for the primary button and false for the close button
+// or Escape, the field's text, and whether the switch was on. A
 // press outside the box does nothing. Dialogs raised while one is open wait.
 FocusScope {
     id: root
@@ -57,6 +59,7 @@ FocusScope {
         root.forceActiveFocus()
         const options = current.options
         field.text = options.field && options.field.text ? options.field.text : ""
+        check.checked = false
         if (options.field) {
             field.forceActiveFocus(Qt.TabFocusReason)
             field.selectAll()
@@ -75,6 +78,7 @@ FocusScope {
         closing = true
         closeTimer.confirmed = confirmed
         closeTimer.text = field.text
+        closeTimer.checked = check.checked
         closeTimer.start()
     }
 
@@ -87,7 +91,7 @@ FocusScope {
         advance()
         for (const entry of pending) {
             if (entry.callback)
-                entry.callback(false, "")
+                entry.callback(false, "", false)
         }
     }
 
@@ -100,6 +104,7 @@ FocusScope {
 
         property bool confirmed: false
         property string text: ""
+        property bool checked: false
 
         interval: 83
         onTriggered: {
@@ -109,7 +114,7 @@ FocusScope {
             root.current = null
             root.advance()
             if (done && done.callback)
-                done.callback(confirmed, entered)
+                done.callback(confirmed, entered, checked)
         }
     }
 
@@ -124,7 +129,7 @@ FocusScope {
         const tab = event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
         if (!tab && event.key !== Qt.Key_Left && event.key !== Qt.Key_Right)
             return
-        const stops = [field, primaryButton, closeButton].filter(item => item.visible && item.enabled)
+        const stops = [field, check, primaryButton, closeButton].filter(item => item.visible && item.enabled)
         if (stops.length < 2)
             return
         const at = stops.findIndex(item => item.activeFocus)
@@ -231,6 +236,31 @@ FocusScope {
                     placeholderText: visible && root.current.options.field.placeholder
                                      ? root.current.options.field.placeholder : ""
                     onAccepted: root.finish(true)
+                }
+
+                Row {
+                    visible: root.current !== null && !!root.current.options.check
+                    spacing: 12
+
+                    Toggle {
+                        id: check
+
+                        objectName: "dialogCheck"
+                        anchors.verticalCenter: parent.verticalCenter
+                        Accessible.name: checkLabel.text
+                    }
+
+                    Label {
+                        id: checkLabel
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.visible ? root.current.options.check.text : ""
+                        font.pixelSize: 14
+
+                        TapHandler {
+                            onTapped: check.toggle()
+                        }
+                    }
                 }
             }
         }

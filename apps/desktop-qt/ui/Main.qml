@@ -520,8 +520,19 @@ Window {
                     anchors.fill: parent
                     visible: root.navigator.section === "addons" && root.navigator.screen.name === "addons"
                     model: root.settingsModel
+                    navigator: root.navigator
                     breakpoints: appShell.breakpoints
-                    dialogs: dialogs
+                    actions: addonActions
+                    addDialog: addAddonDialog
+                }
+
+                AddonPage {
+                    anchors.fill: parent
+                    visible: root.navigator.section === "addons" && root.navigator.screen.name === "addon"
+                    model: root.settingsModel
+                    navigator: root.navigator
+                    breakpoints: appShell.breakpoints
+                    actions: addonActions
                 }
 
                 SettingsPage {
@@ -803,6 +814,25 @@ Window {
             anchors.fill: parent
             anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
             z: 50
+        }
+
+        // Over everything the confirmation dialogs cover, under any one of
+        // them raised while it is open.
+        AddAddonDialog {
+            id: addAddonDialog
+
+            anchors.fill: parent
+            anchors.topMargin: root.titleBarShown ? root.titleBarHeight : 0
+            z: 49
+            model: root.settingsModel
+        }
+
+        AddonActions {
+            id: addonActions
+
+            model: root.settingsModel
+            dialogs: dialogs
+            quiet: addAddonDialog.visible
         }
     }
 }

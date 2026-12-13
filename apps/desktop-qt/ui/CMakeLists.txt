@@ -62,6 +62,13 @@ qt_add_qml_module(halo_ui
         controls/ToolTip.qml
         pages/gallery/Gallery.qml
         pages/gallery/GallerySection.qml
+        pages/addons/AddAddonDialog.qml
+        pages/addons/AddonActions.qml
+        pages/addons/AddonCard.qml
+        pages/addons/AddonFacts.qml
+        pages/addons/AddonKinds.qml
+        pages/addons/AddonLogo.qml
+        pages/addons/AddonPage.qml
         pages/addons/AddonsPage.qml
         pages/catalog/CatalogPage.qml
         pages/detail/AboutPanel.qml

@@ -180,6 +180,13 @@ public:
     /// when it has none or it could not be opened (said through
     /// `actionFinished("addonChange", ...)`).
     Q_INVOKABLE bool configureAddon(const QString& url);
+    /// The site an own add-on's settings page is on ("mediafusion.example"),
+    /// to name before leaving Halo for it; empty when it has none. Never the
+    /// whole address: it often carries a key.
+    [[nodiscard]] Q_INVOKABLE QString configureSite(const QString& url) const;
+    /// Whether leaving for this site was trusted with "don't ask again".
+    [[nodiscard]] Q_INVOKABLE bool siteTrusted(const QString& site) const;
+    Q_INVOKABLE void trustSite(const QString& site);
     /// Puts the pasted link (an https address or an install link) in place of
     /// one of your own add-ons, keeping its position and whether its catalogs
     /// show on Home. The answer comes through `actionFinished("addonChange", ...)`.
