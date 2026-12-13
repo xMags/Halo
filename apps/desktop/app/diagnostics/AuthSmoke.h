@@ -1,8 +1,10 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
 #include <QTimer>
+#include <QVariantMap>
 
 namespace halo::mpv {
 class MpvPlayer;
@@ -25,7 +27,11 @@ class SettingsModel;
 class PlayerTracks;
 class AppVolume;
 class ScrubPreview;
+class Navigator;
 }  // namespace halo::app
+
+class QQuickItem;
+class QQuickWindow;
 
 namespace halo::diagnostics {
 
@@ -49,6 +55,9 @@ namespace halo::diagnostics {
 ///   paging    opens a Home row as a grid and pages it to the end
 ///   playerror plays a file that cannot be opened and checks the player says why
 ///   playstatus asks about a small video link and checks it is held back as a status clip
+///   notready  plays a film whose source is a status clip (the fixture's media
+///             under 8 MiB), clicks Try again and Choose another source with
+///             the pointer, and checks a menu left open is gone next time
 ///   scrub     plays, asks the hover preview for a frame and checks a picture
 ///             arrives from the second mpv instance
 ///   addons    removes an add-on installed for everyone and installs it again
@@ -83,6 +92,9 @@ public:
         app::AppVolume* volume = nullptr;
         app::ScrubPreview* scrub = nullptr;
         mpv::MpvPlayer* player = nullptr;
+        app::Navigator* navigator = nullptr;
+        /// The window the pages are in, for pointer clicks.
+        QQuickWindow* window = nullptr;
     };
 
     AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn, Pages pages,
@@ -94,6 +106,11 @@ signals:
 private:
     void poll();
     void finish(bool passed, const QString& detail);
+    /// The visible item named `objectName` in the window, if one is.
+    [[nodiscard]] QQuickItem* visibleItem(const QString& objectName) const;
+    /// Presses and releases the pointer over the middle of `item`, through
+    /// the window as the system would, so what lies over it takes the click.
+    void click(QQuickItem& item);
 
     QString phase_;
     app::AppSession& session_;
@@ -117,6 +134,10 @@ private:
     QTimer ticker_;
     int elapsed_ = 0;
     bool submitted_ = false;
+    /// `notready`: the session's changes since a click, and when it came.
+    int playbackChanges_ = 0;
+    QElapsedTimer sinceClick_;
+    QVariantMap chosen_;
 };
 
 }  // namespace halo::diagnostics

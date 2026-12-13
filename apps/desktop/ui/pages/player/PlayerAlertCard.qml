@@ -80,6 +80,7 @@ Rectangle {
             visible: root.canRetry || root.canChooseAnother
 
             Button {
+                objectName: "alertRetry"
                 Layout.fillWidth: true
                 visible: root.canRetry
                 controlHeight: 36
@@ -88,6 +89,7 @@ Rectangle {
             }
 
             Button {
+                objectName: "alertChooseAnother"
                 Layout.fillWidth: true
                 visible: root.canChooseAnother
                 controlHeight: 36

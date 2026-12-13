@@ -177,6 +177,15 @@ Window {
         navigator.pop()
     }
 
+    // Back to this video's sources sheet, over the screen it was opened from.
+    function chooseAnotherSource() {
+        // A copy: stopping clears the session's own.
+        const subject = Object.assign({}, playback.subject)
+        closePlayer()
+        if ((subject.videoId || "").length > 0)
+            navigator.openSheet(subject)
+    }
+
     // The picture. Always in the scene, so mpv has its render context before
     // any file loads; it takes no room while nothing plays.
     readonly property bool videoShown: (root.playerMode || root.playing) && !root.gallery
@@ -271,21 +280,10 @@ Window {
             // Dark in both themes, as the player is.
             HaloTheme.scheme: HaloTheme.Dark
 
-            // The link answered with a clip that says the file is not ready: it was
-            // not played. Try again asks the link once more.
-            PlayerAlertCard {
-                anchors.centerIn: parent
-                visible: root.playing && root.playback.notReady.title !== undefined
-                title: root.playback.notReady.title || ""
-                text: root.playback.notReady.text || ""
-                canRetry: root.playback.notReady.canRetry === true
-                onRetryRequested: root.playback.retry()
-                onChooseAnotherRequested: root.closePlayer()
-            }
-
             PlayerControls {
                 id: playerControls
 
+                objectName: "playerControls"
                 anchors.fill: parent
                 // The HDR compositor draws the video itself, where the glass
                 // cannot copy it: there the controls keep their plain fills.
@@ -311,6 +309,10 @@ Window {
                 shortcutsOpen: root.checkAction === "player-keys"
                 canGoBack: !root.playerMode
                 onBackRequested: root.closePlayer()
+                notReady: root.playing ? root.playback.notReady : ({})
+                canChooseSource: !root.playerMode && (root.playback.subject.videoId || "").length > 0
+                onRetryRequested: root.playback.retry()
+                onChooseSourceRequested: root.chooseAnotherSource()
                 topInset: root.titleBarShown ? root.titleBarHeight : 0
                 // The show leads; an episode's own name goes beneath it.
                 heading: root.playback.showName.length > 0 ? root.playback.showName : root.playback.title

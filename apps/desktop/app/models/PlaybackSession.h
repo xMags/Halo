@@ -31,6 +31,8 @@ class PlaybackSession : public QObject {
     /// Set (`title`, `text`) when the link answered with a clip that says the
     /// file is not ready, instead of the file: it is not played.
     Q_PROPERTY(QVariantMap notReady READ notReady NOTIFY changed FINAL)
+    /// What the playing video was started with: the sources sheet's subject.
+    Q_PROPERTY(QVariantMap subject READ subject NOTIFY changed FINAL)
 
 public:
     /// How often the position is staged and sent.
