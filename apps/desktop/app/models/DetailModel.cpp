@@ -31,7 +31,13 @@ std::optional<int> numberOf(const QJsonObject& object, const QString& key) {
 
 }  // namespace
 
-DetailModel::DetailModel(AppData& data, QObject* parent) : QObject(parent), data_(data) {
+DetailModel::DetailModel(AppData& data, core::LocalPrefs& prefs, QObject* parent)
+    : QObject(parent), data_(data), prefs_(prefs) {
+    connect(&prefs_, &core::LocalPrefs::changed, this, [this](const QString& key) {
+        if (key == u"resumePlayback"_s) {
+            rebuild();
+        }
+    });
     connect(&data_.library, &core::LibraryRepository::changed, this, &DetailModel::rebuild);
     connect(&data_.watchStates, &core::WatchStateRepository::changed, this, &DetailModel::rebuild);
 }
@@ -375,12 +381,15 @@ void DetailModel::rebuild() {
     const auto tag = targetVideo.isEmpty() ? std::nullopt
                                            : core::episodeTag(numberOf(targetVideo, u"season"_s),
                                                               numberOf(targetVideo, u"episode"_s));
-    playLabel_ = (resume.has_value() ? tr("Resume") : tr("Play")) +
+    // With resuming turned off the video under way opens from its start:
+    // the button says Play and shows no place in it.
+    const bool resumes = resume.has_value() && prefs_.resumePlayback();
+    playLabel_ = (resumes ? tr("Resume") : tr("Play")) +
                  (tag ? u' ' + core::episodeLabel(*tag) : QString());
-    playProgress_ = resume.has_value() && resume->durationSec > 0
+    playProgress_ = resumes && resume->durationSec > 0
                         ? std::min(1.0, resume->positionSec / resume->durationSec)
                         : 0.0;
-    if (resume.has_value() && resume->durationSec > 0) {
+    if (resumes && resume->durationSec > 0) {
         playTimeLeft_ = core::formatTimeLeft(resume->positionSec, resume->durationSec);
     }
 

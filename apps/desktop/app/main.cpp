@@ -471,7 +471,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&appData, &halo::app::AppData::accountEnding, &navigator,
                      &halo::app::Navigator::reset);
     halo::app::HomeModel homeModel(appData);
-    halo::app::DetailModel detailModel(appData);
+    halo::app::DetailModel detailModel(appData, prefs);
     halo::app::CatalogPager catalogPager(appData);
     // Downloads: the engine keeps its index and sealed requests in the app's
     // data folder and the videos in the person's Videos folder.
