@@ -18,12 +18,12 @@ no build orchestration on purpose.
 | `packages/core` | Addon protocol client, addon resolvers shared by the API and the on-device backend, subtitle utils (OpenSubtitles hash, srt→vtt, languages), typed API client and `DeviceBackend`; Search's rules (`search/`: the reveal-once board and pasted-input classifier), people and TMDB (`people/`) and magnet readers and card policy (`magnets/`) | `pnpm --filter @halo/core typecheck` + `pnpm --filter @halo/core test` |
 | `apps/api` | Hono + Drizzle/better-sqlite3 sync backend | `pnpm --filter @halo/api test` (vitest), then curl |
 | `apps/mobile` | Compose Multiplatform client (iOS-first, Android kept compiling) over libmpv, plus an Android TV / Fire TV app in the same APK (`androidMain/.../tv/`). Standalone Gradle project outside the pnpm workspace; its `README.md` is the guide | `.\gradlew.bat :composeApp:compileCommonMainKotlinMetadata` and `:composeApp:compileTestKotlinIosSimulatorArm64` (Apple framework and XCUITests need macOS) |
-| `apps/desktop-qt` | The desktop client: Qt 6 / QML / C++ over libmpv (Windows x64 first, Linux best effort), signed in or without an account, device-local downloads. CMake project outside the pnpm workspace, one library per folder (`core/`, `player/`, `platform/`, `app/`, `ui/`); its `README.md` is the guide. Not released yet: Windows 1.1.0 was the retired Tauri app, whose code left the repository on 2026-12-06 and gets no fixes | `scripts\check.ps1` (build with warnings as errors, Qt Test suites, `qmllint`; needs `vendor/mpv/libmpv-2.dll`, see `vendor/README.md`) |
+| `apps/desktop` | The desktop client: Qt 6 / QML / C++ over libmpv (Windows x64 first, Linux best effort), signed in or without an account, device-local downloads. CMake project outside the pnpm workspace, one library per folder (`core/`, `player/`, `platform/`, `app/`, `ui/`); its `README.md` is the guide. Not released yet: Windows 1.1.0 was the retired Tauri app, whose code left the repository on 2026-12-06 and gets no fixes | `scripts\check.ps1` (build with warnings as errors, Qt Test suites, `qmllint`; needs `vendor/mpv/libmpv-2.dll`, see `vendor/README.md`) |
 
 Dev: `pnpm dev` (api :8787, needs `apps/api/.env` from `.env.example`).
 Search's rules are written three times, in `@halo/core` (the API), in Kotlin
 (`apps/mobile`, `browse/`, `people/`, `magnets/`) and in C++
-(`apps/desktop-qt/core/`), and all are held to the same JSON cases in
+(`apps/desktop/core/`), and all are held to the same JSON cases in
 `packages/core/test/vectors/`: the core and Qt tests read them directly, and
 mobile's `generateRuleVectors` Gradle task compiles them into its common
 tests. Change a rule in all three, with a case in the vectors.
@@ -36,7 +36,7 @@ storage and never synced.
 Halo without an account answers on the device with the server's own rules,
 also written three times: `DeviceBackend` and the addon resolvers in
 `@halo/core`, the Kotlin port in `apps/mobile` (`device/`), and the C++ port in
-`apps/desktop-qt` (`core/addons/`, `core/device/`, TMDB in `core/people/`).
+`apps/desktop` (`core/addons/`, `core/device/`, TMDB in `core/people/`).
 Change resolution, record validation or merging in all three.
 
 Client work against a disposable server: `pnpm --filter @halo/api dev:fixtures`
@@ -52,7 +52,7 @@ same canned addons are also served over plain HTTP at
 account, which asks addons directly and has no such guard.
 
 The desktop app has no server screen: its server is built in from
-`HALO_SERVER_URL` (git-ignored `apps/desktop-qt/.env.local`, from
+`HALO_SERVER_URL` (git-ignored `apps/desktop/.env.local`, from
 `.env.example`, read when CMake configures), and it refuses to start without a
 usable one. Point a run at the fixture server by setting that variable in the
 environment, which beats the built-in one. Check runs (`--smoke`,
@@ -62,7 +62,7 @@ environment, which beats the built-in one. Check runs (`--smoke`,
 ## Architecture invariants
 
 - **Desktop is a thin client over mpv, Stremio-style.** Signed in, the Qt app
-  (`apps/desktop-qt`) goes through `AccountBackend` over `HaloClient`
+  (`apps/desktop`) goes through `AccountBackend` over `HaloClient`
   (`core/api/`): the server resolves the add-ons for everyone, and the
   account's own add-ons are asked from the PC (`ownAddons=device`, offered
   by a server whose `/capabilities` names `ownAddonsOnDevice`), so the server
@@ -120,7 +120,7 @@ environment, which beats the built-in one. Check runs (`--smoke`,
     hashed, capped, and released once (`src/deviceSignIn.ts`).
   - **Other modes** are for sign-in add-ons, not this server. An app can
     bundle one for a further `/auth/config` mode from the git-ignored `local/`
-    folder at the repo root: desktop compiles `local/desktop-qt/addons.cmake`
+    folder at the repo root: desktop compiles `local/desktop/addons.cmake`
     into `halo_core` (`core/auth/SignInAddon.h`), mobile builds `local/mobile` in place of
     `src/signInAddons` and takes its Android callback path from there
     (`build.gradle.kts`). Public builds carry none and report such a server
@@ -193,7 +193,7 @@ README. Pushing it deploys, so ask first.
 - Explicit imports only; early returns; zod-validate every API request body —
   client input is untrusted even from our own app.
 - Mobile UI matches the `HaloColors` tokens in `apps/mobile`'s
-  `ui/HaloTheme.kt`. Desktop colours are the tokens in `apps/desktop-qt`'s
+  `ui/HaloTheme.kt`. Desktop colours are the tokens in `apps/desktop`'s
   `app/theme/Palette.*` (both schemes; QML reads them as
   `HaloTheme.palette`), and control sizes are held by `tst_ui_metrics`.
   Responsive metrics follow the content column's width (`Breakpoints` in

@@ -2,7 +2,7 @@
 
 Every test of the Tauri app's download engine (`src-tauri/src/downloads*`, removed from the repository)
 and where its counterpart is here. "Not ported" always has a reason. All C++ tests
-live in `apps/desktop-qt/tests/core/` and run with `scripts/check.ps1` or `scripts/check.sh`.
+live in `apps/desktop/tests/core/` and run with `scripts/check.ps1` or `scripts/check.sh`.
 
 Programs: `tst_downloads_pure` (naming, rate, redirect, containment), `tst_download_engine`
 (the engine against a local test source), `tst_download_segmented`, `tst_download_service`,

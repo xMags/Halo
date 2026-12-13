@@ -36,7 +36,7 @@ Checks: >
   readability-else-after-return,
   readability-redundant-smartptr-get
 WarningsAsErrors: ''
-HeaderFilterRegex: 'apps[/\]desktop-qt[/\](app|core|downloads|platform|player|presence|tests)[/\]'
+HeaderFilterRegex: 'apps[/\]desktop[/\](app|core|downloads|platform|player|presence|tests)[/\]'
 CheckOptions:
   - key: performance-unnecessary-value-param.AllowedTypes
     value: 'QStringView;QLatin1StringView;QByteArrayView'

@@ -208,11 +208,11 @@ qt_add_resources(halo_core "halo_core_resources"
     FILES resources/callback_page.html
 )
 
-# Sign-in add-ons from the git-ignored `local/desktop-qt` folder, when it is
+# Sign-in add-ons from the git-ignored `local/desktop` folder, when it is
 # there. Its `addons.cmake` sets HALO_LOCAL_ADDON_SOURCES (the sources, which
 # define `installedSignInAddons`) and HALO_LOCAL_ADDON_TESTS (`name=file`
 # pairs, built by tests/CMakeLists.txt). Without it the public stub is built.
-set(HALO_LOCAL_ADDONS_DIR "${CMAKE_SOURCE_DIR}/../../local/desktop-qt"
+set(HALO_LOCAL_ADDONS_DIR "${CMAKE_SOURCE_DIR}/../../local/desktop"
     CACHE PATH "Folder of local sign-in add-ons")
 if(EXISTS "${HALO_LOCAL_ADDONS_DIR}/addons.cmake")
     include("${HALO_LOCAL_ADDONS_DIR}/addons.cmake")

@@ -1,4 +1,4 @@
-# Formatting for apps/desktop-qt. Run: clang-format -i <files>
+# Formatting for apps/desktop. Run: clang-format -i <files>
 BasedOnStyle: Google
 Language: Cpp
 Standard: Latest
