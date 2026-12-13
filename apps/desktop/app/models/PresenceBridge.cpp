@@ -35,6 +35,11 @@ PresenceBridge::PresenceBridge(core::LocalPrefs& prefs, PlaybackSession& playbac
         ended_ = true;
         report();
     });
+    // Sought back from the end: it is playing again.
+    connect(&player_, &mpv::MpvPlayer::endLeft, this, [this] {
+        ended_ = false;
+        report();
+    });
     connect(&player_, &mpv::MpvPlayer::pausedChanged, this, &PresenceBridge::report);
     connect(&player_, &mpv::MpvPlayer::bufferingChanged, this, &PresenceBridge::report);
     connect(&player_, &mpv::MpvPlayer::speedChanged, this, &PresenceBridge::report);
