@@ -60,6 +60,7 @@ Item {
         anchors.right: parent.right
         anchors.leftMargin: root.gutter
         anchors.rightMargin: root.gutter
+        scrollBarRoom: root.gutter
         topSpace: head.implicitHeight
         minimumCellWidth: root.breakpoints.posterWidth
         columnGap: 14

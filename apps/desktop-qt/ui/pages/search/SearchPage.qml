@@ -315,6 +315,7 @@ Item {
         contentHeight: page.height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        T.ScrollBar.vertical: ScrollBar {}
 
         // A click on empty space takes the focus off the field, as a click
         // outside a text box does on Windows, and so closes its suggestions.
