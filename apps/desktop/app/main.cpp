@@ -94,6 +94,7 @@ namespace {
 // self-contained and needs no file on disk.
 constexpr auto kDefaultMedia = "av://lavfi:testsrc2=size=1280x720:rate=30";
 constexpr int kSecretsQuitWaitMilliseconds = 2000;
+constexpr auto kPlayerQuitTimeout = std::chrono::seconds(2);
 constexpr QSize kInitialSize{1280, 720};
 
 /// A check run's first client size: `WxH` when it names one and it is
@@ -364,7 +365,7 @@ int main(int argc, char* argv[]) {
     // the video item's mpv render context) goes before mpv itself.
     const std::unique_ptr<halo::platform::AppWindow> appWindow = halo::platform::createAppWindow(
         QGuiApplication::applicationDisplayName(), startSize);
-    halo::mpv::MpvPlayer player;
+    halo::mpv::MpvPlayer player([&prefs] { return prefs.hardwareDecoding(); });
     // Check runs play test pictures and tones: they start muted, so running
     // them never makes a sound. A normal launch keeps its own volume.
     if (scripted || parser.isSet(autoplay)) {
@@ -701,13 +702,30 @@ int main(int argc, char* argv[]) {
         QObject::connect(&*activation, &halo::platform::ActivationServer::activationRequested,
                          interfaceWindow, [&appWindow] { appWindow->bringForward(); });
     }
+    // Keep the event loop and render thread running while mpv unloads. The
+    // first close owns the exit code, including a failed scripted check.
+    QTimer quitTimeout;
+    quitTimeout.setSingleShot(true);
+    const auto requestExit = [&quitTimeout, &player](int code) {
+        if (quitTimeout.isActive()) {
+            return;
+        }
+        QObject::connect(&quitTimeout, &QTimer::timeout, &quitTimeout, [code] {
+            qWarning() << "Timed out waiting for mpv shutdown";
+            QCoreApplication::exit(code);
+        });
+        QObject::connect(&player, &halo::mpv::MpvPlayer::shutdownFinished, &quitTimeout,
+                         [code] { QCoreApplication::exit(code); });
+        quitTimeout.start(kPlayerQuitTimeout);
+        player.shutdown();
+    };
     // Every way of closing ends here. `exit`, not `quit`: Qt 6's `quit` first
     // asks each window to close, and the window turns that request back into
     // `closeRequested` (so all closes take this one path), which made `quit`
     // give up and be asked again, forever: the app spun with its window up.
     QObject::connect(
-        appWindow.get(), &halo::platform::AppWindow::closeRequested, &app,
-        [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
+        appWindow.get(), &halo::platform::AppWindow::closeRequested, &quitTimeout,
+        [requestExit] { requestExit(0); }, Qt::QueuedConnection);
     // The updater waits for the app to end: it closes the usual way.
     QObject::connect(&updates, &halo::app::UpdateController::quitRequested, appWindow.get(),
                      &halo::platform::AppWindow::requestClose);
@@ -813,6 +831,8 @@ int main(int argc, char* argv[]) {
         options.pacingSeconds = parser.value(pacing).toInt();
         options.gallery = parser.isSet(gallery);
         selfTestRun.emplace(*interfaceWindow, *appWindow, player, theme, std::move(options));
+        QObject::connect(&*selfTestRun, &halo::diagnostics::SelfTest::finished, &quitTimeout,
+                         requestExit);
     }
 
     std::optional<halo::diagnostics::AuthSmoke> authSmoke;
@@ -822,13 +842,16 @@ int main(int argc, char* argv[]) {
                               &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
                               &appData, &downloadsModel, &libraryModel, &historyModel, &searchModel,
                               &settingsModel, &tracks, &appVolume, &scrubPreview, &player});
+        QObject::connect(&*authSmoke, &halo::diagnostics::AuthSmoke::finished, &quitTimeout,
+                         requestExit);
     }
     if (parser.isSet(snapshot)) {
-        QTimer::singleShot(parser.value(snapshotAfter).toInt(), &app, [&] {
-            const bool saved = halo::diagnostics::windowPicture(*interfaceWindow)
-                                   .save(parser.value(snapshot));
-            QCoreApplication::exit(saved ? 0 : 1);
-        });
+        QTimer::singleShot(parser.value(snapshotAfter).toInt(), &quitTimeout,
+                           [interfaceWindow, path = parser.value(snapshot), requestExit] {
+                               const bool saved =
+                                   halo::diagnostics::windowPicture(*interfaceWindow).save(path);
+                               requestExit(saved ? 0 : 1);
+                           });
     }
 
     const int exitCode = QGuiApplication::exec();

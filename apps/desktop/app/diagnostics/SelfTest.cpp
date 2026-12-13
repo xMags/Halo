@@ -5,7 +5,6 @@
 #include "diagnostics/WindowPicture.h"
 #include "window/AppWindow.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -760,7 +759,7 @@ void SelfTest::finish() {
     QTextStream(stdout) << "SELFTEST steps=" << results_.size() << " failed=" << failed_
                         << " report=" << (written ? file.fileName() : QStringLiteral("not written"))
                         << Qt::endl;
-    QCoreApplication::exit(failed_ == 0 && written ? 0 : 3);
+    emit finished(failed_ == 0 && written ? 0 : 3);
 }
 
 void SelfTest::runCommand(const QStringList& arguments) {

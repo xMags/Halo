@@ -8,16 +8,13 @@
 #include <QStringList>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <optional>
 
 namespace halo::mpv {
 
 /// Playback state and commands for one mpv instance, for QML.
-///
-/// mpv draws into a native window of its own (the host window named at
-/// construction) through its own GPU output, which is what lets HDR video
-/// reach an HDR display. The interface is a second window above it.
 ///
 /// Lives on the GUI thread. libmpv's events arrive on its own threads through
 /// a wakeup callback; that callback only posts a queued call here, and the
@@ -56,8 +53,13 @@ class MpvPlayer : public QObject {
 public:
     /// mpv draws through its render API (`vo=libmpv`): the picture appears
     /// once a `VideoSurface` is given this player.
-    explicit MpvPlayer(QObject* parent = nullptr);
+    /// Reads the device's decoding preference on each open, never mid-file.
+    explicit MpvPlayer(std::function<bool()> hardwareDecoding, QObject* parent = nullptr);
     ~MpvPlayer() override;
+
+    /// Keep the video surface alive until shutdownFinished. Unlike stop(),
+    /// this permanently ends playback and can also cancel an in-flight open.
+    void shutdown();
 
     [[nodiscard]] bool available() const noexcept { return handle_ != nullptr; }
     /// The mpv instance, for the video item's render context. Null when
@@ -116,6 +118,7 @@ public:
     quint64 commandAsync(const QStringList& arguments);
 
 signals:
+    void shutdownFinished();
     void positionChanged();
     void durationChanged();
     void bufferedToChanged();
@@ -148,7 +151,9 @@ private:
     void applyProperty(const mpv_event_property& property);
     void setSeekPending(bool pending);
 
+    std::function<bool()> hardwareDecoding_;
     std::shared_ptr<MpvHandle> handle_;
+    bool shuttingDown_ = false;
     QString errorText_;
     std::atomic_bool wakeupQueued_{false};
     quint64 nextCommandId_ = 1;
