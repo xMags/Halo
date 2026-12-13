@@ -160,6 +160,13 @@ halo_apply_warnings(halo-preview)
 set_target_properties(halo-preview PROPERTIES
     WIN32_EXECUTABLE TRUE
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+# The program is named for the product: Halo.exe on Windows, halo elsewhere.
+# The build target keeps its name.
+if(WIN32)
+    set_target_properties(halo-preview PROPERTIES OUTPUT_NAME Halo)
+else()
+    set_target_properties(halo-preview PROPERTIES OUTPUT_NAME halo)
+endif()
 
 if(HALO_MPV_LIBRARY)
     add_custom_command(TARGET halo-preview POST_BUILD
@@ -195,7 +202,7 @@ if(WIN32)
         install(CODE "
             execute_process(
                 COMMAND \"${QT6_INSTALL_PREFIX}/bin/windeployqt.exe\"
-                        \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/halo-preview.exe\"
+                        \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/Halo.exe\"
                         --qmldir \"${CMAKE_CURRENT_SOURCE_DIR}/../ui\"
                         --no-translations --no-system-d3d-compiler --no-opengl-sw
                         --no-compiler-runtime --force

@@ -48,13 +48,13 @@ try {
     cmake --build --preset $preset -- -k 0
     $built = $LASTEXITCODE
     $build = Join-Path $root "build\$preset"
-    $running = Get-Process -Name halo-preview -ErrorAction SilentlyContinue |
+    $running = Get-Process -Name Halo -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($build, [StringComparison]::OrdinalIgnoreCase) }
     ctest --preset $preset
     $tested = $LASTEXITCODE
     if ($built -ne 0) {
         if ($running) {
-            Write-Host "halo-preview.exe was not relinked: Halo Preview is running from this build (process $($running.Id -join ', ')). Close it and run the checks again." -ForegroundColor Red
+            Write-Host "Halo.exe was not relinked: Halo is running from this build (process $($running.Id -join ', ')). Close it and run the checks again." -ForegroundColor Red
         }
         Write-Host "The build failed: the tests above ran on what did build." -ForegroundColor Red
         exit $built

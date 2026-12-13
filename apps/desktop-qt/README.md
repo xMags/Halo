@@ -83,7 +83,7 @@ is fetched at a pinned commit on the first configure).
 scripts\build-qt.ps1         # once: Qt 6.10.3 with Halo's text patches
 scripts\check.ps1            # configure, build, test (release)
 scripts\check.ps1 -Debug
-.\build\windows-msvc-release\halo-preview.exe [file-or-url]
+.\build\windows-msvc-release\Halo.exe [file-or-url]
 ```
 
 The Windows build uses a patched, static Qt kit, `C:\Qt\6.10.3-halotext`:
@@ -106,7 +106,7 @@ sudo apt install build-essential cmake ninja-build git pkg-config \
   qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
   libsecret-1-dev libmpv2
 scripts/check.sh             # or: scripts/check.sh --debug
-./build/linux-gcc-release/halo-preview
+./build/linux-gcc-release/halo
 ```
 
 `HALO_BUILD_DIR` moves the build folder (worth it under WSL, where the source
@@ -172,8 +172,8 @@ Without the folder the build carries none.
 ## Self-test
 
 ```powershell
-halo-preview.exe --player --selftest <output-folder> [--sub <subtitle-file>] [file-or-url]
-halo-preview.exe --player --selftest <output-folder> --pacing <seconds> [file-or-url]
+Halo.exe --player --selftest <output-folder> [--sub <subtitle-file>] [file-or-url]
+Halo.exe --player --selftest <output-folder> --pacing <seconds> [file-or-url]
 ```
 
 The first form plays, pauses, seeks, changes volume and speed, loads the
@@ -190,8 +190,8 @@ The window moves on the real desktop while it runs.
 ## Gallery
 
 ```powershell
-halo-preview.exe --gallery [--theme light|dark|system]
-halo-preview.exe --gallery --selftest <output-folder>
+Halo.exe --gallery [--theme light|dark|system]
+Halo.exe --gallery --selftest <output-folder>
 ```
 
 The first form opens the shell with a page showing every control and
@@ -213,7 +213,7 @@ the repository root, which serves `admin` / `fixture-pass`):
 
 ```powershell
 $env:HALO_SERVER_URL = "http://127.0.0.1:18790"
-foreach ($phase in "signin", "restore", "signout", "none") { halo-preview.exe --smoke $phase }
+foreach ($phase in "signin", "restore", "signout", "none") { Halo.exe --smoke $phase }
 ```
 
 One phase per launch, so "still signed in after a restart" is a real restart:
