@@ -64,6 +64,10 @@ Item {
 
     /// The titles are not in yet: skeletons only.
     property bool pending: false
+    /// The cards stay built but the skeleton shows over them: while the
+    /// page's scrollbar is dragged, so every row reads the same mid-drag
+    /// instead of some showing posters and others still building.
+    property bool veiled: false
     /// The art's height over its width (1.5 for posters, 9/16 for stills),
     /// and its corner radius, for the skeleton cards.
     property real skeletonAspect: 1.5
@@ -320,7 +324,7 @@ Item {
             y: root.room
             spacing: root.gap
             visible: opacity > 0
-            opacity: root.revealed ? 0 : 1
+            opacity: root.revealed && !root.veiled ? 0 : 1
 
             Behavior on opacity {
                 NumberAnimation {
@@ -392,7 +396,7 @@ Item {
 
             objectName: "shelfStrip"
 
-            opacity: root.revealed ? 1 : 0
+            opacity: root.revealed && !root.veiled ? 1 : 0
             // Hidden cards take no clicks.
             enabled: root.revealed
             Behavior on opacity {
