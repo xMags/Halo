@@ -1,9 +1,50 @@
 #include "mpv/MpvPlayer.h"
 
+#include <QByteArray>
+#include <QFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QString>
+#include <QTemporaryDir>
 #include <QTest>
+
+#include <cstdint>
+
+namespace {
+
+void appendLittleEndian(QByteArray& out, std::uint32_t value, int bytes) {
+    for (int index = 0; index < bytes; ++index) {
+        out.append(static_cast<char>((value >> (8 * index)) & 0xFFU));
+    }
+}
+
+/// A silent mono 8 kHz WAV `seconds` long: a seekable file of known length.
+QString writeSilence(const QTemporaryDir& dir, const QString& name, int seconds) {
+    constexpr std::uint32_t kRate = 8000;
+    const std::uint32_t dataBytes = kRate * 2U * static_cast<std::uint32_t>(seconds);
+    QByteArray wav;
+    wav.append("RIFF");
+    appendLittleEndian(wav, 36U + dataBytes, 4);
+    wav.append("WAVEfmt ");
+    appendLittleEndian(wav, 16, 4);
+    appendLittleEndian(wav, 1, 2);  // PCM
+    appendLittleEndian(wav, 1, 2);  // mono
+    appendLittleEndian(wav, kRate, 4);
+    appendLittleEndian(wav, kRate * 2U, 4);
+    appendLittleEndian(wav, 2, 2);
+    appendLittleEndian(wav, 16, 2);
+    wav.append("data");
+    appendLittleEndian(wav, dataBytes, 4);
+    wav.append(QByteArray(static_cast<qsizetype>(dataBytes), '\0'));
+    const QString path = dir.filePath(name);
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(wav) != wav.size()) {
+        return {};
+    }
+    return path;
+}
+
+}  // namespace
 
 class MpvPlayerTest final : public QObject {
     Q_OBJECT
@@ -44,6 +85,44 @@ private slots:
         QTRY_COMPARE(finished.count(), 1);
         QCOMPARE(loaded.count(), 3);
     }
+
+    void theNextFileStartsPlayingWhateverTheLastWasLeftAt() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString first = writeSilence(dir, QStringLiteral("first.wav"), 4);
+        const QString second = writeSilence(dir, QStringLiteral("second.wav"), 4);
+        QVERIFY(!first.isEmpty() && !second.isEmpty());
+        halo::mpv::MpvPlayer player([] { return false; });
+        QVERIFY2(player.available(), qPrintable(player.errorText()));
+        QVERIFY(player.setPropertyString("ao", "null"));
+        QSignalSpy loaded(&player, &halo::mpv::MpvPlayer::fileLoaded);
+        QSignalSpy ended(&player, &halo::mpv::MpvPlayer::endReached);
+
+        // Played out: `keep-open` pauses on the last frame.
+        player.loadFile(first);
+        QTRY_COMPARE(loaded.count(), 1);
+        QTRY_VERIFY(player.duration() > 3.0);
+        player.seekAbsolute(player.duration() - 0.5);
+        QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 10000);
+        QTRY_VERIFY(player.paused());
+        player.loadFile(second);
+        QTRY_COMPARE(loaded.count(), 2);
+        QTRY_VERIFY(!player.paused());
+        QTRY_VERIFY(player.position() > 0.3);
+
+        // Paused by hand, then another file chosen.
+        player.setPaused(true);
+        QTRY_VERIFY(player.paused());
+        player.loadFile(first);
+        QTRY_COMPARE(loaded.count(), 3);
+        QTRY_VERIFY(!player.paused());
+        QTRY_VERIFY(player.position() > 0.3);
+
+        QSignalSpy finished(&player, &halo::mpv::MpvPlayer::shutdownFinished);
+        player.shutdown();
+        QTRY_COMPARE(finished.count(), 1);
+    }
+
 };
 
 QTEST_GUILESS_MAIN(MpvPlayerTest)

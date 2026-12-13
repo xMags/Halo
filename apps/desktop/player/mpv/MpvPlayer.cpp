@@ -27,6 +27,11 @@ constexpr auto kStartupOptions = std::to_array<MpvHandle::Option>({
     // Preserve fine detail when fitting a larger video to the display.
     {"dscale", "lanczos"},
     {"keep-open", "yes"},
+    // `keep-open` pauses at the end of a file, and mpv keeps `pause` from one
+    // file to the next: every file starts playing, whatever the last one
+    // was left at. Reset as the next file starts, so the one being replaced
+    // never plays on for a moment first.
+    {"reset-on-next-file", "pause"},
     {"idle", "yes"},
     // The app resolves streams itself; mpv's bundled scripts (youtube-dl
     // hook, on-screen controller) are not wanted and add start-up work.

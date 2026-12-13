@@ -421,7 +421,11 @@ void AuthSmoke::poll() {
             browseStep_ = 3;
             pages_.player->seekAbsolute(pages_.player->duration() - 1.5);
         } else if (browseStep_ == 3 && pages_.playback->subject().value(u"videoId"_s) == second) {
-            finish(true, u"the first episode ended and the second started: %1 %2"_s.arg(
+            // Opened is not started: the episode must play, not sit at its first frame.
+            browseStep_ = 4;
+        } else if (browseStep_ == 4 && !pages_.player->paused() &&
+                   pages_.player->position() > 0.5) {
+            finish(true, u"the first episode ended and the second is playing: %1 %2"_s.arg(
                              pages_.playback->subtitle(), pages_.playback->title()));
         }
         return;
