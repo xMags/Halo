@@ -477,8 +477,12 @@ void PlayerTracks::restoreRemembered() {
     restorePending_ = true;
     const quint64 generation = generation_;
     QTimer::singleShot(kRestoreDelayMs, this, [this, generation] {
+        // A wait for the last video leaves the next one's alone.
+        if (generation != generation_) {
+            return;
+        }
         restorePending_ = false;
-        if (generation != generation_ || restored_) {
+        if (restored_) {
             return;
         }
         restored_ = applyRemembered(externalsReady_);
@@ -571,6 +575,7 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     fileReady_ = false;
     externalsReady_ = false;
     restored_ = false;
+    restorePending_ = false;
     handChosen_ = false;
     autoSubtitleRank_ = -1;
     showAllLanguages_ = false;
