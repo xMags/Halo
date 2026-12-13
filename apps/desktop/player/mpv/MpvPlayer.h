@@ -67,6 +67,10 @@ public:
     [[nodiscard]] std::shared_ptr<MpvHandle> handle() const { return handle_; }
     [[nodiscard]] QString errorText() const { return errorText_; }
     [[nodiscard]] double position() const noexcept { return position_; }
+    /// Where playback is headed: the point of a seek that has not landed
+    /// yet, else `position`. What to save as the viewer's place, since a
+    /// seek can take seconds on a stream.
+    [[nodiscard]] double intendedPosition() const noexcept;
     [[nodiscard]] double duration() const noexcept { return duration_; }
     [[nodiscard]] double bufferedTo() const noexcept { return bufferedTo_; }
     [[nodiscard]] bool paused() const noexcept { return paused_; }
@@ -150,6 +154,10 @@ private:
     void drainEvents();
     void applyProperty(const mpv_event_property& property);
     void setSeekPending(bool pending);
+    /// Sends a seek `command` headed for `target` seconds and remembers the
+    /// point until the seek lands.
+    void seekTo(double target, const QStringList& command);
+    void forgetSeek();
 
     std::function<bool()> hardwareDecoding_;
     std::shared_ptr<MpvHandle> handle_;
@@ -172,6 +180,13 @@ private:
     bool stoppedShort_ = false;
     /// The point of a resume seek until playback has moved on from it.
     std::optional<double> resumeTarget_;
+    /// The point of the last seek, until it landed: mpv acknowledged the
+    /// command (`seekCommand_`, then `seekQueued_`), playback restarted
+    /// after it (`seekLanded_`), and the next position came in.
+    std::optional<double> seekTarget_;
+    quint64 seekCommand_ = 0;
+    bool seekQueued_ = false;
+    bool seekLanded_ = false;
     double speed_ = 1.0;
     QString hwdec_;
     int videoWidth_ = 0;
