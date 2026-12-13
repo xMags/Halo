@@ -51,6 +51,9 @@ public:
     SelfTest(QQuickWindow& interfaceWindow, platform::AppWindow& appWindow, mpv::MpvPlayer& player,
              app::ThemeContext& theme, Options options, QObject* parent = nullptr);
 
+signals:
+    void finished(int exitCode);
+
 private:
     enum class Outcome { Waiting, Passed, Failed, Skipped };
 

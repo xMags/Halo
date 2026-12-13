@@ -227,6 +227,14 @@ halo_add_test(tst_playback_end
     SOURCES core/tst_playback_end.cpp
     DEPENDS halo_player)
 
+if(HALO_MPV_LIBRARY)
+    halo_add_test(tst_mpv_player
+        SOURCES video/tst_mpv_player.cpp
+        DEPENDS halo_player)
+    set_property(TEST tst_mpv_player APPEND PROPERTY
+        ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
+endif()
+
 halo_add_test(tst_sleep_inhibitor
     SOURCES instance/tst_sleep_inhibitor.cpp
     DEPENDS halo_platform_process)

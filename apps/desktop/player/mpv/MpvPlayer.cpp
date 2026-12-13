@@ -2,6 +2,7 @@
 #include "mpv/PlaybackEnd.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QMetaObject>
 #include <QStandardPaths>
@@ -23,7 +24,8 @@ constexpr auto kStartupOptions = std::to_array<MpvHandle::Option>({
     // The render API: the video item asks for every frame and says which
     // colour space to draw for.
     {"vo", "libmpv"},
-    {"hwdec", "auto-safe"},
+    // Preserve fine detail when fitting a larger video to the display.
+    {"dscale", "lanczos"},
     {"keep-open", "yes"},
     {"idle", "yes"},
     // The app resolves streams itself; mpv's bundled scripts (youtube-dl
@@ -75,7 +77,8 @@ QByteArray subtitleFontsDir() {
 
 }  // namespace
 
-MpvPlayer::MpvPlayer(QObject* parent) : QObject(parent) {
+MpvPlayer::MpvPlayer(std::function<bool()> hardwareDecoding, QObject* parent)
+    : QObject(parent), hardwareDecoding_(std::move(hardwareDecoding)) {
     const auto api = MpvApi::shared();
     if (!api) {
         errorText_ = MpvApi::loadError();
@@ -153,6 +156,19 @@ MpvPlayer::~MpvPlayer() {
     }
 }
 
+void MpvPlayer::shutdown() {
+    if (shuttingDown_) {
+        return;
+    }
+    // Let mpv retire its video output while Qt can still service render
+    // callbacks. Freeing a live render context forces the video track off.
+    shuttingDown_ = true;
+    if (commandAsync({QStringLiteral("quit")}) == 0) {
+        qWarning() << "Could not request mpv shutdown";
+        emit shutdownFinished();
+    }
+}
+
 void MpvPlayer::onWakeup(void* context) {
     auto* const self = static_cast<MpvPlayer*>(context);
     // One queued drain at a time is enough: it empties the whole event queue.
@@ -173,6 +189,15 @@ void MpvPlayer::drainEvents() {
         const mpv_event* const event = lib.waitEvent(handle_->get(), 0.0);
         if (event->event_id == MPV_EVENT_NONE) {
             return;
+        }
+        if (shuttingDown_) {
+            // In particular, do not dispatch a late file-loaded or end-of-file
+            // event that might resume playback or start the next episode.
+            if (event->event_id == MPV_EVENT_SHUTDOWN) {
+                emit shutdownFinished();
+                return;
+            }
+            continue;
         }
         switch (event->event_id) {
         case MPV_EVENT_PROPERTY_CHANGE:
@@ -355,6 +380,9 @@ quint64 MpvPlayer::commandAsync(const QStringList& arguments) {
 }
 
 void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) {
+    if (shuttingDown_) {
+        return;
+    }
     // Replaced for every file: the mpv handle is shared. Each line is appended
     // as one item, which takes the value as it is (setting the whole list would
     // split a value at its commas). The commands run in order.
@@ -370,6 +398,15 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
         emit firstFrameReadyChanged();
     }
     setSeekPending(false);
+    // Changing hwdec reinitializes an active decoder. Apply the choice only
+    // at the next open, before loadfile can select a decoder.
+    const QByteArray decoder =
+        hardwareDecoding_() ? QByteArrayLiteral("auto-safe") : QByteArrayLiteral("no");
+    if (!setPropertyString("hwdec", decoder)) {
+        playbackError_ = tr("Could not apply the hardware decoding setting.");
+        emit playbackErrorChanged();
+        return;
+    }
     static_cast<void>(setPropertyString("http-header-fields", ""));
     for (const QString& line : headerLines) {
         static_cast<void>(

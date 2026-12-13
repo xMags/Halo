@@ -88,6 +88,9 @@ public:
     AuthSmoke(QString phase, app::AppSession& session, app::SignInController& signIn, Pages pages,
               QObject* parent = nullptr);
 
+signals:
+    void finished(int exitCode);
+
 private:
     void poll();
     void finish(bool passed, const QString& detail);

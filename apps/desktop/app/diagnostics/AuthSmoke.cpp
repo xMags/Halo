@@ -23,7 +23,6 @@
 #include <windows.h>
 #endif
 
-#include <QCoreApplication>
 #include <QTextStream>
 
 #include <optional>
@@ -59,7 +58,7 @@ void AuthSmoke::finish(bool passed, const QString& detail) {
     ticker_.stop();
     QTextStream(stdout) << "SMOKE " << phase_ << (passed ? " passed" : " FAILED") << " " << detail
                         << Qt::endl;
-    QCoreApplication::exit(passed ? 0 : 1);
+    emit finished(passed ? 0 : 1);
 }
 
 void AuthSmoke::poll() {
