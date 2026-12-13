@@ -328,7 +328,7 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
         }
         variants[key].append(
             QVariantMap{{u"id"_s, kExternalBase + static_cast<int>(index)},
-                        {u"key"_s, external.key},
+                        {u"key"_s, external.id},
                         {u"selected"_s, selected.contains(static_cast<int>(index))}});
     }
     for (const QString& addonId : addonOrder) {
@@ -520,11 +520,15 @@ bool PlayerTracks::applyRemembered(bool externalsToo) {
     if (!externalsToo) {
         return false;
     }
-    for (qsizetype index = 0; index < externals_.size(); ++index) {
-        if (!choice->subtitleId.isEmpty() && externals_.at(index).key == choice->subtitleId) {
-            chooseSubtitle(kExternalBase + static_cast<int>(index));
-            return true;
-        }
+    QList<core::OfferedSubtitle> offered;
+    offered.reserve(externals_.size());
+    for (const External& external : externals_) {
+        offered.append({external.addonId, external.id});
+    }
+    if (const auto index = core::findRememberedSubtitle(choice->subtitleId, offered);
+        index.has_value()) {
+        chooseSubtitle(kExternalBase + static_cast<int>(*index));
+        return true;
     }
     for (qsizetype index = 0; index < externals_.size(); ++index) {
         if (core::languageMatches(externals_.at(index).language, choice->language)) {
@@ -618,9 +622,10 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
                         if (url.isEmpty()) {
                             continue;
                         }
-                        externals_.append(External{row.value(u"id"_s).toVariant().toString(), url,
-                                                   row.value(u"lang"_s).toString(), 0, addonId,
-                                                   addonName});
+                        const QString id = row.value(u"id"_s).toVariant().toString();
+                        externals_.append(External{core::addonSubtitleKey({addonId, id}), id,
+                                                   url, row.value(u"lang"_s).toString(), 0,
+                                                   addonId, addonName});
                     }
                 }
                 externalsReady_ = true;
