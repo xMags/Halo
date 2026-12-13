@@ -8,6 +8,8 @@
 #include <QPair>
 #include <QString>
 
+#include <optional>
+
 namespace halo::core {
 
 /// The OpenSubtitles hash: the file size plus the sum of the first and last
@@ -31,6 +33,11 @@ inline constexpr qint64 kVideoHashChunkBytes = 65536;
 /// last bytes as one word padded with zeros at the high end.
 [[nodiscard]] VideoHash computeVideoHashFromChunks(qint64 size, QByteArrayView head,
                                                    QByteArrayView tail);
+
+/// The hash of a file on this machine, from its two ends; none when it
+/// cannot be read or is smaller than two chunks, as for a link. Reads 128
+/// KB from disk: call it away from the GUI thread.
+[[nodiscard]] std::optional<VideoHash> computeVideoHashOfFile(const QString& path);
 
 /// The hash of the file a link leads to, read with HTTP range requests so
 /// nothing near the whole file is downloaded. Best effort: a caller falls
