@@ -130,6 +130,7 @@ qt_add_qml_module(halo_ui
         assets/card-shadow.png
         assets/stripe-dark.png
         assets/stripe-light.png
+        assets/subtitle-preview.jpg
 )
 target_link_libraries(halo_ui PRIVATE halo_appplugin)
 

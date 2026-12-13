@@ -904,6 +904,19 @@ Item {
                 heading: qsTr("Subtitles")
                 icon: "captions"
 
+                // The settings below, drawn on a frame of video (from the
+                // open movie Sintel, ui/assets/README.md).
+                SubtitlePreview {
+                    width: parent.width
+                    height: Math.round(width * 544 / 1280)
+                    framed: true
+                    // Follows the slider while it is dragged, before it is saved.
+                    scalePercent: Math.round(subtitleSize.value)
+                    outlineStep: root.model.subtitleOutline
+                    shadow: root.model.subtitleShadow
+                    family: root.model.subtitleFont
+                }
+
                 Row2 {
                     label: qsTr("Font")
                     iconName: "font"
@@ -966,20 +979,6 @@ Item {
                     Toggle {
                         checked: root.model.subtitleShadow
                         onToggled: root.model.setSubtitleShadow(checked)
-                    }
-                }
-
-                Row2 {
-                    label: qsTr("Preview")
-                    iconName: "preview"
-
-                    SubtitlePreview {
-                        width: 320
-                        // Follows the slider while it is dragged, before it is saved.
-                        scalePercent: Math.round(subtitleSize.value)
-                        outlineStep: root.model.subtitleOutline
-                        shadow: root.model.subtitleShadow
-                        family: root.model.subtitleFont
                     }
                 }
             }
