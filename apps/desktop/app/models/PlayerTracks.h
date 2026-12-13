@@ -124,8 +124,10 @@ signals:
 
 private:
     /// One subtitle an add-on offers; `trackId` is mpv's id once it was added.
+    /// `key` is its `core::addonSubtitleKey`, `id` the add-on's own id for it.
     struct External {
         QString key;
+        QString id;
         QString url;
         QString language;
         int trackId = 0;

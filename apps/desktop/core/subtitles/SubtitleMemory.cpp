@@ -70,6 +70,34 @@ QJsonObject choiceToJson(const SubtitleChoice& choice) {
 
 }  // namespace
 
+QString addonSubtitleKey(const OfferedSubtitle& subtitle) {
+    // Neither an add-on's id (a URL) nor a subtitle's id holds a line break.
+    return subtitle.addonId + u'\n' + subtitle.id;
+}
+
+std::optional<qsizetype> findRememberedSubtitle(const QString& subtitleId,
+                                                const QList<OfferedSubtitle>& offered) {
+    if (subtitleId.isEmpty()) {
+        return std::nullopt;
+    }
+    for (qsizetype index = 0; index < offered.size(); ++index) {
+        if (addonSubtitleKey(offered.at(index)) == subtitleId) {
+            return index;
+        }
+    }
+    std::optional<qsizetype> bare;
+    for (qsizetype index = 0; index < offered.size(); ++index) {
+        if (offered.at(index).id != subtitleId) {
+            continue;
+        }
+        if (bare.has_value()) {
+            return std::nullopt;
+        }
+        bare = index;
+    }
+    return bare;
+}
+
 SubtitleMemory::SubtitleMemory(QSettings& settings) : settings_(settings) {}
 
 std::optional<SubtitleChoice> SubtitleMemory::choice(const QString& videoId,

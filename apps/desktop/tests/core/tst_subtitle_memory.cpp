@@ -1,8 +1,11 @@
 #include "subtitles/SubtitleMemory.h"
 
+#include <QList>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <optional>
 
 using namespace halo::core;
 using Qt::Literals::StringLiterals::operator""_s;
@@ -92,6 +95,26 @@ private slots:
         choice.kind = SubtitleChoice::Kind::Off;
         memory.remember(u"tt1"_s, u"movie:tt1"_s, choice);
         QVERIFY(memory.choice(u"tt1"_s, u"movie:tt1"_s).has_value());
+    }
+
+    void twoAddOnsMayGiveTheSameIdToDifferentSubtitles() {
+        const QList<OfferedSubtitle> offered{{u"addon.one"_s, u"123"_s},
+                                             {u"addon.two"_s, u"123"_s}};
+        QVERIFY(addonSubtitleKey(offered.at(0)) != addonSubtitleKey(offered.at(1)));
+        QCOMPARE(findRememberedSubtitle(addonSubtitleKey(offered.at(1)), offered),
+                 std::optional<qsizetype>(1));
+        QCOMPARE(findRememberedSubtitle(addonSubtitleKey(offered.at(0)), offered),
+                 std::optional<qsizetype>(0));
+    }
+
+    void aBareIdRememberedEarlierFindsOnlyAnUnsharedSubtitle() {
+        const QList<OfferedSubtitle> shared{{u"addon.one"_s, u"123"_s},
+                                            {u"addon.two"_s, u"123"_s},
+                                            {u"addon.two"_s, u"456"_s}};
+        QCOMPARE(findRememberedSubtitle(u"456"_s, shared), std::optional<qsizetype>(2));
+        QCOMPARE(findRememberedSubtitle(u"123"_s, shared), std::nullopt);
+        QCOMPARE(findRememberedSubtitle(u"789"_s, shared), std::nullopt);
+        QCOMPARE(findRememberedSubtitle(QString(), shared), std::nullopt);
     }
 };
 

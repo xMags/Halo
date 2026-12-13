@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QSettings>
 #include <QString>
 
@@ -23,12 +24,29 @@ struct SubtitleChoice {
     /// Inside the file: the track's exact name, for a restore on the same file
     /// before falling back to the language.
     QString trackName;
-    /// An add-on's subtitle: its id, to find the same result again.
+    /// An add-on's subtitle: its `addonSubtitleKey`, to find the same result
+    /// again. Choices remembered before that key hold the add-on's id alone.
     QString subtitleId;
     qint64 updatedAt = 0;
 
     bool operator==(const SubtitleChoice&) const = default;
 };
+
+/// One subtitle an add-on offers: the add-on, and the id it gave the subtitle.
+struct OfferedSubtitle {
+    QString addonId;
+    QString id;
+};
+
+/// What tells an add-on's subtitle apart. Each add-on picks its own ids, so
+/// two of them can give the same id to different subtitles.
+[[nodiscard]] QString addonSubtitleKey(const OfferedSubtitle& subtitle);
+
+/// Which of `offered` the remembered `subtitleId` names: the one with that
+/// key, else, for a choice remembered as a bare id, the only one with that id.
+/// None when nothing matches, or a bare id matches more than one.
+[[nodiscard]] std::optional<qsizetype> findRememberedSubtitle(
+    const QString& subtitleId, const QList<OfferedSubtitle>& offered);
 
 class SubtitleMemory {
 public:
