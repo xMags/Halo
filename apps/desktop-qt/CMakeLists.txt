@@ -47,9 +47,17 @@ endif()
 set(HALO_SERVER_URL "${_halo_server_default}" CACHE STRING
     "The Halo server this build signs in to (an https URL)")
 
+# Where the installed app (Windows) looks for its updates: a GitHub
+# repository whose releases carry the installer's release files. Empty turns
+# updates off. HALO_UPDATE_FEED in the environment overrides it at run time
+# (a folder of release files, for testing an update).
+set(HALO_UPDATE_FEED "https://github.com/xMags/Halo" CACHE STRING
+    "The GitHub repository (or folder or URL of release files) updates come from")
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(HaloTargets)
 include(QtKeychain)
+include(Velopack)
 
 # One tree for every QML module, so they and qmllint find each other.
 set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
@@ -71,6 +79,7 @@ add_subdirectory(platform/protect)
 add_subdirectory(platform/instance)
 add_subdirectory(platform/process)
 add_subdirectory(platform/attention)
+add_subdirectory(platform/update)
 add_subdirectory(app)
 add_subdirectory(ui)
 add_subdirectory(tests)

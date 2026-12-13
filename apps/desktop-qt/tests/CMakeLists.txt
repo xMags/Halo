@@ -284,6 +284,28 @@ halo_add_test(tst_app_sidecar_pictures
     SOURCES app/tst_sidecar_pictures.cpp
     DEPENDS halo_app)
 
+# The update flow as the interface sees it, over a scripted updater.
+halo_add_test(tst_app_update_controller
+    SOURCES app/tst_update_controller.cpp
+    DEPENDS halo_app)
+
+# Asking about the retired Halo app, and clearing up after its uninstall.
+halo_add_test(tst_app_old_app_notice
+    SOURCES app/tst_old_app_notice.cpp
+    DEPENDS halo_app)
+
+# Removing what the retired Halo app left behind, on real folders.
+halo_add_test(tst_old_app_data
+    SOURCES update/tst_old_app_data.cpp
+    DEPENDS halo_platform_update)
+
+if(WIN32)
+    # Which uninstall entry is the retired Halo app's (Windows paths).
+    halo_add_test(tst_old_install
+        SOURCES update/tst_old_install.cpp
+        DEPENDS halo_platform_update)
+endif()
+
 halo_add_test(tst_app_navigator
     SOURCES app/tst_navigator.cpp
     DEPENDS halo_app)

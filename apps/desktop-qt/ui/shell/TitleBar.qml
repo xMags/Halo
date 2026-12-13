@@ -16,6 +16,9 @@ Item {
     required property AppWindow windowFrame
     /// Hides the brand, for pages that draw their own.
     property bool showBrand: true
+    /// Offers the restart into a downloaded update, beside the window
+    /// buttons; none where the bar has no room for it (the player).
+    property Updates updates: null
 
     implicitHeight: HaloTheme.titleBarHeight
 
@@ -65,7 +68,24 @@ Item {
         }
     }
 
+    Button {
+        objectName: "restartToUpdate"
+        anchors.right: windowButtons.left
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.updates !== null
+                 && (root.updates.state === Updates.Ready || root.updates.state === Updates.RestartFailed)
+        kind: Button.Kind.OutlineAccent
+        controlHeight: 28
+        iconName: "retry"
+        iconSize: 14
+        text: qsTr("Restart to update")
+        onClicked: root.updates.restartToUpdate()
+    }
+
     WindowButtons {
+        id: windowButtons
+
         anchors.right: parent.right
         height: parent.height
         windowFrame: root.windowFrame

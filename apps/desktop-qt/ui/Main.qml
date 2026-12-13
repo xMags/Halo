@@ -38,6 +38,8 @@ Window {
     required property SettingsModel settingsModel
     required property TmdbKeyModel tmdbKeyModel
     required property AccountPicture accountPicture
+    required property Updates updates
+    required property OldAppNotice oldApp
 
     // Takes a title off Continue watching by forgetting every video of it in
     // the history. One video goes at once; more asks first, since it also
@@ -85,7 +87,7 @@ Window {
     visible: false
     // Opaque: the window is the only one, and pages paint over it.
     color: "black"
-    title: "Halo Preview"
+    title: "Halo"
 
     Component.onCompleted: {
         pageReady = true
@@ -380,6 +382,7 @@ Window {
                 id: appShell
 
                 navigator: root.navigator
+                updates: root.updates
                 windowFrame: root.windowFrame
                 titleBarShown: root.titleBarShown
                 nav.activeTransfers: root.downloads.active
@@ -528,6 +531,9 @@ Window {
                     navigator: root.navigator
                     breakpoints: appShell.breakpoints
                     dialogs: dialogs
+                    updates: root.updates
+                    oldApp: root.oldApp
+                    onVisibleChanged: if (visible) root.oldApp.refresh()
                 }
 
                 PersonPage {
@@ -588,6 +594,26 @@ Window {
                     dialogs: dialogs
                     contextMenu: contextMenu
                 }
+            }
+        }
+
+        // The retired Halo app, still installed for all users: asked once,
+        // a moment after the app opens; Settings offers it after that.
+        Timer {
+            interval: 1500
+            running: !root.playerMode && !root.gallery && root.pageReady && root.oldApp.shouldAsk
+            onTriggered: {
+                root.oldApp.markAsked()
+                dialogs.show({
+                    title: qsTr("Remove the old Halo?"),
+                    body: qsTr("Halo %1 is still installed from before. This version replaces it. Removing it also deletes the videos it downloaded and its settings. Windows asks for permission first.").arg(root.oldApp.version),
+                    primary: qsTr("Uninstall"),
+                    close: qsTr("Not now"),
+                    destructive: true
+                }, confirmed => {
+                    if (confirmed)
+                        root.oldApp.uninstall()
+                })
             }
         }
 

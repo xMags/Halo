@@ -22,6 +22,35 @@ Item {
     required property var dialogs
     /// The account's profile picture (a file on this PC), or empty.
     property string accountPicture: ""
+    /// The app's updates and the retired app it replaces; null in the gallery.
+    property Updates updates: null
+    property OldAppNotice oldApp: null
+
+    /// What About says after the version: where updates stand.
+    function updateStatus() {
+        if (updates === null)
+            return ""
+        switch (updates.state) {
+        case Updates.Checking:
+            return qsTr("Checking for updates")
+        case Updates.UpToDate:
+            return qsTr("Up to date")
+        case Updates.Downloading:
+            return qsTr("Downloading Halo %1 · %2%").arg(updates.version).arg(updates.progress)
+        case Updates.Ready:
+            return qsTr("Halo %1 is ready").arg(updates.version)
+        case Updates.Restarting:
+            return qsTr("Restarting to update")
+        case Updates.CheckFailed:
+            return qsTr("Couldn't check for updates")
+        case Updates.DownloadFailed:
+            return qsTr("Couldn't download Halo %1").arg(updates.version)
+        case Updates.RestartFailed:
+            return qsTr("Couldn't restart to update. Try again.")
+        default:
+            return ""
+        }
+    }
 
     readonly property real gutter: breakpoints.gutter
 
@@ -993,9 +1022,40 @@ Item {
                 icon: "info"
 
                 Row2 {
-                    label: qsTr("Halo Preview")
+                    label: qsTr("Halo")
                     iconName: "info"
-                    hint: qsTr("Version %1").arg(root.model.version)
+                    hint: {
+                        const status = root.updateStatus()
+                        return qsTr("Version %1").arg(root.model.version) + (status.length > 0 ? " · " + status : "")
+                    }
+
+                    Button {
+                        objectName: "updateButton"
+                        readonly property bool ready: root.updates !== null
+                            && (root.updates.state === Updates.Ready || root.updates.state === Updates.RestartFailed)
+
+                        visible: root.updates !== null && root.updates.state !== Updates.Unavailable
+                        enabled: ready || root.updates.state === Updates.Idle || root.updates.state === Updates.UpToDate
+                                 || root.updates.state === Updates.CheckFailed || root.updates.state === Updates.DownloadFailed
+                        kind: ready ? Button.Kind.Accent : Button.Kind.Standard
+                        iconName: ready ? "retry" : "sync"
+                        text: ready ? qsTr("Restart to update") : qsTr("Check for updates")
+                        onClicked: ready ? root.updates.restartToUpdate() : root.updates.checkNow()
+                    }
+                }
+
+                Row2 {
+                    visible: root.oldApp !== null && root.oldApp.present
+                    label: qsTr("Halo %1 is still installed").arg(root.oldApp !== null ? root.oldApp.version : "")
+                    iconName: "info"
+                    hint: qsTr("The old app this version replaces. Removing it also deletes the videos it downloaded and its settings.")
+
+                    Button {
+                        kind: Button.Kind.Danger
+                        iconName: "delete"
+                        text: qsTr("Uninstall")
+                        onClicked: root.oldApp.uninstall()
+                    }
                 }
             }
         }
