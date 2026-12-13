@@ -301,19 +301,6 @@ Item {
                         width: parent.width
                         visible: root.subtitleTab === "tracks"
 
-                        AppText {
-                            width: parent.width
-                            bottomPadding: 10
-                            visible: root.tracks.addonState === "done" && !root.tracks.hashMatched
-                                     && root.tracks.addonSubtitles.length > 0
-                            wrapMode: Text.Wrap
-                            text: qsTr("Couldn't fingerprint this stream, so add-on results may be off-sync.")
-                            textFormat: Text.PlainText
-                            color: "#fce100"
-                            font.family: HaloTheme.sansFamily
-                            font.pixelSize: 13
-                        }
-
                         PanelKicker {
                             text: qsTr("IN THIS FILE")
                             bottomPadding: 10
@@ -354,6 +341,18 @@ Item {
                             text: qsTr("FROM ADD-ONS")
                             topPadding: 15
                             bottomPadding: 10
+                        }
+
+                        // Found by the video's name rather than its exact
+                        // file: a quiet note, as the timing is usually right.
+                        PanelHint {
+                            width: parent.width
+                            bottomPadding: 10
+                            visible: root.tracks.addonState === "done" && !root.tracks.hashMatched
+                                     && root.tracks.addonSubtitles.length > 0
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: 13
+                            text: qsTr("Matched by name, so timing may be slightly off.")
                         }
 
                         PanelHint {
