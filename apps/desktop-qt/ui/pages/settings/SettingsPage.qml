@@ -328,7 +328,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.iconName.length > 0
                     name: row.iconName.length > 0 ? row.iconName : "settings"
-                    size: 16
+                    size: 20
                     color: HaloTheme.palette.textPrimary
                 }
 
@@ -336,7 +336,7 @@ Item {
                     id: text
 
                     anchors.left: parent.left
-                    anchors.leftMargin: row.iconName.length > 0 ? 16 + 16 + 16 : 16
+                    anchors.leftMargin: row.iconName.length > 0 ? 16 + 20 + 16 : 16
                     anchors.right: slot.left
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
@@ -651,7 +651,7 @@ Item {
                             Icon {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: "theme"
-                                size: 16
+                                size: 20
                                 color: HaloTheme.palette.textPrimary
                             }
 
@@ -672,7 +672,13 @@ Item {
                         }
 
                         Row {
-                            x: 32
+                            id: themeTiles
+
+                            // Under the label, as in the other rows.
+                            x: 20 + 16
+                            // To the card's right padding: the three tiles
+                            // share the width.
+                            width: parent.width - x
                             spacing: 8
 
                             Repeater {
@@ -686,7 +692,7 @@ Item {
                                     required property var modelData
                                     readonly property bool chosen: root.theme.choice === modelData.choice
 
-                                    width: 154
+                                    width: Math.floor((themeTiles.width - themeTiles.spacing * 2) / 3)
                                     height: 128
                                     focusPolicy: Qt.TabFocus
                                     Accessible.role: Accessible.RadioButton
