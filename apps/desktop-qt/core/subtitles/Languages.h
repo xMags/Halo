@@ -37,6 +37,12 @@ struct LanguageOption {
 /// empty tag matches nothing, and an empty wanted code is skipped.
 [[nodiscard]] int languageRank(const QString& language, const QStringList& wanted);
 
+/// The name of the language a tag names, however it is spelled (`en`,
+/// `eng`, `en-US`, `English` all give "English"); the tag itself, trimmed,
+/// when it is not a language known here. What one row of a track menu is
+/// called when it gathers every track in that language.
+[[nodiscard]] QString trackLanguageName(const QString& tag);
+
 /// Every code that names the same language as `preferredCode`, the given one
 /// first: what a player's own language preference is given so it picks the
 /// track however the file tagged it. Empty for an empty code.

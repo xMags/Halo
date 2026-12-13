@@ -163,6 +163,8 @@ halo_add_library(halo_core
         rules/SearchResults.h
         rules/PlayableSource.cpp
         rules/PlayableSource.h
+        rules/Chapters.cpp
+        rules/Chapters.h
         rules/StatusVideo.cpp
         rules/StatusVideo.h
         rules/StreamInfo.cpp
@@ -175,6 +177,8 @@ halo_add_library(halo_core
         subtitles/Languages.h
         subtitles/SubtitleLook.cpp
         subtitles/SubtitleLook.h
+        subtitles/TrackGroups.cpp
+        subtitles/TrackGroups.h
         subtitles/VideoHash.cpp
         subtitles/VideoHash.h
         sync/CatalogCache.cpp

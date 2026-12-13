@@ -130,6 +130,9 @@ signals:
     void videoFormatChanged();
     void firstFrameReadyChanged();
     void seekPendingChanged();
+    /// The file's chapters changed (it opened, or closed): read them from
+    /// `chapter-list` with `propertyString`.
+    void chaptersChanged();
     void fileLoaded();
     /// The file was closed: played out, replaced, stopped or failed.
     void fileEnded();

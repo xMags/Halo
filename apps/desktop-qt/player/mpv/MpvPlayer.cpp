@@ -53,6 +53,7 @@ enum ObservedProperty : std::uint64_t {
     VideoHeight,
     VideoGamma,
     VideoMatrix,
+    ChapterList,
 };
 
 /// The bundled subtitle fonts: beside the executable in a packaged build, the
@@ -138,6 +139,9 @@ MpvPlayer::MpvPlayer(QObject* parent) : QObject(parent) {
     lib.observeProperty(raw, VideoHeight, "video-params/dh", MPV_FORMAT_DOUBLE);
     lib.observeProperty(raw, VideoGamma, "video-params/gamma", MPV_FORMAT_STRING);
     lib.observeProperty(raw, VideoMatrix, "video-params/colormatrix", MPV_FORMAT_STRING);
+    // Only that it changed: the list is read with `propertyString` by whoever
+    // shows it.
+    lib.observeProperty(raw, ChapterList, "chapter-list", MPV_FORMAT_NONE);
     lib.setWakeupCallback(raw, &MpvPlayer::onWakeup, this);
 }
 
@@ -240,6 +244,10 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         return hasValue ? QString::fromUtf8(*static_cast<char* const*>(property.data)) : QString();
     };
 
+    if (std::strcmp(property.name, "chapter-list") == 0) {
+        emit chaptersChanged();
+        return;
+    }
     if (std::strcmp(property.name, "time-pos") == 0) {
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
         if (resumeTarget_.has_value() && resumeConfirmed(position_, *resumeTarget_)) {

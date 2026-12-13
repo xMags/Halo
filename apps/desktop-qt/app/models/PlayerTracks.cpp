@@ -3,6 +3,7 @@
 #include "rules/RequestHeaders.h"
 #include "subtitles/Languages.h"
 #include "subtitles/SubtitleLook.h"
+#include "subtitles/TrackGroups.h"
 #include "subtitles/VideoHash.h"
 
 #include <QCoreApplication>
@@ -149,7 +150,7 @@ QStringList PlayerTracks::wantedSubtitleLanguages() const {
 bool PlayerTracks::subtitleListed(const QString& language, bool selected) const {
     const QStringList wanted = wantedSubtitleLanguages();
     // A track without a tag may be the only one, or the forced one: kept.
-    if (selected || language.trimmed().isEmpty() || wanted.isEmpty() ||
+    if (selected || showAllLanguages_ || language.trimmed().isEmpty() || wanted.isEmpty() ||
         !data_.settings.value().value(u"subtitlePreferredOnly"_s).toBool(false)) {
         return true;
     }
@@ -202,6 +203,8 @@ void PlayerTracks::refresh() {
         external.trackId = 0;
     }
     hiddenFileSubtitles_ = 0;
+    QList<core::LanguageTrack> fileLanguages;
+    QVariantList fileEntries;
     const QList<Track> tracks = read();
     for (const Track& track : tracks) {
         if (track.type != u"sub"_s || !track.external) {
@@ -254,6 +257,8 @@ void PlayerTracks::refresh() {
                 activeSubtitleCodec_ = track.codec;
             }
             subtitles_.append(entry);
+            fileLanguages.append({track.language, track.selected});
+            fileEntries.append(entry);
         }
     }
     hiddenAddonSubtitles_ = 0;
@@ -283,6 +288,19 @@ void PlayerTracks::refresh() {
             {u"selected"_s, selected}});
     }
     addonSubtitles_ = groupExternals(selectedExternals);
+    fileSubtitleGroups_.clear();
+    const QList<core::LanguageGroup> groups =
+        core::groupByLanguage(fileLanguages, wantedSubtitleLanguages());
+    for (const core::LanguageGroup& group : groups) {
+        QVariantList members;
+        for (const qsizetype index : group.members) {
+            members.append(fileEntries.at(index));
+        }
+        fileSubtitleGroups_.append(QVariantMap{{u"name"_s, group.name},
+                                               {u"wanted"_s, group.rank >= 0},
+                                               {u"selected"_s, group.selected},
+                                               {u"tracks"_s, members}});
+    }
     emit changed();
 }
 
@@ -330,6 +348,7 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
         for (const QString& language : languages) {
             rows.append(QVariantMap{{u"lang"_s, language},
                                     {u"label"_s, core::languageLabel(language)},
+                                    {u"wanted"_s, core::languageRank(language, wanted) >= 0},
                                     {u"variants"_s, variants.value(addonId + u'\n' + language)}});
         }
         groups.append(QVariantMap{{u"addonId"_s, addonId},
@@ -337,6 +356,14 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
                                   {u"languages"_s, rows}});
     }
     return groups;
+}
+
+void PlayerTracks::showAllSubtitleLanguages() {
+    if (showAllLanguages_) {
+        return;
+    }
+    showAllLanguages_ = true;
+    refresh();
 }
 
 void PlayerTracks::selectAudio(int id) {
@@ -542,6 +569,7 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     restored_ = false;
     handChosen_ = false;
     autoSubtitleRank_ = -1;
+    showAllLanguages_ = false;
     if (call_) {
         call_->cancel();
         call_.reset();
