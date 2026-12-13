@@ -344,6 +344,12 @@ Item {
                             }
                         }
 
+                        PanelHint {
+                            visible: root.tracks.hiddenFileSubtitles > 0
+                            topPadding: 6
+                            text: qsTr("%1 in other languages hidden by Settings.").arg(root.tracks.hiddenFileSubtitles)
+                        }
+
                         PanelKicker {
                             text: qsTr("FROM ADD-ONS")
                             topPadding: 15
@@ -373,7 +379,7 @@ Item {
                         PanelHint {
                             visible: root.tracks.addonState === "done" && root.tracks.addonSubtitles.length === 0
                             text: root.tracks.hiddenAddonSubtitles > 0
-                                  ? qsTr("None in your languages. %n in other languages hidden by Settings.", "", root.tracks.hiddenAddonSubtitles)
+                                  ? qsTr("None in your languages. %1 in other languages hidden by Settings.").arg(root.tracks.hiddenAddonSubtitles)
                                   : qsTr("No external subtitles found.")
                         }
 

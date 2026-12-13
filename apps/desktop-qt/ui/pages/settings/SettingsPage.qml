@@ -887,7 +887,7 @@ Item {
                 Row2 {
                     label: qsTr("Only these subtitle languages")
                     iconName: "filter"
-                    hint: qsTr("Hides add-on subtitles in other languages")
+                    hint: qsTr("Hides subtitles in other languages, the file's own too")
                     enabled: root.model.ready && root.model.subtitleLanguage.length > 0
 
                     Toggle {
