@@ -146,6 +146,9 @@ signals:
     /// The video played out to its end. A stream cut short ends with a
     /// `playbackError` instead.
     void endReached();
+    /// Playback moved back from the end `endReached` reported (the viewer
+    /// sought back): the video plays on.
+    void endLeft();
     /// `status` is mpv's error code: 0 or more on success, negative on failure.
     void commandFinished(quint64 id, int status);
 
@@ -180,6 +183,8 @@ private:
     bool stoppedShort_ = false;
     /// The point of a resume seek until playback has moved on from it.
     std::optional<double> resumeTarget_;
+    /// Whether the end was reported and playback is still held there.
+    bool atEnd_ = false;
     /// The point of the last seek, until it landed: mpv acknowledged the
     /// command (`seekCommand_`, then `seekQueued_`), playback restarted
     /// after it (`seekLanded_`), and the next position came in.

@@ -68,6 +68,8 @@ signals:
 private:
     void onPlaybackChanged();
     void onEnded();
+    /// The viewer sought back from the end: no next episode until it ends again.
+    void onEndLeft();
     void onSourcesChanged();
     void ask(const QVariantMap& subject);
     void tick();
