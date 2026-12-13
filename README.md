@@ -9,11 +9,11 @@
   <h1>Halo</h1>
 
   <p>
-    <strong>A self-hosted media center for discovering, streaming, and downloading movies and series across your devices.</strong>
+    <strong>Stream it your way.</strong>
   </p>
 
   <p>
-    Bring your own Stremio-compatible addons. Halo keeps your library, watch progress, addons, and preferences in sync while media travels directly from your chosen provider to the device.
+    Halo is a self-hosted media center with native apps for Windows, Android, Android TV and iOS. Bring your own addons, download for later, and pick up on any device: your server keeps the library and watch progress in sync, while video goes straight from your provider to the screen.
   </p>
 
   <p>
@@ -59,9 +59,10 @@ Release notes, checksums and every earlier version are on the [releases page](ht
 - **Windows:** the installer is not code-signed, so SmartScreen may warn before it runs. Choose "More info", then "Run anyway". It installs for all users, so Windows asks for permission. Video plays through mpv's official `libmpv` build ([source](https://github.com/shinchiro/mpv-winbuild-cmake)), GPL like Halo itself.
 - **Windows 1.1.0 is the last of the old desktop app.** It stays available, but it gets no more updates or fixes, and its code has left this repository. The next Windows release is the new Qt desktop app shown above.
 - **Android:** open the APK and allow installs from your browser or file manager when asked. It is signed with Halo's own key, not distributed through a store.
-- **iOS:** there is no packaged build yet; see [Client Development](#client-development) to build it yourself.
+- **Android TV:** the TV app is part of the Android APK, as an early alpha.
+- **iOS:** there is no packaged build, because I don't have an Apple device to build and test it on. You can build it yourself; see [Client Development](#client-development).
 
-The released apps sign in to the Halo server hosted for MagnetoFX accounts, and also work without an account, keeping your addons, library and history on the device. To use them with a server of your own, build from source as described under [Client Development](#client-development).
+The released apps sign in with a Magneto account, and also work without one, keeping your addons, library and history on the device. To use them with a server of your own, build from source as described under [Client Development](#client-development).
 
 > [!IMPORTANT]
 > Halo is under active development. The API between the apps and the server is not yet promised to stay stable across versions.
@@ -83,27 +84,43 @@ He's too busy these days, so [xMags](https://github.com/xMags) is continuing to 
 
 ## Why Halo
 
-Most media-center clients either depend on someone else's hosted service or make every device keep its own disconnected state. Halo separates those concerns:
+One library for everything you watch, across every screen, filled by the addons you choose.
 
-- A small self-hosted API owns accounts, addon configuration, library entries, watch progress, and playback preferences.
-- Stremio-compatible addons provide catalogs, metadata, streams, and subtitles.
-- Device clients play or download the selected provider URL directly. The Halo server does not store media files.
-
-That gives you one private source of truth without turning the server into a bandwidth-heavy media relay.
+- **Bring your own addons.** Catalogs, streams and subtitles come from addons that implement the [Stremio addon protocol](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/protocol.md), so the addons you already use work as they are.
+- **Seamless across devices.** Library, watch progress, addon order and playback preferences follow you, so a film paused on the phone resumes on the PC.
+- **No account required.** Use Halo entirely on one device, or sign in to your server when you want sync.
+- **A server that stays small.** It holds accounts, addons and progress, and never stores or relays video, so it runs comfortably on modest hardware.
 
 ## Features
 
-- Use existing [Stremio-compatible](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/protocol.md) catalog, metadata, stream, and subtitle addons.
-- Browse movies and series, search across installed catalogs, and choose a source explicitly.
-- Find actors, directors and writers, open their pages, and paste a title's link straight into Search. Without an account this uses your own free TMDB key, kept on the device.
-- Synchronize library items, watch progress, addon order, and playback preferences per user.
-- Authenticate with Halo-managed local accounts or an external OpenID Connect provider.
-- Play through libmpv with audio-track selection, embedded and external subtitles, subtitle styling, resume, and next-episode support.
-- Download media to Windows, Android or iOS for offline playback, with durable background transfers that resume after a restart.
-- On Windows, each title gets its own folder in your downloads, with its logo and art saved beside the video so finished downloads look right offline.
-- Adapt the native mobile interface across phones, tablets, portrait, and landscape layouts.
-- Watch on Android TV and Fire TV with the remote alone, signing in by scanning a QR code with your phone (in progress).
-- Keep administrator-managed provider transport URLs out of non-admin responses through opaque addon identifiers.
+### Playback
+
+- A real player, not a browser tab: every Halo app plays through libmpv, so the MKV and HEVC streams providers serve play as they are, with HDR on the desktop.
+- Choose the audio track, and use embedded or external subtitles with your own styling.
+- Playback picks up where it stopped, on whichever device you open next, and moves on to the next episode.
+- Every stream your addons find, grouped from 4K down, with filters.
+
+### Explore
+
+- Search movies, series and people (actors, directors and writers), or paste a title's link to open it directly. Without an account, people search uses your own free TMDB key, kept on the device.
+- Play, save, download or watch the trailer from each title's page, and open anyone in the credits.
+- Your library of saved titles and watch history, sorted the way you like.
+
+### Downloads
+
+- Download to Windows, Android or iOS. Transfers continue in the background and resume after a restart.
+- On Windows, each title gets its own folder, with its logo and art saved beside the video, so downloads look right offline.
+
+### Every screen
+
+- The mobile app adapts to phones and tablets, in either orientation.
+- Android TV and Fire TV, with the remote alone; sign in by scanning a QR code with your phone. Early alpha.
+
+### Your own server
+
+- Local accounts, or sign-in through your OpenID Connect provider.
+- Administrators can install addons for everyone without revealing their addresses.
+- SQLite storage and a Docker image, with nothing else to run.
 
 > [!NOTE]
 > Halo does not provide media, debrid access, or addon credentials. Availability and performance depend on the addons and providers you configure.
@@ -112,13 +129,13 @@ That gives you one private source of truth without turning the server into a ban
 
 | Component | Current status | Implementation |
 | --- | --- | --- |
-| `apps/mobile` | Mobile client for Android and iOS: browsing, playback, sync, settings, and durable downloads (phones and tablets) are implemented. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
-| Android TV | A TV app for Android TV and Fire TV, in the same Android APK as the mobile client. In progress. | Kotlin, Compose Multiplatform, libmpv |
-| `apps/desktop` | The desktop client, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it works with or without an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
-| `apps/api` | Self-hosted API with local and OIDC authentication, SQLite persistence, addon resolution, and per-user synchronization. | Node.js 22, Hono, Drizzle ORM, SQLite |
-| `packages/core` | Shared Stremio protocol types, addon client, subtitle tools, and TypeScript API client. | TypeScript |
+| `apps/mobile` | The mobile app for Android and iOS, on phones and tablets: browsing, playback, sync, settings and offline downloads. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
+| Android TV | Early alpha. The TV app for Android TV and Fire TV, in the same APK as the mobile app. | Kotlin, Compose Multiplatform, libmpv |
+| `apps/desktop` | The new desktop app, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads and an installer are in place, with or without an account. It ships first for Windows; a Linux app is coming next. | Qt 6, QML, C++, libmpv |
+| `apps/api` | The self-hosted server: local or OpenID Connect sign-in, SQLite storage, addon resolution and per-user sync. | Node.js 22, Hono, Drizzle ORM, SQLite |
+| `packages/core` | Shared addon protocol types, addon client, subtitle tools and the TypeScript API client. | TypeScript |
 
-Platform floors in the current native configuration are Android 8.0 (API 26) and iOS 15.1. The desktop app targets Windows first and also builds on Linux.
+The apps need Android 8.0 (API 26) or iOS 15.1 or newer. The desktop app ships first for Windows; a Linux app is coming next.
 
 ## Architecture
 
@@ -128,7 +145,7 @@ flowchart LR
     api["Halo API<br/>authentication + addon resolution + sync"]
     db[("SQLite<br/>users + library + watch state + settings")]
     mobile["Native mobile client<br/>Android + iOS"]
-    desktop["Desktop client<br/>Windows"]
+    desktop["Desktop client<br/>Windows, Linux next"]
     provider["Media provider<br/>direct stream or download"]
 
     mobile <--> api
@@ -145,7 +162,7 @@ The API resolves installed addons and returns normalized results to authenticate
 
 ```text
 apps/api/             Hono API, authentication, SQLite schema, and addon fan-out
-apps/desktop/      Qt and C++ desktop client with a native mpv player
+apps/desktop/         Qt and C++ desktop client with a native mpv player
 apps/mobile/          Compose Multiplatform client for Android, iOS and Android TV
 packages/core/        Shared TypeScript addon and API contracts
 ```
@@ -311,9 +328,4 @@ Apple framework, host-bridge, and XCUITest verification require macOS or an iOS 
 
 Halo is a client and synchronization service. It does not bundle content, host media, include a torrent engine, or grant access to third-party services. You are responsible for the addons and providers you configure and for following their terms and applicable law.
 
-There is deliberately no browser web app. Browser playback of the MKV/HEVC
-streams debrid providers serve is fractured (no MKV demuxing in Firefox,
-hardware-dependent HEVC everywhere), which is the same wall Stremio's web client
-hits. Desktop is a native client with an embedded player instead, and it plays
-everything. `packages/core` and the API are client-agnostic, so nothing here
-blocks a web client if that ever changes.
+There is deliberately no web app. Browsers cannot reliably play the MKV and HEVC streams providers serve, so every Halo app is native, with a real player that plays them as they are. `packages/core` and the API do not depend on any one client, so a web client stays possible if that ever changes.
