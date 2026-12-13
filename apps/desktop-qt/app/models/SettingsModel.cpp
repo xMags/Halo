@@ -124,6 +124,10 @@ QString SettingsModel::secondarySubtitleLanguage() const {
     return data_.settings.value().value(kSecondarySubtitleKey).toString();
 }
 
+bool SettingsModel::subtitlePreferredOnly() const {
+    return data_.settings.value().value(u"subtitlePreferredOnly"_s).toBool(false);
+}
+
 bool SettingsModel::autoplayNextEpisode() const {
     // On unless the person turned it off.
     return data_.settings.value().value(kAutoplayKey).toBool(true);
@@ -182,6 +186,10 @@ void SettingsModel::setSecondaryAudioLanguage(const QString& code) {
 
 void SettingsModel::setSecondarySubtitleLanguage(const QString& code) {
     saveSynced({{kSecondarySubtitleKey, codeValue(code)}});
+}
+
+void SettingsModel::setSubtitlePreferredOnly(bool on) {
+    saveSynced({{u"subtitlePreferredOnly"_s, on}});
 }
 
 void SettingsModel::probeServer() {

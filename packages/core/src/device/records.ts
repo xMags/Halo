@@ -69,6 +69,7 @@ export function settingsProblem(value: unknown, updatedAt: unknown): string | nu
     ['subtitleShadow', optional(s.subtitleShadow, (v) => typeof v === 'boolean')],
     ['subtitleColor', optional(s.subtitleColor, (v) => v === 'white' || v === 'yellow' || v === 'grey')],
     ['subtitleBackground', optional(s.subtitleBackground, (v) => typeof v === 'boolean')],
+    ['subtitlePreferredOnly', optional(s.subtitlePreferredOnly, (v) => typeof v === 'boolean')],
     ['subtitlePositionPercent', optional(s.subtitlePositionPercent, (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 30)],
     ['playbackRate', optional(s.playbackRate, (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0.25 && v <= 4)],
     ['autoplayNextEpisode', optional(s.autoplayNextEpisode, (v) => typeof v === 'boolean')],

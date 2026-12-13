@@ -33,6 +33,8 @@ class SettingsModel : public QObject {
     /// Used when nothing speaks the language above; empty for none.
     Q_PROPERTY(QString secondaryAudioLanguage READ secondaryAudioLanguage NOTIFY changed FINAL)
     Q_PROPERTY(QString secondarySubtitleLanguage READ secondarySubtitleLanguage NOTIFY changed FINAL)
+    /// The player lists add-on subtitles in those two languages only.
+    Q_PROPERTY(bool subtitlePreferredOnly READ subtitlePreferredOnly NOTIFY changed FINAL)
     /// The language Home's language rows (such as TMDB's) are asked in, and
     /// what the first such row offers; empty when no add-on has one.
     Q_PROPERTY(QString catalogLanguage READ catalogLanguage NOTIFY changed FINAL)
@@ -96,6 +98,7 @@ public:
     [[nodiscard]] QString subtitleLanguage() const;
     [[nodiscard]] QString secondaryAudioLanguage() const;
     [[nodiscard]] QString secondarySubtitleLanguage() const;
+    [[nodiscard]] bool subtitlePreferredOnly() const;
     [[nodiscard]] QString catalogLanguage() const;
     [[nodiscard]] QStringList catalogLanguages() const;
     [[nodiscard]] bool autoplayNextEpisode() const;
@@ -136,6 +139,7 @@ public:
     Q_INVOKABLE void setSubtitleLanguage(const QString& code);
     Q_INVOKABLE void setSecondaryAudioLanguage(const QString& code);
     Q_INVOKABLE void setSecondarySubtitleLanguage(const QString& code);
+    Q_INVOKABLE void setSubtitlePreferredOnly(bool on);
     Q_INVOKABLE void setAutoplayNextEpisode(bool on);
     /// An empty name clears it: the add-on's own default.
     Q_INVOKABLE void setCatalogLanguage(const QString& language);

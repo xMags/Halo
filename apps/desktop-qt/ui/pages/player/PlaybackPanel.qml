@@ -372,7 +372,9 @@ Item {
 
                         PanelHint {
                             visible: root.tracks.addonState === "done" && root.tracks.addonSubtitles.length === 0
-                            text: qsTr("No external subtitles found.")
+                            text: root.tracks.hiddenAddonSubtitles > 0
+                                  ? qsTr("None in your languages. %n in other languages hidden by Settings.", "", root.tracks.hiddenAddonSubtitles)
+                                  : qsTr("No external subtitles found.")
                         }
 
                         Repeater {
