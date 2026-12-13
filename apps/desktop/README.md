@@ -163,7 +163,7 @@ has no console). `--snapshot <file> [--snapshot-after <ms>]` saves a picture of
 the window, video included, and exits. The window opens only once the first page is in
 place (4 s at the latest).
 
-**Local sign-in add-ons**: a git-ignored `local/desktop-qt/` at the repository
+**Local sign-in add-ons**: a git-ignored `local/desktop/` at the repository
 root with an `addons.cmake` (it sets `HALO_LOCAL_ADDON_SOURCES` and
 `HALO_LOCAL_ADDON_TESTS`) is compiled into `halo_core`, and its
 `installedSignInAddons` replaces the empty public one (`core/auth/SignInAddon.h`).

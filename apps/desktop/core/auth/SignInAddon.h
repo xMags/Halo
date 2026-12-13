@@ -19,7 +19,7 @@ namespace halo::core {
 
 /// A sign-in method a local build adds for a server auth mode this app does
 /// not know itself (it knows OIDC and local accounts). Public builds install
-/// none. A local build puts its sources in `local/desktop-qt/`, a
+/// none. A local build puts its sources in `local/desktop/`, a
 /// git-ignored folder at the repository root, with an `addons.cmake` that
 /// names them; CMake compiles them into `halo_core` when the folder is
 /// there (see `core/CMakeLists.txt`).

@@ -114,7 +114,7 @@ That gives you one private source of truth without turning the server into a ban
 | --- | --- | --- |
 | `apps/mobile` | Mobile client for Android and iOS: browsing, playback, sync, settings, and durable downloads (phones and tablets) are implemented. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
 | Android TV | A TV app for Android TV and Fire TV, in the same Android APK as the mobile client. In progress. | Kotlin, Compose Multiplatform, libmpv |
-| `apps/desktop-qt` | The desktop client, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it works with or without an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
+| `apps/desktop` | The desktop client, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads, and an installer are implemented. Not released yet; it works with or without an account and builds for Windows x64, with Linux as best effort. | Qt 6, QML, C++, libmpv |
 | `apps/api` | Self-hosted API with local and OIDC authentication, SQLite persistence, addon resolution, and per-user synchronization. | Node.js 22, Hono, Drizzle ORM, SQLite |
 | `packages/core` | Shared Stremio protocol types, addon client, subtitle tools, and TypeScript API client. | TypeScript |
 
@@ -145,7 +145,7 @@ The API resolves installed addons and returns normalized results to authenticate
 
 ```text
 apps/api/             Hono API, authentication, SQLite schema, and addon fan-out
-apps/desktop-qt/      Qt and C++ desktop client with a native mpv player
+apps/desktop/      Qt and C++ desktop client with a native mpv player
 apps/mobile/          Compose Multiplatform client for Android, iOS and Android TV
 packages/core/        Shared TypeScript addon and API contracts
 ```
@@ -218,7 +218,7 @@ docker run --name halo-api --init --restart unless-stopped `
 
 ## Client Development
 
-The desktop app has its server built in when it is compiled, from `HALO_SERVER_URL` in the git-ignored `apps/desktop-qt/.env.local` (copy [`apps/desktop-qt/.env.example`](apps/desktop-qt/.env.example)); an environment variable of the same name overrides it at run time. The native mobile client asks for the Halo server URL on first use. Use `http://localhost:8787` on the development machine, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
+The desktop app has its server built in when it is compiled, from `HALO_SERVER_URL` in the git-ignored `apps/desktop/.env.local` (copy [`apps/desktop/.env.example`](apps/desktop/.env.example)); an environment variable of the same name overrides it at run time. The native mobile client asks for the Halo server URL on first use. Use `http://localhost:8787` on the development machine, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
 
 ### Android
 
@@ -260,18 +260,18 @@ Requirements:
 
 - Qt 6.8 or newer (built against 6.10.3), CMake 3.25 or newer, Ninja and Git
 - Visual Studio with the C++ tools on Windows, or GCC and the Qt, libsecret and libmpv packages listed in the Qt client's README on Linux
-- mpv's official `libmpv-2.dll` build on Windows, placed as described in [`apps/desktop-qt/vendor/README.md`](apps/desktop-qt/vendor/README.md)
+- mpv's official `libmpv-2.dll` build on Windows, placed as described in [`apps/desktop/vendor/README.md`](apps/desktop/vendor/README.md)
 
 Build, test and run on Windows:
 
 ```powershell
-Set-Location apps/desktop-qt
+Set-Location apps/desktop
 scripts\build-qt.ps1    # once: builds Qt 6.10.3 with Halo's text patches
 scripts\check.ps1
 .\build\windows-msvc-release\Halo.exe
 ```
 
-On Windows the app builds against that patched, static Qt, linked into the executable (see [`apps/desktop-qt/third_party/qt/README.md`](apps/desktop-qt/third_party/qt/README.md)); `HALO_QT_DIR` names another kit. On Linux, run `scripts/check.sh`. `scripts/package.ps1` builds the Windows installer. See [`apps/desktop-qt/README.md`](apps/desktop-qt/README.md) for the layout, HDR, the self-tests and the smoke tests.
+On Windows the app builds against that patched, static Qt, linked into the executable (see [`apps/desktop/third_party/qt/README.md`](apps/desktop/third_party/qt/README.md)); `HALO_QT_DIR` names another kit. On Linux, run `scripts/check.sh`. `scripts/package.ps1` builds the Windows installer. See [`apps/desktop/README.md`](apps/desktop/README.md) for the layout, HDR, the self-tests and the smoke tests.
 
 ## Development Checks
 
@@ -285,7 +285,7 @@ corepack pnpm --filter @halo/api test
 Qt desktop client (builds with warnings as errors, then runs its Qt Test suites and `qmllint`):
 
 ```powershell
-Set-Location apps/desktop-qt
+Set-Location apps/desktop
 scripts\check.ps1
 ```
 
@@ -303,7 +303,7 @@ Apple framework, host-bridge, and XCUITest verification require macOS or an iOS 
 ## Additional Documentation
 
 - [Halo's website](https://halo.lastprojects.com) and [guides](https://lastprojects.com/docs/halo); questions to [info@lastprojects.com](mailto:info@lastprojects.com)
-- [`apps/desktop-qt/README.md`](apps/desktop-qt/README.md): Qt desktop client layout, video and HDR, check runs and packaging
+- [`apps/desktop/README.md`](apps/desktop/README.md): Qt desktop client layout, video and HDR, check runs and packaging
 - [`apps/mobile/README.md`](apps/mobile/README.md): native client architecture and platform verification
 - [`apps/mobile/fixtures/README.md`](apps/mobile/fixtures/README.md): local authentication and ranged-media fixtures
 
