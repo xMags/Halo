@@ -1,5 +1,7 @@
 #include "models/SourcesModel.h"
 
+#include "models/SheetSubject.h"
+
 #include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
 #include "rules/Ranking.h"
@@ -106,6 +108,21 @@ void SourcesModel::load(const QVariantMap& subject) {
         loading_ = false;
         present();
         return;
+    }
+    // Opened from a page that knew only the title and the video (History,
+    // Continue, the next episode): its meta names the episode and holds the
+    // poster, for the header and for a download made from here.
+    const QString metaId = subject.value(u"metaId"_s).toString();
+    if (sheetSubjectIncomplete(subject) && !metaId.isEmpty()) {
+        static_cast<void>(client->getMeta(
+            subject.value(u"type"_s).toString(), metaId,
+            [this, generation](core::Result<QJsonObject> answer) {
+                if (generation != generation_ || !answer) {
+                    return;
+                }
+                subject_ = completeSheetSubject(subject_, answer->value(u"meta"_s).toObject());
+                emit changed();
+            }));
     }
     const double runtimeSeconds = subject.value(u"runtimeMinutes"_s).toDouble() * 60.0;
     const core::StreamRankingInput input{prefs_.measuredLineMbps(),
