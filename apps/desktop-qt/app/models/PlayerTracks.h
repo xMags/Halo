@@ -34,16 +34,24 @@ class PlayerTracks : public QObject {
     /// The same for subtitles, starting with an "Off" entry (id 0); each also
     /// says whether it is one of the add-ons' (`addon`).
     Q_PROPERTY(QVariantList subtitles READ subtitles NOTIFY changed FINAL)
+    /// The file's own subtitles gathered by language, in the order the menu
+    /// lists them (`core::groupByLanguage`): each `{name, wanted, selected,
+    /// tracks}`, `name` empty for tracks with no language tag, `wanted` when
+    /// it is one of Settings' languages, `tracks` entries as in `subtitles`.
+    Q_PROPERTY(QVariantList fileSubtitleGroups READ fileSubtitleGroups NOTIFY changed FINAL)
     /// The add-ons' subtitles, `{addonId, addonName, languages: [{lang,
-    /// label, variants: [{id, key, selected}]}]}`: one row per language, the
-    /// preferred language first then alphabetical, variants in the add-on's
-    /// own order (its best guess first).
+    /// label, wanted, variants: [{id, key, selected}]}]}`: one row per
+    /// language, the preferred language first then alphabetical, variants in
+    /// the add-on's own order (its best guess first).
     Q_PROPERTY(QVariantList addonSubtitles READ addonSubtitles NOTIFY changed FINAL)
     /// Subtitles left out of the lists because they are in none of the
     /// languages wanted and Settings shows only those: the file's own, and
     /// the add-ons'.
     Q_PROPERTY(int hiddenFileSubtitles READ hiddenFileSubtitles NOTIFY changed FINAL)
     Q_PROPERTY(int hiddenAddonSubtitles READ hiddenAddonSubtitles NOTIFY changed FINAL)
+    /// Every language is listed for this video, though Settings lists only
+    /// some (`showAllSubtitleLanguages`); the next video lists as Settings says.
+    Q_PROPERTY(bool showingAllLanguages READ showingAllLanguages NOTIFY changed FINAL)
     /// `none` (the video has no identity to ask about), `searching` or `done`.
     Q_PROPERTY(QString addonState READ addonState NOTIFY changed FINAL)
     /// The add-ons were asked with the file's hash, so their results match
@@ -68,6 +76,8 @@ public:
     [[nodiscard]] QVariantList audio() const { return audio_; }
     [[nodiscard]] QVariantList subtitles() const { return subtitles_; }
     [[nodiscard]] QVariantList addonSubtitles() const { return addonSubtitles_; }
+    [[nodiscard]] QVariantList fileSubtitleGroups() const { return fileSubtitleGroups_; }
+    [[nodiscard]] bool showingAllLanguages() const noexcept { return showAllLanguages_; }
     [[nodiscard]] QString addonState() const { return addonState_; }
     [[nodiscard]] int hiddenFileSubtitles() const noexcept { return hiddenFileSubtitles_; }
     [[nodiscard]] int hiddenAddonSubtitles() const noexcept { return hiddenAddonSubtitles_; }
@@ -84,6 +94,8 @@ public:
     Q_INVOKABLE void setSubtitleDelay(double seconds);
     /// Shifts the sound to `seconds`, within five seconds either way.
     Q_INVOKABLE void setAudioDelay(double seconds);
+    /// Lists subtitles in every language for this video only.
+    Q_INVOKABLE void showAllSubtitleLanguages();
     /// Chooses an audio track by mpv's id.
     Q_INVOKABLE void selectAudio(int id);
     /// Chooses a subtitle track by mpv's id; 0 turns subtitles off. Ids from
@@ -186,6 +198,8 @@ private:
     QString activeSubtitleCodec_;
     QString activeAudioLabel_;
     QVariantList addonSubtitles_;
+    QVariantList fileSubtitleGroups_;
+    bool showAllLanguages_ = false;
     int hiddenFileSubtitles_ = 0;
     int hiddenAddonSubtitles_ = 0;
     bool restorePending_ = false;

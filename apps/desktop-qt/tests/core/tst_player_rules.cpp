@@ -1,6 +1,9 @@
+#include "rules/Chapters.h"
 #include "rules/PlayerRules.h"
 
 #include <QTest>
+
+#include <limits>
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -49,6 +52,30 @@ private slots:
         QCOMPARE(controls(SubtitleFormat::Styled, true), (std::pair{true, false}));
         QCOMPARE(controls(SubtitleFormat::Styled, false), (std::pair{true, true}));
         QCOMPARE(controls(SubtitleFormat::Unknown, true), (std::pair{true, true}));
+    }
+
+    void chaptersAreCleanedBeforeTheyMarkTheBar() {
+        using halo::core::Chapter;
+        using halo::core::chapterAt;
+        using halo::core::usableChapters;
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        const QList<Chapter> chapters = usableChapters(
+            {{600.0, u" Act two "_s}, {0.0, u"Opening"_s}, {600.4, u"Too close"_s}, {nan, u"Broken"_s},
+             {-5.0, u"Before"_s}, {2400.0, QString()}, {3700.0, u"Past the end"_s}},
+            3600.0);
+        QCOMPARE(chapters, (QList<Chapter>{{0.0, u"Opening"_s}, {600.0, u"Act two"_s},
+                                           {2400.0, u"Chapter 3"_s}}));
+        // One chapter marks nothing.
+        QVERIFY(usableChapters({{0.0, u"All"_s}}, 3600.0).isEmpty());
+        // The length not known yet: none are dropped for it.
+        QCOMPARE(usableChapters({{0.0, u"A"_s}, {5000.0, u"B"_s}}, 0.0).size(), 2);
+
+        QCOMPARE(chapterAt(chapters, 0.0), 0);
+        QCOMPARE(chapterAt(chapters, 599.9), 0);
+        QCOMPARE(chapterAt(chapters, 600.0), 1);
+        QCOMPARE(chapterAt(chapters, 9999.0), 2);
+        QCOMPARE(chapterAt({}, 10.0), -1);
+        QCOMPARE(chapterAt(QList<Chapter>{{30.0, u"Late"_s}, {60.0, u"Later"_s}}, 10.0), -1);
     }
 
     void aSavedPositionWaitsForTheLengthButNotForever() {

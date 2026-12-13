@@ -6,6 +6,7 @@
 #include "rules/StreamInfo.h"
 #include "subtitles/Languages.h"
 #include "subtitles/SubtitleLook.h"
+#include "subtitles/TrackGroups.h"
 #include "vectors.h"
 
 #include <QJsonArray>
@@ -89,6 +90,40 @@ private slots:
         // No first choice: the second still counts, as the second.
         QCOMPARE(languageRank(u"es"_s, {QString(), u"spa"_s}), 1);
         QCOMPARE(languageRank(u"eng"_s, {QString(), QString()}), -1);
+    }
+
+    void aLanguageHasOneNameHoweverItIsTagged() {
+        for (const QString& tag : {u"en"_s, u"eng"_s, u"en-US"_s, u"English"_s, u" ENG "_s}) {
+            QCOMPARE(trackLanguageName(tag), u"English"_s);
+        }
+        QCOMPARE(trackLanguageName(u"zh-Hans"_s), u"Chinese"_s);
+        QCOMPARE(trackLanguageName(u"pt-BR"_s), languageLabel(u"pob"_s));
+        // Not a language known here: the tag as given.
+        QCOMPARE(trackLanguageName(u" klingon "_s), u"klingon"_s);
+    }
+
+    void tracksGatherByLanguageWantedFirst() {
+        const QList<LanguageTrack> tracks{
+            {u"fre"_s, false}, {u"en"_s, false},      {u"spa"_s, false}, {QString(), false},
+            {u"eng"_s, false}, {u"English"_s, false}, {u"ara"_s, true},  {u"es-419"_s, false}};
+        const QList<LanguageGroup> groups = groupByLanguage(tracks, {u"spa"_s, u"eng"_s});
+        QCOMPARE(groups.size(), 5);
+        // Wanted, most wanted first; then the one that is on; then by name;
+        // untagged last.
+        QCOMPARE(groups.at(0).name, u"Spanish"_s);
+        QCOMPARE(groups.at(0).members, (QList<qsizetype>{2, 7}));
+        QCOMPARE(groups.at(0).rank, 0);
+        QCOMPARE(groups.at(1).name, u"English"_s);
+        QCOMPARE(groups.at(1).members, (QList<qsizetype>{1, 4, 5}));
+        QCOMPARE(groups.at(2).name, u"Arabic"_s);
+        QVERIFY(groups.at(2).selected);
+        QCOMPARE(groups.at(3).name, u"French"_s);
+        QCOMPARE(groups.at(4).name, QString());
+        QCOMPARE(groups.at(4).members, (QList<qsizetype>{3}));
+        // Nothing wanted: by name, the one that is on first.
+        const QList<LanguageGroup> plain = groupByLanguage(tracks, {});
+        QCOMPARE(plain.at(0).name, u"Arabic"_s);
+        QCOMPARE(plain.at(1).name, u"English"_s);
     }
 
     void subtitleLookReadsSafely() {

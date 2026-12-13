@@ -92,24 +92,33 @@ QString findThreeLetter(const QString& twoLetter) {
     return {};
 }
 
-/// The language a tag names, as this table's label (lower-cased), or the tag
-/// itself when it is not a language known here.
-QString languageIdentity(const QString& tag) {
-    QString normalized = tag.trimmed().toLower();
-    normalized.replace(u'_', u'-');
+/// This table's label of the language a tag names, or empty when the tag
+/// names none known here.
+QString identityLabel(const QString& normalized) {
     if (normalized == "pt-br"_L1) {
-        return findLabel(u"pob"_s).toLower();
+        return findLabel(u"pob"_s);
     }
     const QString primary = normalized.section(u'-', 0, 0);
     const QString mapped = findThreeLetter(primary);
     const QString code = mapped.isEmpty() ? primary : mapped;
     if (const QString byTag = findLabel(normalized); !byTag.isEmpty()) {
-        return byTag.toLower();
+        return byTag;
     }
-    if (const QString byCode = findLabel(code); !byCode.isEmpty()) {
-        return byCode.toLower();
-    }
+    return findLabel(code);
+}
+
+QString normalizedTag(const QString& tag) {
+    QString normalized = tag.trimmed().toLower();
+    normalized.replace(u'_', u'-');
     return normalized;
+}
+
+/// The language a tag names, as this table's label (lower-cased), or the tag
+/// itself when it is not a language known here.
+QString languageIdentity(const QString& tag) {
+    const QString normalized = normalizedTag(tag);
+    const QString label = identityLabel(normalized);
+    return label.isEmpty() ? normalized : label.toLower();
 }
 
 }  // namespace
@@ -117,6 +126,21 @@ QString languageIdentity(const QString& tag) {
 QString languageLabel(const QString& code) {
     const QString label = findLabel(code.trimmed().toLower());
     return label.isEmpty() ? code : label;
+}
+
+QString trackLanguageName(const QString& tag) {
+    const QString label = identityLabel(normalizedTag(tag));
+    if (!label.isEmpty()) {
+        return label;
+    }
+    // A full name ("English") is matched by the table's labels too.
+    const QString identity = languageIdentity(tag);
+    for (const LanguageOption& option : languageOptions()) {
+        if (option.label.compare(identity, Qt::CaseInsensitive) == 0) {
+            return option.label;
+        }
+    }
+    return tag.trimmed();
 }
 
 std::span<const LanguageOption> languageOptions() {

@@ -59,6 +59,8 @@ qt_add_qml_module(halo_app
         models/SourcesModel.h
         models/PlayerPolicy.h
         models/Format.h
+        models/PlayerChapters.cpp
+        models/PlayerChapters.h
         models/PlayerTracks.cpp
         models/PlayerTracks.h
         models/PlaybackSession.cpp

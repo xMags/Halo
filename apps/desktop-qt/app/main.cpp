@@ -36,6 +36,7 @@
 #include "models/NextEpisode.h"
 #include "models/PersonModel.h"
 #include "models/PlaybackSession.h"
+#include "models/PlayerChapters.h"
 #include "models/PlayerTracks.h"
 #include "models/PresenceBridge.h"
 #include "models/ScreenAwake.h"
@@ -268,7 +269,7 @@ int main(int argc, char* argv[]) {
         QStringLiteral("check"),
         QStringLiteral("Show a state no other check run reaches, for a --snapshot: delete-all, "
                        "title-menu, continue-menu, continue-remove (fixture server), controls, player-audio, player-subtitles, "
-                       "player-appearance, player-speed, sheet-filter-hd, soak (tours the pages over and over) or "
+                       "player-appearance, player-speed, player-keys, sheet-filter-hd, soak (tours the pages over and over) or "
                        "browse-soak (searches and opens new titles over and over)."),
         QStringLiteral("action"));
     const QCommandLineOption windowSize(
@@ -520,6 +521,7 @@ int main(int argc, char* argv[]) {
     });
     halo::core::SubtitleMemory subtitleMemory(settings);
     halo::app::PlayerTracks tracks(appData, player, subtitleMemory, prefs);
+    halo::app::PlayerChapters chapters(player);
     // Every file, so a pasted link never inherits the last video's subtitles.
     QObject::connect(&playback, &halo::app::PlaybackSession::opened, &tracks,
                      &halo::app::PlayerTracks::loadExternal);
@@ -636,6 +638,7 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("updates"), QVariant::fromValue(&updates)},
         {QStringLiteral("oldApp"), QVariant::fromValue(&oldApp)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
+        {QStringLiteral("chapters"), QVariant::fromValue(&chapters)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
         {QStringLiteral("playerMode"), parser.isSet(playerMode)},
