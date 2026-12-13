@@ -56,6 +56,11 @@
 #include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
+#include "update/OldAppData.h"
+#include "update/OldAppNotice.h"
+#include "update/OldInstall.h"
+#include "update/UpdateController.h"
+#include "update/Updater.h"
 #include "attention/AttentionSurface.h"
 #include "window/AppWindow.h"
 #include "window/InitialWindowSize.h"
@@ -164,6 +169,10 @@ int main(int argc, char* argv[]) {
     if (hardeningFailure.has_value()) {
         qWarning().noquote() << *hardeningFailure;
     }
+    // The installer's start-up step: when it starts the app for one of its
+    // hooks, the process ends here; a release downloaded earlier is applied
+    // before the app starts.
+    halo::platform::runInstallerHooks();
     // Qt's own render loop (threaded on Windows): the scene, the video item
     // included, renders on its own thread, so mpv's frames are drawn and
     // timed apart from the GUI thread's work.
@@ -192,7 +201,7 @@ int main(int argc, char* argv[]) {
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     const QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("HaloPreview"));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo Preview"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HALO_APP_VERSION));
     // Closing is decided by the app window's close path (which saves the
     // playback position first), not by Qt seeing the last window close.
@@ -544,6 +553,33 @@ int main(int argc, char* argv[]) {
     const auto sleepInhibitor = halo::platform::createSleepInhibitor();
     halo::app::ScreenAwake screenAwake(playback, player, *sleepInhibitor);
     halo::app::SignInController signIn(appSession, transport, opener, settings);
+    // The installed app's updates and the retired app it replaces: the
+    // person's own runs only, never a check run. HALO_UPDATE_FEED in the
+    // environment names another feed (a folder of release files, for a test).
+    const QString updateFeed = qEnvironmentVariableIsSet("HALO_UPDATE_FEED")
+                                   ? qEnvironmentVariable("HALO_UPDATE_FEED")
+                                   : QStringLiteral(HALO_UPDATE_FEED);
+    halo::app::UpdateController updates(
+        scripted ? nullptr : halo::platform::makeUpdater(updateFeed), {});
+    halo::app::OldAppNotice::Platform oldAppPlatform;
+    if (!scripted) {
+        oldAppPlatform.find = &halo::platform::findOldInstall;
+        oldAppPlatform.uninstall = &halo::platform::startUninstaller;
+        oldAppPlatform.clean = []() {
+            const auto result = halo::platform::removeOldAppData(halo::platform::oldAppLocations());
+            return result.filesLeft == 0;
+        };
+    } else {
+        oldAppPlatform.find = []() -> std::optional<halo::platform::OldInstall> {
+            return std::nullopt;
+        };
+        oldAppPlatform.uninstall =
+            [](const halo::platform::OldInstall&) -> halo::core::Result<void> {
+            return std::unexpected(halo::core::Error{halo::core::ErrorKind::Unsupported,
+                                                     QStringLiteral("not in a check run")});
+        };
+    }
+    halo::app::OldAppNotice oldApp(settings, std::move(oldAppPlatform), {});
 
     // Posters and backdrops are kept on disk, so the next visit (and the next
     // launch) draws them without asking the network again.
@@ -597,6 +633,8 @@ int main(int argc, char* argv[]) {
         {QStringLiteral("settingsModel"), QVariant::fromValue(&settingsModel)},
         {QStringLiteral("tmdbKeyModel"), QVariant::fromValue(&tmdbKeyModel)},
         {QStringLiteral("accountPicture"), QVariant::fromValue(&accountPicture)},
+        {QStringLiteral("updates"), QVariant::fromValue(&updates)},
+        {QStringLiteral("oldApp"), QVariant::fromValue(&oldApp)},
         {QStringLiteral("tracks"), QVariant::fromValue(&tracks)},
         {QStringLiteral("sources"), QVariant::fromValue(&sourcesModel)},
         {QStringLiteral("availability"), QVariant::fromValue(&availabilityModel)},
@@ -618,7 +656,7 @@ int main(int argc, char* argv[]) {
     // Check runs never show a notification: they are nobody's downloads.
     downloadAttention.attach(halo::platform::makeAttentionSurface(
         *interfaceWindow,
-        {QStringLiteral("HaloPreview.App"), QStringLiteral("Halo Preview"),
+        {QStringLiteral("HaloPreview.App"), QStringLiteral("Halo"),
          QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
              QStringLiteral("/notification-icon.png"),
          !scripted}));
@@ -660,6 +698,10 @@ int main(int argc, char* argv[]) {
     QObject::connect(
         appWindow.get(), &halo::platform::AppWindow::closeRequested, &app,
         [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
+    // The updater waits for the app to end: it closes the usual way.
+    QObject::connect(&updates, &halo::app::UpdateController::quitRequested, appWindow.get(),
+                     &halo::platform::AppWindow::requestClose);
+    updates.start();
 
     // Both windows stay hidden until the first page is in place: the title
     // bar and its buttons are part of the page, so an earlier window would be

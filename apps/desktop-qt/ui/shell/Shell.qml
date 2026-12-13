@@ -14,6 +14,8 @@ Item {
     /// Whether the app draws the title bar (it does not in fullscreen, or
     /// where the system draws one).
     property bool titleBarShown: true
+    /// The app's updates, for the title bar's restart button; none in the gallery.
+    property Updates updates: null
     /// The navigation pane, for the owner to feed its account and badges.
     readonly property alias nav: nav
     /// The sizes that follow the content column's width.
@@ -54,6 +56,7 @@ Item {
         width: parent.width
         visible: root.titleBarShown
         windowFrame: root.windowFrame
+        updates: root.updates
     }
 
     NavRail {

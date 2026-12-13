@@ -103,6 +103,10 @@ qt_add_qml_module(halo_app
         theme/Palette.h
         theme/ThemeContext.cpp
         theme/ThemeContext.h
+        update/OldAppNotice.cpp
+        update/OldAppNotice.h
+        update/UpdateController.cpp
+        update/UpdateController.h
         window/InitialWindowSize.cpp
         window/InitialWindowSize.h
         window/TextFocusRelease.cpp
@@ -129,8 +133,9 @@ target_include_directories(halo_app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/layout
     ${CMAKE_CURRENT_SOURCE_DIR}/navigation
     ${CMAKE_CURRENT_SOURCE_DIR}/qml
-    ${CMAKE_CURRENT_SOURCE_DIR}/theme)
-target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_video halo_window halo_platform_protect halo_platform_instance halo_platform_process halo_platform_attention)
+    ${CMAKE_CURRENT_SOURCE_DIR}/theme
+    ${CMAKE_CURRENT_SOURCE_DIR}/update)
+target_link_libraries(halo_app PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg halo_core halo_player halo_video halo_window halo_platform_protect halo_platform_instance halo_platform_process halo_platform_attention halo_platform_update)
 halo_apply_warnings(halo_app)
 
 # Finalized in the top-level CMakeLists.txt, once ui/ is read: with a static
@@ -142,7 +147,8 @@ else()
 endif()
 target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin)
 target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
-                                                 HALO_APP_VERSION="${PROJECT_VERSION}")
+                                                 HALO_APP_VERSION="${PROJECT_VERSION}"
+                                                 HALO_UPDATE_FEED="${HALO_UPDATE_FEED}")
 halo_apply_warnings(halo-preview)
 # A windowed program on Windows: no console opens with it. Check runs still
 # print to a redirected stdout (the handles are inherited), and HALO_LOG
