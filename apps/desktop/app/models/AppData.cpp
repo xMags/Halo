@@ -13,7 +13,10 @@ Q_LOGGING_CATEGORY(lcData, "halo.data")
 AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* parent)
     : QObject(parent),
       library([&manager] { return manager.backend(); }),
-      watchStates([&manager] { return manager.backend(); }),
+      watchStates([&manager] { return manager.backend(); },
+                  [this] {
+                      return outboxIsOurs() ? outbox.pending() : QList<core::WatchState>{};
+                  }),
       addons([&manager] { return manager.backend(); }, [&manager] { return manager.client(); }),
       capabilities([&manager] { return manager.backend(); }),
       settings(settings, [&manager] { return manager.backend(); }),
@@ -148,6 +151,9 @@ void AppData::reportWatchStates(const QList<core::WatchState>& states) {
                               watchStates.adopt(std::move(**answer), askedAt);
                           }
                       }));
+    // What is on its way shows at once: the answer may be long in coming,
+    // or never come (offline).
+    watchStates.showPending();
 }
 
 }  // namespace halo::app
