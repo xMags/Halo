@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import Halo.App
@@ -165,7 +167,7 @@ Item {
             Rectangle {
                 visible: root.expanded
                 width: parent.width
-                height: visible ? details.height + 14 + 16 : 0
+                height: visible ? detailsLoader.height + 14 + 16 : 0
                 color: HaloTheme.palette.subtleHover
                 bottomLeftRadius: 9
                 bottomRightRadius: 9
@@ -177,17 +179,23 @@ Item {
                     color: HaloTheme.palette.divider
                 }
 
-                SourceDetailsPanel {
-                    id: details
+                // Built only while open: a list of sources would otherwise
+                // build a hidden panel, its fact grid and buttons per row.
+                Loader {
+                    id: detailsLoader
 
                     x: 16
                     y: 14
                     width: parent.width - 32
-                    source: root.source
-                    saveState: root.saveState
-                    copied: root.copied
-                    onSaveClicked: root.save()
-                    onCopyClicked: root.copy()
+                    active: root.expanded
+
+                    sourceComponent: SourceDetailsPanel {
+                        source: root.source
+                        saveState: root.saveState
+                        copied: root.copied
+                        onSaveClicked: root.save()
+                        onCopyClicked: root.copy()
+                    }
                 }
             }
         }
