@@ -27,7 +27,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Matches PlatformDependencies.DefaultServerUrl on the Kotlin side. That
         // constant is internal, so Swift cannot read it; the two are kept in
         // step by hand.
-        let initialServerUrl = env["HALO_SERVER_URL"] ?? "https://halo.ditto.moe"
+        let initialServerUrl = env["HALO_SERVER_URL"] ?? "https://halo.example.com"
         // Media bases seed the player shell's harness fields. The local base has
         // no portable default (it names files on the machine running the tests),
         // so it is env-only and blank otherwise.
