@@ -278,20 +278,27 @@ Item {
     /// the list moves so that it sits 28 px below the top.
     function revealSelection() {
         if (selectedKey.length === 0) {
-            scroller.contentY = 0
+            scroller.positionViewAtBeginning()
             return
         }
         const items = listing.items || []
         const index = items.findIndex(item => item.kind === "row" && (item.url || "") === selectedKey)
-        const card = index >= 0 ? rowRepeater.itemAt(index) : null
+        if (index < 0)
+            return
+        // A row far from the view is not built yet: brought in first.
+        if (!scroller.itemAtIndex(index))
+            scroller.positionViewAtIndex(index, ListView.Contain)
+        const card = scroller.itemAtIndex(index)
         if (!card)
             return
-        const top = card.mapToItem(scroller.contentItem, 0, 0).y - scroller.contentY
+        // The view's content starts above 0, by the header's height.
+        const top = card.y - scroller.contentY
         const bottom = top + card.height
         if (top >= 12 && bottom <= scroller.height - 12)
             return
-        const furthest = Math.max(0, scroller.contentHeight - scroller.height)
-        scroller.contentY = Math.min(furthest, Math.max(0, scroller.contentY + top - 28))
+        const nearest = scroller.originY
+        const furthest = Math.max(nearest, scroller.originY + scroller.contentHeight - scroller.height)
+        scroller.contentY = Math.min(furthest, Math.max(nearest, scroller.contentY + top - 28))
     }
 
     function play(source) {
@@ -623,352 +630,115 @@ Item {
                     flickable: scroller
                 }
 
-                Flickable {
+                // A list builds only the rows near the view: a long list
+                // of sources built every row at once and scrolled slowly.
+                // Everything above the rows is its header.
+                ListView {
                     id: scroller
 
                     anchors.top: head.bottom
                     anchors.bottom: footer.top
                     width: parent.width
-                    contentWidth: width
-                    contentHeight: list.height
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
+                    // Rows a little past either edge are kept ready, so a
+                    // fast wheel does not wait on them.
+                    cacheBuffer: 800
+                    T.ScrollBar.vertical: ScrollBar {}
+                    model: !root.model.loading && !root.emptyShown ? (root.listing.items || []) : []
+                    footer: Item {
+                        width: scroller.width
+                        height: 26
+                    }
+                    delegate: Item {
+                        id: item
 
-                    Column {
-                        id: list
+                        required property var modelData
 
-                        x: 32
-                        y: 2
-                        width: scroller.width - 64
-                        bottomPadding: 26
+                        width: scroller.width
+                        height: row.height
 
-                        Column {
-                            id: topStack
+                        Loader {
+                            id: row
 
-                            width: parent.width
+                            // Inset as the header's column is: the view puts
+                            // its delegates at the left edge.
+                            x: 32
+                            width: scroller.width - 64
+                            sourceComponent: item.modelData.kind === "header" ? groupHeader
+                                             : (item.modelData.kind === "more" ? revealRow : sourceRow)
+                        }
 
-                            // The copy saved on this device: shown whatever the
-                            // add-ons answer, so it plays offline.
+                        Component {
+                            id: groupHeader
+
                             Item {
-                                visible: root.hasCopy
-                                width: parent.width
-                                height: visible ? offlineCard.height + 14 : 0
+                                height: 26 + Math.max(groupName.height, groupCount.height) + 10
 
-                                Rectangle {
-                                    id: offlineCard
+                                AppText {
+                                    id: groupName
 
-                                    width: parent.width
-                                    height: offlineColumn.height + 36
-                                    radius: 10
-                                    color: HaloTheme.palette.cardFill
-                                    border.width: PixelAlign.grid.pixels(1)
-                                    PixelAlign.enabled: true
-                                    border.color: HaloTheme.palette.infoStroke
-
-                                    Column {
-                                        id: offlineColumn
-
-                                        x: 18
-                                        y: 18
-                                        width: parent.width - 36
-
-                                        Row {
-                                            spacing: 8
-
-                                            SourceStatusLine {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                kind: "instant"
-                                                label: qsTr("Saved on this device")
-                                            }
-
-                                            AppText {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: "·"
-                                                color: HaloTheme.palette.textQuaternary
-                                                font.family: HaloTheme.sansFamily
-                                                font.pixelSize: 14
-                                                textFormat: Text.PlainText
-                                            }
-
-                                            AppText {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: qsTr("Plays offline")
-                                                color: HaloTheme.palette.textTertiary
-                                                font.family: HaloTheme.sansFamily
-                                                font.pixelSize: 14
-                                                textFormat: Text.PlainText
-                                            }
-                                        }
-
-                                        Row {
-                                            topPadding: 14
-                                            spacing: 14
-
-                                            QualityMedal {
-                                                visible: (root.savedCopy.plate || "").length > 0
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                plate: root.savedCopy.plate || ""
-                                                tag: root.savedCopy.tag || ""
-                                                finish: root.savedCopy.finish || "plain"
-                                                size: QualityMedal.Size.Large
-                                            }
-
-                                            SourceMetaLine {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: root.savedCopy.meta || ""
-                                            }
-                                        }
-
-                                        Item {
-                                            width: 1
-                                            height: 16
-                                        }
-
-                                        // The one solid button: Text1 with the
-                                        // ground's colour for ink.
-                                        T.AbstractButton {
-                                            id: offlineButton
-
-                                            width: parent.width
-                                            height: 44
-                                            focusPolicy: Qt.TabFocus
-                                            hoverEnabled: true
-                                            text: qsTr("Play offline")
-                                            Accessible.name: text
-                                            onClicked: root.playSavedRequested(root.savedCopy.jobId)
-
-                                            background: Rectangle {
-                                                radius: 6
-                                                color: HaloTheme.palette.textPrimary
-
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: 6
-                                                    visible: offlineButton.hovered || offlineButton.down
-                                                    color: Qt.rgba(0, 0, 0, 0x14 / 255)
-                                                }
-
-                                                FocusRing {
-                                                    controlRadius: 6
-                                                    visible: offlineButton.visualFocus
-                                                }
-                                            }
-
-                                            contentItem: Item {
-                                                opacity: offlineButton.down ? 0.8 : 1
-
-                                                Row {
-                                                    anchors.centerIn: parent
-                                                    spacing: 8
-
-                                                    Icon {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        name: "playSolid"
-                                                        size: 15
-                                                        color: HaloTheme.palette.window
-                                                    }
-
-                                                    AppText {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        text: offlineButton.text
-                                                        color: HaloTheme.palette.window
-                                                        font.family: HaloTheme.sansFamily
-                                                        font.pixelSize: 15
-                                                        font.weight: Font.DemiBold
-                                                        textFormat: Text.PlainText
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Add-ons that did not answer: one frame, two palettes.
-                            Item {
-                                id: banner
-
-                                readonly property var notice: root.model.banner
-                                readonly property bool caution: notice.kind === "caution"
-
-                                visible: (notice.title || "").length > 0
-                                width: parent.width
-                                height: visible ? bannerFrame.height + 14 : 0
-
-                                Rectangle {
-                                    id: bannerFrame
-
-                                    width: parent.width
-                                    height: Math.max(bannerText.height, bannerAction.height) + 22
-                                    radius: 8
-                                    color: banner.caution ? HaloTheme.palette.cautionTint : HaloTheme.palette.infoFill
-                                    border.width: PixelAlign.grid.pixels(1)
-                                    PixelAlign.enabled: true
-                                    border.color: banner.caution ? HaloTheme.palette.cautionStroke : HaloTheme.palette.infoStroke
-
-                                    Rectangle {
-                                        x: 13
-                                        y: 11 + 7
-                                        width: 6
-                                        height: 6
-                                        radius: 3
-                                        color: banner.caution ? HaloTheme.palette.caution : HaloTheme.palette.accent
-                                    }
-
-                                    Column {
-                                        id: bannerText
-
-                                        x: 13 + 6 + 12
-                                        y: 11
-                                        width: parent.width - x - 13 - 12 - bannerAction.width
-
-                                        AppText {
-                                            width: parent.width
-                                            wrapMode: Text.Wrap
-                                            text: banner.notice.title || ""
-                                            color: HaloTheme.palette.textPrimary
-                                            font.family: HaloTheme.sansFamily
-                                            font.pixelSize: 15
-                                            font.weight: Font.DemiBold
-                                            textFormat: Text.PlainText
-                                        }
-
-                                        AppText {
-                                            width: parent.width
-                                            topPadding: 3
-                                            wrapMode: Text.Wrap
-                                            text: banner.notice.body || ""
-                                            color: HaloTheme.palette.textSecondary
-                                            font.family: HaloTheme.sansFamily
-                                            font.pixelSize: 14
-                                            textFormat: Text.PlainText
-                                        }
-                                    }
-
-                                    QuietButton {
-                                        id: bannerAction
-
-                                        x: parent.width - 13 - width
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: banner.notice.action || ""
-                                        onClicked: root.retry()
-                                    }
-                                }
-                            }
-
-                            // The quality pills, each with its count, and the sort behind a glyph.
-                            Item {
-                                visible: !root.model.loading && !root.poolEmpty
-                                width: parent.width
-                                height: visible ? 36 + 14 : 0
-
-                                Row {
-                                    y: 2
-                                    spacing: 4
-                                    Accessible.name: qsTr("Picture quality")
-
-                                    Repeater {
-                                        model: [qsTr("All"), qsTr("4K"), qsTr("1080p"), qsTr("720p")]
-
-                                        T.AbstractButton {
-                                            id: pill
-
-                                            required property string modelData
-                                            required property int index
-                                            readonly property bool on: root.model.filter === index
-
-                                            height: 32
-                                            width: pillRow.implicitWidth + 24
-                                            focusPolicy: Qt.TabFocus
-                                            hoverEnabled: true
-                                            Accessible.role: Accessible.RadioButton
-                                            Accessible.name: modelData
-                                            Accessible.checked: on
-                                            onClicked: root.setFilter(index)
-
-                                            background: Item {
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: 4
-                                                    visible: pill.hovered || pill.down
-                                                    color: HaloTheme.palette.subtleHover
-                                                }
-
-                                                // Selection is the accent wash: grey on grey is hard to find.
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: 4
-                                                    visible: pill.on
-                                                    color: HaloTheme.palette.accentTint
-                                                    border.width: PixelAlign.grid.pixels(1)
-                                                    PixelAlign.enabled: true
-                                                    border.color: HaloTheme.palette.infoStroke
-                                                }
-
-                                                FocusRing {
-                                                    visible: pill.visualFocus
-                                                }
-                                            }
-
-                                            contentItem: Item {
-                                                opacity: pill.down ? 0.7 : 1
-
-                                                Row {
-                                                    id: pillRow
-
-                                                    anchors.centerIn: parent
-                                                    spacing: 7
-
-                                                    AppText {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        text: pill.modelData
-                                                        color: pill.on ? HaloTheme.palette.accent : HaloTheme.palette.textTertiary
-                                                        font.family: HaloTheme.sansFamily
-                                                        font.pixelSize: 14
-                                                        textFormat: Text.PlainText
-                                                    }
-
-                                                    AppText {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        text: String(root.model.filterCounts[pill.index] || 0)
-                                                        color: HaloTheme.palette.textQuaternary
-                                                        font.family: HaloTheme.sansFamily
-                                                        font.pixelSize: 12
-                                                        textFormat: Text.PlainText
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    anchors.bottom: parent.bottom
+                                    anchors.bottomMargin: 10
+                                    width: parent.width - groupCount.width - 10
+                                    elide: Text.ElideRight
+                                    text: item.modelData.name
+                                    color: HaloTheme.palette.textPrimary
+                                    font.family: HaloTheme.sansFamily
+                                    font.pixelSize: 16
+                                    font.weight: Font.DemiBold
+                                    textFormat: Text.PlainText
                                 }
 
-                                SheetIconButton {
-                                    id: sortButton
+                                AppText {
+                                    id: groupCount
 
                                     anchors.right: parent.right
-                                    iconName: "sort"
-                                    iconSize: 16
-                                    tip: qsTr("Sort: %1").arg(root.model.sortNames[root.model.sort] || "")
-                                    onClicked: sortMenu.open()
+                                    anchors.bottom: parent.bottom
+                                    anchors.bottomMargin: 10
+                                    text: String(item.modelData.count)
+                                    color: HaloTheme.palette.textQuaternary
+                                    font.family: HaloTheme.sansFamily
+                                    font.pixelSize: 13
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
 
-                                    Menu {
-                                        id: sortMenu
+                        // The folded "needs downloading first" group, a dashed outline.
+                        Component {
+                            id: revealRow
 
-                                        Repeater {
-                                            model: root.model.sortNames
+                            Item {
+                                height: 2 + 40
 
-                                            MenuItem {
-                                                required property string modelData
-                                                required property int index
+                                QuietButton {
+                                    id: reveal
 
-                                                text: modelData
-                                                checkable: true
-                                                radio: true
-                                                checked: root.model.sort === index
-                                                onClicked: {
-                                                    root.setSort(index)
-                                                    sortMenu.close()
-                                                }
+                                    y: 2
+                                    width: parent.width
+                                    height: 40
+                                    cornerRadius: 10
+                                    ink: HaloTheme.palette.textTertiary
+                                    text: item.modelData.label
+                                    onClicked: root.model.revealCold()
+
+                                    Shape {
+                                        anchors.fill: parent
+                                        preferredRendererType: Shape.CurveRenderer
+
+                                        ShapePath {
+                                            strokeColor: HaloTheme.palette.cardStroke
+                                            strokeWidth: 1
+                                            strokeStyle: ShapePath.DashLine
+                                            dashPattern: [6, 5]
+                                            fillColor: "transparent"
+                                            PathRectangle {
+                                                x: 0.5
+                                                y: 0.5
+                                                width: reveal.width - 1
+                                                height: reveal.height - 1
+                                                radius: 10
                                             }
                                         }
                                     }
@@ -976,280 +746,534 @@ Item {
                             }
                         }
 
-                        // The rest of the column: as tall as the space left, so
-                        // an empty state can sit in the middle of it.
-                        Item {
-                            id: body
+                        Component {
+                            id: sourceRow
 
-                            width: parent.width
-                            height: root.emptyShown
-                                ? Math.max(empty.height, scroller.height - 28 - topStack.height)
-                                : (root.model.loading ? resolving.height : results.height)
+                            SourceRowCard {
+                                readonly property string key: item.modelData.url || ""
 
-                            // While the add-ons are asked: cards shaped like the real ones.
-                            Column {
-                                id: resolving
-
-                                visible: root.model.loading
-                                width: parent.width
-                                topPadding: 4
-
-                                AppText {
-                                    width: parent.width
-                                    wrapMode: Text.Wrap
-                                    text: qsTr("Halo is asking every stream add-on you have installed.")
-                                    color: HaloTheme.palette.textTertiary
-                                    font.family: HaloTheme.sansFamily
-                                    font.pixelSize: 14
-                                    textFormat: Text.PlainText
-                                }
-
-                                Item {
-                                    width: 1
-                                    height: 18
-                                }
-
-                                Column {
-                                    width: parent.width
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: 4
-
-                                        SkeletonCard {}
-                                    }
-                                }
+                                source: item.modelData
+                                saveState: root.saveStateFor(item.modelData)
+                                expanded: root.expandedKey.length > 0 && root.expandedKey === key
+                                selected: root.selectedKey.length > 0 && root.selectedKey === key
+                                copied: root.copiedKey.length > 0 && root.copiedKey === key
+                                onPlay: root.play(item.modelData)
+                                onToggleDetails: root.toggleRow(key)
+                                onSave: root.saveRequested(item.modelData, root.subject)
+                                onCopy: root.copyFileName(item.modelData)
+                                onFocused: root.selectedKey = key
                             }
+                        }
+                    }
 
-                            // Nothing came back, or the filter matched nothing:
-                            // both read the same way.
+                    header: Item {
+                        width: scroller.width
+                        height: list.y + list.height
+
+                        Column {
+                            id: list
+
+                            x: 32
+                            y: 2
+                            width: scroller.width - 64
+
                             Column {
-                                id: empty
+                                id: topStack
 
-                                visible: root.emptyShown
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(380, parent.width)
-                                topPadding: 24
-                                bottomPadding: 40
-
-                                Rectangle {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 44
-                                    height: 44
-                                    radius: 22
-                                    color: HaloTheme.palette.cardFill
-                                    border.width: PixelAlign.grid.pixels(1)
-                                    PixelAlign.enabled: true
-                                    border.color: HaloTheme.palette.cardStroke
-
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        name: "search"
-                                        size: 20
-                                        color: HaloTheme.palette.textTertiary
-                                    }
-                                }
-
-                                AppText {
-                                    width: parent.width
-                                    topPadding: 16
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    text: root.model.unreachable ? qsTr("Nothing could be reached")
-                                          : (root.poolEmpty ? qsTr("Nothing playable came back")
-                                                            : qsTr("No source matches that filter"))
-                                    color: HaloTheme.palette.textPrimary
-                                    font.family: HaloTheme.sansFamily
-                                    font.pixelSize: 18
-                                    font.weight: Font.DemiBold
-                                    textFormat: Text.PlainText
-                                }
-
-                                AppText {
-                                    width: parent.width
-                                    topPadding: 7
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    text: {
-                                        if (root.model.unreachable) {
-                                            return root.hasCopy
-                                                ? qsTr("Halo could not reach any provider. The copy saved on this device still plays without a connection.")
-                                                : qsTr("Halo could not reach any provider, and nothing for this is saved on this device. Anything you download appears here and plays without a connection.")
-                                        }
-                                        if (root.poolEmpty)
-                                            return qsTr("Every provider answered, and none of them had a file for this. This usually clears up within a day of release.")
-                                        return qsTr("Try All, or widen the quality you are willing to accept.")
-                                    }
-                                    color: HaloTheme.palette.textSecondary
-                                    font.family: HaloTheme.sansFamily
-                                    font.pixelSize: 15
-                                    textFormat: Text.PlainText
-                                }
-
-                                Item {
-                                    width: 1
-                                    height: 20
-                                }
-
-                                Row {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: 8
-
-                                    Button {
-                                        kind: Button.Kind.Accent
-                                        controlHeight: 34
-                                        horizontalPadding: 18
-                                        text: qsTr("Look again")
-                                        onClicked: root.retry()
-                                    }
-
-                                    Button {
-                                        controlHeight: 34
-                                        horizontalPadding: 16
-                                        text: qsTr("Manage source add-ons")
-                                        onClicked: {
-                                            root.navigator.closeSheet()
-                                            root.navigator.setRoot("addons")
-                                        }
-                                    }
-                                }
-                            }
-
-                            // The pick and the provider groups.
-                            Column {
-                                id: results
-
-                                visible: !root.model.loading && !root.emptyShown
                                 width: parent.width
 
-                                SourcePickCard {
-                                    visible: root.hasPick
+                                // The copy saved on this device: shown whatever the
+                                // add-ons answer, so it plays offline.
+                                Item {
+                                    visible: root.hasCopy
                                     width: parent.width
-                                    height: visible ? implicitHeight : 0
-                                    pick: root.pick
-                                    saveState: root.saveStateFor(root.pick)
-                                    expanded: root.pickExpanded
-                                    selected: root.selectedKey === ""
-                                    copied: root.copiedKey.length > 0 && root.copiedKey === (root.pick.url || "")
-                                    onPlay: {
-                                        root.selectedKey = ""
-                                        root.play(root.pick)
-                                    }
-                                    onToggleDetails: root.togglePick()
-                                    onSave: root.saveRequested(root.pick, root.subject)
-                                    onCopy: root.copyFileName(root.pick)
-                                }
+                                    height: visible ? offlineCard.height + 14 : 0
 
-                                Repeater {
-                                    id: rowRepeater
+                                    Rectangle {
+                                        id: offlineCard
 
-                                    model: root.model.loading ? [] : (root.listing.items || [])
+                                        width: parent.width
+                                        height: offlineColumn.height + 36
+                                        radius: 10
+                                        color: HaloTheme.palette.cardFill
+                                        border.width: PixelAlign.grid.pixels(1)
+                                        PixelAlign.enabled: true
+                                        border.color: HaloTheme.palette.infoStroke
 
-                                    Loader {
-                                        id: item
+                                        Column {
+                                            id: offlineColumn
 
-                                        required property var modelData
+                                            x: 18
+                                            y: 18
+                                            width: parent.width - 36
 
-                                        width: results.width
-                                        sourceComponent: modelData.kind === "header" ? groupHeader
-                                                         : (modelData.kind === "more" ? revealRow : sourceRow)
+                                            Row {
+                                                spacing: 8
 
-                                        Component {
-                                            id: groupHeader
-
-                                            Item {
-                                                height: 26 + Math.max(groupName.height, groupCount.height) + 10
+                                                SourceStatusLine {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    kind: "instant"
+                                                    label: qsTr("Saved on this device")
+                                                }
 
                                                 AppText {
-                                                    id: groupName
-
-                                                    anchors.bottom: parent.bottom
-                                                    anchors.bottomMargin: 10
-                                                    width: parent.width - groupCount.width - 10
-                                                    elide: Text.ElideRight
-                                                    text: item.modelData.name
-                                                    color: HaloTheme.palette.textPrimary
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: "·"
+                                                    color: HaloTheme.palette.textQuaternary
                                                     font.family: HaloTheme.sansFamily
-                                                    font.pixelSize: 16
-                                                    font.weight: Font.DemiBold
+                                                    font.pixelSize: 14
                                                     textFormat: Text.PlainText
                                                 }
 
                                                 AppText {
-                                                    id: groupCount
-
-                                                    anchors.right: parent.right
-                                                    anchors.bottom: parent.bottom
-                                                    anchors.bottomMargin: 10
-                                                    text: String(item.modelData.count)
-                                                    color: HaloTheme.palette.textQuaternary
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: qsTr("Plays offline")
+                                                    color: HaloTheme.palette.textTertiary
                                                     font.family: HaloTheme.sansFamily
-                                                    font.pixelSize: 13
+                                                    font.pixelSize: 14
                                                     textFormat: Text.PlainText
                                                 }
                                             }
-                                        }
 
-                                        // The folded "needs downloading first" group, a dashed outline.
-                                        Component {
-                                            id: revealRow
+                                            Row {
+                                                topPadding: 14
+                                                spacing: 14
+
+                                                QualityMedal {
+                                                    visible: (root.savedCopy.plate || "").length > 0
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    plate: root.savedCopy.plate || ""
+                                                    tag: root.savedCopy.tag || ""
+                                                    finish: root.savedCopy.finish || "plain"
+                                                    size: QualityMedal.Size.Large
+                                                }
+
+                                                SourceMetaLine {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: root.savedCopy.meta || ""
+                                                }
+                                            }
 
                                             Item {
-                                                height: 2 + 40
+                                                width: 1
+                                                height: 16
+                                            }
 
-                                                QuietButton {
-                                                    id: reveal
+                                            // The one solid button: Text1 with the
+                                            // ground's colour for ink.
+                                            T.AbstractButton {
+                                                id: offlineButton
 
-                                                    y: 2
-                                                    width: parent.width
-                                                    height: 40
-                                                    cornerRadius: 10
-                                                    ink: HaloTheme.palette.textTertiary
-                                                    text: item.modelData.label
-                                                    onClicked: root.model.revealCold()
+                                                width: parent.width
+                                                height: 44
+                                                focusPolicy: Qt.TabFocus
+                                                hoverEnabled: true
+                                                text: qsTr("Play offline")
+                                                Accessible.name: text
+                                                onClicked: root.playSavedRequested(root.savedCopy.jobId)
 
-                                                    Shape {
+                                                background: Rectangle {
+                                                    radius: 6
+                                                    color: HaloTheme.palette.textPrimary
+
+                                                    Rectangle {
                                                         anchors.fill: parent
-                                                        preferredRendererType: Shape.CurveRenderer
+                                                        radius: 6
+                                                        visible: offlineButton.hovered || offlineButton.down
+                                                        color: Qt.rgba(0, 0, 0, 0x14 / 255)
+                                                    }
 
-                                                        ShapePath {
-                                                            strokeColor: HaloTheme.palette.cardStroke
-                                                            strokeWidth: 1
-                                                            strokeStyle: ShapePath.DashLine
-                                                            dashPattern: [6, 5]
-                                                            fillColor: "transparent"
-                                                            PathRectangle {
-                                                                x: 0.5
-                                                                y: 0.5
-                                                                width: reveal.width - 1
-                                                                height: reveal.height - 1
-                                                                radius: 10
-                                                            }
+                                                    FocusRing {
+                                                        controlRadius: 6
+                                                        visible: offlineButton.visualFocus
+                                                    }
+                                                }
+
+                                                contentItem: Item {
+                                                    opacity: offlineButton.down ? 0.8 : 1
+
+                                                    Row {
+                                                        anchors.centerIn: parent
+                                                        spacing: 8
+
+                                                        Icon {
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            name: "playSolid"
+                                                            size: 15
+                                                            color: HaloTheme.palette.window
+                                                        }
+
+                                                        AppText {
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            text: offlineButton.text
+                                                            color: HaloTheme.palette.window
+                                                            font.family: HaloTheme.sansFamily
+                                                            font.pixelSize: 15
+                                                            font.weight: Font.DemiBold
+                                                            textFormat: Text.PlainText
                                                         }
                                                     }
                                                 }
                                             }
                                         }
+                                    }
+                                }
 
-                                        Component {
-                                            id: sourceRow
+                                // Add-ons that did not answer: one frame, two palettes.
+                                Item {
+                                    id: banner
 
-                                            SourceRowCard {
-                                                readonly property string key: item.modelData.url || ""
+                                    readonly property var notice: root.model.banner
+                                    readonly property bool caution: notice.kind === "caution"
 
-                                                source: item.modelData
-                                                saveState: root.saveStateFor(item.modelData)
-                                                expanded: root.expandedKey.length > 0 && root.expandedKey === key
-                                                selected: root.selectedKey.length > 0 && root.selectedKey === key
-                                                copied: root.copiedKey.length > 0 && root.copiedKey === key
-                                                onPlay: root.play(item.modelData)
-                                                onToggleDetails: root.toggleRow(key)
-                                                onSave: root.saveRequested(item.modelData, root.subject)
-                                                onCopy: root.copyFileName(item.modelData)
-                                                onFocused: root.selectedKey = key
+                                    visible: (notice.title || "").length > 0
+                                    width: parent.width
+                                    height: visible ? bannerFrame.height + 14 : 0
+
+                                    Rectangle {
+                                        id: bannerFrame
+
+                                        width: parent.width
+                                        height: Math.max(bannerText.height, bannerAction.height) + 22
+                                        radius: 8
+                                        color: banner.caution ? HaloTheme.palette.cautionTint : HaloTheme.palette.infoFill
+                                        border.width: PixelAlign.grid.pixels(1)
+                                        PixelAlign.enabled: true
+                                        border.color: banner.caution ? HaloTheme.palette.cautionStroke : HaloTheme.palette.infoStroke
+
+                                        Rectangle {
+                                            x: 13
+                                            y: 11 + 7
+                                            width: 6
+                                            height: 6
+                                            radius: 3
+                                            color: banner.caution ? HaloTheme.palette.caution : HaloTheme.palette.accent
+                                        }
+
+                                        Column {
+                                            id: bannerText
+
+                                            x: 13 + 6 + 12
+                                            y: 11
+                                            width: parent.width - x - 13 - 12 - bannerAction.width
+
+                                            AppText {
+                                                width: parent.width
+                                                wrapMode: Text.Wrap
+                                                text: banner.notice.title || ""
+                                                color: HaloTheme.palette.textPrimary
+                                                font.family: HaloTheme.sansFamily
+                                                font.pixelSize: 15
+                                                font.weight: Font.DemiBold
+                                                textFormat: Text.PlainText
+                                            }
+
+                                            AppText {
+                                                width: parent.width
+                                                topPadding: 3
+                                                wrapMode: Text.Wrap
+                                                text: banner.notice.body || ""
+                                                color: HaloTheme.palette.textSecondary
+                                                font.family: HaloTheme.sansFamily
+                                                font.pixelSize: 14
+                                                textFormat: Text.PlainText
                                             }
                                         }
+
+                                        QuietButton {
+                                            id: bannerAction
+
+                                            x: parent.width - 13 - width
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: banner.notice.action || ""
+                                            onClicked: root.retry()
+                                        }
+                                    }
+                                }
+
+                                // The quality pills, each with its count, and the sort behind a glyph.
+                                Item {
+                                    visible: !root.model.loading && !root.poolEmpty
+                                    width: parent.width
+                                    height: visible ? 36 + 14 : 0
+
+                                    Row {
+                                        y: 2
+                                        spacing: 4
+                                        Accessible.name: qsTr("Picture quality")
+
+                                        Repeater {
+                                            model: [qsTr("All"), qsTr("4K"), qsTr("1080p"), qsTr("720p")]
+
+                                            T.AbstractButton {
+                                                id: pill
+
+                                                required property string modelData
+                                                required property int index
+                                                readonly property bool on: root.model.filter === index
+
+                                                height: 32
+                                                width: pillRow.implicitWidth + 24
+                                                focusPolicy: Qt.TabFocus
+                                                hoverEnabled: true
+                                                Accessible.role: Accessible.RadioButton
+                                                Accessible.name: modelData
+                                                Accessible.checked: on
+                                                onClicked: root.setFilter(index)
+
+                                                background: Item {
+                                                    Rectangle {
+                                                        anchors.fill: parent
+                                                        radius: 4
+                                                        visible: pill.hovered || pill.down
+                                                        color: HaloTheme.palette.subtleHover
+                                                    }
+
+                                                    // Selection is the accent wash: grey on grey is hard to find.
+                                                    Rectangle {
+                                                        anchors.fill: parent
+                                                        radius: 4
+                                                        visible: pill.on
+                                                        color: HaloTheme.palette.accentTint
+                                                        border.width: PixelAlign.grid.pixels(1)
+                                                        PixelAlign.enabled: true
+                                                        border.color: HaloTheme.palette.infoStroke
+                                                    }
+
+                                                    FocusRing {
+                                                        visible: pill.visualFocus
+                                                    }
+                                                }
+
+                                                contentItem: Item {
+                                                    opacity: pill.down ? 0.7 : 1
+
+                                                    Row {
+                                                        id: pillRow
+
+                                                        anchors.centerIn: parent
+                                                        spacing: 7
+
+                                                        AppText {
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            text: pill.modelData
+                                                            color: pill.on ? HaloTheme.palette.accent : HaloTheme.palette.textTertiary
+                                                            font.family: HaloTheme.sansFamily
+                                                            font.pixelSize: 14
+                                                            textFormat: Text.PlainText
+                                                        }
+
+                                                        AppText {
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            text: String(root.model.filterCounts[pill.index] || 0)
+                                                            color: HaloTheme.palette.textQuaternary
+                                                            font.family: HaloTheme.sansFamily
+                                                            font.pixelSize: 12
+                                                            textFormat: Text.PlainText
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    SheetIconButton {
+                                        id: sortButton
+
+                                        anchors.right: parent.right
+                                        iconName: "sort"
+                                        iconSize: 16
+                                        tip: qsTr("Sort: %1").arg(root.model.sortNames[root.model.sort] || "")
+                                        onClicked: sortMenu.open()
+
+                                        Menu {
+                                            id: sortMenu
+
+                                            Repeater {
+                                                model: root.model.sortNames
+
+                                                MenuItem {
+                                                    required property string modelData
+                                                    required property int index
+
+                                                    text: modelData
+                                                    checkable: true
+                                                    radio: true
+                                                    checked: root.model.sort === index
+                                                    onClicked: {
+                                                        root.setSort(index)
+                                                        sortMenu.close()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // The rest of the column: as tall as the space left, so
+                            // an empty state can sit in the middle of it.
+                            Item {
+                                id: body
+
+                                width: parent.width
+                                height: root.emptyShown
+                                    ? Math.max(empty.height, scroller.height - 28 - topStack.height)
+                                    : (root.model.loading ? resolving.height : results.height)
+
+                                // While the add-ons are asked: cards shaped like the real ones.
+                                Column {
+                                    id: resolving
+
+                                    visible: root.model.loading
+                                    width: parent.width
+                                    topPadding: 4
+
+                                    AppText {
+                                        width: parent.width
+                                        wrapMode: Text.Wrap
+                                        text: qsTr("Halo is asking every stream add-on you have installed.")
+                                        color: HaloTheme.palette.textTertiary
+                                        font.family: HaloTheme.sansFamily
+                                        font.pixelSize: 14
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    Item {
+                                        width: 1
+                                        height: 18
+                                    }
+
+                                    Column {
+                                        width: parent.width
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: 4
+
+                                            SkeletonCard {}
+                                        }
+                                    }
+                                }
+
+                                // Nothing came back, or the filter matched nothing:
+                                // both read the same way.
+                                Column {
+                                    id: empty
+
+                                    visible: root.emptyShown
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(380, parent.width)
+                                    topPadding: 24
+                                    bottomPadding: 40
+
+                                    Rectangle {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 44
+                                        height: 44
+                                        radius: 22
+                                        color: HaloTheme.palette.cardFill
+                                        border.width: PixelAlign.grid.pixels(1)
+                                        PixelAlign.enabled: true
+                                        border.color: HaloTheme.palette.cardStroke
+
+                                        Icon {
+                                            anchors.centerIn: parent
+                                            name: "search"
+                                            size: 20
+                                            color: HaloTheme.palette.textTertiary
+                                        }
+                                    }
+
+                                    AppText {
+                                        width: parent.width
+                                        topPadding: 16
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.Wrap
+                                        text: root.model.unreachable ? qsTr("Nothing could be reached")
+                                              : (root.poolEmpty ? qsTr("Nothing playable came back")
+                                                                : qsTr("No source matches that filter"))
+                                        color: HaloTheme.palette.textPrimary
+                                        font.family: HaloTheme.sansFamily
+                                        font.pixelSize: 18
+                                        font.weight: Font.DemiBold
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    AppText {
+                                        width: parent.width
+                                        topPadding: 7
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.Wrap
+                                        text: {
+                                            if (root.model.unreachable) {
+                                                return root.hasCopy
+                                                    ? qsTr("Halo could not reach any provider. The copy saved on this device still plays without a connection.")
+                                                    : qsTr("Halo could not reach any provider, and nothing for this is saved on this device. Anything you download appears here and plays without a connection.")
+                                            }
+                                            if (root.poolEmpty)
+                                                return qsTr("Every provider answered, and none of them had a file for this. This usually clears up within a day of release.")
+                                            return qsTr("Try All, or widen the quality you are willing to accept.")
+                                        }
+                                        color: HaloTheme.palette.textSecondary
+                                        font.family: HaloTheme.sansFamily
+                                        font.pixelSize: 15
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    Item {
+                                        width: 1
+                                        height: 20
+                                    }
+
+                                    Row {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        spacing: 8
+
+                                        Button {
+                                            kind: Button.Kind.Accent
+                                            controlHeight: 34
+                                            horizontalPadding: 18
+                                            text: qsTr("Look again")
+                                            onClicked: root.retry()
+                                        }
+
+                                        Button {
+                                            controlHeight: 34
+                                            horizontalPadding: 16
+                                            text: qsTr("Manage source add-ons")
+                                            onClicked: {
+                                                root.navigator.closeSheet()
+                                                root.navigator.setRoot("addons")
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // The pick and the provider groups.
+                                Column {
+                                    id: results
+
+                                    visible: !root.model.loading && !root.emptyShown
+                                    width: parent.width
+
+                                    SourcePickCard {
+                                        visible: root.hasPick
+                                        width: parent.width
+                                        height: visible ? implicitHeight : 0
+                                        pick: root.pick
+                                        saveState: root.saveStateFor(root.pick)
+                                        expanded: root.pickExpanded
+                                        selected: root.selectedKey === ""
+                                        copied: root.copiedKey.length > 0 && root.copiedKey === (root.pick.url || "")
+                                        onPlay: {
+                                            root.selectedKey = ""
+                                            root.play(root.pick)
+                                        }
+                                        onToggleDetails: root.togglePick()
+                                        onSave: root.saveRequested(root.pick, root.subject)
+                                        onCopy: root.copyFileName(root.pick)
                                     }
                                 }
                             }
