@@ -573,6 +573,7 @@ Item {
                         width: 88 + 20
                         leftPadding: 10
                         rightPadding: 10
+                        edgeToEdge: true
                         from: 0
                         to: root.appVolume.maximum
                         value: root.player.muted ? 0 : root.appVolume.volume
