@@ -413,7 +413,7 @@ internal fun LazyListScope.aboutPane() {
     }
     item(key = "about") {
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("© 2026 Last Projects & Shy", style = TvType.Body)
+            Text("© 2026 Last Projects", style = TvType.Body)
             Text("GPL-3.0 license", style = TvType.Body)
             Text("Playback by mpv (libmpv), under the GPL.", style = TvType.Caption, modifier = Modifier.padding(top = 8.dp))
         }
