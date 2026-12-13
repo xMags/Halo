@@ -35,6 +35,14 @@ class LanguageOptionsTest {
     }
 
     @Test
+    fun hindiAndBengaliMatchHoweverTheTrackIsTagged() {
+        assertTrue(languageMatches("hi", "hin"))
+        assertTrue(languageMatches("bn-IN", "ben"))
+        assertFalse(languageMatches("hin", "ben"))
+        assertEquals("Bengali", languageLabel("bn"))
+    }
+
+    @Test
     fun brazilianPortugueseStaysApartFromPortuguese() {
         assertTrue(languageMatches("pt-BR", "pob"))
         assertTrue(languageMatches("pt", "por"))
@@ -46,8 +54,10 @@ class LanguageOptionsTest {
         assertEquals(listOf("eng", "en"), languageCodeVariants("eng"))
         assertEquals(listOf("ger", "de", "deu"), languageCodeVariants("ger"))
         assertEquals(listOf("pob", "pb", "pt-br"), languageCodeVariants("pob"))
+        assertEquals(listOf("hin", "hi"), languageCodeVariants("hin"))
+        assertEquals(listOf("ben", "bn"), languageCodeVariants("ben"))
         // A language outside the folded pairs is still named by its own code.
-        assertEquals(listOf("hin"), languageCodeVariants("hin"))
+        assertEquals(listOf("tha"), languageCodeVariants("tha"))
         assertEquals(emptyList(), languageCodeVariants(null))
         assertEquals(emptyList(), languageCodeVariants(" "))
     }

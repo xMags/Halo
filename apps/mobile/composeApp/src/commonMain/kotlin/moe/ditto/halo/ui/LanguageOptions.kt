@@ -4,6 +4,7 @@ data class LanguageOption(val code: String, val label: String)
 
 private val LanguageLabels = mapOf(
     "ara" to "Arabic",
+    "ben" to "Bengali",
     "bul" to "Bulgarian",
     "chi" to "Chinese",
     "zho" to "Chinese",
@@ -99,7 +100,7 @@ private val LanguageSpellings: Map<String, List<String>> = listOf(
     "en", "eng", "es", "spa", "pt", "por", "pb", "pob", "fr", "fre", "fra", "de", "ger", "deu", "it", "ita",
     "nl", "dut", "nld", "pl", "pol", "ru", "rus", "ja", "jpn", "ko", "kor", "zh", "chi", "zho", "ar", "ara",
     "tr", "tur", "sv", "swe", "cs", "cze", "ces", "el", "gre", "ell", "he", "heb", "fa", "per", "fas",
-    "ro", "rum", "ron",
+    "ro", "rum", "ron", "hi", "hin", "bn", "ben",
 ).groupBy(::canonicalLanguage)
 
 /**
@@ -141,12 +142,14 @@ private fun canonicalLanguage(code: String): String = when (code) {
     "he", "heb" -> "heb"
     "fa", "per", "fas" -> "per"
     "ro", "rum", "ron" -> "rum"
+    "hi", "hin" -> "hin"
+    "bn", "ben" -> "ben"
     else -> code
 }
 
 val LanguageOptions = listOf(
     "eng", "spa", "por", "pob", "fre", "ger", "ita", "dut", "pol", "rus",
     "ukr", "swe", "nor", "dan", "fin", "cze", "slo", "slv", "hrv", "srp",
-    "hun", "rum", "bul", "gre", "tur", "ara", "heb", "per", "hin", "tha",
+    "hun", "rum", "bul", "gre", "tur", "ara", "heb", "per", "hin", "ben", "tha",
     "vie", "ind", "may", "chi", "jpn", "kor", "est", "lav", "lit",
 ).map { code -> LanguageOption(code, LanguageLabels.getValue(code)) }

@@ -14,7 +14,7 @@
   "options": [
     "eng", "spa", "por", "pob", "fre", "ger", "ita", "dut", "pol", "rus",
     "ukr", "swe", "nor", "dan", "fin", "cze", "slo", "slv", "hrv", "srp",
-    "hun", "rum", "bul", "gre", "tur", "ara", "heb", "per", "hin", "tha",
+    "hun", "rum", "bul", "gre", "tur", "ara", "heb", "per", "hin", "ben", "tha",
     "vie", "ind", "may", "chi", "jpn", "kor", "est", "lav", "lit"
   ],
   "matches": [
@@ -34,6 +34,11 @@
     { "tag": "pt", "preferred": "por", "match": true },
     { "tag": "pt-BR", "preferred": "por", "match": false },
     { "tag": "pt", "preferred": "pob", "match": false },
+    { "tag": "bn", "preferred": "ben", "match": true },
+    { "tag": "bn-IN", "preferred": "ben", "match": true },
+    { "tag": "Bengali", "preferred": "ben", "match": true },
+    { "tag": "hi", "preferred": "hin", "match": true },
+    { "tag": "hin", "preferred": "ben", "match": false },
     { "tag": "xx", "preferred": "xx", "match": true },
     { "tag": "xx", "preferred": "yy", "match": false }
   ],
@@ -43,6 +48,7 @@
     { "code": "pob", "variants": ["pob", "pt-br"] },
     { "code": "chi", "variants": ["chi", "zho", "zh"] },
     { "code": "nor", "variants": ["nor", "no", "nb"] },
+    { "code": "ben", "variants": ["ben", "bn"] },
     { "code": " EN ", "variants": ["en", "eng"] },
     { "code": "xyz", "variants": ["xyz"] },
     { "code": "", "variants": [] },

@@ -5,6 +5,7 @@
  */
 const LANGUAGE_LABELS: Record<string, string> = {
   ara: 'Arabic',
+  ben: 'Bengali',
   bul: 'Bulgarian',
   chi: 'Chinese',
   zho: 'Chinese',
@@ -67,7 +68,7 @@ export function languageLabel(code: string): string {
 export const LANGUAGE_OPTIONS: ReadonlyArray<{ code: string; label: string }> = [
   'eng', 'spa', 'por', 'pob', 'fre', 'ger', 'ita', 'dut', 'pol', 'rus',
   'ukr', 'swe', 'nor', 'dan', 'fin', 'cze', 'slo', 'slv', 'hrv', 'srp',
-  'hun', 'rum', 'bul', 'gre', 'tur', 'ara', 'heb', 'per', 'hin', 'tha',
+  'hun', 'rum', 'bul', 'gre', 'tur', 'ara', 'heb', 'per', 'hin', 'ben', 'tha',
   'vie', 'ind', 'may', 'chi', 'jpn', 'kor', 'est', 'lav', 'lit',
 ].map((code) => ({ code, label: LANGUAGE_LABELS[code]! }))
 
@@ -77,7 +78,7 @@ export const LANGUAGE_OPTIONS: ReadonlyArray<{ code: string; label: string }> = 
  * is `en` or `en-US` where the older one is `eng`.
  */
 const TWO_LETTER_CODES: Record<string, string> = {
-  ar: 'ara', bg: 'bul', zh: 'chi', cs: 'cze', da: 'dan', nl: 'dut', en: 'eng', et: 'est', fi: 'fin',
+  ar: 'ara', bn: 'ben', bg: 'bul', zh: 'chi', cs: 'cze', da: 'dan', nl: 'dut', en: 'eng', et: 'est', fi: 'fin',
   fr: 'fre', de: 'ger', el: 'gre', he: 'heb', hi: 'hin', hr: 'hrv', hu: 'hun', id: 'ind', it: 'ita',
   ja: 'jpn', ko: 'kor', lv: 'lav', lt: 'lit', ms: 'may', no: 'nor', nb: 'nor', fa: 'per', pl: 'pol',
   pt: 'por', ro: 'rum', ru: 'rus', sk: 'slo', sl: 'slv', es: 'spa', sr: 'srp', sv: 'swe', th: 'tha',

@@ -21,7 +21,8 @@ struct Label {
 
 /// In the table's order, which the variants follow.
 constexpr std::array kLabels = {
-    Label{"ara"_L1, "Arabic"_L1},     Label{"bul"_L1, "Bulgarian"_L1},
+    Label{"ara"_L1, "Arabic"_L1},     Label{"ben"_L1, "Bengali"_L1},
+    Label{"bul"_L1, "Bulgarian"_L1},
     Label{"chi"_L1, "Chinese"_L1},    Label{"zho"_L1, "Chinese"_L1},
     Label{"cze"_L1, "Czech"_L1},      Label{"ces"_L1, "Czech"_L1},
     Label{"dan"_L1, "Danish"_L1},     Label{"dut"_L1, "Dutch"_L1},
@@ -52,15 +53,15 @@ constexpr std::array kOptionCodes = {
     "eng"_L1, "spa"_L1, "por"_L1, "pob"_L1, "fre"_L1, "ger"_L1, "ita"_L1, "dut"_L1,
     "pol"_L1, "rus"_L1, "ukr"_L1, "swe"_L1, "nor"_L1, "dan"_L1, "fin"_L1, "cze"_L1,
     "slo"_L1, "slv"_L1, "hrv"_L1, "srp"_L1, "hun"_L1, "rum"_L1, "bul"_L1, "gre"_L1,
-    "tur"_L1, "ara"_L1, "heb"_L1, "per"_L1, "hin"_L1, "tha"_L1, "vie"_L1, "ind"_L1,
+    "tur"_L1, "ara"_L1, "heb"_L1, "per"_L1, "hin"_L1, "ben"_L1, "tha"_L1, "vie"_L1, "ind"_L1,
     "may"_L1, "chi"_L1, "jpn"_L1, "kor"_L1, "est"_L1, "lav"_L1, "lit"_L1,
 };
 
 /// Two-letter (ISO 639-1) codes by the three-letter code they stand for.
 /// Files and add-ons tag tracks either way: Matroska's newer language tag is
 /// `en` or `en-US` where the older one is `eng`.
-constexpr std::array<std::pair<QLatin1StringView, QLatin1StringView>, 39> kTwoLetter = {{
-    {"ar"_L1, "ara"_L1}, {"bg"_L1, "bul"_L1}, {"zh"_L1, "chi"_L1}, {"cs"_L1, "cze"_L1},
+constexpr std::array<std::pair<QLatin1StringView, QLatin1StringView>, 40> kTwoLetter = {{
+    {"ar"_L1, "ara"_L1}, {"bn"_L1, "ben"_L1}, {"bg"_L1, "bul"_L1}, {"zh"_L1, "chi"_L1}, {"cs"_L1, "cze"_L1},
     {"da"_L1, "dan"_L1}, {"nl"_L1, "dut"_L1}, {"en"_L1, "eng"_L1}, {"et"_L1, "est"_L1},
     {"fi"_L1, "fin"_L1}, {"fr"_L1, "fre"_L1}, {"de"_L1, "ger"_L1}, {"el"_L1, "gre"_L1},
     {"he"_L1, "heb"_L1}, {"hi"_L1, "hin"_L1}, {"hr"_L1, "hrv"_L1}, {"hu"_L1, "hun"_L1},
