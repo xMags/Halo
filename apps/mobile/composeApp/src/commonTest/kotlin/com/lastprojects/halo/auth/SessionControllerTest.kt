@@ -177,7 +177,7 @@ class SessionControllerTest {
 
     @Test
     fun concurrentRejectionsClearAndPublishExactlyOnce() = runTest {
-        val port = FakeOidcPort(persistedServerUrl = "https://halo.ditto.moe")
+        val port = FakeOidcPort(persistedServerUrl = "https://halo.example.com")
         val controller = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope, port)
         controller.restore()
         val rejectedGeneration = controller.sessionGeneration.value
@@ -257,12 +257,12 @@ class SessionControllerTest {
 
     @Test
     fun restorePrefersLocalThenFallsBackToTheOidcPort() = runTest {
-        val port = FakeOidcPort(persistedServerUrl = "https://halo.ditto.moe")
+        val port = FakeOidcPort(persistedServerUrl = "https://halo.example.com")
         val controller = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope, port)
 
         controller.restore()
 
-        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://halo.ditto.moe"), controller.state.value)
+        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://halo.example.com"), controller.state.value)
     }
 
     @Test
@@ -271,15 +271,15 @@ class SessionControllerTest {
         val controller = SessionController(storage, NoNetworkGateway(), clock, backgroundScope, FakeOidcPort())
         controller.restore()
 
-        controller.onAuthEvent(AuthEvent.OidcSucceeded("https://halo.ditto.moe", "proof"))
+        controller.onAuthEvent(AuthEvent.OidcSucceeded("https://halo.example.com", "proof"))
 
-        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://halo.ditto.moe"), controller.state.value)
-        assertEquals("https://halo.ditto.moe", controller.storedServerUrl())
+        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://halo.example.com"), controller.state.value)
+        assertEquals("https://halo.example.com", controller.storedServerUrl())
     }
 
     @Test
     fun tokenProviderDispatchesToTheOidcPortWhileOidcIsSignedIn() = runTest {
-        val port = FakeOidcPort(persistedServerUrl = "https://halo.ditto.moe", token = "oidc-token")
+        val port = FakeOidcPort(persistedServerUrl = "https://halo.example.com", token = "oidc-token")
         val controller = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope, port)
         controller.restore()
 
@@ -292,7 +292,7 @@ class SessionControllerTest {
     @Test
     fun oidcTransportFailureThrowsAndNeverSignsOut() = runTest {
         val port = FakeOidcPort(
-            persistedServerUrl = "https://halo.ditto.moe",
+            persistedServerUrl = "https://halo.example.com",
             tokenFailure = IllegalStateException("refresh request failed"),
         )
         val controller = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope, port)
@@ -302,12 +302,12 @@ class SessionControllerTest {
 
         // The invariant both arms share: only a definitive rejection may end a
         // session, and a transport failure is not one.
-        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://halo.ditto.moe"), controller.state.value)
+        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://halo.example.com"), controller.state.value)
     }
 
     @Test
     fun invalidationEventSignsOutOnlyTheOidcSessionItBelongsTo() = runTest {
-        val port = FakeOidcPort(persistedServerUrl = "https://halo.ditto.moe")
+        val port = FakeOidcPort(persistedServerUrl = "https://halo.example.com")
         val controller = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope, port)
         controller.restore()
 
@@ -338,7 +338,7 @@ class SessionControllerTest {
             AuthStorageKeys.LocalSession,
             """{"serverUrl":"https://halo.local","token":"t1","expiresAt":${now + 1_000_000}}""",
         )
-        val port = FakeOidcPort(persistedServerUrl = "https://halo.ditto.moe")
+        val port = FakeOidcPort(persistedServerUrl = "https://halo.example.com")
         val controller = SessionController(storage, NoNetworkGateway(), clock, backgroundScope, port)
 
         controller.resetPersistedSessions()
@@ -354,7 +354,7 @@ class SessionControllerTest {
 
     @Test
     fun userSignOutEndsTheIdpBrowserSession() = runTest {
-        val port = FakeOidcPort(persistedServerUrl = "https://halo.ditto.moe")
+        val port = FakeOidcPort(persistedServerUrl = "https://halo.example.com")
         val controller = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope, port)
         controller.restore()
 

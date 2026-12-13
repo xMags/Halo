@@ -18,8 +18,8 @@ class AndroidOidcProtocolInstrumentedTest {
     @Test
     fun authorizationUrlContainsPkceAndExactRedirect() {
         val request = OidcHostRequest(
-            serverUrl = "https://halo.ditto.moe",
-            issuer = "https://auth.ditto.moe/application/o/halo/",
+            serverUrl = "https://halo.example.com",
+            issuer = "https://auth.example.com/application/o/halo/",
             clientId = "client",
             scopes = listOf("openid", "offline_access"),
         )
@@ -152,7 +152,7 @@ class AndroidOidcProtocolInstrumentedTest {
         } catch (error: IllegalStateException) {
             assertEquals("network down", error.message)
         }
-        assertEquals("https://halo.ditto.moe", manager.restoreSession())
+        assertEquals("https://halo.example.com", manager.restoreSession())
     }
 
     @Test
@@ -168,7 +168,7 @@ class AndroidOidcProtocolInstrumentedTest {
         }
         val sessions = AndroidOidcSessionManager(storage, wire, CoroutineScope(Dispatchers.Default), onInvalidated = {})
         val logins = AndroidOidcLoginManager(storage, wire, sessions)
-        val request = OidcHostRequest("https://halo.ditto.moe", "https://auth.example/", "client", listOf("openid"))
+        val request = OidcHostRequest("https://halo.example.com", "https://auth.example/", "client", listOf("openid"))
         val first = logins.reserveAttempt()
         val firstOpen = logins.begin(first, request) as AndroidBeginLoginResult.OpenBrowser
         val firstPending = AndroidOidcProtocol.decodePending(storage.read(AndroidOidcStorageKeys.PendingRequest)!!)
@@ -211,12 +211,12 @@ class AndroidOidcProtocolInstrumentedTest {
             onInvalidated = {},
         )
 
-        assertEquals("https://halo.ditto.moe", manager.restoreSession())
+        assertEquals("https://halo.example.com", manager.restoreSession())
         assertEquals(0, networkCalls.get())
     }
 
     private fun testSession(expiresAtMs: Long) = AndroidOidcSession(
-        serverUrl = "https://halo.ditto.moe",
+        serverUrl = "https://halo.example.com",
         issuer = "https://auth.example/",
         clientId = "client",
         tokenEndpoint = "https://auth.example/token/",

@@ -125,7 +125,7 @@ internal data class PlatformDependencies(
     val automationLaunch: Boolean = false,
 ) {
     companion object {
-        const val DefaultServerUrl = "https://halo.ditto.moe"
+        const val DefaultServerUrl = "https://halo.example.com"
         const val DefaultMediaHttpBase = "http://127.0.0.1:18787/media"
     }
 }
