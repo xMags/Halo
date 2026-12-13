@@ -920,6 +920,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Size")
+                    iconName: "textSize"
                     hint: qsTr("%1 %").arg(Math.round(subtitleSize.value))
                     enabled: root.model.ready
 
@@ -947,6 +948,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Outline")
+                    iconName: "textOutline"
                     enabled: root.model.ready
 
                     ComboBox {
@@ -958,6 +960,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Shadow")
+                    iconName: "shadow"
                     enabled: root.model.ready
 
                     Toggle {
@@ -968,6 +971,7 @@ Item {
 
                 Row2 {
                     label: qsTr("Preview")
+                    iconName: "preview"
 
                     SubtitlePreview {
                         width: 320
