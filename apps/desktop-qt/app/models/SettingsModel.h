@@ -30,6 +30,9 @@ class SettingsModel : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY changed FINAL)
     Q_PROPERTY(QString audioLanguage READ audioLanguage NOTIFY changed FINAL)
     Q_PROPERTY(QString subtitleLanguage READ subtitleLanguage NOTIFY changed FINAL)
+    /// Used when nothing speaks the language above; empty for none.
+    Q_PROPERTY(QString secondaryAudioLanguage READ secondaryAudioLanguage NOTIFY changed FINAL)
+    Q_PROPERTY(QString secondarySubtitleLanguage READ secondarySubtitleLanguage NOTIFY changed FINAL)
     /// The language Home's language rows (such as TMDB's) are asked in, and
     /// what the first such row offers; empty when no add-on has one.
     Q_PROPERTY(QString catalogLanguage READ catalogLanguage NOTIFY changed FINAL)
@@ -41,6 +44,18 @@ class SettingsModel : public QObject {
     Q_PROPERTY(int subtitleScale READ subtitleScale NOTIFY changed FINAL)
     Q_PROPERTY(int subtitleOutline READ subtitleOutline NOTIFY changed FINAL)
     Q_PROPERTY(bool subtitleShadow READ subtitleShadow NOTIFY changed FINAL)
+    /// Text colour as an index into `subtitleColors` (`{name, color}`), a dark
+    /// box behind the text, and how far the line is raised (0 to
+    /// `subtitleMaxRaise` percent of the picture's height).
+    Q_PROPERTY(int subtitleColor READ subtitleColor NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList subtitleColors READ subtitleColors CONSTANT FINAL)
+    Q_PROPERTY(bool subtitleBackground READ subtitleBackground NOTIFY changed FINAL)
+    Q_PROPERTY(int subtitleRaise READ subtitleRaise NOTIFY changed FINAL)
+    Q_PROPERTY(int subtitleMaxRaise READ subtitleMaxRaise CONSTANT FINAL)
+    /// How far the player's arrow keys skip, in seconds (this machine only),
+    /// and the steps offered.
+    Q_PROPERTY(int seekStep READ seekStep NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList seekSteps READ seekSteps CONSTANT FINAL)
     Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
     /// A styled subtitle track keeps its own fonts and positions (this machine only).
     Q_PROPERTY(bool subtitleTrackStyling READ subtitleTrackStyling NOTIFY changed FINAL)
@@ -79,6 +94,8 @@ public:
     [[nodiscard]] bool ready() const;
     [[nodiscard]] QString audioLanguage() const;
     [[nodiscard]] QString subtitleLanguage() const;
+    [[nodiscard]] QString secondaryAudioLanguage() const;
+    [[nodiscard]] QString secondarySubtitleLanguage() const;
     [[nodiscard]] QString catalogLanguage() const;
     [[nodiscard]] QStringList catalogLanguages() const;
     [[nodiscard]] bool autoplayNextEpisode() const;
@@ -86,6 +103,13 @@ public:
     [[nodiscard]] int subtitleScale() const;
     [[nodiscard]] int subtitleOutline() const;
     [[nodiscard]] bool subtitleShadow() const;
+    [[nodiscard]] int subtitleColor() const;
+    [[nodiscard]] QVariantList subtitleColors() const;
+    [[nodiscard]] bool subtitleBackground() const;
+    [[nodiscard]] int subtitleRaise() const;
+    [[nodiscard]] int subtitleMaxRaise() const;
+    [[nodiscard]] int seekStep() const { return prefs_.seekStepSeconds(); }
+    [[nodiscard]] QVariantList seekSteps() const;
     [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
     [[nodiscard]] bool subtitleTrackStyling() const { return prefs_.subtitleTrackStyling(); }
     [[nodiscard]] bool discordPresence() const { return prefs_.discordPresence(); }
@@ -110,6 +134,8 @@ public:
     /// An empty code clears the preference.
     Q_INVOKABLE void setAudioLanguage(const QString& code);
     Q_INVOKABLE void setSubtitleLanguage(const QString& code);
+    Q_INVOKABLE void setSecondaryAudioLanguage(const QString& code);
+    Q_INVOKABLE void setSecondarySubtitleLanguage(const QString& code);
     Q_INVOKABLE void setAutoplayNextEpisode(bool on);
     /// An empty name clears it: the add-on's own default.
     Q_INVOKABLE void setCatalogLanguage(const QString& language);
@@ -117,6 +143,11 @@ public:
     Q_INVOKABLE void setSubtitleScale(int percent);
     Q_INVOKABLE void setSubtitleOutline(int step);
     Q_INVOKABLE void setSubtitleShadow(bool on);
+    /// An index into `subtitleColors`.
+    Q_INVOKABLE void setSubtitleColor(int index);
+    Q_INVOKABLE void setSubtitleBackground(bool on);
+    Q_INVOKABLE void setSubtitleRaise(int percent);
+    Q_INVOKABLE void setSeekStep(int seconds);
     Q_INVOKABLE void setHardwareDecoding(bool on);
     Q_INVOKABLE void setSubtitleTrackStyling(bool on);
     Q_INVOKABLE void setResumePlayback(bool on);

@@ -2,6 +2,7 @@
 
 #include "rules/RequestHeaders.h"
 #include "subtitles/Languages.h"
+#include "subtitles/SubtitleLook.h"
 #include "subtitles/VideoHash.h"
 
 #include <QJsonArray>
@@ -119,30 +120,44 @@ QList<PlayerTracks::Track> PlayerTracks::read() const {
     return tracks;
 }
 
-void PlayerTracks::applyPreferences(const QList<Track>& tracks) {
+QStringList PlayerTracks::wantedLanguages(const QString& firstKey,
+                                          const QString& secondKey) const {
     const QJsonObject settings = data_.settings.value();
-    const QString audioLanguage = settings.value(u"preferredAudioLang"_s).toString();
-    const QString subtitleLanguage = settings.value(u"preferredSubtitleLang"_s).toString();
-    if (!audioLanguage.isEmpty()) {
+    const QString first = settings.value(firstKey).toString();
+    if (first.isEmpty()) {
+        return {};
+    }
+    return {first, settings.value(secondKey).toString()};
+}
+
+QStringList PlayerTracks::wantedSubtitleLanguages() const {
+    return wantedLanguages(u"preferredSubtitleLang"_s, u"secondarySubtitleLang"_s);
+}
+
+void PlayerTracks::applyPreferences(const QList<Track>& tracks) {
+    // The track of `type` in the most wanted language (the first such
+    // track), with its rank; {0, -1} when none speaks one.
+    const auto best = [&tracks](const QString& type, const QStringList& wanted) {
+        std::pair<int, int> found{0, -1};
         for (const Track& track : tracks) {
-            if (track.type == u"audio"_s && !track.language.isEmpty() &&
-                core::languageMatches(track.language, audioLanguage)) {
-                selectAudio(track.id);
-                break;
+            if (track.type != type) {
+                continue;
+            }
+            const int rank = core::languageRank(track.language, wanted);
+            if (rank >= 0 && (found.second < 0 || rank < found.second)) {
+                found = {track.id, rank};
             }
         }
+        return found;
+    };
+    const auto [audio, audioRank] =
+        best(u"audio"_s, wantedLanguages(u"preferredAudioLang"_s, u"secondaryAudioLang"_s));
+    if (audioRank >= 0) {
+        selectAudio(audio);
     }
-    // Subtitles are off unless a language is preferred and a track speaks it.
-    int subtitle = 0;
-    if (!subtitleLanguage.isEmpty()) {
-        for (const Track& track : tracks) {
-            if (track.type == u"sub"_s && !track.language.isEmpty() &&
-                core::languageMatches(track.language, subtitleLanguage)) {
-                subtitle = track.id;
-                break;
-            }
-        }
-    }
+    // Subtitles are off unless a language is wanted and a track speaks it.
+    const auto [subtitle, subtitleRank] = best(u"sub"_s, wantedSubtitleLanguages());
+    autoSubtitleRank_ = subtitleRank;
     // An app default, not a choice: it must not be remembered.
     chooseSubtitle(subtitle);
 }
@@ -240,7 +255,7 @@ void PlayerTracks::refresh() {
 }
 
 QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
-    const QString preferred = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
+    const QStringList wanted = wantedSubtitleLanguages();
     QVariantList groups;
     QStringList addonOrder;
     // Per add-on, in the order the add-ons answered; per language, in the
@@ -265,12 +280,14 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
     }
     for (const QString& addonId : addonOrder) {
         QStringList languages = languageOrder.value(addonId);
-        // The preferred language first, then by name.
-        std::ranges::stable_sort(languages, [&preferred](const QString& a, const QString& b) {
-            const bool aPreferred = !preferred.isEmpty() && core::languageMatches(a, preferred);
-            const bool bPreferred = !preferred.isEmpty() && core::languageMatches(b, preferred);
-            if (aPreferred != bPreferred) {
-                return aPreferred;
+        // The wanted languages first, most wanted first, then by name.
+        std::ranges::stable_sort(languages, [&wanted](const QString& a, const QString& b) {
+            const auto order = [&wanted](const QString& language) {
+                const int rank = core::languageRank(language, wanted);
+                return rank < 0 ? static_cast<int>(wanted.size()) : rank;
+            };
+            if (order(a) != order(b)) {
+                return order(a) < order(b);
             }
             return QString::localeAwareCompare(core::languageLabel(a), core::languageLabel(b)) < 0;
         });
@@ -358,6 +375,7 @@ void PlayerTracks::setAudioDelay(double seconds) {
 
 void PlayerTracks::selectSubtitle(int id) {
     // Only a choice made by hand is remembered.
+    handChosen_ = true;
     remember(id);
     chooseSubtitle(id);
 }
@@ -487,6 +505,8 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
     fileReady_ = false;
     externalsReady_ = false;
     restored_ = false;
+    handChosen_ = false;
+    autoSubtitleRank_ = -1;
     if (call_) {
         call_->cancel();
         call_.reset();
@@ -568,24 +588,29 @@ void PlayerTracks::loadExternal(const QString& type, const QString& videoId, con
 }
 
 void PlayerTracks::applyExternalPreference() {
-    // Only when the file has no subtitle of its own in the language wanted,
-    // and nothing is showing yet.
-    const QString wanted = data_.settings.value().value(u"preferredSubtitleLang"_s).toString();
-    if (restored_ || wanted.isEmpty() || externals_.isEmpty()) {
+    // Never over a choice made by hand or put back, nor over the file's own
+    // subtitle in the first language; over one in the second language only
+    // with the first.
+    const QStringList wanted = wantedSubtitleLanguages();
+    if (restored_ || handChosen_ || wanted.isEmpty() || externals_.isEmpty() ||
+        autoSubtitleRank_ == 0) {
         return;
     }
-    for (const QVariant& entry : subtitles_) {
-        if (entry.toMap().value(u"selected"_s).toBool() &&
-            entry.toMap().value(u"id"_s).toInt() != 0) {
-            return;
-        }
-    }
+    // The add-ons list their best guess first: the first of the best rank.
+    int chosen = -1;
+    int chosenRank = -1;
     for (qsizetype index = 0; index < externals_.size(); ++index) {
-        if (core::languageMatches(externals_.at(index).language, wanted)) {
-            chooseSubtitle(kExternalBase + static_cast<int>(index));
-            return;
+        const int rank = core::languageRank(externals_.at(index).language, wanted);
+        if (rank >= 0 && (chosenRank < 0 || rank < chosenRank)) {
+            chosen = static_cast<int>(index);
+            chosenRank = rank;
         }
     }
+    if (chosen < 0 || (autoSubtitleRank_ >= 0 && chosenRank >= autoSubtitleRank_)) {
+        return;
+    }
+    autoSubtitleRank_ = chosenRank;
+    chooseSubtitle(kExternalBase + chosen);
 }
 
 void PlayerTracks::applyStyle() {
@@ -604,6 +629,20 @@ void PlayerTracks::applyStyle() {
     const int step = steps.indexOf(outline) < 0 ? 2 : static_cast<int>(steps.indexOf(outline));
     set("sub-border-size", QByteArray::number(borders[step], 'f', 1));
     set("sub-shadow-offset", settings.value(u"subtitleShadow"_s).toBool(true) ? "1.0" : "0.0");
+    const auto color = static_cast<std::size_t>(core::subtitleColorIndex(settings));
+    set("sub-color", core::kSubtitleColors.at(color).hex);
+    // 100 is the line's usual place, in percent of the picture's height.
+    set("sub-pos", QByteArray::number(100 - core::subtitleRaise(settings)));
+    // One dark box behind the whole line; mpv builds before that style draw
+    // a box behind each glyph run instead.
+    if (core::subtitleBackground(settings)) {
+        set("sub-back-color", "#B3000000");
+        if (!player_.setPropertyString("sub-border-style", "background-box")) {
+            set("sub-border-style", "opaque-box");
+        }
+    } else {
+        set("sub-border-style", "outline-and-shadow");
+    }
     // A styled track keeps its own look with Track styling on, taking only the
     // size; off, the settings above replace its look. Older mpv builds lack
     // `scale` and take `yes`.

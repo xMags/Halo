@@ -318,6 +318,25 @@ private slots:
         QVERIFY(LocalPrefs(reopened).windowSize().isEmpty());
     }
 
+    void prefsKeepOneOfTheSeekSteps() {
+        QSettings settings = makeSettings(u"seek.ini"_s);
+        {
+            LocalPrefs prefs(settings);
+            QCOMPARE(prefs.seekStepSeconds(), 10);
+            prefs.setSeekStepSeconds(30);
+            QCOMPARE(prefs.seekStepSeconds(), 30);
+            // Not a step offered: the default.
+            prefs.setSeekStepSeconds(7);
+            QCOMPARE(prefs.seekStepSeconds(), 10);
+            prefs.setSeekStepSeconds(5);
+        }
+        settings.sync();
+        QSettings reopened = makeSettings(u"seek.ini"_s);
+        QCOMPARE(LocalPrefs(reopened).seekStepSeconds(), 5);
+        reopened.setValue(u"prefs/seekStepSeconds"_s, u"lots"_s);
+        QCOMPARE(LocalPrefs(reopened).seekStepSeconds(), 10);
+    }
+
     void aLineReadingIsKeptWithinBounds() {
         QSettings settings = makeSettings(u"prefs2.ini"_s);
         LocalPrefs prefs(settings);

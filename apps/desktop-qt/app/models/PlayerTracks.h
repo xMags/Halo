@@ -18,8 +18,9 @@ namespace halo::app {
 /// The audio and subtitle tracks of the file that is playing, and the choice
 /// between them. When a file loads, the account's preferred languages pick
 /// the tracks (the audio language, and the subtitle language when one is
-/// set; subtitles are otherwise off), matching however either side spells the
-/// language (`en`, `eng`, `English`). GUI thread only.
+/// set; subtitles are otherwise off), each falling back to its second
+/// language when nothing speaks the first, matching however either side
+/// spells the language (`en`, `eng`, `English`). GUI thread only.
 class PlayerTracks : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -129,6 +130,12 @@ private:
     [[nodiscard]] QList<Track> read() const;
 
     void applyExternalPreference();
+    /// The languages wanted, from the synced settings' first and second
+    /// choice keys; empty when no first choice is set (a second alone means
+    /// nothing).
+    [[nodiscard]] QStringList wantedLanguages(const QString& firstKey,
+                                              const QString& secondKey) const;
+    [[nodiscard]] QStringList wantedSubtitleLanguages() const;
     /// Puts back what was chosen by hand for this video (or its title), when
     /// it can be found; true when one was found, so no preference overrides it.
     bool applyRemembered(bool externalsToo);
@@ -152,6 +159,13 @@ private:
     QString itemId_;
     /// A remembered choice was put back for the file now playing.
     bool restored_ = false;
+    /// A subtitle was chosen by hand for the file now playing: no preference
+    /// replaces it.
+    bool handChosen_ = false;
+    /// Where the subtitle picked by preference stands among the languages
+    /// wanted (0 first choice, 1 second), or -1 when none was; an add-on's
+    /// subtitle only replaces it with a more wanted language.
+    int autoSubtitleRank_ = -1;
     bool fileReady_ = false;
     double delay_ = 0.0;
     double audioDelay_ = 0.0;

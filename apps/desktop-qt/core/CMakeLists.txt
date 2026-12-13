@@ -173,6 +173,8 @@ halo_add_library(halo_core
         subtitles/SubtitleMemory.h
         subtitles/Languages.cpp
         subtitles/Languages.h
+        subtitles/SubtitleLook.cpp
+        subtitles/SubtitleLook.h
         subtitles/VideoHash.cpp
         subtitles/VideoHash.h
         sync/CatalogCache.cpp

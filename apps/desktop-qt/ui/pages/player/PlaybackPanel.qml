@@ -617,6 +617,8 @@ Item {
                             outlineStep: root.settings.subtitleOutline
                             shadow: root.settings.subtitleShadow
                             family: root.settings.subtitleFont
+                            textColor: root.settings.subtitleColors[root.settings.subtitleColor].color
+                            background: root.settings.subtitleBackground
                             sample: qsTr("They kept the antenna pointed at nothing for eleven years.")
                         }
                     }

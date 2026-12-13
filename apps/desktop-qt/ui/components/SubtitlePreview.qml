@@ -18,6 +18,11 @@ Rectangle {
     property bool shadow: true
     /// A font family, or empty for the default.
     property string family: ""
+    /// The text colour, a dark box behind the line, and how far the line is
+    /// raised in percent of the frame's height (on a frame only).
+    property color textColor: "#FFFFFF"
+    property bool background: false
+    property int raisePercent: 0
     property string sample: qsTr("The quick brown fox jumps over the lazy dog.")
     /// Draws the caption on a frame of video rather than the plain stage.
     property bool framed: false
@@ -75,7 +80,17 @@ Rectangle {
         id: captionArea
 
         anchors.fill: parent
-        anchors.bottomMargin: root.framed ? Math.round(root.height * 0.08) : 12
+        anchors.bottomMargin: root.framed ? Math.round(root.height * (0.08 + root.raisePercent / 100)) : 12
+
+        // The box behind the line, as the player's is: the text's own size,
+        // a little wider than tall.
+        Rectangle {
+            visible: root.background
+            anchors.centerIn: mainCaption
+            width: mainCaption.contentWidth + mainCaption.pixels * 0.6
+            height: mainCaption.contentHeight + mainCaption.pixels * 0.2
+            color: "#B3000000"
+        }
 
         // The drop shadow, under everything.
         Caption {
@@ -112,12 +127,14 @@ Rectangle {
         }
 
         Caption {
+            id: mainCaption
+
             pixels: root.pixelSize
             fontFamily: root.resolvedFamily
             line: root.sample
             anchors.verticalCenter: root.framed ? undefined : parent.verticalCenter
             anchors.bottom: root.framed ? parent.bottom : undefined
-            color: "#FFFFFF"
+            color: root.textColor
         }
     }
 }

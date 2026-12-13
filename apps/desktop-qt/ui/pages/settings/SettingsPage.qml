@@ -79,6 +79,11 @@ Item {
         return model.languages.map(entry => entry.label)
     }
 
+    // The same list for a second language, where the empty entry means none.
+    function secondLanguageLabels() {
+        return [qsTr("None")].concat(languageLabels().slice(1))
+    }
+
     function confirmSignOut() {
         dialogs.show({
             title: qsTr("Sign out?"),
@@ -834,6 +839,19 @@ Item {
                 }
 
                 Row2 {
+                    label: qsTr("Second audio language")
+                    iconName: "localLanguage"
+                    hint: qsTr("When no track speaks the first")
+                    enabled: root.model.ready && root.model.audioLanguage.length > 0
+
+                    ComboBox {
+                        labels: root.secondLanguageLabels()
+                        currentIndex: root.languageIndex(root.model.secondaryAudioLanguage)
+                        onActivated: index => root.model.setSecondaryAudioLanguage(root.model.languages[index].code)
+                    }
+                }
+
+                Row2 {
                     label: qsTr("Subtitle language")
                     iconName: "captions"
                     hint: qsTr("Falls back to add-on results")
@@ -843,6 +861,19 @@ Item {
                         labels: root.languageLabels()
                         currentIndex: root.languageIndex(root.model.subtitleLanguage)
                         onActivated: index => root.model.setSubtitleLanguage(root.model.languages[index].code)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Second subtitle language")
+                    iconName: "localLanguage"
+                    hint: qsTr("When none is found in the first")
+                    enabled: root.model.ready && root.model.subtitleLanguage.length > 0
+
+                    ComboBox {
+                        labels: root.secondLanguageLabels()
+                        currentIndex: root.languageIndex(root.model.secondarySubtitleLanguage)
+                        onActivated: index => root.model.setSecondarySubtitleLanguage(root.model.languages[index].code)
                     }
                 }
 
@@ -866,6 +897,18 @@ Item {
                     Toggle {
                         checked: root.model.resumePlayback
                         onToggled: root.model.setResumePlayback(checked)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Arrow keys skip")
+                    iconName: "keyboard"
+                    hint: qsTr("Hold Shift to skip 3 seconds")
+
+                    ComboBox {
+                        labels: root.model.seekSteps.map(seconds => qsTr("%1 seconds").arg(seconds))
+                        currentIndex: Math.max(0, root.model.seekSteps.indexOf(root.model.seekStep))
+                        onActivated: index => root.model.setSeekStep(root.model.seekSteps[index])
                     }
                 }
 
@@ -915,6 +958,10 @@ Item {
                     outlineStep: root.model.subtitleOutline
                     shadow: root.model.subtitleShadow
                     family: root.model.subtitleFont
+                    textColor: root.model.subtitleColors[root.model.subtitleColor].color
+                    background: root.model.subtitleBackground
+                    // Follows the slider while it is dragged, as the size does.
+                    raisePercent: Math.round(subtitleRaise.value)
                 }
 
                 Row2 {
@@ -979,6 +1026,57 @@ Item {
                     Toggle {
                         checked: root.model.subtitleShadow
                         onToggled: root.model.setSubtitleShadow(checked)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Text color")
+                    iconName: "color"
+                    enabled: root.model.ready
+
+                    ComboBox {
+                        labels: [qsTr("White"), qsTr("Yellow"), qsTr("Grey")]
+                        currentIndex: root.model.subtitleColor
+                        onActivated: index => root.model.setSubtitleColor(index)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Background")
+                    iconName: "highlight"
+                    hint: qsTr("A dark box behind the text, for bright scenes")
+                    enabled: root.model.ready
+
+                    Toggle {
+                        checked: root.model.subtitleBackground
+                        onToggled: root.model.setSubtitleBackground(checked)
+                    }
+                }
+
+                Row2 {
+                    label: qsTr("Position")
+                    iconName: "position"
+                    hint: Math.round(subtitleRaise.value) === 0 ? qsTr("At the bottom")
+                                                                : qsTr("Raised %1 %").arg(Math.round(subtitleRaise.value))
+                    enabled: root.model.ready
+
+                    // Saved as the size is: once a drag ends, or at once for a key press.
+                    Slider {
+                        id: subtitleRaise
+
+                        width: 220
+                        from: 0
+                        to: root.model.subtitleMaxRaise
+                        stepSize: 1
+                        value: root.model.subtitleRaise
+                        onMoved: {
+                            if (!pressed)
+                                root.model.setSubtitleRaise(Math.round(value))
+                        }
+                        onPressedChanged: {
+                            if (!pressed && Math.round(value) !== root.model.subtitleRaise)
+                                root.model.setSubtitleRaise(Math.round(value))
+                        }
                     }
                 }
             }
