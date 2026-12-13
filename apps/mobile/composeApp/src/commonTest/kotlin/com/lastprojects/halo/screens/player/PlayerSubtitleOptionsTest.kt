@@ -141,6 +141,27 @@ class PlayerSubtitleOptionsTest {
     }
 
     @Test
+    fun aSharedTrackNameNeverRestoresAnotherLanguage() {
+        // Both tracks are named "Full": the remembered French one must win
+        // over the English one listed first.
+        val sameNames = PlayerTracks(
+            subtitles = listOf(
+                PlayerTrack(id = "7", label = "Full", language = "eng", codec = "subrip"),
+                PlayerTrack(id = "8", label = "Full", language = "fre", codec = "subrip"),
+            ),
+        )
+        assertEquals(
+            SubtitleSelection.Embedded("8"),
+            resolveSubtitleSelection(
+                SubtitleChoice(kind = SubtitleChoiceKind.Embedded, lang = "fre", trackName = "Full"),
+                sameNames,
+                addons,
+                preferredLang = null,
+            ),
+        )
+    }
+
+    @Test
     fun aRememberedTrackMissingFromThisReleaseFallsBackToItsLanguage() {
         // The next episode is a different release with different track names,
         // which is exactly the case the language fallback exists for.

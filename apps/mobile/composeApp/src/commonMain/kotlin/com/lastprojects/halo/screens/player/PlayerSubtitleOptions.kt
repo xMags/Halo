@@ -251,7 +251,12 @@ internal fun resolveSubtitleSelection(
         SubtitleChoiceKind.Off -> SubtitleSelection.Off
 
         SubtitleChoiceKind.Embedded -> {
-            val exact = tracks.subtitles.firstOrNull { it.label == remembered.trackName }
+            // A name alone ("Full", "Forced") is shared across languages: it
+            // counts only in the remembered language, when there is one.
+            val exact = tracks.subtitles.firstOrNull {
+                it.label == remembered.trackName &&
+                    (remembered.lang.isNullOrBlank() || it.matches(remembered.lang))
+            }
             val byLanguage = tracks.subtitles.firstOrNull { it.matches(remembered.lang) }
             (exact ?: byLanguage)?.let { SubtitleSelection.Embedded(it.id) }
                 // The remembered track is not in this file. Its language may
