@@ -48,6 +48,20 @@ struct OfferedSubtitle {
 [[nodiscard]] std::optional<qsizetype> findRememberedSubtitle(
     const QString& subtitleId, const QList<OfferedSubtitle>& offered);
 
+/// A subtitle track inside the file: mpv's id, its language tag and its name.
+struct FileSubtitle {
+    int id = 0;
+    QString language;
+    QString name;
+};
+
+/// Which of the file's own subtitles an `Embedded` choice names: the one with
+/// its name in its language, else the first in its language. A name alone
+/// ("Full", "Forced") is shared across languages, so it never picks a track
+/// in another language. None when nothing fits.
+[[nodiscard]] std::optional<int> findRememberedFileSubtitle(const SubtitleChoice& choice,
+                                                            const QList<FileSubtitle>& tracks);
+
 class SubtitleMemory {
 public:
     /// The most choices kept; the oldest go first.

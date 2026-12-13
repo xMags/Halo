@@ -97,6 +97,31 @@ private slots:
         QVERIFY(memory.choice(u"tt1"_s, u"movie:tt1"_s).has_value());
     }
 
+    void aSharedTrackNameNeverRestoresAnotherLanguage() {
+        const QList<FileSubtitle> tracks{{3, u"eng"_s, u"Full"_s},
+                                         {4, u"fre"_s, u"Full"_s},
+                                         {5, u"fre"_s, u"Forced"_s}};
+        SubtitleChoice french;
+        french.kind = SubtitleChoice::Kind::Embedded;
+        french.language = u"fre"_s;
+        french.trackName = u"Full"_s;
+        QCOMPARE(findRememberedFileSubtitle(french, tracks), std::optional<int>(4));
+        // Its name gone from this release: the first track in its language.
+        french.trackName = u"SDH"_s;
+        QCOMPARE(findRememberedFileSubtitle(french, tracks), std::optional<int>(4));
+        // No language kept: the name alone.
+        SubtitleChoice named;
+        named.kind = SubtitleChoice::Kind::Embedded;
+        named.trackName = u"Forced"_s;
+        QCOMPARE(findRememberedFileSubtitle(named, tracks), std::optional<int>(5));
+        // A language the file lacks: nothing.
+        SubtitleChoice german;
+        german.kind = SubtitleChoice::Kind::Embedded;
+        german.language = u"ger"_s;
+        german.trackName = u"Full"_s;
+        QCOMPARE(findRememberedFileSubtitle(german, tracks), std::nullopt);
+    }
+
     void twoAddOnsMayGiveTheSameIdToDifferentSubtitles() {
         const QList<OfferedSubtitle> offered{{u"addon.one"_s, u"123"_s},
                                              {u"addon.two"_s, u"123"_s}};

@@ -1,5 +1,7 @@
 #include "subtitles/SubtitleMemory.h"
 
+#include "subtitles/Languages.h"
+
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -73,6 +75,29 @@ QJsonObject choiceToJson(const SubtitleChoice& choice) {
 QString addonSubtitleKey(const OfferedSubtitle& subtitle) {
     // Neither an add-on's id (a URL) nor a subtitle's id holds a line break.
     return subtitle.addonId + u'\n' + subtitle.id;
+}
+
+std::optional<int> findRememberedFileSubtitle(const SubtitleChoice& choice,
+                                              const QList<FileSubtitle>& tracks) {
+    const auto inLanguage = [&choice](const FileSubtitle& track) {
+        return choice.language.isEmpty() || languageMatches(track.language, choice.language);
+    };
+    if (!choice.trackName.isEmpty()) {
+        for (const FileSubtitle& track : tracks) {
+            if (track.name == choice.trackName && inLanguage(track)) {
+                return track.id;
+            }
+        }
+    }
+    if (choice.language.isEmpty()) {
+        return std::nullopt;
+    }
+    for (const FileSubtitle& track : tracks) {
+        if (languageMatches(track.language, choice.language)) {
+            return track.id;
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<qsizetype> findRememberedSubtitle(const QString& subtitleId,

@@ -500,26 +500,18 @@ bool PlayerTracks::applyRemembered(bool externalsToo) {
         return true;
     }
     if (choice->kind == Kind::Embedded) {
-        // The same track by name first, then any in that language.
-        int byLanguage = 0;
+        QList<core::FileSubtitle> inFile;
         for (const Track& track : read()) {
-            if (track.type != u"sub"_s || track.external) {
-                continue;
-            }
-            if (!choice->trackName.isEmpty() && track.title == choice->trackName) {
-                chooseSubtitle(track.id);
-                return true;
-            }
-            if (byLanguage == 0 && !choice->language.isEmpty() &&
-                core::languageMatches(track.language, choice->language)) {
-                byLanguage = track.id;
+            if (track.type == u"sub"_s && !track.external) {
+                inFile.append({track.id, track.language, track.title});
             }
         }
-        if (byLanguage != 0) {
-            chooseSubtitle(byLanguage);
-            return true;
+        const std::optional<int> id = core::findRememberedFileSubtitle(*choice, inFile);
+        if (!id.has_value()) {
+            return false;
         }
-        return false;
+        chooseSubtitle(*id);
+        return true;
     }
     if (!externalsToo) {
         return false;
