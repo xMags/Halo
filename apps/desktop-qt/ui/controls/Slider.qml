@@ -9,6 +9,11 @@ import Halo.Ui
 T.Slider {
     id: control
 
+    /// The thumb's centre travels to the track's very ends (the player's own
+    /// bars) instead of the thumb stopping inside them. Needs `leftPadding`
+    /// and `rightPadding` of at least half the thumb, 9.
+    property bool edgeToEdge: false
+
     implicitWidth: 200
     implicitHeight: 32
     hoverEnabled: true
@@ -26,7 +31,8 @@ T.Slider {
         }
 
         Rectangle {
-            width: 9 + (parent.width - 18) * control.visualPosition
+            width: control.edgeToEdge ? parent.width * control.visualPosition
+                                      : 9 + (parent.width - 18) * control.visualPosition
             height: parent.height
             radius: 2
             color: HaloTheme.palette.accentFill
@@ -34,7 +40,9 @@ T.Slider {
     }
 
     handle: Item {
-        x: control.leftPadding + (control.availableWidth - width) * control.visualPosition
+        x: control.edgeToEdge
+           ? control.leftPadding + control.availableWidth * control.visualPosition - width / 2
+           : control.leftPadding + (control.availableWidth - width) * control.visualPosition
         y: control.topPadding + (control.availableHeight - height) / 2
         width: 18
         height: 18
