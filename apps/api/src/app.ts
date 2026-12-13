@@ -201,6 +201,8 @@ const rankingNumber = (max: number) =>
 
 const streamRankingQuerySchema = z.object({
   lineMbps: rankingNumber(MAX_LINE_MBPS),
+  // Retired: older apps still send it, so it is checked as before, but
+  // nothing ranks by the screen any more.
   screenHeight: rankingNumber(MAX_SCREEN_HEIGHT),
   runtimeSeconds: rankingNumber(MAX_RUNTIME_SECONDS),
 })
@@ -854,7 +856,8 @@ export function createApp(config: AppConfig) {
     const addons = resolvingAddons(c.get('user').id, c.req.query('ownAddons'))
     if (!addons) return c.json({ error: OWN_ADDONS_PROBLEM }, 400)
     const result = await resolveStreams(addons, type, videoId, resolveContext)
-    return c.json(rankStreamResults(result, ranking.data))
+    const { lineMbps, runtimeSeconds } = ranking.data
+    return c.json(rankStreamResults(result, { lineMbps, runtimeSeconds }))
   })
 
   authed.get('/subtitles', async (c) => {

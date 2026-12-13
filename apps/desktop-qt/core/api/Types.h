@@ -104,11 +104,10 @@ struct LocalSessionToken {
     qint64 expiresAt = 0;
 };
 
-/// What the device and title look like, for ranking streams. Zero means
+/// What the line and title look like, for ranking streams. Zero means
 /// unknown, and an unknown value is left out of the request.
 struct StreamRankingInput {
     double lineMbps = 0.0;
-    int screenHeight = 0;
     int runtimeSeconds = 0;
 };
 

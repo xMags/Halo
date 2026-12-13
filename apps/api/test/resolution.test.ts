@@ -68,7 +68,7 @@ describe('GET /streams', () => {
   it('ranks every stream across addons for the device described, keeping the grouping as it was', async () => {
     const { app, token, aId, bId } = await rankingSetup()
     // Two hours on a 20 Mbps line: a 14 Mbps budget the 60 GB remux exceeds.
-    const res = await app.request('/streams?type=movie&videoId=tt1&lineMbps=20&screenHeight=2160&runtimeSeconds=7200', authed(token))
+    const res = await app.request('/streams?type=movie&videoId=tt1&lineMbps=20&runtimeSeconds=7200', authed(token))
     expect(res.status).toBe(200)
     const body = (await res.json()) as RankedBody
     expect(body.results.map((group) => [group.addon.id, group.streams.map((stream) => stream.url)])).toEqual([
@@ -83,25 +83,26 @@ describe('GET /streams', () => {
     ])
   })
 
-  it('ranks with every bitrate and screen unknown when the parameters are left out', async () => {
+  it('ranks with every bitrate unknown when the parameters are left out, judging sizes against two hours', async () => {
     const { app, token } = await rankingSetup()
     const body = (await (await app.request('/streams?type=movie&videoId=tt1', authed(token))).json()) as RankedBody
+    // The 60 GB remux is oversized for 4K over two hours, so the 10 GB 4K file leads.
     expect(body.results.flatMap((group) => group.streams.map((stream) => stream.halo))).toEqual([
-      { rank: 0, fit: 'fits' },
-      { rank: 3, fit: 'fits' },
       { rank: 1, fit: 'fits' },
+      { rank: 3, fit: 'fits' },
+      { rank: 0, fit: 'fits' },
       { rank: 2, fit: 'fits' },
     ])
   })
 
-  it('demotes a picture far larger than the screen', async () => {
+  it('accepts the retired screen height from older apps and ranks as if it were absent', async () => {
     const { app, token } = await rankingSetup()
     const body = (await (await app.request('/streams?type=movie&videoId=tt1&screenHeight=1080', authed(token))).json()) as RankedBody
     expect(body.results.flatMap((group) => group.streams.map((stream) => stream.halo))).toEqual([
-      { rank: 1, fit: 'exceedsScreen' },
+      { rank: 1, fit: 'fits' },
       { rank: 3, fit: 'fits' },
-      { rank: 2, fit: 'exceedsScreen' },
       { rank: 0, fit: 'fits' },
+      { rank: 2, fit: 'fits' },
     ])
   })
 

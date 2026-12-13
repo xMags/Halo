@@ -66,7 +66,7 @@ private slots:
         QCOMPARE(metaLine(info), u"HEVC · DDP 5.1 · 8.42 GB"_s);
         QCOMPARE(metaLine({}), QString());
         QCOMPARE(bitrateWarning(SourceFit::OverBudget), u"May buffer on this connection"_s);
-        QVERIFY(bitrateWarning(SourceFit::ExceedsScreen).isEmpty());
+        QVERIFY(bitrateWarning(SourceFit::Fits).isEmpty());
     }
 
     void detailsListOnlyWhatIsKnownAndMeasureAgainstTheLine() {

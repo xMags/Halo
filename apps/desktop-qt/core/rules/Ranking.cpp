@@ -14,24 +14,6 @@ namespace {
 
 using Qt::Literals::StringLiterals::operator""_s;
 
-/// Nominal picture height of each quality, in pixels.
-double qualityHeight(Quality quality) {
-    switch (quality) {
-    case Quality::P2160:
-        return 2160;
-    case Quality::P1440:
-        return 1440;
-    case Quality::P1080:
-        return 1080;
-    case Quality::P720:
-        return 720;
-    case Quality::P480:
-    case Quality::Sd:
-        break;
-    }
-    return 480;
-}
-
 int fitTier(SourceFit fit) {
     return static_cast<int>(fit);
 }
@@ -40,6 +22,7 @@ struct Ranked {
     std::size_t index;
     const RankableSource* source;
     SourceFit fit;
+    bool oversized;
 };
 
 /// Negative when `a` ranks first.
@@ -60,18 +43,26 @@ int compareRanked(const Ranked& a, const Ranked& b) {
         }
         return qualityRank(a.source->quality) - qualityRank(b.source->quality);
     }
-    // The larger file at equal resolution, since bitrate is the only quality
-    // signal left once the labels match.
     if (const int quality = qualityRank(a.source->quality) - qualityRank(b.source->quality);
         quality != 0) {
         return quality;
     }
+    if (a.oversized != b.oversized) {
+        return a.oversized ? 1 : -1;
+    }
+    if (a.source->hdr != b.source->hdr) {
+        return a.source->hdr ? -1 : 1;
+    }
+    // Past the ceiling the extra size buys little: the smallest oversized
+    // file first. Below it, bitrate is the quality signal left: the largest
+    // first.
     const qint64 sizeA = a.source->sizeBytes.value_or(0);
     const qint64 sizeB = b.source->sizeBytes.value_or(0);
-    if (sizeA != sizeB) {
-        return sizeA > sizeB ? -1 : 1;
+    if (sizeA == sizeB) {
+        return 0;
     }
-    return 0;
+    const bool aLarger = sizeA > sizeB;
+    return aLarger != a.oversized ? -1 : 1;
 }
 
 double clampLine(double mbps) {
@@ -100,8 +91,6 @@ QString fitName(SourceFit fit) {
     switch (fit) {
     case SourceFit::Fits:
         return u"fits"_s;
-    case SourceFit::ExceedsScreen:
-        return u"exceedsScreen"_s;
     case SourceFit::OverBudget:
         break;
     }
@@ -123,11 +112,34 @@ SourceFit sourceFit(const RankableSource& source, const RankingDevice& device) {
     if (source.neededMbps > 0.0 && source.neededMbps > budgetMbps(device.lineMbps)) {
         return SourceFit::OverBudget;
     }
-    if (device.screenHeight > 0.0 && source.quality.has_value() &&
-        qualityHeight(*source.quality) > device.screenHeight * kScreenMargin) {
-        return SourceFit::ExceedsScreen;
-    }
     return SourceFit::Fits;
+}
+
+double oversizedMbps(Quality quality) {
+    switch (quality) {
+    case Quality::P2160:
+        return 45.0;
+    case Quality::P1440:
+        return 30.0;
+    case Quality::P1080:
+        return 20.0;
+    case Quality::P720:
+        return 10.0;
+    case Quality::P480:
+    case Quality::Sd:
+        break;
+    }
+    return 5.0;
+}
+
+bool isOversized(const RankableSource& source) {
+    if (!source.quality.has_value()) {
+        return false;
+    }
+    const double mbps = source.neededMbps > 0.0
+                            ? source.neededMbps
+                            : neededMbps(source.sizeBytes, kAssumedRuntimeSeconds);
+    return mbps > oversizedMbps(*source.quality);
 }
 
 std::vector<SourceRank> rankSources(std::span<const RankableSource> sources,
@@ -135,7 +147,8 @@ std::vector<SourceRank> rankSources(std::span<const RankableSource> sources,
     std::vector<Ranked> ranked;
     ranked.reserve(sources.size());
     for (std::size_t index = 0; index < sources.size(); ++index) {
-        ranked.push_back({index, &sources[index], sourceFit(sources[index], device)});
+        ranked.push_back({index, &sources[index], sourceFit(sources[index], device),
+                          isOversized(sources[index])});
     }
     std::ranges::sort(ranked, [](const Ranked& a, const Ranked& b) {
         const int order = compareRanked(a, b);
@@ -164,21 +177,19 @@ double foldLineSpeed(double previousMbps, double sessionPeakMbps, bool stalled) 
 StreamRankingInput normalizeRankingInput(const StreamRankingInput& input) {
     StreamRankingInput normalized;
     normalized.lineMbps = roundHalfUp(boundedOrZero(input.lineMbps, kMaxLineMbps) * 100.0) / 100.0;
-    normalized.screenHeight =
-        static_cast<int>(roundHalfUp(boundedOrZero(input.screenHeight, kMaxScreenHeight)));
     normalized.runtimeSeconds =
         static_cast<int>(roundHalfUp(boundedOrZero(input.runtimeSeconds, kMaxRuntimeSeconds)));
     return normalized;
 }
 
 bool sameRankingInput(const StreamRankingInput& a, const StreamRankingInput& b) {
-    return a.lineMbps == b.lineMbps && a.screenHeight == b.screenHeight &&
-           a.runtimeSeconds == b.runtimeSeconds;
+    return a.lineMbps == b.lineMbps && a.runtimeSeconds == b.runtimeSeconds;
 }
 
 RankableSource rankableStream(const QJsonObject& stream, double runtimeSeconds) {
     const StreamInfo info = parseStreamInfo(stream);
-    return {info.cached, info.quality, info.sizeBytes, neededMbps(info.sizeBytes, runtimeSeconds)};
+    return {info.cached, info.quality, info.dynamicRange.has_value(), info.sizeBytes,
+            neededMbps(info.sizeBytes, runtimeSeconds)};
 }
 
 QJsonObject rankStreamResults(QJsonObject result, const StreamRankingInput& input) {
@@ -191,7 +202,7 @@ QJsonObject rankStreamResults(QJsonObject result, const StreamRankingInput& inpu
         }
     }
     const std::vector<SourceRank> ranks =
-        rankSources(sources, {ranking.lineMbps, static_cast<double>(ranking.screenHeight)});
+        rankSources(sources, {ranking.lineMbps});
 
     std::size_t next = 0;
     QJsonArray annotated;
@@ -223,9 +234,12 @@ std::optional<SourceRank> readSourceRank(const QJsonValue& value) {
         rank.toDouble() != std::floor(rank.toDouble())) {
         return std::nullopt;
     }
-    const QString fit = json::optionalString(object, u"fit"_s).value_or(QString());
-    for (const SourceFit candidate :
-         {SourceFit::Fits, SourceFit::ExceedsScreen, SourceFit::OverBudget}) {
+    QString fit = json::optionalString(object, u"fit"_s).value_or(QString());
+    // An older server's retired screen fit: the screen ranks nothing now.
+    if (fit == u"exceedsScreen"_s) {
+        fit = fitName(SourceFit::Fits);
+    }
+    for (const SourceFit candidate : {SourceFit::Fits, SourceFit::OverBudget}) {
         if (fit == fitName(candidate)) {
             const std::optional<int> place = boundedCast<int>(rank.toDouble());
             if (!place.has_value()) {

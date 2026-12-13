@@ -6,9 +6,7 @@
 #include "rules/StatusVideo.h"
 #include "rules/StreamInfo.h"
 
-#include <QGuiApplication>
 #include <QJsonArray>
-#include <QScreen>
 
 #include <algorithm>
 
@@ -17,17 +15,6 @@ namespace halo::app {
 namespace {
 
 using Qt::Literals::StringLiterals::operator""_s;
-
-/// The physical pixels of the screen's shorter side, which is what the
-/// "does the picture exceed the screen" rule compares against.
-int screenShortSidePixels() {
-    const QScreen* const screen = QGuiApplication::primaryScreen();
-    if (screen == nullptr) {
-        return 0;
-    }
-    const QSize size = screen->size() * screen->devicePixelRatio();
-    return std::min(size.width(), size.height());
-}
 
 /// What went wrong with one add-on, in words that follow its name.
 QString failureCopy(const QString& code) {
@@ -121,7 +108,7 @@ void SourcesModel::load(const QVariantMap& subject) {
         return;
     }
     const double runtimeSeconds = subject.value(u"runtimeMinutes"_s).toDouble() * 60.0;
-    const core::StreamRankingInput input{prefs_.measuredLineMbps(), screenShortSidePixels(),
+    const core::StreamRankingInput input{prefs_.measuredLineMbps(),
                                          static_cast<int>(runtimeSeconds)};
     static_cast<void>(client->getStreams(
         subject.value(u"type"_s).toString(), subject.value(u"videoId"_s).toString(), input,

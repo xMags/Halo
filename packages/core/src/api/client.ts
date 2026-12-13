@@ -269,7 +269,6 @@ export class HaloClient {
     const qs = new URLSearchParams({ type, videoId })
     const device = normalizeRankingInput(ranking)
     if (device.lineMbps > 0) qs.set('lineMbps', String(device.lineMbps))
-    if (device.screenHeight > 0) qs.set('screenHeight', String(device.screenHeight))
     if (device.runtimeSeconds > 0) qs.set('runtimeSeconds', String(device.runtimeSeconds))
     const response = await this.request<StreamsResult>('GET', `/streams?${qs.toString()}`, undefined, opts)
     return {

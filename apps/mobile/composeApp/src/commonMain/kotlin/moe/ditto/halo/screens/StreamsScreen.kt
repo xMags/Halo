@@ -231,15 +231,13 @@ internal fun SourcesPicker(
     // what each file asks of the line.
     val meta by remember(graph, type, metaId) { graph.browse.meta(type, metaId) }.collectAsState(QueryState())
     val runtimeSeconds = (runtimeMinutes(meta.value?.runtime) ?: 0) * 60.0
-    // This device's line and screen, which the sources are ranked for. The
-    // line is read once per visit: the player updates it only after playback.
-    val screenHeight = rememberScreenShortSidePixels()
+    // This device's line, which the sources are ranked for. It is read once
+    // per visit: the player updates it only after playback.
     val lineMbps = remember(graph) { graph.lineSpeed.current() }
-    val device = remember(lineMbps, screenHeight) { RankingDevice(lineMbps, screenHeight.toDouble()) }
+    val device = remember(lineMbps) { RankingDevice(lineMbps) }
     val streams by remember(graph, type, videoId) {
-        // What the server ranks for when this asks; the answer says so, and
-        // the list ranks again itself if the runtime arrives later.
-        graph.browse.streams(type, videoId, StreamRankingInput(device.lineMbps, device.screenHeight, runtimeSeconds))
+        // The list ranks the answer itself, so a runtime that arrives later still counts.
+        graph.browse.streams(type, videoId, StreamRankingInput(device.lineMbps, runtimeSeconds))
     }.collectAsState(QueryState())
     val settings by remember(graph) { graph.settings.observe() }.collectAsState(QueryState())
     val scope = rememberCoroutineScope()
@@ -497,11 +495,11 @@ internal fun StreamsContent(
 ) {
     val state = streamsContentState(query)
     val answer = state as? StreamsContentState.Sources
-    val resolve = remember(answer?.groups, answer?.failures, answer?.rankedFor, runtimeSeconds, device) {
+    val resolve = remember(answer?.groups, answer?.failures, runtimeSeconds, device) {
         // Every source stays listed: a phone's processor decodes in software
         // whatever its video chip lacks, so its decoders are no reason to hide one.
         answer?.let {
-            resolveSources(it.groups, it.failures, runtimeSeconds, device = device, annotatedFor = it.rankedFor)
+            resolveSources(it.groups, it.failures, runtimeSeconds, device = device)
         }
     }
 

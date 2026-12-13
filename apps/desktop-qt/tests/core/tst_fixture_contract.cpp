@@ -134,7 +134,7 @@ private slots:
 
     void streamsComeRankedForTheDevice() {
         const auto streams = run<QJsonObject>([&](auto reply) {
-            client_->getStreams(u"movie"_s, u"tt0133093"_s, {100.0, 2160, 8160}, reply);
+            client_->getStreams(u"movie"_s, u"tt0133093"_s, {100.0, 8160}, reply);
         });
         QVERIFY2(streams.has_value(), qPrintable(why(streams)));
         const QJsonArray groups = streams->value(u"results"_s).toArray();

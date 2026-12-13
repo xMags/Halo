@@ -5,6 +5,7 @@ import {
   foldLineSpeed,
   neededMbps,
   normalizeRankingInput,
+  rankableStream,
   rankSources,
   rankStreamResults,
   readSourceRank,
@@ -21,7 +22,7 @@ import {
 
 interface RankingCase {
   name: string
-  device: { lineMbps: number; screenHeight: number }
+  device: { lineMbps: number }
   sources: Array<RankableSource & { id: string }>
   order: string[]
   fit: Record<string, SourceFit>
@@ -79,19 +80,18 @@ test('needed bitrate is size over runtime in megabits, zero when either is unkno
 })
 
 test('ranking input: unknown, broken or out-of-range values read as 0; the rest are rounded', () => {
-  assert.deepEqual(normalizeRankingInput(undefined), { lineMbps: 0, screenHeight: 0, runtimeSeconds: 0 })
-  assert.deepEqual(normalizeRankingInput({ lineMbps: 87.456, screenHeight: 1079.6, runtimeSeconds: 5400.4 }), {
+  assert.deepEqual(normalizeRankingInput(undefined), { lineMbps: 0, runtimeSeconds: 0 })
+  assert.deepEqual(normalizeRankingInput({ lineMbps: 87.456, runtimeSeconds: 5400.4 }), {
     lineMbps: 87.46,
-    screenHeight: 1080,
     runtimeSeconds: 5400,
   })
-  assert.deepEqual(
-    normalizeRankingInput({ lineMbps: Number.NaN, screenHeight: -1, runtimeSeconds: 10_000_000 }),
-    { lineMbps: 0, screenHeight: 0, runtimeSeconds: 0 },
-  )
+  assert.deepEqual(normalizeRankingInput({ lineMbps: Number.NaN, runtimeSeconds: 10_000_000 }), {
+    lineMbps: 0,
+    runtimeSeconds: 0,
+  })
   // A reading too small to write in plain decimals rounds to unknown.
   assert.equal(normalizeRankingInput({ lineMbps: 1e-7 }).lineMbps, 0)
-  assert.ok(sameRankingInput(normalizeRankingInput({ lineMbps: 10 }), { lineMbps: 10, screenHeight: 0, runtimeSeconds: 0 }))
+  assert.ok(sameRankingInput(normalizeRankingInput({ lineMbps: 10 }), { lineMbps: 10, runtimeSeconds: 0 }))
   assert.ok(!sameRankingInput(normalizeRankingInput({ lineMbps: 10 }), normalizeRankingInput({ lineMbps: 11 })))
 })
 
@@ -166,10 +166,42 @@ test('a missing ranking input ranks with every bitrate unknown', () => {
 })
 
 test('an annotation is read only when its rank and fit are well formed', () => {
-  assert.deepEqual(readSourceRank({ rank: 3, fit: 'exceedsScreen' }), { rank: 3, fit: 'exceedsScreen' })
+  assert.deepEqual(readSourceRank({ rank: 3, fit: 'overBudget' }), { rank: 3, fit: 'overBudget' })
+  // An older server still sends the retired screen fit; the screen ranks nothing now.
+  assert.deepEqual(readSourceRank({ rank: 3, fit: 'exceedsScreen' }), { rank: 3, fit: 'fits' })
   assert.equal(readSourceRank(undefined), null)
   assert.equal(readSourceRank({ rank: -1, fit: 'fits' }), null)
   assert.equal(readSourceRank({ rank: 1.5, fit: 'fits' }), null)
   assert.equal(readSourceRank({ rank: '1', fit: 'fits' }), null)
   assert.equal(readSourceRank({ rank: 1, fit: 'slow' }), null)
+})
+
+test('a stream is HDR when its release names a dynamic range', () => {
+  assert.equal(rankableStream({ url: 'https://cdn.test/1', title: 'Film.2160p.DV.HDR10.HEVC 20 GB' }, 7200).hdr, true)
+  assert.equal(rankableStream({ url: 'https://cdn.test/2', title: 'Film.2160p.HEVC 20 GB' }, 7200).hdr, false)
+})
+
+test('the pick on a 4K title is a sensible HDR encode, not the biggest remux', () => {
+  const ranked = rankStreamResults(
+    {
+      results: [
+        {
+          addon: { id: 'a', name: 'Alpha' },
+          streams: [
+            { url: 'https://cdn.test/fhd', title: 'Film.1080p.BluRay.x264 [RD+] 13.3 GB' },
+            { url: 'https://cdn.test/remux', title: 'Film.2160p.Remux.DV.HDR10 [RD+] 118 GB' },
+            { url: 'https://cdn.test/encode', title: 'Film.2160p.BluRay.HDR10.x265 [RD+] 28 GB' },
+            { url: 'https://cdn.test/sdr', title: 'Film.2160p.WEB-DL.x265 [RD+] 30 GB' },
+          ],
+        },
+      ],
+      errors: [],
+    },
+    // A 2-hour film on a measured 500 Mbps line: every file fits the line.
+    { lineMbps: 500, runtimeSeconds: 7200 },
+  )
+  assert.deepEqual(
+    ranked.results[0]!.streams.map((stream) => stream.halo!.rank),
+    [3, 2, 0, 1],
+  )
 })

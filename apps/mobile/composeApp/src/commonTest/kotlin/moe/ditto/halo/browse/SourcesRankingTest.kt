@@ -11,9 +11,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * How the sources page takes its order: from a server's `halo` annotations
- * when every one is valid and was ranked for this device, else from the same
- * rule run here. Mirrors the desktop's `resolveSources` cases.
+ * How the sources page takes its order: always from the rule run here, so it
+ * never depends on which rule a server runs. Mirrors the desktop's sources
+ * model.
  */
 class SourcesRankingTest {
     private val gb = 1_000_000_000L
@@ -28,15 +28,13 @@ class SourcesRankingTest {
         halo = halo,
     )
 
-    /** An hour, a 20 Mbps line (budget 14) and a 1080-pixel screen. */
+    /** An hour on a 20 Mbps line: a budget of 14 Mbps. */
     private val runtime = 3600.0
-    private val device = RankingDevice(lineMbps = 20.0, screenHeight = 1080.0)
-    private val rankedFor = StreamRankingInput(20.0, 1080.0, 3600.0)
+    private val device = RankingDevice(lineMbps = 20.0)
 
     /**
-     * Locally: the 1080p (9 GB, 20 Mbps) is over budget, the 2160p (4.5 GB,
-     * 10 Mbps) is too large for the screen, the 720p (2 GB) fits. So the
-     * local order is 720p, 2160p, 1080p.
+     * The 1080p (9 GB, 20 Mbps) is over budget; the 2160p (4.5 GB, 10 Mbps)
+     * and the 720p (2 GB) fit. So the order is 2160p, 720p, 1080p.
      */
     private fun groups(
         fhdHalo: JsonElement? = null,
@@ -57,18 +55,11 @@ class SourcesRankingTest {
 
     private fun fits(resolve: SourcesResolve) = resolve.pool.associate { it.stream.url!!.removePrefix("https://cdn.test/") to it.fit }
 
-    private val localOrder = listOf("hd", "uhd", "fhd")
-    private val localFits = mapOf("hd" to SourceFit.Fits, "uhd" to SourceFit.ExceedsScreen, "fhd" to SourceFit.OverBudget)
-
-    /** A server answer that disagrees with the local rule, so the test can tell which was used. */
-    private val served = groups(
-        fhdHalo = halo(0, "fits"),
-        uhdHalo = halo(4, "exceedsScreen"),
-        hdHalo = halo(9, "overBudget"),
-    )
+    private val localOrder = listOf("uhd", "hd", "fhd")
+    private val localFits = mapOf("uhd" to SourceFit.Fits, "hd" to SourceFit.Fits, "fhd" to SourceFit.OverBudget)
 
     @Test
-    fun withoutAServerTheRuleRunsHere() {
+    fun theRuleRunsHere() {
         val resolve = resolveSources(groups(), emptyList(), runtime, device = device)
         assertEquals(localOrder, order(resolve))
         assertEquals(listOf(0, 1, 2), resolve.pool.map { it.rank })
@@ -77,60 +68,16 @@ class SourcesRankingTest {
     }
 
     @Test
-    fun validAnnotationsForThisDeviceAreUsedAndRenumberedDensely() {
-        val resolve = resolveSources(served, emptyList(), runtime, device = device, annotatedFor = rankedFor)
-        assertEquals(listOf("fhd", "uhd", "hd"), order(resolve))
-        // The server's 0, 4, 9 become positions 0, 1, 2.
-        assertEquals(listOf(0, 1, 2), resolve.pool.map { it.rank })
-        assertEquals(
-            mapOf("fhd" to SourceFit.Fits, "uhd" to SourceFit.ExceedsScreen, "hd" to SourceFit.OverBudget),
-            fits(resolve),
+    fun aServersOwnAnnotationsAreNotUsed() {
+        // An older server's order put the 1080p first and called the 2160p too large for the screen.
+        val served = groups(
+            fhdHalo = halo(0, "fits"),
+            uhdHalo = halo(4, "exceedsScreen"),
+            hdHalo = halo(9, "overBudget"),
         )
-    }
-
-    @Test
-    fun anAnswerRankedForOtherInputsIsRankedHere() {
-        for (other in listOf(
-            StreamRankingInput(30.0, 1080.0, 3600.0),
-            StreamRankingInput(20.0, 2160.0, 3600.0),
-            StreamRankingInput(20.0, 1080.0, 0.0),
-            StreamRankingInput.Unknown,
-        )) {
-            val resolve = resolveSources(served, emptyList(), runtime, device = device, annotatedFor = other)
-            assertEquals(localOrder, order(resolve), "$other")
-            assertEquals(localFits, fits(resolve), "$other")
-        }
-    }
-
-    @Test
-    fun theInputsAreComparedNormalized() {
-        // 20.001 Mbps rounds to the 20 the page itself ranks for.
-        val resolve = resolveSources(served, emptyList(), runtime, device = device, annotatedFor = StreamRankingInput(20.001, 1080.0, 3600.0))
-        assertEquals(listOf("fhd", "uhd", "hd"), order(resolve))
-    }
-
-    @Test
-    fun annotationsNobodySaidWereRankedForThisAnswerAreIgnored() {
-        // The device backend leaves rankedFor null; an addon's own `halo` is never trusted.
-        val resolve = resolveSources(served, emptyList(), runtime, device = device, annotatedFor = null)
+        val resolve = resolveSources(served, emptyList(), runtime, device = device)
         assertEquals(localOrder, order(resolve))
-    }
-
-    @Test
-    fun oneMissingOrMalformedAnnotationRanksTheWholeAnswerHere() {
-        val malformed = listOf(
-            null,
-            HaloJson.parseToJsonElement("""{"rank":-1,"fit":"fits"}"""),
-            HaloJson.parseToJsonElement("""{"rank":1,"fit":"great"}"""),
-            HaloJson.parseToJsonElement("""{"rank":"1","fit":"fits"}"""),
-            HaloJson.parseToJsonElement("""[1,"fits"]"""),
-        )
-        for (bad in malformed) {
-            val answer = groups(fhdHalo = halo(0, "fits"), uhdHalo = halo(1, "fits"), hdHalo = bad)
-            val resolve = resolveSources(answer, emptyList(), runtime, device = device, annotatedFor = rankedFor)
-            assertEquals(localOrder, order(resolve), "$bad")
-            assertEquals(localFits, fits(resolve), "$bad")
-        }
+        assertEquals(localFits, fits(resolve))
     }
 
     @Test
@@ -141,22 +88,17 @@ class SourcesRankingTest {
             AddonStreams(
                 AddonSource("a", "Addon A"),
                 listOf(
-                    stream("av1", "Film.2160p.AV1 [RD+]", 3 * gb, halo(0, "fits")),
-                    stream("hevc", "Film.2160p.HEVC [RD+]", 4 * gb, halo(2, "fits")),
-                    stream("avc", "Film.1080p.x264 [RD+]", 3 * gb, halo(5, "overBudget")),
+                    stream("av1", "Film.2160p.AV1 [RD+]", 3 * gb),
+                    stream("hevc", "Film.2160p.HEVC [RD+]", 4 * gb),
+                    stream("avc", "Film.1080p.x264 [RD+]", 3 * gb),
                 ),
             ),
         )
-        val served = resolveSources(answer, emptyList(), runtime, noAv1, device, rankedFor)
-        assertEquals(1, served.unplayableCount)
-        assertEquals(listOf("hevc", "avc"), order(served))
-        assertEquals(listOf(0, 1), served.pool.map { it.rank })
-        assertEquals(SourceFit.OverBudget, served.pool.last().fit)
-
-        // The same with the rule run here, on a 4K screen: the dropped source never takes a place.
-        val local = resolveSources(answer, emptyList(), runtime, noAv1, RankingDevice(20.0, 2160.0))
-        assertEquals(listOf("hevc", "avc"), order(local))
-        assertEquals(listOf(0, 1), local.pool.map { it.rank })
+        val resolve = resolveSources(answer, emptyList(), runtime, noAv1, device)
+        assertEquals(1, resolve.unplayableCount)
+        // The dropped source never takes a place.
+        assertEquals(listOf("hevc", "avc"), order(resolve))
+        assertEquals(listOf(0, 1), resolve.pool.map { it.rank })
     }
 
     @Test
@@ -164,13 +106,13 @@ class SourcesRankingTest {
         val resolve = resolveSources(groups(), emptyList(), runtime, device = device)
         val warnings = resolve.pool.associate { it.key to sourceWarning(it) }
         assertEquals("May buffer on this connection", warnings["a:0"])
-        assertNull(warnings["a:1"]) // too large for the screen: ranked lower, said nothing
+        assertNull(warnings["a:1"])
         assertNull(warnings["b:0"])
     }
 
     @Test
     fun whenNothingFitsThePickItselfCarriesTheWarning() {
-        val slow = RankingDevice(lineMbps = 2.0, screenHeight = 0.0)
+        val slow = RankingDevice(lineMbps = 2.0)
         val resolve = resolveSources(groups(), emptyList(), runtime, device = slow)
         val listing = buildListing(resolve, SourceFilter.All, SourceSort.Recommended, revealAll = false)
         // The lightest file leads when every one is over budget.

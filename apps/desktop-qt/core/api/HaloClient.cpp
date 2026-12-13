@@ -506,9 +506,6 @@ Call HaloClient::getStreams(ServerAddons addons, const QString& type, const QStr
     if (ranking.lineMbps > 0.0) {
         query.add(u"lineMbps"_s, QString::number(ranking.lineMbps, 'g', 15));
     }
-    if (ranking.screenHeight > 0) {
-        query.add(u"screenHeight"_s, QString::number(ranking.screenHeight));
-    }
     if (ranking.runtimeSeconds > 0) {
         query.add(u"runtimeSeconds"_s, QString::number(ranking.runtimeSeconds));
     }

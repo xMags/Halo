@@ -118,13 +118,11 @@ private fun statusOf(info: SourceInfo): SourceStatus = when (info.cached) {
  * @param decoders what this device's video decoders can do. Sources it cannot
  *   play are dropped before ranking, so nothing after this (the pick, the
  *   groups, the counts, the provider rows) sees them; the default keeps all.
- * @param device this device's line and screen; unknown by default.
- * @param annotatedFor what a server ranked these streams for
- *   ([StreamsResult.rankedFor]); null when nobody did.
+ * @param device this device's line; unknown by default.
  *
- * The order is the one rule in [rankSources]: taken from the server's `halo`
- * annotations when they apply ([servedRanks]), else computed here from the
- * same facts, so both paths give every entry the same rank and fit.
+ * The order is the one rule in [rankSources], always run here: a server's own
+ * `halo` annotations are not used, so the order never depends on which rule
+ * the server runs.
  */
 fun resolveSources(
     groups: List<AddonStreams>,
@@ -132,11 +130,10 @@ fun resolveSources(
     runtimeSeconds: Double,
     decoders: VideoDecoderSupport = VideoDecoderSupport.Unrestricted,
     device: RankingDevice = RankingDevice.Unknown,
-    annotatedFor: StreamRankingInput? = null,
 ): SourcesResolve {
     class Candidate(val key: String, val addon: AddonSource, val stream: Stream, val info: SourceInfo)
 
-    val ranking = normalizeRankingInput(StreamRankingInput(device.lineMbps, device.screenHeight, runtimeSeconds))
+    val ranking = normalizeRankingInput(StreamRankingInput(device.lineMbps, runtimeSeconds))
 
     var unplayable = 0
     val kept = groups.map { group ->
@@ -151,11 +148,7 @@ fun resolveSources(
         }
     }
     val flat = kept.flatten()
-    val ranks = servedRanks(flat.map { it.stream }, annotatedFor, ranking)
-        ?: rankSources(flat.map { rankableSource(it.info, ranking.runtimeSeconds) }, ranking.device)
-    // Positions 0..n-1 in rank order, whatever gaps the server's ranks have:
-    // it ranked streams this page does not list (unplayable ones, formats
-    // this device cannot decode).
+    val ranks = rankSources(flat.map { rankableSource(it.info, ranking.runtimeSeconds) }, ranking.device)
     val pool = flat.indices
         .sortedWith(compareBy<Int> { ranks[it].rank }.thenBy { it })
         .mapIndexed { position, index ->
@@ -180,23 +173,6 @@ fun resolveSources(
         errors.forEach { add(ProviderRow(sanitizeAddonName(it.name), addonFailureCopy(it.code), false)) }
     }
     return SourcesResolve(pool, providers, resolveSummary(pool.size, groups.size, errors.size), unplayable)
-}
-
-/**
- * The server's ranks, when they can stand for this device: every listed
- * stream carries a well-formed one and the server ranked for the same line,
- * screen and runtime as this page would. Otherwise null, and the page ranks
- * the streams itself.
- */
-private fun servedRanks(
-    streams: List<Stream>,
-    annotatedFor: StreamRankingInput?,
-    ranking: StreamRankingInput,
-): List<SourceRank>? {
-    if (annotatedFor == null || !sameRankingInput(normalizeRankingInput(annotatedFor), ranking)) return null
-    val ranks = ArrayList<SourceRank>(streams.size)
-    for (stream in streams) ranks += readSourceRank(stream.halo) ?: return null
-    return ranks
 }
 
 /** The ratio form ("1 of 2 addons") only appears when somebody failed. */

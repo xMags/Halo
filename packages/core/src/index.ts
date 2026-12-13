@@ -117,8 +117,10 @@ export {
 } from './sources/streamInfo'
 export {
   ASSUMED_LINE_MBPS,
+  ASSUMED_RUNTIME_SECONDS,
   budgetMbps,
   foldLineSpeed,
+  isOversized,
   LINE_HEADROOM,
   MAX_LINE_MBPS,
   MAX_RUNTIME_SECONDS,
@@ -131,7 +133,7 @@ export {
   rankStreamResults,
   readSourceRank,
   sameRankingInput,
-  SCREEN_MARGIN,
+  OVERSIZED_MBPS,
   sourceFit,
   type RankableSource,
   type RankingDevice,

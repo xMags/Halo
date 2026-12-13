@@ -417,6 +417,7 @@ private slots:
                     rankable.cached = source.value(u"cached"_s).toBool();
                 }
                 rankable.quality = qualityFromName(source.value(u"quality"_s));
+                rankable.hdr = source.value(u"hdr"_s).toBool();
                 if (source.value(u"sizeBytes"_s).isDouble()) {
                     rankable.sizeBytes =
                         static_cast<qint64>(source.value(u"sizeBytes"_s).toDouble());
@@ -425,8 +426,7 @@ private slots:
                 sources.push_back(rankable);
             }
             const std::vector<SourceRank> ranks =
-                rankSources(sources, {device.value(u"lineMbps"_s).toDouble(),
-                                      device.value(u"screenHeight"_s).toDouble()});
+                rankSources(sources, {device.value(u"lineMbps"_s).toDouble()});
 
             QStringList order(ids.size());
             for (std::size_t index = 0; index < ranks.size(); ++index) {
@@ -477,23 +477,20 @@ private slots:
         constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
         const StreamRankingInput none = normalizeRankingInput({});
         QCOMPARE(none.lineMbps, 0.0);
-        QCOMPARE(none.screenHeight, 0);
         QCOMPARE(none.runtimeSeconds, 0);
 
-        const StreamRankingInput rounded = normalizeRankingInput({87.456, 1079, 5400});
+        const StreamRankingInput rounded = normalizeRankingInput({87.456, 5400});
         QCOMPARE(rounded.lineMbps, 87.46);
-        QCOMPARE(rounded.screenHeight, 1079);
+        QCOMPARE(rounded.runtimeSeconds, 5400);
 
-        const StreamRankingInput broken = normalizeRankingInput({kNaN, -1, 10'000'000});
+        const StreamRankingInput broken = normalizeRankingInput({kNaN, 10'000'000});
         QCOMPARE(broken.lineMbps, 0.0);
-        QCOMPARE(broken.screenHeight, 0);
         QCOMPARE(broken.runtimeSeconds, 0);
 
         // A reading too small to write in plain decimals rounds to unknown.
-        QCOMPARE(normalizeRankingInput({1e-7, 0, 0}).lineMbps, 0.0);
-        QVERIFY(sameRankingInput(normalizeRankingInput({10, 0, 0}), {10, 0, 0}));
-        QVERIFY(!sameRankingInput(normalizeRankingInput({10, 0, 0}),
-                                  normalizeRankingInput({11, 0, 0})));
+        QCOMPARE(normalizeRankingInput({1e-7, 0}).lineMbps, 0.0);
+        QVERIFY(sameRankingInput(normalizeRankingInput({10, 0}), {10, 0}));
+        QVERIFY(!sameRankingInput(normalizeRankingInput({10, 0}), normalizeRankingInput({11, 0})));
     }
 
     void aStreamsAnswerIsAnnotatedAcrossAddonsWithoutRegrouping() {
@@ -519,7 +516,7 @@ private slots:
             {u"errors"_s, QJsonArray{QJsonObject{{u"id"_s, u"c"_s}}}},
         };
         // Two hours on a measured 20 Mbps line: a budget of 14 Mbps.
-        const QJsonObject ranked = rankStreamResults(result, {20, 0, 7200});
+        const QJsonObject ranked = rankStreamResults(result, {20, 7200});
 
         QCOMPARE(ranked.value(u"errors"_s), result.value(u"errors"_s));
         const QJsonArray groups = ranked.value(u"results"_s).toArray();
@@ -547,8 +544,52 @@ private slots:
         QCOMPARE(positions.at(3), 1);
     }
 
+    void aStreamIsHdrWhenItsReleaseNamesADynamicRange() {
+        const auto hdr = [](const QString& title) {
+            return rankableStream(QJsonObject{{u"url"_s, u"https://cdn.test/1"_s}, {u"title"_s, title}},
+                                  7200)
+                .hdr;
+        };
+        QVERIFY(hdr(u"Film.2160p.DV.HDR10.HEVC 20 GB"_s));
+        QVERIFY(!hdr(u"Film.2160p.HEVC 20 GB"_s));
+    }
+
+    void thePickOnA4kTitleIsASensibleHdrEncodeNotTheBiggestRemux() {
+        const auto stream = [](const QString& url, const QString& title) {
+            return QJsonObject{{u"url"_s, url}, {u"title"_s, title}};
+        };
+        const QJsonObject result{
+            {u"results"_s,
+             QJsonArray{QJsonObject{
+                 {u"addon"_s, QJsonObject{{u"id"_s, u"a"_s}}},
+                 {u"streams"_s,
+                  QJsonArray{
+                      stream(u"https://cdn.test/fhd"_s, u"Film.1080p.BluRay.x264 [RD+] 13.3 GB"_s),
+                      stream(u"https://cdn.test/remux"_s,
+                             u"Film.2160p.Remux.DV.HDR10 [RD+] 118 GB"_s),
+                      stream(u"https://cdn.test/encode"_s,
+                             u"Film.2160p.BluRay.HDR10.x265 [RD+] 28 GB"_s),
+                      stream(u"https://cdn.test/sdr"_s, u"Film.2160p.WEB-DL.x265 [RD+] 30 GB"_s)}}}}},
+            {u"errors"_s, QJsonArray()},
+        };
+        // A 2-hour film on a measured 500 Mbps line: every file fits the line.
+        const QJsonObject ranked = rankStreamResults(result, {500, 7200});
+        QList<int> positions;
+        const QJsonArray streams =
+            ranked.value(u"results"_s).toArray().at(0).toObject().value(u"streams"_s).toArray();
+        for (const QJsonValue& value : streams) {
+            const auto rank = readSourceRank(value.toObject().value(u"halo"_s));
+            QVERIFY(rank.has_value());
+            positions.append(rank->rank);
+        }
+        QCOMPARE(positions, (QList<int>{3, 2, 0, 1}));
+    }
+
     void aRankIsTrustedOnlyWhenWellFormed() {
         QVERIFY(readSourceRank(QJsonObject{{u"rank"_s, 3}, {u"fit"_s, u"fits"_s}}).has_value());
+        // An older server still sends the retired screen fit; the screen ranks nothing now.
+        QCOMPARE(readSourceRank(QJsonObject{{u"rank"_s, 3}, {u"fit"_s, u"exceedsScreen"_s}}),
+                 (std::optional<SourceRank>{SourceRank{3, SourceFit::Fits}}));
         QVERIFY(!readSourceRank(QJsonValue()).has_value());
         QVERIFY(!readSourceRank(QJsonObject{{u"rank"_s, -1}, {u"fit"_s, u"fits"_s}}).has_value());
         QVERIFY(!readSourceRank(QJsonObject{{u"rank"_s, 1.5}, {u"fit"_s, u"fits"_s}}).has_value());

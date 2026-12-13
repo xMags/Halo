@@ -11,33 +11,35 @@ import kotlin.math.floor
  * `sources/ranking.ts`. Pure, with no I/O, so the server's ranking and the
  * app's own ranking of the same streams cannot differ.
  *
- * It still prefers a file that plays at once, but only ranks the biggest
- * picture first when the line can carry it and the screen can show it, so the
- * pick on a 4K title is no longer the heaviest remux by default.
+ * The best picture the line can carry leads, whatever the screen. Within one
+ * resolution, a file of a sensible size comes before an oversized one (a
+ * remux), then HDR before SDR, then the larger file, so the pick is never a
+ * 100 GB file only because it is the biggest.
  *
- * Both copies are held to the cases in `packages/core/test/vectors/
- * source-ranking.json`. Change the rule in both, with a case.
+ * Every copy (this one, `@halo/core` and the desktop's C++) is held to the
+ * cases in `packages/core/test/vectors/source-ranking.json`. Change the rule
+ * in all three, with a case.
  */
 
 /**
  * The line speed assumed before anything has measured it, in megabits per
- * second: an ordinary broadband line, so a first run neither trusts every
- * remux nor writes off every 4K file.
+ * second: enough for a 4K file of a sensible size, so a first run does not
+ * write off 4K. Oversized files are kept down by their own rule.
  */
-const val AssumedLineMbps = 40.0
+const val AssumedLineMbps = 100.0
 
 /** The share of the line a stream may use and still be called safe. */
 const val LineHeadroom = 0.7
 
-/** How far a picture may outgrow the screen before its extra lines count as wasted. */
-const val ScreenMargin = 1.25
+/**
+ * The runtime a file's size is judged against when the title's own is
+ * unknown: two hours, a long film.
+ */
+const val AssumedRuntimeSeconds = 7200.0
 
 /** Bounds of a kept line reading, in megabits per second. */
 const val MinLineMbps = 0.5
 const val MaxLineMbps = 100_000.0
-
-/** Largest accepted ranking inputs; anything above is treated as unknown. */
-const val MaxScreenHeight = 100_000.0
 
 /** A week: longer than any title, short enough to reject nonsense. */
 const val MaxRuntimeSeconds = 604_800.0
@@ -45,52 +47,56 @@ const val MaxRuntimeSeconds = 604_800.0
 /** The largest whole number a JSON reader on every platform holds exactly. */
 private const val MaxSafeInteger = 9_007_199_254_740_991L
 
-/** Nominal picture height of each quality, in pixels. */
-private fun qualityHeight(quality: SourceQuality): Double = when (quality) {
-    SourceQuality.P2160 -> 2160.0
-    SourceQuality.P1440 -> 1440.0
-    SourceQuality.P1080 -> 1080.0
-    SourceQuality.P720 -> 720.0
-    SourceQuality.P480, SourceQuality.SD -> 480.0
+/**
+ * The bitrate, in megabits per second, above which a file of this resolution
+ * is oversized: beyond what a good encode needs, as a remux is. A 2-hour 4K
+ * film at 45 Mbps is about 40 GB.
+ */
+fun oversizedMbps(quality: SourceQuality): Double = when (quality) {
+    SourceQuality.P2160 -> 45.0
+    SourceQuality.P1440 -> 30.0
+    SourceQuality.P1080 -> 20.0
+    SourceQuality.P720 -> 10.0
+    SourceQuality.P480, SourceQuality.SD -> 5.0
 }
 
 /**
- * How a source sits on this device: it fits, its picture is far larger than
- * the screen, or it needs more than the line's safe share (and may buffer). A
- * source whose bitrate is unknown fits. Declared in rank order: the ordinal
- * is the tier.
+ * How a source sits on this line: it fits, or it needs more than the line's
+ * safe share (and may buffer). A source whose bitrate is unknown fits.
+ * Declared in rank order: the ordinal is the tier.
  */
 enum class SourceFit(val wire: String) {
     Fits("fits"),
-    ExceedsScreen("exceedsScreen"),
     OverBudget("overBudget"),
     ;
 
     companion object {
-        fun fromWire(value: String): SourceFit? = entries.firstOrNull { it.wire == value }
+        /** An older server's `exceedsScreen` reads as [Fits]: the screen ranks nothing now. */
+        fun fromWire(value: String): SourceFit? =
+            if (value == "exceedsScreen") Fits else entries.firstOrNull { it.wire == value }
     }
 }
 
-/** What the device says about itself. Zero means unknown in both fields. */
+/** What the device says about itself. */
 data class RankingDevice(
     /** Measured line speed in megabits per second; 0 = not measured yet. */
     val lineMbps: Double = 0.0,
-    /** Physical pixels of the screen's shorter side; 0 = unknown, so no cap. */
-    val screenHeight: Double = 0.0,
 ) {
     companion object {
         val Unknown = RankingDevice()
     }
 }
 
-/** A device plus the title's runtime, which turns file sizes into bitrates. Zero is unknown. */
+/** A line plus the title's runtime, which turns file sizes into bitrates. Zero is unknown. */
 data class StreamRankingInput(
     val lineMbps: Double = 0.0,
-    val screenHeight: Double = 0.0,
-    /** Runtime of the video in seconds; 0 = unknown, so every bitrate is unknown. */
+    /**
+     * Runtime of the video in seconds; 0 = unknown, so no file is checked
+     * against the line and sizes are judged against [AssumedRuntimeSeconds].
+     */
     val runtimeSeconds: Double = 0.0,
 ) {
-    val device: RankingDevice get() = RankingDevice(lineMbps, screenHeight)
+    val device: RankingDevice get() = RankingDevice(lineMbps)
 
     companion object {
         val Unknown = StreamRankingInput()
@@ -102,6 +108,8 @@ data class RankableSource(
     /** True when already on the debrid; false and null rank the same. */
     val cached: Boolean?,
     val quality: SourceQuality?,
+    /** True when the release names a high dynamic range (HDR10, Dolby Vision, HLG...). */
+    val hdr: Boolean,
     val sizeBytes: Long?,
     /** Megabits per second the file needs; 0 when its size or runtime is unknown. */
     val neededMbps: Double,
@@ -125,14 +133,22 @@ fun neededMbps(sizeBytes: Long?, runtimeSeconds: Double): Double {
 
 fun sourceFit(source: RankableSource, device: RankingDevice): SourceFit {
     if (source.neededMbps > 0 && source.neededMbps > budgetMbps(device.lineMbps)) return SourceFit.OverBudget
-    val quality = source.quality
-    if (device.screenHeight > 0 && quality != null && qualityHeight(quality) > device.screenHeight * ScreenMargin) {
-        return SourceFit.ExceedsScreen
-    }
     return SourceFit.Fits
 }
 
-private class Ranked(val index: Int, val source: RankableSource, val fit: SourceFit)
+/**
+ * Whether a file is bigger than its resolution needs: its bitrate is above
+ * [oversizedMbps]. The bitrate is `neededMbps` when the runtime is known, else
+ * the size over [AssumedRuntimeSeconds]. A file of unknown size or resolution
+ * is never oversized.
+ */
+fun isOversized(source: RankableSource): Boolean {
+    val quality = source.quality ?: return false
+    val mbps = if (source.neededMbps > 0) source.neededMbps else neededMbps(source.sizeBytes, AssumedRuntimeSeconds)
+    return mbps > oversizedMbps(quality)
+}
+
+private class Ranked(val index: Int, val source: RankableSource, val fit: SourceFit, val oversized: Boolean)
 
 private val RankedOrder = Comparator<Ranked> { a, b ->
     val cached = (if (a.source.cached == true) 0 else 1) - (if (b.source.cached == true) 0 else 1)
@@ -145,11 +161,16 @@ private val RankedOrder = Comparator<Ranked> { a, b ->
         if (lighter != 0) return@Comparator lighter
         return@Comparator qualityRank(a.source.quality) - qualityRank(b.source.quality)
     }
-    // The larger file at equal resolution, since bitrate is the only quality
-    // signal left once the labels match.
     val quality = qualityRank(a.source.quality) - qualityRank(b.source.quality)
     if (quality != 0) return@Comparator quality
-    (b.source.sizeBytes ?: 0L).compareTo(a.source.sizeBytes ?: 0L)
+    val oversized = a.oversized.compareTo(b.oversized)
+    if (oversized != 0) return@Comparator oversized
+    val hdr = b.source.hdr.compareTo(a.source.hdr)
+    if (hdr != 0) return@Comparator hdr
+    // Past the ceiling the extra size buys little: the smallest oversized file
+    // first. Below it, bitrate is the quality signal left: the largest first.
+    val larger = (b.source.sizeBytes ?: 0L).compareTo(a.source.sizeBytes ?: 0L)
+    if (a.oversized) -larger else larger
 }
 
 /**
@@ -158,7 +179,7 @@ private val RankedOrder = Comparator<Ranked> { a, b ->
  * input order.
  */
 fun rankSources(sources: List<RankableSource>, device: RankingDevice): List<SourceRank> {
-    val ranked = sources.mapIndexed { index, source -> Ranked(index, source, sourceFit(source, device)) }
+    val ranked = sources.mapIndexed { index, source -> Ranked(index, source, sourceFit(source, device), isOversized(source)) }
         .sortedWith(RankedOrder.thenBy { it.index })
     val answer = arrayOfNulls<SourceRank>(sources.size)
     ranked.forEachIndexed { position, entry -> answer[entry.index] = SourceRank(position.toLong(), entry.fit) }
@@ -194,22 +215,22 @@ private fun roundHalfUp(value: Double): Double = floor(value + 0.5)
 /**
  * The ranking inputs as every caller must use them: anything not a finite
  * number, negative or out of bounds is unknown (0); the line speed is kept to
- * two decimals and the others to whole numbers.
+ * two decimals and the runtime to whole seconds.
  */
 fun normalizeRankingInput(input: StreamRankingInput): StreamRankingInput = StreamRankingInput(
     lineMbps = roundHalfUp(boundedOrZero(input.lineMbps, MaxLineMbps) * 100) / 100,
-    screenHeight = roundHalfUp(boundedOrZero(input.screenHeight, MaxScreenHeight)),
     runtimeSeconds = roundHalfUp(boundedOrZero(input.runtimeSeconds, MaxRuntimeSeconds)),
 )
 
 /** Whether two ranking inputs would rank the same streams the same way. */
 fun sameRankingInput(a: StreamRankingInput, b: StreamRankingInput): Boolean =
-    a.lineMbps == b.lineMbps && a.screenHeight == b.screenHeight && a.runtimeSeconds == b.runtimeSeconds
+    a.lineMbps == b.lineMbps && a.runtimeSeconds == b.runtimeSeconds
 
 /** The rule's facts of one parsed source. */
 fun rankableSource(info: SourceInfo, runtimeSeconds: Double): RankableSource = RankableSource(
     cached = info.cached,
     quality = info.quality,
+    hdr = info.dynamicRange != null,
     sizeBytes = info.sizeBytes,
     neededMbps = neededMbps(info.sizeBytes, runtimeSeconds),
 )

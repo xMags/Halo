@@ -68,8 +68,6 @@ internal class TvSourceFallback(
     private val graph: SessionGraph,
     /** The setting the running player was built with; see [tvVideoDecoders]. */
     private val hardwareDecodingAtStart: Boolean,
-    /** The panel's shorter side in physical pixels, for ranking as the sources page does; 0 when unknown. */
-    private val screenHeight: () -> Int,
     /** What this TV learned about Dolby Vision sources, applied as the sources page applies it. */
     private val dolbyVision: TvDolbyVisionSources,
 ) {
@@ -128,8 +126,7 @@ internal class TvSourceFallback(
                 answer.failures,
                 runtimeSeconds,
                 tvVideoDecoders(hardwareDecodingAtStart),
-                device = RankingDevice(graph.lineSpeed.current(), screenHeight().toDouble()),
-                annotatedFor = answer.rankedFor,
+                device = RankingDevice(graph.lineSpeed.current()),
             ),
         ).resolve
         val chosen = nextFallbackSource(
