@@ -68,7 +68,7 @@ public:
     /// How long "You're all set" stays up before the library opens.
     static constexpr int kSignedInDwellMilliseconds = 1200;
     /// The support page "Need help?" opens.
-    static inline const QString kHelpUrl = QStringLiteral("https://github.com/xMags/Halo/issues");
+    static inline const QString kHelpUrl = QStringLiteral("https://lastprojects.com/docs/halo");
 
     /// `callbackPort` is the loopback port browser sign-ins listen on (0
     /// takes any free one, for tests). Everything passed in outlives this.
