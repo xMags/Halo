@@ -233,6 +233,13 @@ if(HALO_MPV_LIBRARY)
         DEPENDS halo_player)
     set_property(TEST tst_mpv_player APPEND PROPERTY
         ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
+
+    # The seek bar under a real pointer, over a real player.
+    halo_add_test(tst_ui_seek_bar GUI
+        SOURCES ui/tst_seek_bar.cpp
+        DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin halo_player)
+    set_property(TEST tst_ui_seek_bar APPEND PROPERTY
+        ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
 endif()
 
 halo_add_test(tst_sleep_inhibitor

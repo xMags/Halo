@@ -25,6 +25,8 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(QString errorText READ errorText CONSTANT)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
+    /// Where playback is headed (see `intendedPosition()`).
+    Q_PROPERTY(double intendedPosition READ intendedPosition NOTIFY intendedPositionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
     /// How far ahead the demuxer has read, as a time in the file (0 when unknown).
     Q_PROPERTY(double bufferedTo READ bufferedTo NOTIFY bufferedToChanged)
@@ -124,6 +126,7 @@ public:
 signals:
     void shutdownFinished();
     void positionChanged();
+    void intendedPositionChanged();
     void durationChanged();
     void bufferedToChanged();
     void pausedChanged();
@@ -161,6 +164,8 @@ private:
     /// point until the seek lands.
     void seekTo(double target, const QStringList& command);
     void forgetSeek();
+    /// Sets the seek point, announcing a change of where playback is headed.
+    void setSeekTarget(std::optional<double> target);
 
     std::function<bool()> hardwareDecoding_;
     std::shared_ptr<MpvHandle> handle_;

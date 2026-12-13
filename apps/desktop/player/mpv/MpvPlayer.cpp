@@ -236,7 +236,7 @@ void MpvPlayer::drainEvents() {
             if (seekCommand_ != 0 && event->reply_userdata == seekCommand_) {
                 seekCommand_ = 0;
                 if (event->error < 0) {
-                    seekTarget_.reset();
+                    setSeekTarget(std::nullopt);
                 } else {
                     seekQueued_ = true;
                 }
@@ -294,11 +294,15 @@ void MpvPlayer::applyProperty(const mpv_event_property& property) {
         return;
     }
     if (std::strcmp(property.name, "time-pos") == 0) {
+        const double before = intendedPosition();
         assign(position_, number(0.0), &MpvPlayer::positionChanged);
         // The first position after the seek landed is where it went.
         if (seekLanded_) {
             seekLanded_ = false;
             seekTarget_.reset();
+        }
+        if (intendedPosition() != before) {
+            emit intendedPositionChanged();
         }
         if (resumeTarget_.has_value() && resumeConfirmed(position_, *resumeTarget_)) {
             resumeTarget_.reset();
@@ -468,8 +472,16 @@ double MpvPlayer::intendedPosition() const noexcept {
     return seekTarget_.value_or(position_);
 }
 
+void MpvPlayer::setSeekTarget(std::optional<double> target) {
+    const double before = intendedPosition();
+    seekTarget_ = target;
+    if (intendedPosition() != before) {
+        emit intendedPositionChanged();
+    }
+}
+
 void MpvPlayer::forgetSeek() {
-    seekTarget_.reset();
+    setSeekTarget(std::nullopt);
     seekCommand_ = 0;
     seekQueued_ = false;
     seekLanded_ = false;
@@ -481,7 +493,7 @@ void MpvPlayer::seekTo(double target, const QStringList& command) {
     if (id == 0) {
         return;
     }
-    seekTarget_ = std::clamp(target, 0.0, end);
+    setSeekTarget(std::clamp(target, 0.0, end));
     seekCommand_ = id;
     seekQueued_ = false;
     seekLanded_ = false;
