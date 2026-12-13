@@ -24,6 +24,9 @@ T.AbstractButton {
     property bool indent: false
     property bool expandable: false
     property bool expanded: false
+    /// Keeps the chevron's room even without one, so a list that mixes rows
+    /// with and without versions keeps its badges in one column.
+    property bool reserveChevron: false
 
     signal expandToggled()
 
@@ -132,6 +135,13 @@ T.AbstractButton {
                 color: Qt.rgba(1, 1, 1, 0.55)
                 font.family: HaloTheme.sansFamily
                 font.pixelSize: 12
+            }
+
+            Item {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.reserveChevron && !root.expandable
+                width: 30
+                height: 30
             }
 
             // Its own button: the row picks, the chevron only opens.

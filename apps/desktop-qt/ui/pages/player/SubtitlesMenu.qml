@@ -171,6 +171,7 @@ PlayerMenu {
                     badge: fileGroup.single ? fileGroup.members[0].codec : ""
                     active: fileGroup.modelData.selected
                     expandable: !fileGroup.single
+                    reserveChevron: true
                     expanded: fileGroup.open
                     // A language of several versions takes its first; its
                     // chevron lists the others.
@@ -277,6 +278,7 @@ PlayerMenu {
                             badgeGood: true
                             active: languageRow.activeIndex >= 0
                             expandable: languageRow.variants.length > 1
+                            reserveChevron: true
                             expanded: languageRow.open
                             // The row takes the add-on's own best pick.
                             onClicked: root.tracks.selectSubtitle(languageRow.variants[Math.max(0, languageRow.activeIndex)].id)
