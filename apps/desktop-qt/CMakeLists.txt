@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(HaloPreview VERSION 2.0.0 LANGUAGES CXX)
+project(Halo VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -83,7 +83,7 @@ add_subdirectory(platform/update)
 add_subdirectory(app)
 add_subdirectory(ui)
 add_subdirectory(tests)
-qt_finalize_target(halo-preview)
+qt_finalize_target(halo)
 
 # `cpack` on Linux: a .deb that uses the distribution's Qt 6 and libmpv. The
 # QML modules the interface imports are loaded at run time, so shlibdeps

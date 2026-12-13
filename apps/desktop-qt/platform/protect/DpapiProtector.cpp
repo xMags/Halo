@@ -11,7 +11,7 @@ namespace {
 
 // The entropy ties a sealed request to this use, so another program's DPAPI
 // blob for the same user is not accepted as one.
-constexpr char kEntropy[] = "halo-preview/download-request/v1";
+constexpr char kEntropy[] = "halo/download-request/v1";
 
 DATA_BLOB blobOf(QByteArrayView bytes) {
     return {static_cast<DWORD>(bytes.size()),

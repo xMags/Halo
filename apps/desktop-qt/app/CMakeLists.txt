@@ -145,33 +145,30 @@ halo_apply_warnings(halo_app)
 # Finalized in the top-level CMakeLists.txt, once ui/ is read: with a static
 # Qt that is when the QML plugins linked into it are chosen.
 if(WIN32)
-    qt_add_executable(halo-preview MANUAL_FINALIZATION main.cpp halo-preview.rc halo-preview.manifest)
+    qt_add_executable(halo MANUAL_FINALIZATION main.cpp halo.rc halo.manifest)
 else()
-    qt_add_executable(halo-preview MANUAL_FINALIZATION main.cpp)
+    qt_add_executable(halo MANUAL_FINALIZATION main.cpp)
 endif()
-target_link_libraries(halo-preview PRIVATE halo_app halo_appplugin halo_uiplugin)
-target_compile_definitions(halo-preview PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
+target_link_libraries(halo PRIVATE halo_app halo_appplugin halo_uiplugin)
+target_compile_definitions(halo PRIVATE HALO_BUILT_IN_SERVER_URL="${HALO_SERVER_URL}"
                                                  HALO_APP_VERSION="${PROJECT_VERSION}"
                                                  HALO_UPDATE_FEED="${HALO_UPDATE_FEED}")
-halo_apply_warnings(halo-preview)
+halo_apply_warnings(halo)
 # A windowed program on Windows: no console opens with it. Check runs still
 # print to a redirected stdout (the handles are inherited), and HALO_LOG
 # writes the messages to a file.
-set_target_properties(halo-preview PROPERTIES
+set_target_properties(halo PROPERTIES
     WIN32_EXECUTABLE TRUE
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-# The program is named for the product: Halo.exe on Windows, halo elsewhere.
-# The build target keeps its name.
+# Halo.exe on Windows; `halo`, the target's own name, elsewhere.
 if(WIN32)
-    set_target_properties(halo-preview PROPERTIES OUTPUT_NAME Halo)
-else()
-    set_target_properties(halo-preview PROPERTIES OUTPUT_NAME halo)
+    set_target_properties(halo PROPERTIES OUTPUT_NAME Halo)
 endif()
 
 if(HALO_MPV_LIBRARY)
-    add_custom_command(TARGET halo-preview POST_BUILD
+    add_custom_command(TARGET halo POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${HALO_MPV_LIBRARY}" "$<TARGET_FILE_DIR:halo-preview>"
+                "${HALO_MPV_LIBRARY}" "$<TARGET_FILE_DIR:halo>"
         VERBATIM)
 endif()
 
@@ -185,7 +182,7 @@ if(WIN32)
     # The C++ runtime the executable was built against, so a clean machine runs it.
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
     include(InstallRequiredSystemLibraries)
-    install(TARGETS halo-preview RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS halo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(HALO_MPV_LIBRARY)
         install(FILES "${HALO_MPV_LIBRARY}" DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
@@ -210,7 +207,7 @@ if(WIN32)
         ")
     endif()
 else()
-    install(TARGETS halo-preview RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS halo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
             DESTINATION ${CMAKE_INSTALL_BINDIR}
             FILES_MATCHING PATTERN "*.otf" PATTERN "*.ttf" PATTERN "OFL-*.txt" PATTERN "OFL-*.md")

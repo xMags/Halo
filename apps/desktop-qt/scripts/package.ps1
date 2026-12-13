@@ -46,7 +46,7 @@ if (-not (Test-Path (Join-Path $stage "bin\libmpv-2.dll"))) {
     throw "libmpv-2.dll is not in the installed folder. Set HALO_MPV_LIBRARY when configuring; no release was built."
 }
 
-$version = (Select-String -Path (Join-Path $root "CMakeLists.txt") -Pattern 'project\(HaloPreview VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+$version = (Select-String -Path (Join-Path $root "CMakeLists.txt") -Pattern 'project\(Halo VERSION ([0-9.]+)').Matches[0].Groups[1].Value
 
 # A delta is made against the newest published release, when there is one.
 if (-not $NoDelta) {

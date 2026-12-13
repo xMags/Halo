@@ -8,7 +8,7 @@
 
 namespace halo::platform {
 
-/// One Halo Preview per user session. Two processes would share the
+/// One Halo per user session. Two processes would share the
 /// download index, the request vault and the part files, each overwriting the
 /// other's state, so a process that does not own the claim stops before it
 /// sets anything up.

@@ -1,4 +1,4 @@
-# One Halo Preview per user session: the claim, and how a second launch hands
+# One Halo per user session: the claim, and how a second launch hands
 # over to the running one. QtCore and QtNetwork only.
 halo_add_library(halo_platform_instance
     QT Core Network

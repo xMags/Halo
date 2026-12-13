@@ -1,4 +1,4 @@
-# Halo Preview (Qt)
+# Halo (Qt)
 
 Qt 6 / QML / C++ desktop client, the successor to the retired Tauri client
 (Windows 1.1.0, whose code has left the repository). Not released yet. It
@@ -58,10 +58,10 @@ include what it does not link.
 | `player/render/` | `halo_video` | QtQuick (and GuiPrivate on Windows) | `VideoSurface`, the video item, and its `VideoRenderer` per graphics API (`d3d11/` on Windows, `gl/` elsewhere); `RepaintRelay` carries mpv's frame callbacks to the item |
 | `platform/window/` | `halo_window` | QtCore, QtGui | `AppWindow` (the one window's frame, state and title-bar moves) and its Windows and generic implementations |
 | `platform/protect/` | `halo_platform_protect` | QtCore | Sealing small secrets for this user (DPAPI on Windows); the download request vault uses it |
-| `platform/instance/` | `halo_platform_instance` | QtCore, QtNetwork | One Halo Preview per session (a named mutex or lock file) and the local-socket hand-over a second launch uses to bring the first forward |
+| `platform/instance/` | `halo_platform_instance` | QtCore, QtNetwork | One Halo per session (a named mutex or lock file) and the local-socket hand-over a second launch uses to bring the first forward |
 | `platform/process/` | `halo_platform_process` | QtCore | Refusing other programs' hook DLLs (the first thing `main` does) and recording unhandled exceptions to `crash.log` |
 | `platform/update/` | `halo_platform_update` | QtCore | The installed app's updates through Velopack (Windows; nothing elsewhere) and finding the retired Halo app it replaces |
-| `app/` | `halo_app`, `halo-preview` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `models/` (what the pages read: home, detail, sources, playback, tracks, downloads, library, history, search, settings), `diagnostics/` (self-tests), `main.cpp` |
+| `app/` | `halo_app`, `halo` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `models/` (what the pages read: home, detail, sources, playback, tracks, downloads, library, history, search, settings), `diagnostics/` (self-tests), `main.cpp` |
 | `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery, sign-in, home, detail, catalog, sources, player, downloads, library, history, search, settings) |
 | `tests/` | `tst_*` | Qt Test | One folder per library |
 | `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` and `Velopack.cmake` (pinned fetches) |
@@ -139,9 +139,9 @@ server, `http://127.0.0.1:18790`). A server on this PC may use http; any other
 must use https. The app refuses to start without a usable address.
 
 **Where things are kept**: preferences and the last self-hosted server in
-`%APPDATA%\HaloPreview\HaloPreview.ini`; the session in the system credential
+`%APPDATA%\Last Projects\Halo.ini`; the session in the system credential
 store (Windows Credential Manager, the Secret Service on Linux) under the
-service name `HaloPreview`. Without a credential service the session lives in
+service name `Halo`. Without a credential service the session lives in
 memory only and the person signs in at the next start; nothing is ever written
 to a plain file.
 
@@ -153,10 +153,10 @@ memory, so an interrupted download cannot resume after a restart (logged once
 under `halo.downloads.keyring`).
 
 Check runs (`--smoke`, `--selftest`, `--snapshot`, `--open`, `--open-sheet`,
-`--search`, `--gallery`, `--player`) keep all of that under `HaloPreview-check`
+`--search`, `--gallery`, `--player`) keep all of that under `Halo-check`
 instead, so a test sign-in never becomes what a normal launch restores.
 `HALO_PROFILE=<name>` (letters, digits, dashes) puts any run under
-`HaloPreview-<name>`.
+`Halo-<name>`.
 
 `HALO_LOG=<file>` writes the application's messages to a file (a Windows build
 has no console). `--snapshot <file> [--snapshot-after <ms>]` saves a picture of

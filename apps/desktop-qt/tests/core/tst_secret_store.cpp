@@ -211,7 +211,7 @@ private slots:
     void theSystemStoreKeepsAValueLargerThanOneEntry() {
         using Value = std::optional<QByteArray>;
         const QString service =
-            u"HaloPreviewTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            u"HaloTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
         const auto system = std::make_shared<KeychainSecretStore>(service);
         PiecedSecretStore store(system);
         const QByteArray value = large('x', 6000);
@@ -231,7 +231,7 @@ private slots:
     // The real credential store, under a throwaway service name that is
     // cleaned up again. Skipped where the platform has none.
     void systemStoreKeepsAndForgets() {
-        KeychainSecretStore store(u"HaloPreviewTest-"_s +
+        KeychainSecretStore store(u"HaloTest-"_s +
                                   QUuid::createUuid().toString(QUuid::WithoutBraces));
         exercise(store, u"session"_s);
         if (!store.persistent()) {
@@ -247,7 +247,7 @@ private slots:
 #else
         using Value = std::optional<QByteArray>;
         const QString service =
-            u"HaloPreviewTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            u"HaloTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
         KeychainSecretStore store(service);
         const QString key = u"session"_s;
         const QByteArray tooLarge(4096, 'x');
@@ -270,8 +270,8 @@ private slots:
     void twoServicesNeverShareAnEntry() {
         using Value = std::optional<QByteArray>;
         const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        KeychainSecretStore first(u"HaloPreviewTestA-"_s + suffix);
-        KeychainSecretStore second(u"HaloPreviewTestB-"_s + suffix);
+        KeychainSecretStore first(u"HaloTestA-"_s + suffix);
+        KeychainSecretStore second(u"HaloTestB-"_s + suffix);
         const QString key = u"session"_s;
         QVERIFY(
             run<std::monostate>([&](auto reply) { first.write(key, "mine", reply); }).has_value());
