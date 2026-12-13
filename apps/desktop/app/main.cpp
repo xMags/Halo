@@ -553,8 +553,10 @@ int main(int argc, char* argv[]) {
     // Home's carousel judges its own logos: the title page's answer must not
     // follow the carousel as it turns.
     halo::app::HeroLogoJudge homeHeroLogo;
+    // Every video it opens, a pasted link too: `started` comes only for one
+    // with an identity.
     QObject::connect(
-        &playback, &halo::app::PlaybackSession::started, &scrubPreview,
+        &playback, &halo::app::PlaybackSession::opened, &scrubPreview,
         [&scrubPreview](const QString&, const QString&, const QString& url, const QString&,
                         const QStringList& headerLines) { scrubPreview.open(url, headerLines); });
     QObject::connect(&playback, &halo::app::PlaybackSession::changed, &scrubPreview,
