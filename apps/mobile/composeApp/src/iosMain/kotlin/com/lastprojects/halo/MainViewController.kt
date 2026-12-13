@@ -21,6 +21,9 @@ import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
 
+/** The server this build signs in to, for the Swift host's launch default. */
+fun builtInServerUrl(): String = PlatformDependencies.DefaultServerUrl
+
 /**
  * Caches, not Documents: iOS excludes this directory from iCloud/iTunes backup
  * and may purge it under storage pressure, which is exactly right for

@@ -125,7 +125,9 @@ internal data class PlatformDependencies(
     val automationLaunch: Boolean = false,
 ) {
     companion object {
-        const val DefaultServerUrl = "https://halo.example.com"
+        // From HALO_SERVER_URL when the app is built (see build.gradle.kts),
+        // so the address never sits in the repository.
+        const val DefaultServerUrl = BuiltInServer.URL
         const val DefaultMediaHttpBase = "http://127.0.0.1:18787/media"
     }
 }
