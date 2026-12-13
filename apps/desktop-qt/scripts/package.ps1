@@ -59,7 +59,7 @@ if (-not $NoDelta) {
 & $vpk pack --packId Halo --packVersion $version --packTitle Halo --packAuthors "Last Projects" `
     --runtime win-x64 `
     --packDir (Join-Path $stage "bin") --mainExe halo-preview.exe `
-    --icon (Join-Path $root "assets\icons\halo.ico") --shortcuts StartMenuRoot `
+    --icon (Join-Path $root "assets\icons\halo.ico") --shortcuts Desktop,StartMenuRoot `
     --outputDir $releases
 if ($LASTEXITCODE -ne 0) { throw "vpk pack failed." }
 

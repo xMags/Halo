@@ -282,8 +282,8 @@ feed `releases.win.json` and a portable zip; `build\package\Halo_<version>_x64-s
 is the installer under the name the product site links.
 
 The installer is one click and needs no administrator rights: it installs
-for the person running it, into `%LOCALAPPDATA%\Halo`, with a Start menu
-shortcut and an entry in Apps & features. The installed app checks the
+for the person running it, into `%LOCALAPPDATA%\Halo`, with desktop and
+Start menu shortcuts and an entry in Apps & features. The installed app checks the
 repository's releases (`HALO_UPDATE_FEED`, a CMake cache variable) 30 s after
 it starts and every 6 hours, downloads a newer one in the background, and
 offers "Restart to update" in the title bar and in Settings; a release it
