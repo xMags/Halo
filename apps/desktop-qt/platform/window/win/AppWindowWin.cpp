@@ -130,26 +130,80 @@ void AppWindowWin::showOffScreen() {
 }
 
 bool AppWindowWin::maximized() const {
+    // In fullscreen, what the window returns to.
+    if (fullscreen_) {
+        return savedPlacement_.showCmd == SW_SHOWMAXIMIZED;
+    }
     return window_ && window_->windowStates().testFlag(Qt::WindowMaximized);
 }
 
 bool AppWindowWin::fullscreen() const {
-    return window_ && window_->windowStates().testFlag(Qt::WindowFullScreen);
+    return fullscreen_;
 }
 
 void AppWindowWin::setMaximized(bool maximized) {
-    if (window_) {
-        window_->setWindowStates(window_->windowStates().setFlag(Qt::WindowMaximized, maximized));
+    if (!window_) {
+        return;
     }
+    // In fullscreen it changes only what leaving fullscreen returns to.
+    if (fullscreen_) {
+        savedPlacement_.showCmd = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        emit stateChanged();
+        return;
+    }
+    window_->setWindowStates(window_->windowStates().setFlag(Qt::WindowMaximized, maximized));
 }
 
 void AppWindowWin::setFullscreen(bool fullscreen) {
-    // Keeps the maximized flag, so leaving fullscreen returns to a maximized
-    // window when it was one.
-    if (window_) {
-        window_->setWindowStates(
-            window_->windowStates().setFlag(Qt::WindowFullScreen, fullscreen));
+    if (!window_ || fullscreen == fullscreen_) {
+        return;
     }
+    const HWND handle = asWindowHandle(id_);
+    if (fullscreen) {
+        WINDOWPLACEMENT placement{};
+        placement.length = sizeof(placement);
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        if (GetWindowPlacement(handle, &placement) == FALSE ||
+            GetMonitorInfoW(MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST), &monitor) ==
+                FALSE) {
+            return;
+        }
+        // A minimized window comes back to the state it had before.
+        if (placement.showCmd == SW_SHOWMINIMIZED) {
+            placement.showCmd =
+                (placement.flags & WPF_RESTORETOMAXIMIZED) != 0 ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        } else if (placement.showCmd != SW_SHOWMAXIMIZED) {
+            placement.showCmd = SW_SHOWNORMAL;
+        }
+        savedPlacement_ = placement;
+        savedStyle_ = GetWindowLongPtrW(handle, GWL_STYLE);
+        fullscreen_ = true;
+        // No frame, and not maximized: a maximized window would be put back
+        // on the work area (taskbar showing) when restored from minimized.
+        SetWindowLongPtrW(handle, GWL_STYLE,
+                          savedStyle_ & ~(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MAXIMIZE));
+        const RECT& area = monitor.rcMonitor;
+        SetWindowPos(handle, HWND_TOP, area.left, area.top, area.right - area.left,
+                     area.bottom - area.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+        emit stateChanged();
+        return;
+    }
+    fullscreen_ = false;
+    SetWindowLongPtrW(handle, GWL_STYLE, savedStyle_ & ~WS_MAXIMIZE);
+    if (savedPlacement_.showCmd == SW_SHOWMAXIMIZED) {
+        // Maximized straight from fullscreen. The saved placement goes back
+        // only after: put on a window that is not maximized, it would first
+        // move the window to its normal size.
+        ShowWindow(handle, SW_MAXIMIZE);
+        SetWindowPlacement(handle, &savedPlacement_);
+    } else {
+        SetWindowPlacement(handle, &savedPlacement_);
+    }
+    SetWindowPos(handle, nullptr, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_NOACTIVATE);
+    emit stateChanged();
 }
 
 void AppWindowWin::setFrame(const QRect& frame) {
@@ -186,9 +240,16 @@ void AppWindowWin::showSystemMenu() {
 }
 
 void AppWindowWin::minimize() {
-    if (window_) {
-        window_->showMinimized();
+    if (!window_) {
+        return;
     }
+    // Through Qt it would first leave the fullscreen Qt read from the
+    // window's size, with no saved frame to return to.
+    if (fullscreen_) {
+        ShowWindow(asWindowHandle(id_), SW_MINIMIZE);
+        return;
+    }
+    window_->showMinimized();
 }
 
 void AppWindowWin::toggleMaximized() {

@@ -93,6 +93,10 @@ the subtitle fonts and the C++ runtime. `HALO_QT_DIR` names another kit; an
 unpatched one builds, with a warning, but its text does not look like Halo's,
 and a shared one is deployed beside the executable by windeployqt.
 
+Tests never show a window. `tst_app_window_win`, which checks the real
+window's steps into and out of fullscreen, needs one, so it skips itself
+unless `HALO_DESKTOP_TESTS=1` is set.
+
 **Linux** (Ubuntu 26.04):
 
 ```sh

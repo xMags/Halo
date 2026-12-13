@@ -300,6 +300,13 @@ halo_add_test(tst_old_app_data
     DEPENDS halo_platform_update)
 
 if(WIN32)
+    # The steps the real window takes into and out of fullscreen. Not GUI:
+    # it needs the real Windows platform, so it skips itself unless
+    # HALO_DESKTOP_TESTS=1 allows it to show a window on the desktop.
+    halo_add_test(tst_app_window_win
+        SOURCES window/tst_app_window_win.cpp
+        DEPENDS halo_window)
+
     # Which uninstall entry is the retired Halo app's (Windows paths).
     halo_add_test(tst_old_install
         SOURCES update/tst_old_install.cpp

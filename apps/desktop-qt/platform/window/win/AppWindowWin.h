@@ -6,6 +6,8 @@
 #include <QPointer>
 #include <QWindow>
 
+#include <qt_windows.h>
+
 namespace halo::platform {
 
 /// Windows implementation. The window keeps its native frame (shadow,
@@ -49,6 +51,16 @@ private:
     /// id from inside a native message could create or re-enter the window.
     quintptr id_ = 0;
     bool filtering_ = false;
+    /// Fullscreen is done here rather than through Qt's window state: Qt
+    /// leaves it for a maximized window by first restoring the window's
+    /// normal size and then maximizing it again, which shows as the window
+    /// shrinking and growing back. Here the saved placement is put back in
+    /// one step. Qt still reports the state, as it reads fullscreen from the
+    /// window covering its monitor.
+    bool fullscreen_ = false;
+    /// The window's style and placement from before fullscreen.
+    LONG_PTR savedStyle_ = 0;
+    WINDOWPLACEMENT savedPlacement_{};
 };
 
 }  // namespace halo::platform
