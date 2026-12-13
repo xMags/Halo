@@ -347,10 +347,15 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
 
+                    // Centred in the row, the text can start between device
+                    // pixels at 125%, every other row, and its glyphs blur:
+                    // each line is drawn from a whole pixel.
                     Label {
                         width: parent.width
                         text: row.label
                         font.pixelSize: 14
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                         elide: Text.ElideRight
                     }
 
@@ -360,6 +365,8 @@ Item {
                         text: row.hint
                         font.pixelSize: 12
                         color: HaloTheme.palette.textSecondary
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                         wrapMode: Text.WordWrap
                     }
                 }
