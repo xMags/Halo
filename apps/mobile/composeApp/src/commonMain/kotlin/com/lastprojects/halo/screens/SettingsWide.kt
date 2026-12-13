@@ -266,7 +266,7 @@ private fun AboutCard(modifier: Modifier) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(HaloColors.GlassBorder))
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("© 2026 Last Projects & Shy", style = monoStyle(11.5.sp, color = HaloColors.TextDim))
+            Text("© 2026 Last Projects", style = monoStyle(11.5.sp, color = HaloColors.TextDim))
             Text("GPL-3.0 license", style = monoStyle(11.5.sp, color = HaloColors.TextDim))
         }
     }
