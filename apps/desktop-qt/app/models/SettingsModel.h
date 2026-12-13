@@ -1,6 +1,8 @@
 #pragma once
 
 #include "addons/AddonList.h"
+#include "addons/AddonResolver.h"
+#include "async/Reply.h"
 #include "api/Types.h"
 #include "auth/AppSession.h"
 #include "downloads/DownloadService.h"
@@ -12,7 +14,11 @@
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+
+#include <functional>
+#include <memory>
 
 namespace halo::app {
 
@@ -88,10 +94,12 @@ class SettingsModel : public QObject {
 public:
     static constexpr int kHealthTimeoutMilliseconds = 6000;
 
-    /// `data`, `prefs`, `engine` and `settings` outlive this.
+    /// `data`, `prefs`, `engine` and `settings` outlive this; `transport`
+    /// fetches an add-on's manifest for `previewAddon`.
     SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
                   core::downloads::DownloadService& engine, QSettings& settings,
-                  QObject* parent = nullptr);
+                  std::shared_ptr<core::HttpTransport> transport, QObject* parent = nullptr);
+    ~SettingsModel() override;
 
     [[nodiscard]] bool ready() const;
     [[nodiscard]] QString audioLanguage() const;
@@ -161,6 +169,12 @@ public:
     /// own list as the server has it now (another device may have changed it).
     /// The answer comes through `actionFinished`.
     Q_INVOKABLE void addAddon(const QString& url, bool forEveryone = false);
+    /// Reads the add-on at a pasted address (an https address or an install
+    /// link) without installing it, so the person sees what it adds first.
+    /// The answer comes through `addonPreviewed`; a newer preview, or
+    /// `cancelPreview`, calls off an older one, which then never answers.
+    Q_INVOKABLE void previewAddon(const QString& pasted);
+    Q_INVOKABLE void cancelPreview();
     Q_INVOKABLE void removeAddon(const QString& url, bool forEveryone = false);
     /// Opens one of your own add-ons' settings page in the browser; false
     /// when it has none or it could not be opened (said through
@@ -183,6 +197,9 @@ signals:
     void downloadFolderChanged();
     /// A change was refused or failed; the message says why. Empty on success.
     void actionFinished(const QString& what, const QString& error);
+    /// `previewAddon`'s answer: `{url, name, version, logo, description,
+    /// kinds, forLine, catalogNames, catalogCount}`, or an empty map and why.
+    void addonPreviewed(const QVariantMap& preview, const QString& error);
 
 private:
     void saveSynced(const QJsonObject& patch);
@@ -210,6 +227,11 @@ private:
     int serverLatency_ = 0;
     /// Bumped by every probe, so only the newest one's answer counts.
     quint64 probe_ = 0;
+    core::addons::AddonResolver resolver_;
+    /// The preview in flight; bumped with every one, so only the newest
+    /// one's answer counts.
+    core::Call preview_;
+    quint64 previewSerial_ = 0;
 };
 
 }  // namespace halo::app
