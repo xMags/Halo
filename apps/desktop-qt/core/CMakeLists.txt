@@ -11,6 +11,8 @@ halo_add_library(halo_core
         addons/AddonProtocol.h
         addons/AddonResolver.cpp
         addons/AddonResolver.h
+        addons/AddonSummary.cpp
+        addons/AddonSummary.h
         async/CallGroup.h
         async/Reply.h
         auth/AccountLabel.cpp

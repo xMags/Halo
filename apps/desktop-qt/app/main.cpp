@@ -509,7 +509,8 @@ int main(int argc, char* argv[]) {
     halo::app::HistoryModel historyModel(appData);
     halo::app::SearchModel searchModel(appData, settings);
     halo::app::PersonModel personModel(appData);
-    halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings);
+    halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings,
+                                           transport);
     halo::app::TmdbKeyModel tmdbKeyModel(tmdbKey, opener);
     // The account's profile picture, kept on this PC between launches.
     const QString accountPictureDirectory =

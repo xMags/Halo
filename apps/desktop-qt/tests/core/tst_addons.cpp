@@ -3,6 +3,7 @@
 #include "addons/AddonNormalize.h"
 #include "addons/AddonProtocol.h"
 #include "addons/AddonResolver.h"
+#include "addons/AddonSummary.h"
 
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -65,6 +66,43 @@ class AddonsTest : public QObject {
     Q_OBJECT
 
 private slots:
+    // Shaped as real add-ons send them: Cinemeta's catalogs once per type,
+    // plus two that need an extra and are no rows; a stream add-on with a
+    // type of its own; an add-on with no resources at all.
+    void anAddonIsSummarizedFromWhatItDeclares() {
+        const auto catalog = [](const QString& type, const QString& name, bool needsExtra) {
+            QJsonObject entry{{u"type"_s, type}, {u"id"_s, name.toLower()}, {u"name"_s, name}};
+            if (needsExtra)
+                entry.insert(u"extraRequired"_s, QJsonArray{u"lastVideoIds"_s});
+            return entry;
+        };
+        const QJsonObject cinemeta{
+            {u"resources"_s, QJsonArray{u"catalog"_s, QJsonObject{{u"name"_s, u"meta"_s}},
+                                       u"addon_catalog"_s}},
+            {u"types"_s, QJsonArray{u"movie"_s, u"series"_s}},
+            {u"catalogs"_s, QJsonArray{catalog(u"movie"_s, u"Popular"_s, false),
+                                       catalog(u"series"_s, u"Popular"_s, false),
+                                       catalog(u"movie"_s, u"New"_s, false),
+                                       catalog(u"series"_s, u"Last videos"_s, true)}}};
+        const AddonSummary meta = summarizeAddon(cinemeta);
+        QCOMPARE(meta.kinds, (QStringList{u"catalog"_s, u"meta"_s}));
+        QCOMPARE(meta.forLine, u"Movies and series"_s);
+        QCOMPARE(meta.catalogNames, (QStringList{u"Popular"_s, u"New"_s}));
+        QCOMPARE(meta.catalogCount, 3);
+
+        const AddonSummary streams = summarizeAddon(QJsonObject{
+            {u"resources"_s, QJsonArray{u"stream"_s}},
+            {u"types"_s, QJsonArray{u"movie"_s, u"series"_s, u"anime"_s, u"other"_s}},
+            {u"catalogs"_s, QJsonArray{}}});
+        QCOMPARE(streams.kinds, QStringList{u"stream"_s});
+        QCOMPARE(streams.forLine, u"Movies, series, anime and more"_s);
+        QCOMPARE(streams.catalogCount, 0);
+
+        const AddonSummary empty = summarizeAddon(QJsonObject{{u"resources"_s, QJsonArray{}}});
+        QVERIFY(empty.kinds.isEmpty());
+        QVERIFY(empty.forLine.isEmpty());
+    }
+
     void urlsFollowTheProtocol() {
         QCOMPARE(transportBase(u"https://a.test/x/manifest.json"_s), u"https://a.test/x"_s);
         QCOMPARE(transportBase(u"https://a.test/x/"_s), u"https://a.test/x"_s);

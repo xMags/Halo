@@ -2,12 +2,14 @@
 
 #include "addons/AddonList.h"
 #include "addons/AddonProtocol.h"
+#include "addons/AddonSummary.h"
 #include "auth/DefaultAddons.h"
 #include "browse/CatalogPaging.h"
 #include "subtitles/Languages.h"
 #include "subtitles/SubtitleLook.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
@@ -43,12 +45,27 @@ QString errorText(const core::Error& error) {
                                    : error.message;
 }
 
+/// The add-on's own logo, from the web only: a manifest is untrusted, and a
+/// file or data address has no business in it. Empty when it has none.
+QString webLogoOf(const QJsonObject& manifest) {
+    const QUrl logo(manifest.value(u"logo"_s).toString());
+    const bool web = logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s);
+    return web ? logo.toString() : QString();
+}
+
+/// What the add-on adds, read from what its manifest declares, never from
+/// its description: `kinds` ("catalog", "meta", "stream", "subtitles"),
+/// `forLine`, `catalogNames` and `catalogCount`.
+void insertSummary(QVariantMap& into, const QJsonObject& manifest) {
+    const core::addons::AddonSummary summary = core::addons::summarizeAddon(manifest);
+    into.insert(u"kinds"_s, summary.kinds);
+    into.insert(u"forLine"_s, summary.forLine);
+    into.insert(u"catalogNames"_s, summary.catalogNames);
+    into.insert(u"catalogCount"_s, summary.catalogCount);
+}
+
 QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
     const QString url = entry.transportUrl.value_or(QString());
-    // The add-on's own logo, from the web only: a manifest is untrusted, and a
-    // file or data address has no business in it.
-    const QUrl logo(entry.manifest.value(u"logo"_s).toString());
-    const bool webLogo = logo.isValid() && (logo.scheme() == u"https"_s || logo.scheme() == u"http"_s);
     // The admin installs this same add-on for everyone, so the server skips
     // this copy; it comes back into use if the global one is removed.
     const bool shadowed = !global && entry.providedGlobally;
@@ -65,13 +82,13 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
     } else if (!hasSettings) {
         configureNote = QObject::tr("This add-on has no settings page");
     }
-    return {{u"id"_s, entry.id},
+    QVariantMap addon{{u"id"_s, entry.id},
             {u"name"_s, entry.manifest.value(u"name"_s).toString()},
             {u"url"_s, entry.transportUrl.value_or(QString())},
             {u"version"_s, entry.manifest.value(u"version"_s).toString()},
             {u"description"_s, entry.manifest.value(u"description"_s).toString()},
             {u"hidden"_s, entry.hideCatalogs},
-            {u"logo"_s, webLogo ? logo.toString() : QString()},
+            {u"logo"_s, webLogoOf(entry.manifest)},
             {u"global"_s, global},
             {u"shadowed"_s, shadowed},
             // One of the add-ons every account carries (Cinemeta,
@@ -84,19 +101,24 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
             // flag alone says the switch is still wanted.
             {u"hasCatalogs"_s, !shadowed && (!entry.manifest.value(u"catalogs"_s).toArray().isEmpty() ||
                                              entry.hideCatalogs)}};
+    insertSummary(addon, entry.manifest);
+    return addon;
 }
 
 }  // namespace
 
 SettingsModel::SettingsModel(AppData& data, AppSession& session, core::LocalPrefs& prefs,
                              core::downloads::DownloadService& engine, QSettings& settings,
-                             QObject* parent)
+                             std::shared_ptr<core::HttpTransport> transport, QObject* parent)
     : QObject(parent),
       data_(data),
       session_(session),
       prefs_(prefs),
       engine_(engine),
-      settings_(settings) {
+      settings_(settings),
+      resolver_(core::addons::AddonResolver::Options{
+          std::move(transport), core::addons::AddonResolver::kDefaultTimeoutMilliseconds,
+          [] { return QDateTime::currentMSecsSinceEpoch(); }}) {
     connect(&session_, &AppSession::accountChanged, this, &SettingsModel::changed);
     connect(&data_.settings, &core::SyncedSettings::changed, this, &SettingsModel::changed);
     connect(&data_.settings, &core::SyncedSettings::loadedChanged, this, &SettingsModel::changed);
@@ -457,6 +479,76 @@ void SettingsModel::addAddon(const QString& url, bool forEveryone) {
     } else {
         editOwnList(add);
     }
+}
+
+SettingsModel::~SettingsModel() {
+    // Its answer would come to a model that is gone; the serial turns it away.
+    ++previewSerial_;
+    if (preview_) {
+        preview_->cancel();
+    }
+}
+
+void SettingsModel::cancelPreview() {
+    ++previewSerial_;
+    if (preview_) {
+        preview_->cancel();
+        preview_.reset();
+    }
+}
+
+void SettingsModel::previewAddon(const QString& pasted) {
+    cancelPreview();
+    const QString link = core::addons::addonLinkFromPaste(pasted);
+    const QUrl parsed(link);
+    if (!parsed.isValid() || (parsed.scheme() != u"https"_s && parsed.scheme() != u"http"_s) ||
+        parsed.host().isEmpty()) {
+        emit addonPreviewed({}, tr("Paste the add-on's address (it ends in manifest.json)."));
+        return;
+    }
+    // Said now, not after the fetch: the list is already here.
+    const core::AddonsResponse& installed = data_.addons.addons();
+    for (const core::AddonEntry& entry : installed.global) {
+        if (entry.transportUrl == link) {
+            emit addonPreviewed({}, tr("This add-on is already installed for everyone."));
+            return;
+        }
+    }
+    if (ownUrls().contains(link)) {
+        emit addonPreviewed({}, tr("This add-on is already installed."));
+        return;
+    }
+    const quint64 serial = ++previewSerial_;
+    const QPointer<SettingsModel> self(this);
+    preview_ = resolver_.fetchManifests(
+        {link}, [self, serial, link](core::Result<QList<core::addons::ResolvedManifest>> fetched) {
+            if (!self || serial != self->previewSerial_) {
+                return;
+            }
+            self->preview_.reset();
+            if (!fetched.has_value()) {
+                if (fetched.error().kind == core::ErrorKind::Cancelled) {
+                    return;
+                }
+                // The resolver's sentence names the address, which can carry
+                // a key: it is not repeated back.
+                emit self->addonPreviewed(
+                    {}, fetched.error().kind == core::ErrorKind::Network
+                            ? tr("Couldn't reach this add-on. Check the address and your connection.")
+                            : tr("This address doesn't lead to an add-on Halo can use."));
+                return;
+            }
+            const QJsonObject manifest =
+                fetched->isEmpty() ? QJsonObject() : fetched->first().manifest;
+            QVariantMap preview{
+                {u"url"_s, link},
+                {u"name"_s, manifest.value(u"name"_s).toString()},
+                {u"version"_s, manifest.value(u"version"_s).toString()},
+                {u"logo"_s, webLogoOf(manifest)},
+                {u"description"_s, manifest.value(u"description"_s).toString()}};
+            insertSummary(preview, manifest);
+            emit self->addonPreviewed(preview, QString());
+        });
 }
 
 const core::AddonEntry* SettingsModel::ownEntry(const QString& url) const {
