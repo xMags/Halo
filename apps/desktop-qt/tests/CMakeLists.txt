@@ -73,6 +73,10 @@ halo_add_test(tst_core_rules
     DEPENDS halo_core)
 target_compile_definitions(tst_core_rules PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
 
+halo_add_test(tst_core_line_sampler
+    SOURCES core/tst_line_sampler.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_core_video_hash
     SOURCES core/tst_video_hash.cpp
     DEPENDS halo_core)

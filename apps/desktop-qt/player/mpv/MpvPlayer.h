@@ -131,6 +131,8 @@ signals:
     void firstFrameReadyChanged();
     void seekPendingChanged();
     void fileLoaded();
+    /// The file was closed: played out, replaced, stopped or failed.
+    void fileEnded();
     /// The video played out to its end. A stream cut short ends with a
     /// `playbackError` instead.
     void endReached();

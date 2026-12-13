@@ -151,6 +151,8 @@ halo_add_library(halo_core
         secrets/SecretStore.h
         rules/RequestHeaders.cpp
         rules/RequestHeaders.h
+        rules/LineSampler.cpp
+        rules/LineSampler.h
         rules/NextVideo.cpp
         rules/NextVideo.h
         rules/PlayerRules.cpp

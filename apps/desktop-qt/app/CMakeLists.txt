@@ -28,6 +28,8 @@ qt_add_qml_module(halo_app
         models/HistoryModel.h
         models/AppVolume.cpp
         models/AppVolume.h
+        models/LineSpeedMeter.cpp
+        models/LineSpeedMeter.h
         models/ScrubPreview.cpp
         models/ScrubPreview.h
         models/ScreenAwake.cpp

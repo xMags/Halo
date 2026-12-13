@@ -32,6 +32,7 @@
 #include "models/HistoryModel.h"
 #include "models/HomeModel.h"
 #include "models/LibraryModel.h"
+#include "models/LineSpeedMeter.h"
 #include "models/NextEpisode.h"
 #include "models/PersonModel.h"
 #include "models/PlaybackSession.h"
@@ -519,6 +520,8 @@ int main(int argc, char* argv[]) {
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);
+    // Measures the line while streams play, for the sources sheet's ranking.
+    halo::app::LineSpeedMeter lineSpeed(player, prefs);
     // The fill choice is kept between runs.
     player.setFill(prefs.fillPicture());
     QObject::connect(&player, &halo::mpv::MpvPlayer::fillChanged, &player,
