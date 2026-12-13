@@ -848,7 +848,8 @@ int main(int argc, char* argv[]) {
                           halo::diagnostics::AuthSmoke::Pages{
                               &homeModel, &detailModel, &sourcesModel, &catalogPager, &playback,
                               &appData, &downloadsModel, &libraryModel, &historyModel, &searchModel,
-                              &settingsModel, &tracks, &appVolume, &scrubPreview, &player});
+                              &settingsModel, &tracks, &appVolume, &scrubPreview, &player,
+                              &navigator, interfaceWindow});
         QObject::connect(&*authSmoke, &halo::diagnostics::AuthSmoke::finished, &quitTimeout,
                          requestExit);
     }

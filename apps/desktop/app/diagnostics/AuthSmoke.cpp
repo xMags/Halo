@@ -17,12 +17,17 @@
 #include "models/SearchModel.h"
 #include "models/SettingsModel.h"
 #include "models/SourcesModel.h"
+#include "navigation/Navigator.h"
 #include "process/AudioSession.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
 
+#include <QCoreApplication>
+#include <QMouseEvent>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QTextStream>
 
 #include <optional>
@@ -59,6 +64,36 @@ void AuthSmoke::finish(bool passed, const QString& detail) {
     QTextStream(stdout) << "SMOKE " << phase_ << (passed ? " passed" : " FAILED") << " " << detail
                         << Qt::endl;
     emit finished(passed ? 0 : 1);
+}
+
+QQuickItem* AuthSmoke::visibleItem(const QString& objectName) const {
+    if (pages_.window == nullptr) {
+        return nullptr;
+    }
+    const QList<QQuickItem*> found =
+        pages_.window->findChildren<QQuickItem*>(objectName);
+    for (QQuickItem* const item : found) {
+        if (item->isVisible() && item->isEnabled()) {
+            return item;
+        }
+    }
+    return nullptr;
+}
+
+void AuthSmoke::click(QQuickItem& item) {
+    // A check run's window lies off the screen, where no frame lays its
+    // layouts out: settle the ones around the item, as a frame would.
+    for (QQuickItem* up = &item; up != nullptr; up = up->parentItem()) {
+        up->ensurePolished();
+    }
+    const QPointF point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2));
+    const QPointF global = pages_.window->mapToGlobal(point);
+    QMouseEvent press(QEvent::MouseButtonPress, point, global, Qt::LeftButton, Qt::LeftButton,
+                      Qt::NoModifier);
+    QCoreApplication::sendEvent(pages_.window, &press);
+    QMouseEvent release(QEvent::MouseButtonRelease, point, global, Qt::LeftButton,
+                        Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(pages_.window, &release);
 }
 
 void AuthSmoke::poll() {
@@ -245,6 +280,142 @@ void AuthSmoke::poll() {
                                  .arg(pages_.detail->title().value(u"name"_s).toString(),
                                       pages_.sources->summary()) +
                              u", a grid of %1"_s.arg(pages_.pager->items().size()));
+        }
+        return;
+    }
+    if (phase_ == u"notready"_s) {
+        if (!session_.showApp() || pages_.sources == nullptr || pages_.navigator == nullptr ||
+            pages_.window == nullptr) {
+            return;
+        }
+        const QVariantMap subject{{u"type"_s, u"movie"_s},
+                                  {u"videoId"_s, u"tt0133093"_s},
+                                  {u"itemId"_s, u"movie:tt0133093"_s},
+                                  {u"title"_s, u"The Matrix"_s},
+                                  {u"runtimeMinutes"_s, 136}};
+        // Chosen from the sheet, as the sources sheet does it.
+        const auto play = [this] {
+            pages_.playback->start(pages_.sources->subject(), chosen_);
+            pages_.navigator->closeSheet();
+            pages_.navigator->push({{u"name"_s, u"player"_s}});
+        };
+        if (browseStep_ == 0) {
+            browseStep_ = 1;
+            waitingFor_ = u"the sources"_s;
+            pages_.sources->load(subject);
+        } else if (browseStep_ == 1 && !pages_.sources->loading()) {
+            const QVariantList entries = pages_.sources->entries();
+            if (entries.isEmpty()) {
+                finish(false, u"no sources to play"_s);
+                return;
+            }
+            chosen_ = entries.first().toMap();
+            browseStep_ = 2;
+            waitingFor_ = u"the not-ready card's Try again"_s;
+            play();
+        } else if (browseStep_ == 2) {
+            QQuickItem* const retry = visibleItem(u"alertRetry"_s);
+            if (retry == nullptr) {
+                return;
+            }
+            // Clicked as a person would: once the card has been laid out
+            // and drawn, not in the instant it appears.
+            if (!sinceClick_.isValid()) {
+                sinceClick_.start();
+                return;
+            }
+            if (sinceClick_.elapsed() < 500) {
+                return;
+            }
+            browseStep_ = 3;
+            waitingFor_ = u"the link to be asked again"_s;
+            playbackChanges_ = 0;
+            connect(pages_.playback, &app::PlaybackSession::changed, this,
+                    [this] { ++playbackChanges_; });
+            sinceClick_.start();
+            click(*retry);
+        } else if (browseStep_ == 3) {
+            // A click the player's own pointer area took pauses 220 ms later.
+            if (sinceClick_.elapsed() < 600) {
+                return;
+            }
+            if (pages_.player->paused()) {
+                finish(false, u"Try again paused the player instead"_s);
+                return;
+            }
+            // Asked again: stopped, then not ready once more.
+            waitingFor_ = u"the link to be asked again (%1 changes in %2 ms, at %3 s, "
+                          "active %4, screen %5, sheet %6)"_s
+                              .arg(playbackChanges_)
+                              .arg(sinceClick_.elapsed())
+                              .arg(elapsed_ / 1000.0)
+                              .arg(pages_.playback->active())
+                              .arg(pages_.navigator->screen().value(u"name"_s).toString())
+                              .arg(pages_.navigator->sheetOpen());
+            if (playbackChanges_ < 2 || pages_.playback->notReady().isEmpty()) {
+                return;
+            }
+            QQuickItem* const another = visibleItem(u"alertChooseAnother"_s);
+            // The card again, settled as before.
+            if (another == nullptr || sinceClick_.elapsed() < 1200) {
+                return;
+            }
+            browseStep_ = 4;
+            waitingFor_ = u"the sources sheet again"_s;
+            click(*another);
+        } else if (browseStep_ == 4) {
+            const QVariantMap sheet = pages_.navigator->sheet();
+            if (pages_.playback->active() || !pages_.navigator->sheetOpen()) {
+                return;
+            }
+            if (sheet.value(u"videoId"_s) != subject.value(u"videoId"_s) ||
+                pages_.navigator->screen().value(u"name"_s) == u"player"_s) {
+                finish(false, u"Choose another source opened the wrong place"_s);
+                return;
+            }
+            // A menu left open goes with the player: the next video opens clear.
+            QObject* const controls =
+                pages_.window->findChild<QObject*>(u"playerControls"_s);
+            if (controls == nullptr) {
+                finish(false, u"no player controls"_s);
+                return;
+            }
+            browseStep_ = 5;
+            waitingFor_ = u"the player with a menu open"_s;
+            play();
+        } else if (browseStep_ == 5) {
+            QObject* const controls =
+                pages_.window->findChild<QObject*>(u"playerControls"_s);
+            if (!controls->property("visible").toBool()) {
+                return;
+            }
+            controls->setProperty("menu", u"subtitles"_s);
+            browseStep_ = 6;
+            pages_.playback->stop();
+            pages_.navigator->pop();
+        } else if (browseStep_ == 6) {
+            QObject* const controls =
+                pages_.window->findChild<QObject*>(u"playerControls"_s);
+            if (controls->property("visible").toBool()) {
+                return;
+            }
+            browseStep_ = 7;
+            waitingFor_ = u"the player again"_s;
+            play();
+        } else if (browseStep_ == 7) {
+            QObject* const controls =
+                pages_.window->findChild<QObject*>(u"playerControls"_s);
+            if (!controls->property("visible").toBool()) {
+                return;
+            }
+            const QString menu = controls->property("menu").toString();
+            pages_.playback->stop();
+            pages_.navigator->pop();
+            finish(menu.isEmpty(),
+                   menu.isEmpty()
+                       ? u"Try again asked again without pausing, Choose another source "
+                         "reopened the sheet, and a menu left open was gone next time"_s
+                       : u"the %1 menu was still open in the next video"_s.arg(menu));
         }
         return;
     }

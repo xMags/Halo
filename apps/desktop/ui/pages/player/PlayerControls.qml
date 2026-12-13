@@ -57,8 +57,30 @@ Item {
     /// The Up next card shows: opened from its button, or counting down at the end.
     readonly property bool upNextShown: nextEpisode.available && (upNextOpen || nextEpisode.counting)
 
-    /// Asks to leave the player for the sources.
+    /// Set (`title`, `text`, `canRetry`) when the link answered with a clip
+    /// that says the file is not ready (`PlaybackSession.notReady`).
+    property var notReady: ({})
+    /// This video's sources can be offered again (it came from a sources
+    /// sheet; a pasted link did not).
+    property bool canChooseSource: false
+
+    // Whatever way the player was left, the next video opens with nothing
+    // of this one's over it.
+    onVisibleChanged: {
+        if (visible)
+            return
+        menu = ""
+        shortcutsOpen = false
+        upNextOpen = false
+        notice = ""
+    }
+
+    /// Asks to leave the player.
     signal backRequested()
+    /// Asks for the link that was not ready, once more.
+    signal retryRequested()
+    /// Asks to leave the player for this video's sources.
+    signal chooseSourceRequested()
 
     // A pointer resting on the controls, or dragging the volume, keeps them:
     // only the picture's own area times out.
@@ -192,14 +214,29 @@ Item {
 
     // ── Over the picture, whether or not the controls show ────────────────
 
+    // Above the pointer's area that pauses, so their buttons take the click.
+
     // The source could not be played: say so, and offer the sources again.
     PlayerAlertCard {
         anchors.centerIn: parent
         visible: root.player.playbackError.length > 0
         title: qsTr("Playback stopped")
         text: root.player.playbackError
-        canChooseAnother: root.canGoBack
-        onChooseAnotherRequested: root.backRequested()
+        canChooseAnother: root.canChooseSource
+        onChooseAnotherRequested: root.chooseSourceRequested()
+    }
+
+    // The link answered with a clip that says the file is not ready: it was
+    // not played. Try again asks the link once more.
+    PlayerAlertCard {
+        anchors.centerIn: parent
+        visible: root.notReady.title !== undefined
+        title: root.notReady.title || ""
+        text: root.notReady.text || ""
+        canRetry: root.notReady.canRetry === true
+        canChooseAnother: root.canChooseSource
+        onRetryRequested: root.retryRequested()
+        onChooseAnotherRequested: root.chooseSourceRequested()
     }
 
     // A choice in a menu that could not be carried out.
