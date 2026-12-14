@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import coil3.ImageLoader
@@ -95,13 +96,18 @@ fun HaloAsyncImage(
      * the bare surface every grid outside Search has always shown.
      */
     failure: (@Composable BoxScope.() -> Unit)? = null,
+    /**
+     * Painted behind the art and the failure slot. A transparent logo on a
+     * plate of its own passes [Color.Transparent], so the plate shows through.
+     */
+    backing: Color = HaloColors.Surface,
 ) {
     val primary = url?.takeIf { it.isNotBlank() }
     val secondary = fallbackUrl?.takeIf { it.isNotBlank() && it != primary }
     var onFallback by remember(primary, secondary) { mutableStateOf(primary == null) }
     val model = if (onFallback) secondary else primary
     if (model == null) {
-        Box(modifier.background(HaloColors.Surface)) {
+        Box(modifier.background(backing)) {
             (failure ?: placeholder)?.invoke(this)
         }
         return
@@ -122,7 +128,7 @@ fun HaloAsyncImage(
         label = "art-crossfade",
     )
 
-    Box(modifier.background(HaloColors.Surface)) {
+    Box(modifier.background(backing)) {
         Image(
             painter = painter,
             contentDescription = contentDescription,
@@ -131,7 +137,7 @@ fun HaloAsyncImage(
             alignment = alignment,
         )
         if (failure != null && failed && (onFallback || secondary == null)) {
-            Box(Modifier.matchParentSize().background(HaloColors.Surface)) { failure() }
+            Box(Modifier.matchParentSize().background(backing)) { failure() }
         }
         // Kept composed through the whole fade: dropping it the moment the load
         // succeeds would swap the skeleton out in one frame, with nothing left

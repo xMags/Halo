@@ -56,6 +56,10 @@ class HaloPalette private constructor(
     val overlayPill: Color,
     /** Text on [overlayPill]: light in both schemes, as the pill is dark in both. */
     val onOverlayPill: Color,
+    /** An add-on logo's plate: dark in both schemes, as add-on logos are drawn for a dark ground. */
+    val logoPlate: Color,
+    /** The add-ons glyph shown on [logoPlate] when an add-on has no logo. */
+    val onLogoPlate: Color,
     val gold: Color,
     val panelSunken: Color,
     val dangerFill: Color,
@@ -120,6 +124,8 @@ class HaloPalette private constructor(
             sheetTint = Color(red = 20f / 255f, green = 22f / 255f, blue = 30f / 255f, alpha = 0.72f),
             overlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f),
             onOverlayPill = Color(0xFFF4F6FB),
+            logoPlate = Color(0xFF1C1B2B),
+            onLogoPlate = Color(0xFFECEEF2),
             gold = Color(0xFFFFD479),
             panelSunken = Color(0xFF11131A),
             dangerFill = Color(0xFF24161A),
@@ -156,6 +162,8 @@ class HaloPalette private constructor(
             // Sits on artwork, not on the page, so it stays smoked in both schemes.
             overlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f),
             onOverlayPill = Color(0xFFF4F6FB),
+            logoPlate = Color(0xFF1C1B2B),
+            onLogoPlate = Color(0xFFECEEF2),
             gold = Color(0xFFA45F00),
             panelSunken = Color(0xFFEEF1F6),
             dangerFill = Color(0xFFFDEAEA),
@@ -224,6 +232,8 @@ object HaloColors {
     /** A smoked pill laid over artwork; the same in both schemes, as the art is. */
     val OverlayPill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.overlayPill
     val OnOverlayPill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.onOverlayPill
+    val LogoPlate: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.logoPlate
+    val OnLogoPlate: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.onLogoPlate
     val Gold: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.gold
 
     /** Secondary line under a title: dot-separated metadata, chip values. */
