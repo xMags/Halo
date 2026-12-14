@@ -1,7 +1,8 @@
 # Halo's Qt patches (Windows)
 
 On Windows, Halo builds and ships Qt 6.10.3 with the patches in `patches/`,
-which change how Qt Quick draws text. `scripts\build-qt.ps1` clones Qt,
+which change how Qt Quick draws text and how a window's picture follows a
+resize. `scripts\build-qt.ps1` clones Qt,
 applies them and installs the kit (static, debug and release) into
 `C:\Qt\6.10.3-halotext`, the kit `scripts\check.ps1` and
 `scripts\package.ps1` use by default. The Linux build uses the distribution's
@@ -43,6 +44,16 @@ doubled row in each letter), and needs workarounds per text item.
   its margin in logical pixels but its texture coordinates by the same number
   of texels, so at a device pixel ratio other than 1 every glyph was
   stretched and nearest sampling doubled one of its rows.
+- **qtbase `0002-d3d11-swapchain-background-follows-clear-color`**: a
+  Direct3D 11 swapchain takes the colour its frames clear to as its DXGI
+  background colour. Qt creates flip-model swapchains with
+  `DXGI_SCALING_NONE`, so that a window being resized never shows a stretched
+  frame; DXGI then fills the part of a grown window that the last frame does
+  not cover with the swapchain's background colour, black unless set, until a
+  frame of the new size is presented (a refresh or two). Patched, that part
+  shows the window's own colour (`Main.qml` clears to the page colour, and to
+  black behind video). SDR swapchains only: an HDR one keeps black, as its
+  background is taken in the HDR colour space.
 
 The text shaders' gamma and contrast are fixed at DirectWrite's defaults, so
 a display tuned with Windows' ClearType settings does not change them.
