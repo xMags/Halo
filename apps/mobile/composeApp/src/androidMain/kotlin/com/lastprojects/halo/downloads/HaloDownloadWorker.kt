@@ -44,6 +44,7 @@ internal class HaloDownloadWorker(
             return terminalFailure(jobId, DownloadFailure(DownloadFailureCode.ProtectedRequestCorrupt))
         }
 
+        notifications.clearResult(jobId)
         setForeground(notifications.foreground(jobId, 0, 0))
         val http = HttpClient(OkHttp) {
             engine {
@@ -116,7 +117,7 @@ internal class HaloDownloadWorker(
                     totalBytes = result.totalBytes,
                 ),
             )
-            notifications.complete(jobId)
+            notifications.complete(jobId, request.title)
             Result.success(progressData(result.downloadedBytes, result.totalBytes))
         } catch (cancellation: CancellationException) {
             throw cancellation

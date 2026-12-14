@@ -84,7 +84,22 @@ internal data class ProtectedDownloadRequest(
     val partFilePath: String,
     val targetFilePath: String,
     val resumeValidator: String? = null,
+    /**
+     * What the "Ready to watch" notification calls the video
+     * ([downloadNotificationTitle]). The one field here that may be shown;
+     * empty in requests saved before it existed.
+     */
+    val title: String = "",
 )
+
+/**
+ * A download as a notification names it: a film by its title, an episode by
+ * its show and its own name, or its tag when it has no name.
+ */
+internal fun downloadNotificationTitle(media: DownloadMedia): String {
+    val episode = media.episodeName?.takeIf { it.isNotBlank() } ?: media.episodeTag?.takeIf { it.isNotBlank() }
+    return if (episode == null) media.showTitle else "${media.showTitle} · $episode"
+}
 
 /** The protected store is separate so v1 migration can write it before v2. */
 internal interface DownloadRequestVault {
