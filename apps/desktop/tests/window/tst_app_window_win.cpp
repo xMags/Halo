@@ -87,6 +87,29 @@ private slots:
         frame_.reset();
     }
 
+    void liveResizePublishesClientSizeBeforeTheFrameMoves() {
+        FrameRecorder recorder(handle_);
+        QList<QSize> earlySizes;
+        const auto link = connect(frame_.get(), &halo::platform::AppWindow::physicalSizeChanged,
+                                  this, [this, &recorder, &earlySizes] {
+                                      if (recorder.frames.isEmpty()) {
+                                          earlySizes.append(frame_->physicalSize());
+                                      }
+                                  });
+        // Drive Windows' sizing messages without moving the user's pointer.
+        SendMessageW(handle_, WM_ENTERSIZEMOVE, 0, 0);
+        frame_->setFrame(normal_.adjusted(0, 0, 151, 53));
+        SendMessageW(handle_, WM_EXITSIZEMOVE, 0, 0);
+        disconnect(link);
+
+        RECT client{};
+        QVERIFY(GetClientRect(handle_, &client));
+        const QSize actual(client.right - client.left, client.bottom - client.top);
+        QVERIFY(!recorder.frames.isEmpty());
+        QCOMPARE(earlySizes, QList<QSize>{actual});
+        QCOMPARE(frame_->physicalSize(), actual);
+    }
+
     void fullscreenFromNormalAndBack() {
         FrameRecorder recorder(handle_);
         frame_->setFullscreen(true);

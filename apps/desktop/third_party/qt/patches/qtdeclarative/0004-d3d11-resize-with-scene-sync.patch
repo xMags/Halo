@@ -1,0 +1,19 @@
+Subject: [PATCH] Keep D3D11 animation frames at the last synchronized size
+
+diff --git a/src/quick/scenegraph/qsgthreadedrenderloop.cpp b/src/quick/scenegraph/qsgthreadedrenderloop.cpp
+--- a/src/quick/scenegraph/qsgthreadedrenderloop.cpp
++++ b/src/quick/scenegraph/qsgthreadedrenderloop.cpp
+@@ -662,6 +662,13 @@
+         }
+
+         const QSize previousOutputSize = cd->swapchain->currentPixelSize();
++        // A render-thread animation can see a new HWND size before Quick
++        // has synchronized the corresponding layout. Do not present the
++        // old scene into new buffers. The resize supplies a sync request.
++        if (!syncRequested && previousOutputSize != effectiveOutputSize
++            && rhi->backend() == QRhi::D3D11)
++            return;
++
+         if (previousOutputSize != effectiveOutputSize || cd->swapchainJustBecameRenderable) {
+             if (cd->swapchainJustBecameRenderable)
+                 qCDebug(QSG_LOG_RENDERLOOP, QSG_RT_PAD, "just became exposed");

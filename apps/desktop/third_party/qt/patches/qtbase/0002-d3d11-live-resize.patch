@@ -1,0 +1,109 @@
+Subject: [PATCH] Present the next D3D window size during interactive resize
+
+diff --git a/src/gui/rhi/qrhid3d11.cpp b/src/gui/rhi/qrhid3d11.cpp
+--- a/src/gui/rhi/qrhid3d11.cpp
++++ b/src/gui/rhi/qrhid3d11.cpp
+@@ -5,6 +5,7 @@
+ #include "qshader.h"
+ #include "vs_test_p.h"
+ #include <QWindow>
++#include <qpa/qplatformwindow.h>
+ #include <qmath.h>
+ #include <QtCore/qcryptographichash.h>
+ #include <QtCore/private/qsystemerror_p.h>
+@@ -5170,6 +5171,10 @@
+ QSize QD3D11SwapChain::surfacePixelSize()
+ {
+     Q_ASSERT(m_window);
++    // The platform tracks native pixels. Round-tripping through whole
++    // logical pixels can leave DXGI scaling by one pixel even at rest.
++    if (const auto *platform = m_window->handle())
++        return platform->geometry().size();
+     return m_window->size() * m_window->devicePixelRatio();
+ }
+
+@@ -5373,7 +5378,9 @@
+         desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+         desc.BufferCount = BUFFER_COUNT;
+         desc.Flags = swapChainFlags;
+-        desc.Scaling = rhiD->useLegacySwapchainModel ? DXGI_SCALING_STRETCH : DXGI_SCALING_NONE;
++        // A compositor tick can still land between Present and the HWND
++        // changing size. Cover the client with the last complete frame.
++        desc.Scaling = DXGI_SCALING_STRETCH;
+         desc.SwapEffect = rhiD->useLegacySwapchainModel ? DXGI_SWAP_EFFECT_DISCARD : DXGI_SWAP_EFFECT_FLIP_DISCARD;
+         desc.Stereo = stereo;
+
+@@ -5382,11 +5389,6 @@
+             // swapchain creation, whereas the result seems to be identical
+             // with any of the other values, including IGNORE. (?)
+             desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+-
+-            // DirectComposition has its own limitations, cannot use
+-            // SCALING_NONE. So with semi-transparency requested we are forced
+-            // to SCALING_STRETCH.
+-            desc.Scaling = DXGI_SCALING_STRETCH;
+         }
+
+         IDXGIFactory2 *fac = static_cast<IDXGIFactory2 *>(rhiD->dxgiFactory);
+diff --git a/src/plugins/platforms/windows/qwindowscontext.cpp b/src/plugins/platforms/windows/qwindowscontext.cpp
+--- a/src/plugins/platforms/windows/qwindowscontext.cpp
++++ b/src/plugins/platforms/windows/qwindowscontext.cpp
+@@ -1528,6 +1528,9 @@
+             if (platformWindow) {
+                 qCDebug(lcQpaWindow) << __FUNCTION__ << "WM_NCCALCSIZE for" << hwnd << margins;
+                 platformWindow->setFullFrameMargins(margins);
++                const RECT client = rectFromNcCalcSize(message, wParam, lParam, 0);
++                platformWindow->prepareInteractiveResize(QSize(client.right - client.left,
++                                                               client.bottom - client.top));
+             } else {
+                 const QSharedPointer<QWindowCreationContext> ctx = QWindowsContext::instance()->windowCreationContext();
+                 if (!ctx.isNull())
+diff --git a/src/plugins/platforms/windows/qwindowswindow.h b/src/plugins/platforms/windows/qwindowswindow.h
+--- a/src/plugins/platforms/windows/qwindowswindow.h
++++ b/src/plugins/platforms/windows/qwindowswindow.h
+@@ -258,6 +258,7 @@
+     QMargins frameMargins() const override;
+     QMargins fullFrameMargins() const override;
+     void setFullFrameMargins(const QMargins &newMargins);
++    void prepareInteractiveResize(const QSize &size);
+     void updateFullFrameMargins();
+
+     void setOpacity(qreal level) override;
+diff --git a/src/plugins/platforms/windows/qwindowswindow.cpp b/src/plugins/platforms/windows/qwindowswindow.cpp
+--- a/src/plugins/platforms/windows/qwindowswindow.cpp
++++ b/src/plugins/platforms/windows/qwindowswindow.cpp
+@@ -43,6 +43,7 @@
+ #include <QtCore/qdebug.h>
+ #include <QtCore/qlibraryinfo.h>
+ #include <QtCore/qoperatingsystemversion.h>
++#include <QtCore/qpointer.h>
+
+ #include <dwmapi.h>
+
+@@ -2390,6 +2391,26 @@
+     QWindowSystemInterface::handleWindowScreenChanged<QWindowSystemInterface::SynchronousDelivery>(window(), newScreen->screen());
+ }
+
++// WM_NCCALCSIZE has the final client size, including any custom title bar,
++// before Windows commits the new frame. Give Quick one synchronous expose
++// here. Waiting for WM_PAINT lets the frame get ahead of the scene.
++void QWindowsWindow::prepareInteractiveResize(const QSize &size)
++{
++    if (!testFlag(ResizeMoveActive) || !testFlag(Direct3DSurface) || !isExposed()
++        || testFlag(WithinSetStyle | WithinSetGeometry | WithinDestroy)
++        || size.isEmpty() || size == m_data.geometry.size() || IsZoomed(m_data.hwnd))
++        return;
++
++    // Leave position, display changes and the actual size check to WM_SIZE.
++    // A resize callback can close the window or initiate another resize.
++    QPointer<QWindow> target(window());
++    m_data.geometry.setSize(size);
++    using Sync = QWindowSystemInterface::SynchronousDelivery;
++    QWindowSystemInterface::handleGeometryChange<Sync>(target, m_data.geometry);
++    if (target && target->handle() == this && m_data.geometry.size() == size && isExposed())
++        QWindowSystemInterface::handleExposeEvent<Sync>(target, QRect(QPoint(), size));
++}
++
+ void QWindowsWindow::handleGeometryChange()
+ {
+     const QRect previousGeometry = m_data.geometry;

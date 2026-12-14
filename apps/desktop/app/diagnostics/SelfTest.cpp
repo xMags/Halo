@@ -13,6 +13,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QSizeF>
 #include <QTextStream>
 
 #include <algorithm>
@@ -644,12 +645,25 @@ bool SelfTest::videoCoversItsArea(QString& why) const {
     const double top = appWindow_.drawsTitleBar() && !appWindow_.fullscreen()
                            ? interfaceWindow_.property("titleBarHeight").toDouble()
                            : 0.0;
-    const QRectF expected(0.0, top, interfaceWindow_.width(), interfaceWindow_.height() - top);
+    // Compare in the video item's coordinates. At 125% an 898 px area
+    // is 718.4 logical pixels, even though QWindow reports 718. Also
+    // check the window so a stale physical size cannot pass on its own.
+    const QSizeF client =
+        QSizeF(appWindow_.physicalSize()) / interfaceWindow_.effectiveDevicePixelRatio();
+    const QRectF expected(0.0, top, client.width(), client.height() - top);
     const QRectF actual(video->x(), video->y(), video->width(), video->height());
-    why = QStringLiteral("video=%1,%2 %3x%4 expected=%5,%6 %7x%8")
-              .arg(actual.x()).arg(actual.y()).arg(actual.width()).arg(actual.height())
-              .arg(expected.x()).arg(expected.y()).arg(expected.width()).arg(expected.height());
-    return actual == expected;
+    why = QStringLiteral("video=%1,%2 %3x%4 expected=%5,%6 %7x%8 window=%9x%10")
+              .arg(actual.x())
+              .arg(actual.y())
+              .arg(actual.width())
+              .arg(actual.height())
+              .arg(expected.x())
+              .arg(expected.y())
+              .arg(expected.width())
+              .arg(expected.height())
+              .arg(interfaceWindow_.width())
+              .arg(interfaceWindow_.height());
+    return !client.isEmpty() && client.toSize() == interfaceWindow_.size() && actual == expected;
 }
 
 void SelfTest::applyGeometryStep(int index) {

@@ -44,16 +44,16 @@ doubled row in each letter), and needs workarounds per text item.
   its margin in logical pixels but its texture coordinates by the same number
   of texels, so at a device pixel ratio other than 1 every glyph was
   stretched and nearest sampling doubled one of its rows.
-- **qtbase `0002-d3d11-swapchain-background-follows-clear-color`**: a
-  Direct3D 11 swapchain takes the colour its frames clear to as its DXGI
-  background colour. Qt creates flip-model swapchains with
-  `DXGI_SCALING_NONE`, so that a window being resized never shows a stretched
-  frame; DXGI then fills the part of a grown window that the last frame does
-  not cover with the swapchain's background colour, black unless set, until a
-  frame of the new size is presented (a refresh or two). Patched, that part
-  shows the window's own colour (`Main.qml` clears to the page colour, and to
-  black behind video). SDR swapchains only: an HDR one keeps black, as its
-  background is taken in the HDR colour space.
+- **qtbase `0002-d3d11-live-resize`** prepares the new client area during
+  `WM_NCCALCSIZE` while the user resizes the window. Halo measures the custom
+  title bar and publishes the physical size first. Qt then draws that size
+  before Windows moves the frame. `WM_SIZE` still reconciles the actual size.
+  If the desktop compositor samples between the two updates, DXGI scales the
+  last complete frame to cover the client. The swapchain uses the native
+  client size so fractional display scales leave no resampling at rest.
+- **qtdeclarative `0004-d3d11-resize-with-scene-sync`** keeps a render-thread
+  animation (for example the gallery spinner) from resizing the buffers while
+  it still has the old layout. The next synchronized frame does both together.
 
 The text shaders' gamma and contrast are fixed at DirectWrite's defaults, so
 a display tuned with Windows' ClearType settings does not change them.

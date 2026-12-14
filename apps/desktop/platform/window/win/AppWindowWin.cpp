@@ -17,10 +17,12 @@ HWND asWindowHandle(quintptr id) {
     return reinterpret_cast<HWND>(id);
 }
 
+}  // namespace
+
 /// Removes the caption from the non-client area while keeping the frame's
 /// left, right and bottom borders, which is what keeps the native shadow,
 /// snapping and resize behaviour. Returns false to leave the message alone.
-bool extendClientOverCaption(const MSG& message, qintptr* result) {
+bool AppWindowWin::extendClientOverCaption(const MSG& message, qintptr* result) {
     // Only a sent message carries a result to answer with.
     if (result == nullptr || message.wParam == FALSE) {
         return false;
@@ -48,12 +50,19 @@ bool extendClientOverCaption(const MSG& message, qintptr* result) {
         const UINT dpi = GetDpiForWindow(message.hwnd);
         params->rgrc[0].top += GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) +
                                GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+    } else if (inSizeMove_ && !IsIconic(message.hwnd)) {
+        // Halo's Qt kit draws the next frame as this message returns.
+        // Give QML the same native size before that draw, even for a
+        // one-pixel change that rounds to the same logical width.
+        const RECT& client = params->rgrc[0];
+        const QSize size(client.right - client.left, client.bottom - client.top);
+        if (!size.isEmpty()) {
+            setPhysicalSize(size);
+        }
     }
     *result = 0;
     return true;
 }
-
-}  // namespace
 
 AppWindowWin::AppWindowWin(const QString& title, const QSize& initialSize)
     : title_(title), initialSize_(initialSize) {}
@@ -80,6 +89,10 @@ void AppWindowWin::attach(QWindow& window) {
     SetWindowPos(asWindowHandle(id_), nullptr, 0, 0, 0, 0,
                  SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     connect(&window, &QWindow::windowStateChanged, this, &AppWindow::stateChanged);
+    measureClient();
+}
+
+void AppWindowWin::measureClient() {
     RECT client{};
     if (GetClientRect(asWindowHandle(id_), &client)) {
         setPhysicalSize(QSize(client.right - client.left, client.bottom - client.top));
@@ -275,6 +288,14 @@ bool AppWindowWin::nativeEventFilter(const QByteArray& /*eventType*/, void* mess
         return false;
     }
     switch (native.message) {
+    case WM_ENTERSIZEMOVE:
+        inSizeMove_ = true;
+        return false;
+    case WM_EXITSIZEMOVE:
+        inSizeMove_ = false;
+        // A cancelled drag can discard the last proposed size.
+        measureClient();
+        return false;
     case WM_NCCALCSIZE:
         return extendClientOverCaption(native, result);
     case WM_SIZE:

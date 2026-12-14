@@ -86,10 +86,7 @@ Window {
 
     // Shown and placed by the app window (AppWindow), never by itself.
     visible: false
-    // Opaque: the window is the only one, and pages paint over it. It is
-    // also what a growing window shows for the moment before a frame of its
-    // new size is drawn (the patched Qt gives it to the swapchain as its
-    // background), so it is the pages' own colour, and black behind video.
+    // Opaque under the pages, black behind video.
     color: root.videoShown ? "black" : HaloTheme.palette.window
     title: "Halo"
 

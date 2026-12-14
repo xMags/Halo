@@ -47,6 +47,9 @@ protected:
     void applyBorderColor() override;
 
 private:
+    bool extendClientOverCaption(const MSG& message, qintptr* result);
+    void measureClient();
+
     QString title_;
     QSize initialSize_;
     QPointer<QWindow> window_;
@@ -54,6 +57,7 @@ private:
     /// id from inside a native message could create or re-enter the window.
     quintptr id_ = 0;
     bool filtering_ = false;
+    bool inSizeMove_ = false;
     /// Fullscreen is done here rather than through Qt's window state: Qt
     /// leaves it for a maximized window by first restoring the window's
     /// normal size and then maximizing it again, which shows as the window
