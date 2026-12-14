@@ -309,6 +309,76 @@ class PlayerSubtitleOptionsTest {
     }
 
     @Test
+    fun anExternalChoiceRemembersItsAddonSoAnotherAddonsSameIdIsNotTaken() {
+        val chosen = externalChoice(addons[2])
+        assertEquals("kitsunekko", chosen.addonId)
+        assertEquals(addons[2], findRememberedAddonSubtitle(chosen, addons))
+        assertEquals(addons[0], findRememberedAddonSubtitle(externalChoice(addons[0]), addons))
+        // The same addon no longer offering it is not a match, whoever else does.
+        assertNull(findRememberedAddonSubtitle(chosen, addons.take(2)))
+    }
+
+    @Test
+    fun aChoiceRememberedWithoutItsAddonMatchesOnlyAnIdNoOtherAddonShares() {
+        val shared = SubtitleChoice(kind = SubtitleChoiceKind.External, lang = "eng", subId = "6821194")
+        assertNull(findRememberedAddonSubtitle(shared, addons))
+        val unique = SubtitleChoice(kind = SubtitleChoiceKind.External, lang = "spa", subId = "774120")
+        assertEquals(addons[1], findRememberedAddonSubtitle(unique, addons))
+    }
+
+    @Test
+    fun aDownloadsSavedSubtitleIsNotReplacedByAPreferenceOrAnAddonChoice() {
+        // Nothing remembered: the preferred language would take the file's track.
+        assertEquals(
+            SubtitleSelection.Unchanged,
+            resolveSubtitleSelection(null, tracks, emptyList(), preferredLang = "eng", savedSubtitle = true),
+        )
+        // An addon choice the download has no results for became the saved subtitle.
+        assertEquals(
+            SubtitleSelection.Unchanged,
+            resolveSubtitleSelection(
+                SubtitleChoice(kind = SubtitleChoiceKind.External, lang = "jpn", subId = "gone"),
+                tracks,
+                emptyList(),
+                preferredLang = null,
+                savedSubtitle = true,
+            ),
+        )
+        // What the viewer chose themselves still wins.
+        assertEquals(
+            SubtitleSelection.Off,
+            resolveSubtitleSelection(OffChoice, tracks, emptyList(), preferredLang = "eng", savedSubtitle = true),
+        )
+        assertEquals(
+            SubtitleSelection.Embedded("6"),
+            resolveSubtitleSelection(
+                SubtitleChoice(kind = SubtitleChoiceKind.Embedded, lang = "jpn", trackName = "Japanese"),
+                tracks,
+                emptyList(),
+                preferredLang = null,
+                savedSubtitle = true,
+            ),
+        )
+    }
+
+    @Test
+    fun theSelectionWaitsForTheSavedSubtitleToBeSent() {
+        fun mayRun(pending: Boolean) = subtitleSelectionMayRun(
+            ownState = true,
+            opened = true,
+            alreadyApplied = false,
+            fingerprintSettled = true,
+            addonSubtitlesFetching = false,
+            addonSubtitlesKnown = true,
+            hasEmbeddedSubtitles = true,
+            hasAddonSubtitles = false,
+            savedSubtitlePending = pending,
+        )
+        assertFalse(mayRun(pending = true))
+        assertTrue(mayRun(pending = false))
+    }
+
+    @Test
     fun anExternalChoiceWhoseResultIsGonePrefersAnotherAddonResultInThatLanguage() {
         // The viewer was offered both and chose an addon subtitle, so another
         // addon result in the same language honours that better than the

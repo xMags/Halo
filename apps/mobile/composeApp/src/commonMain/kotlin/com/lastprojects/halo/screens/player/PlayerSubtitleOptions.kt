@@ -223,8 +223,13 @@ internal fun subtitleSelectionMayRun(
     addonSubtitlesKnown: Boolean,
     hasEmbeddedSubtitles: Boolean,
     hasAddonSubtitles: Boolean,
+    /** A download's own subtitle is still to be put on. */
+    savedSubtitlePending: Boolean = false,
 ): Boolean {
     if (!ownState || !opened || alreadyApplied) return false
+    // Chosen after the saved subtitle is sent, so a choice of the viewer's
+    // that replaces it reaches the engine after it, not before.
+    if (savedSubtitlePending) return false
     if (!fingerprintSettled) return false
     if (addonSubtitlesFetching || !addonSubtitlesKnown) return false
     return hasEmbeddedSubtitles || hasAddonSubtitles
@@ -249,8 +254,15 @@ internal fun resolveSubtitleSelection(
     preferredLang: String?,
     /** Used when nothing speaks [preferredLang]; ignored without one, as on the desktop. */
     secondaryLang: String? = null,
+    /**
+     * A download's own subtitle has been put on. It is the first choice: a
+     * language preference or an addon result does not replace it, only what
+     * the viewer chose themselves (off, or a track in the file).
+     */
+    savedSubtitle: Boolean = false,
 ): SubtitleSelection {
     if (remembered == null) {
+        if (savedSubtitle) return SubtitleSelection.Unchanged
         return preferredSelection(tracks, addonSubtitles, wantedSubtitleLanguages(preferredLang, secondaryLang))
     }
 
@@ -279,12 +291,17 @@ internal fun resolveSubtitleSelection(
         SubtitleChoiceKind.External,
         SubtitleChoiceKind.Downloaded,
         -> {
-            val exact = addonSubtitles.firstOrNull { it.subId == remembered.subId }
+            val exact = findRememberedAddonSubtitle(remembered, addonSubtitles)
             val byLanguage = addonSubtitles.firstOrNull { it.matches(remembered.lang) }
             (exact ?: byLanguage)?.let { SubtitleSelection.External(it) }
-                ?: tracks.subtitles.firstOrNull { it.matches(remembered.lang) }
-                    ?.let { SubtitleSelection.Embedded(it.id) }
-                ?: SubtitleSelection.Unchanged
+                // The saved subtitle is what an addon choice became for a download.
+                ?: if (savedSubtitle) {
+                    SubtitleSelection.Unchanged
+                } else {
+                    tracks.subtitles.firstOrNull { it.matches(remembered.lang) }
+                        ?.let { SubtitleSelection.Embedded(it.id) }
+                        ?: SubtitleSelection.Unchanged
+                }
         }
     }
 }
@@ -345,7 +362,25 @@ internal fun externalChoice(option: AddonSubtitleOption): SubtitleChoice = Subti
     kind = SubtitleChoiceKind.External,
     lang = option.lang,
     subId = option.subId,
+    addonId = option.addonId,
 )
+
+/**
+ * The addon result [remembered] names: the one from the same addon with the
+ * same id, else, for a choice remembered without its addon, the only result
+ * with that id. None when nothing matches, or a bare id matches more than one,
+ * since two addons can give the same id to different subtitles.
+ */
+internal fun findRememberedAddonSubtitle(
+    remembered: SubtitleChoice,
+    offered: List<AddonSubtitleOption>,
+): AddonSubtitleOption? {
+    val subId = remembered.subId?.takeIf { it.isNotEmpty() } ?: return null
+    remembered.addonId?.let { addonId ->
+        return offered.firstOrNull { it.addonId == addonId && it.subId == subId }
+    }
+    return offered.filter { it.subId == subId }.singleOrNull()
+}
 
 internal val OffChoice = SubtitleChoice(kind = SubtitleChoiceKind.Off)
 
