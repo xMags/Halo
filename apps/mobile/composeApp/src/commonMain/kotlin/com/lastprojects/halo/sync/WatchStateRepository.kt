@@ -3,6 +3,7 @@ package com.lastprojects.halo.sync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.api.HaloBackend
@@ -39,12 +40,23 @@ class WatchStateRepository(
      */
     private val unsent = MutableStateFlow<Map<String, WatchState>>(emptyMap())
 
+    /**
+     * The account's progress, with what this run could not send laid over it:
+     * a refetch after a failed report brings the server's older place back,
+     * and nothing reading this should show that over the newer one kept here.
+     */
     fun observe(): Flow<QueryState<List<WatchState>>> =
         cache.query(HaloKey.WatchStates, HaloKey.WatchStates.staleMs) { client.getWatchStates() }
+            .combine(unsent) { state, local ->
+                val rows = state.value
+                if (rows == null || local.isEmpty()) state else state.copy(value = withUnsent(rows, local.values))
+            }
 
-    /** Progress for one video, from whatever is cached. */
-    suspend fun progressFor(videoId: String): WatchState? =
-        cache.peek<List<WatchState>>(HaloKey.WatchStates)?.firstOrNull { it.videoId == videoId }
+    /** Progress for one video, from whatever is cached or not sent yet. */
+    suspend fun progressFor(videoId: String): WatchState? {
+        val cached = cache.peek<List<WatchState>>(HaloKey.WatchStates)?.firstOrNull { it.videoId == videoId }
+        return listOfNotNull(cached, unsent.value[videoId]).maxByOrNull { it.updatedAt }
+    }
 
     /**
      * What the server says about one video now, asked for up to [waitMillis].
@@ -178,6 +190,22 @@ class WatchStateRepository(
     }
 
     companion object {
+        /**
+         * [server] with each of [unsent] that is newer laid over its row, in
+         * the server's order; rows only [unsent] has come after.
+         */
+        internal fun withUnsent(server: List<WatchState>, unsent: Collection<WatchState>): List<WatchState> {
+            val rows = server.toMutableList()
+            for (state in unsent) {
+                val index = rows.indexOfFirst { it.videoId == state.videoId }
+                when {
+                    index < 0 -> rows += state
+                    state.updatedAt > rows[index].updatedAt -> rows[index] = state
+                }
+            }
+            return rows
+        }
+
         /** Past this fraction the video counts as watched rather than in progress. */
         const val WatchedThreshold = 0.9
 
