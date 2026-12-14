@@ -163,7 +163,7 @@ private fun RulesSection(rules: List<ChoiceRule>, onOpenPlayback: () -> Unit) {
         }
         Text(
             text = "Change these in Playback",
-            color = HaloColors.AccentLight,
+            color = HaloColors.AccentInk,
             fontSize = 14.5.sp,
             modifier = Modifier
                 .padding(top = 4.dp)

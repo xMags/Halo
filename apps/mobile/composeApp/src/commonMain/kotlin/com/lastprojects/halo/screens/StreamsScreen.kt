@@ -531,7 +531,7 @@ internal fun StreamsContent(
         }
         when (state) {
             is StreamsContentState.Loading -> Box(body, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = HaloColors.AccentLight)
+                CircularProgressIndicator(color = HaloColors.AccentInk)
             }
             is StreamsContentState.RequestFailure -> FailurePanel(
                 title = state.message,

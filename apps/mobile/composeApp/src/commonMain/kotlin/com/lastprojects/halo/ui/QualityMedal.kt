@@ -56,7 +56,7 @@ internal enum class MedalSize(
 
 @Composable
 internal fun QualityMedal(medal: Medal, modifier: Modifier = Modifier, size: MedalSize = MedalSize.Regular) {
-    val finish = finishOf(medal.finish)
+    val finish = finishOf(medal.finish, light = !LocalHaloPalette.current.isDark)
     val shape = RoundedCornerShape(size.corner)
     val description = listOfNotNull(medal.plate, medal.tag).joinToString(" ")
     Row(
@@ -153,9 +153,18 @@ private val Plain = Finish(
     tagInk = Color.White.copy(alpha = 0.45f),
 )
 
-private fun finishOf(finish: MedalFinish): Finish = when (finish) {
+/** The plain badge on the light page: the desktop's light badge colours. The metals are the same in both schemes. */
+private val PlainLight = Finish(
+    rim = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.078f), Color.Black.copy(alpha = 0.078f))),
+    edge = Color.Black.copy(alpha = 0.122f),
+    plate = Color(0xFF4A4A52),
+    ink = Brush.verticalGradient(listOf(Color(0xFFF4F4F6), Color(0xFFF4F4F6))),
+    tagInk = Color.Black.copy(alpha = 0.659f),
+)
+
+private fun finishOf(finish: MedalFinish, light: Boolean): Finish = when (finish) {
     MedalFinish.Gold -> Gold
     MedalFinish.Silver -> Silver
     MedalFinish.Bronze -> Bronze
-    MedalFinish.Plain -> Plain
+    MedalFinish.Plain -> if (light) PlainLight else Plain
 }

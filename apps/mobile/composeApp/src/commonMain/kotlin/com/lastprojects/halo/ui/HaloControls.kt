@@ -65,7 +65,7 @@ fun Segmented(
     Row(
         modifier = modifier
             .clip(SegmentedTrackShape)
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(HaloColors.wash(0.06f))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),
     ) {
@@ -75,7 +75,7 @@ fun Segmented(
                 modifier = Modifier
                     .weight(1f)
                     .clip(SegmentedThumbShape)
-                    .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                    .background(if (active) HaloColors.SegmentThumb else Color.Transparent)
                     .selectable(
                         selected = active,
                         role = Role.RadioButton,
@@ -88,7 +88,7 @@ fun Segmented(
                     text = option,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (active) Color.White else HaloColors.TextDim,
+                    color = if (active) HaloColors.Text else HaloColors.TextDim,
                 )
             }
         }

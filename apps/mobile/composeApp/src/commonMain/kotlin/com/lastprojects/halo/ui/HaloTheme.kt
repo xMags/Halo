@@ -59,6 +59,22 @@ class HaloPalette private constructor(
 ) {
     val isDark: Boolean get() = scheme == HaloScheme.Dark
 
+    /**
+     * A tint laid on the page (a track, a quiet fill, a divider): white over
+     * the dark ground, the light scheme's slate over the light one. The light
+     * wash is a fifth weaker, as the desktop's light fills are, because dark
+     * on pale reads stronger than pale on dark at the same alpha.
+     */
+    fun wash(alpha: Float): Color =
+        if (isDark) Color.White.copy(alpha = alpha) else LightWash.copy(alpha = alpha * 0.8f)
+
+    /** A text field's well: a quiet lift in the dark scheme, a grey well with an edge on the light one's white cards. */
+    val inputFill: Color get() = if (isDark) Color.White.copy(alpha = 0.06f) else LightWash.copy(alpha = 0.05f)
+    val inputEdge: Color get() = if (isDark) Color.Transparent else LightWash.copy(alpha = 0.14f)
+
+    /** The selected segment of a segmented control: lifted in the dark scheme, paper white in the light one. */
+    val segmentThumb: Color get() = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White
+
     /** The title page's hero wash: from a light veil at the top into the page's own ground. */
     val heroScrim: List<Color> = listOf(
         background.copy(alpha = 0.25f),
@@ -70,6 +86,9 @@ class HaloPalette private constructor(
     internal val type = HaloTypeStyles(text = text, textDim = textDim)
 
     companion object {
+        /** The desktop's light-scheme ink for fills and lines, rgb(16, 24, 40). */
+        private val LightWash = Color(red = 16f / 255f, green = 24f / 255f, blue = 40f / 255f)
+
         val Dark = HaloPalette(
             scheme = HaloScheme.Dark,
             background = Color(0xFF0A0C11),
@@ -165,6 +184,13 @@ object HaloColors {
      * figure reads as lit rather than flat. Never a text or icon colour.
      */
     val AccentLight: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.accentLight
+
+    /**
+     * The accent as text or an icon (links, kickers, a marked bookmark): the
+     * light accent on the dark page, the deep one on the light page, where the
+     * light one is too faint to read. The desktop's accent ink, both schemes.
+     */
+    val AccentInk: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.let { if (it.isDark) it.accentLight else it.accent }
     val Danger: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.danger
     val Success: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.success
 
@@ -202,6 +228,18 @@ object HaloColors {
     /** The fill and edge of a destructive button that is not the only thing on its surface. */
     val DangerFill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.dangerFill
     val DangerBorder: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.dangerBorder
+
+    /** A text field's fill and edge. */
+    val InputFill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.inputFill
+    val InputEdge: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.inputEdge
+
+    /** The selected segment of a segmented control. */
+    val SegmentThumb: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.segmentThumb
+
+    /** See [HaloPalette.wash]. */
+    @Composable
+    @ReadOnlyComposable
+    fun wash(alpha: Float): Color = LocalHaloPalette.current.wash(alpha)
 }
 
 /**

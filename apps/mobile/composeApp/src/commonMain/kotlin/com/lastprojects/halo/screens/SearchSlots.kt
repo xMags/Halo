@@ -108,7 +108,7 @@ private fun SlotFrame(
 }
 
 @Composable
-private fun SlotKicker(text: String, color: Color = HaloColors.AccentLight) {
+private fun SlotKicker(text: String, color: Color = HaloColors.AccentInk) {
     Text(text, style = monoStyle(11.sp, FontWeight.Bold, color), letterSpacing = 1.76.sp, maxLines = 1)
 }
 
@@ -240,7 +240,7 @@ internal fun TopMatchCard(meta: MetaPreview, inLibrary: Boolean, onOpen: () -> U
 @Composable
 @ReadOnlyComposable
 private fun toneColor(tone: ActionTone): Color = when (tone) {
-    ActionTone.Accent -> HaloColors.AccentLight
+    ActionTone.Accent -> HaloColors.AccentInk
     ActionTone.Warn -> HaloColors.Gold
     ActionTone.Bad -> HaloColors.Danger
     ActionTone.Mute -> HaloColors.TextDim
@@ -276,7 +276,7 @@ internal fun ActionCard(model: ActionCardModel, modifier: Modifier = Modifier) {
             }
         },
         text = {
-            SlotKicker(model.kicker, if (model.tone == ActionTone.Accent) HaloColors.AccentLight else toneColor(model.tone))
+            SlotKicker(model.kicker, if (model.tone == ActionTone.Accent) HaloColors.AccentInk else toneColor(model.tone))
             SlotTitle(model.title)
             SlotMeta(model.rating, model.mono, model.year, model.tail)
             model.progress?.let { fraction ->

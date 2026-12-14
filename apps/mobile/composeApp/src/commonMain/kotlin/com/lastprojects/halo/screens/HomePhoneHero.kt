@@ -111,7 +111,7 @@ internal fun PhoneFeaturedHero(
                 ) {
                     Text(
                         text = "FEATURED",
-                        style = monoStyle(11.sp, FontWeight.Bold, HaloColors.AccentLight),
+                        style = monoStyle(11.sp, FontWeight.Bold, HaloColors.AccentInk),
                         letterSpacing = 1.76.sp,
                     )
                     Box(Modifier.fillMaxWidth().height(TitleSlotHeight), contentAlignment = Alignment.BottomStart) {
@@ -144,7 +144,7 @@ internal fun PhoneFeaturedHero(
                         HeroButton(
                             label = null,
                             icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
-                            iconTint = if (inLibrary) HaloColors.AccentLight else HaloColors.Text,
+                            iconTint = if (inLibrary) HaloColors.AccentInk else HaloColors.Text,
                             iconDescription = if (inLibrary) "Remove from library" else "Add to library",
                             accent = false,
                             onClick = onToggleLibrary,

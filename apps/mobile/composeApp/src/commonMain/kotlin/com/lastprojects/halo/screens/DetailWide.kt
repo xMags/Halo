@@ -39,6 +39,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,14 +128,12 @@ internal val WidePlayButtonLift = 100.dp
 /** The desktop's compact bar. */
 internal val WideCompactBarHeight = 64.dp
 
-private val Ink = Color(0xFFF5F5F7)
-private val InkOnLight = Color(0xFF0B0B0D)
-private val PageDark = Color(0xFF0B0B0D)
-private val GlassFill = Color(0x7A16161A)
-private val GlassEdge = Color.White.copy(alpha = 0.10f)
-private val GlassLine = Color.White.copy(alpha = 0.09f)
-private val GoldLow = Color(0xFFC79A2E)
-private val GoldHigh = Color(0xFFF8E7A6)
+// The page's colours, from [DetailPalette] in the scheme in force.
+private val Ink: Color @Composable @ReadOnlyComposable get() = DetailPalette.current.ink
+private val InkOnLight: Color @Composable @ReadOnlyComposable get() = DetailPalette.current.inkInverse
+private val PageDark: Color @Composable @ReadOnlyComposable get() = DetailPalette.current.ground
+private val GlassEdge: Color @Composable @ReadOnlyComposable get() = DetailPalette.current.glassEdge
+private val GlassLine: Color @Composable @ReadOnlyComposable get() = DetailPalette.current.glassLine
 private val PanelShape = RoundedCornerShape(18.dp)
 private val RowShape = RoundedCornerShape(12.dp)
 private val PanelGap = 20.dp
@@ -146,17 +145,23 @@ private val WaysToWatchMinWidth = 940.dp
 /** Below this About goes under the cast instead of beside it. */
 private val SplitMinWidth = 1040.dp
 
-private fun ink(alpha: Float) = Ink.copy(alpha = alpha)
+@Composable
+@ReadOnlyComposable
+private fun ink(alpha: Float) = DetailPalette.current.inkAt(alpha)
 
 /** Frosted glass over the pinned art, which is what [state] samples. */
-private fun Modifier.wideGlass(state: HazeState): Modifier = this
-    .clip(PanelShape)
-    .hazeEffect(state) {
-        blurRadius = 28.dp
-        backgroundColor = PageDark
-        tints = listOf(HazeTint(GlassFill))
-    }
-    .border(1.dp, GlassEdge, PanelShape)
+@Composable
+private fun Modifier.wideGlass(state: HazeState): Modifier {
+    val palette = DetailPalette.current
+    return this
+        .clip(PanelShape)
+        .hazeEffect(state) {
+            blurRadius = 28.dp
+            backgroundColor = palette.ground
+            tints = listOf(HazeTint(palette.glassFill))
+        }
+        .border(1.dp, palette.glassEdge, PanelShape)
+}
 
 @Composable
 internal fun DetailWideBody(
@@ -291,6 +296,7 @@ internal fun DetailWideBody(
  */
 @Composable
 private fun WideBackdrop(art: String?, heroHeight: Dp, modifier: Modifier) {
+    val scrim = DetailPalette.current.heroScrim
     Box(modifier.fillMaxSize()) {
         if (art == null) return@Box
         // Scaled past the edges so the blur has art to sample there too
@@ -306,7 +312,7 @@ private fun WideBackdrop(art: String?, heroHeight: Dp, modifier: Modifier) {
                 }
                 .blur(60.dp, BlurredEdgeTreatment.Rectangle),
         )
-        Box(Modifier.fillMaxSize().background(Color(0x9E08080A)))
+        Box(Modifier.fillMaxSize().background(DetailPalette.current.backdropDim))
         Box(Modifier.fillMaxWidth().height(heroHeight).fadeOutBelow(0.66f)) {
             HaloAsyncImage(
                 url = art,
@@ -318,10 +324,10 @@ private fun WideBackdrop(art: String?, heroHeight: Dp, modifier: Modifier) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
-                        0f to Color(0xDB0B0B0D),
-                        0.34f to Color(0x850B0B0D),
-                        0.62f to Color(0x1A0B0B0D),
-                        1f to Color(0x520B0B0D),
+                        0f to scrim[0],
+                        0.34f to scrim[1],
+                        0.62f to scrim[2],
+                        1f to scrim[3],
                     ),
                 ),
             )
@@ -412,7 +418,7 @@ private fun WideHero(
                     ) {
                         val fraction = playTarget.progress
                         if (fraction != null) {
-                            Box(Modifier.width(160.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
+                            Box(Modifier.width(160.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(DetailPalette.current.barTrack)) {
                                 Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).fillMaxHeight().background(Ink))
                             }
                             playTarget.left?.let { Text(it.lowercase(), color = ink(0.72f), fontSize = 13.sp) }
@@ -469,7 +475,7 @@ private fun HeroFacts(facts: List<String>, certificate: String?, rating: String?
                 color = ink(0.74f),
                 fontSize = 12.sp,
                 maxLines = 1,
-                modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
+                modifier = Modifier.border(1.dp, DetailPalette.current.certStroke, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp),
             )
         }
         rating?.let {
@@ -510,7 +516,7 @@ private fun RoundGlassButton(icon: ImageVector, label: String, on: Boolean, onCl
         Modifier
             .size(46.dp)
             .clip(CircleShape)
-            .background(if (on) Ink.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.12f))
+            .background(if (on) DetailPalette.current.roundOn else DetailPalette.current.round)
             .border(1.dp, GlassEdge, CircleShape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -550,10 +556,10 @@ private fun WaysToWatchCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 QualityMedal(group.medal)
-                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.1f))) {
+                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(DetailPalette.current.meterTrack)) {
                     val share = (group.count.toFloat() / most).coerceAtLeast(0.04f)
                     // Gold is spent on the top tier only, as on the medal.
-                    val fill = if (group.rank == 0) Brush.horizontalGradient(listOf(GoldLow, GoldHigh)) else Brush.horizontalGradient(listOf(ink(0.7f), ink(0.7f)))
+                    val fill = if (group.rank == 0) Brush.horizontalGradient(listOf(DetailPalette.current.goldLow, DetailPalette.current.goldHigh)) else Brush.horizontalGradient(listOf(ink(0.7f), ink(0.7f)))
                     Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(fill))
                 }
                 Text(
@@ -574,7 +580,7 @@ private fun WaysToWatchCard(
                 .fillMaxWidth()
                 .height(40.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.1f))
+                .background(DetailPalette.current.browse)
                 .border(1.dp, GlassEdge, RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button, onClick = onBrowse),
             contentAlignment = Alignment.Center,
@@ -658,14 +664,14 @@ private fun WideEpisodeRow(
         Modifier
             .fillMaxWidth()
             .clip(RowShape)
-            .background(if (current) Color.White.copy(alpha = 0.05f) else Color.Transparent)
+            .background(if (current) DetailPalette.current.current else Color.Transparent)
             .border(1.dp, if (current) GlassEdge else Color.Transparent, RowShape)
             .longPressClickable(onClick = onClick, onLongPress = menu)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.width(152.dp).height(86.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.05f))) {
+        Box(Modifier.width(152.dp).height(86.dp).clip(RoundedCornerShape(8.dp)).background(DetailPalette.current.art)) {
             if (video.thumbnail != null) {
                 HaloAsyncImage(url = video.thumbnail, contentDescription = null, modifier = Modifier.fillMaxSize())
             } else {
@@ -785,7 +791,7 @@ private fun CastPanel(credits: List<Credit>, glass: HazeState, onOpen: (Credit) 
                         .clickable(role = Role.Button, onClickLabel = credit.name) { onOpen(credit) },
                 ) {
                     Box(
-                        Modifier.width(128.dp).height(160.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.05f)),
+                        Modifier.width(128.dp).height(160.dp).clip(RoundedCornerShape(12.dp)).background(DetailPalette.current.art),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(initialsOf(credit.name), color = ink(0.45f), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
@@ -851,7 +857,7 @@ internal fun BoxScope.WideCompactBar(
         modifier = Modifier.align(Alignment.TopStart),
     ) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        Box(Modifier.fillMaxWidth().glassSurface(Color(0x99101014))) {
+        Box(Modifier.fillMaxWidth().glassSurface(DetailPalette.current.compactFill)) {
             Row(
                 Modifier
                     .fillMaxWidth()

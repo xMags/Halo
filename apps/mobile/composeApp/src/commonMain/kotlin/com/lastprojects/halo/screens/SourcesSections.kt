@@ -57,6 +57,7 @@ import com.lastprojects.halo.downloads.DownloadEntry
 import com.lastprojects.halo.magnets.MagnetCopy
 import com.lastprojects.halo.magnets.MagnetFile
 import com.lastprojects.halo.ui.HaloColors
+import com.lastprojects.halo.ui.LocalHaloPalette
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.HaloSpacing
@@ -162,7 +163,7 @@ internal fun FilterRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(option.label, color = if (on) HaloColors.AccentLight else HaloColors.TextDim, fontSize = 14.sp)
+                Text(option.label, color = if (on) HaloColors.AccentInk else HaloColors.TextDim, fontSize = 14.sp)
                 Text("${counts[option] ?: 0}", color = SourcesPalette.Faint, fontSize = 12.sp)
             }
         }
@@ -315,13 +316,13 @@ internal fun PlaySaveButtons(save: SaveState, onPlay: () -> Unit, onSave: () -> 
                 .weight(1f)
                 .height(46.dp)
                 .clip(SourcesPalette.ControlShape)
-                .background(HaloColors.AccentLight)
+                .background(SourcesPalette.PlayFill)
                 .clickable(role = Role.Button, onClick = onPlay),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(HaloIcons.Play, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
-            Text("Play", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            Icon(HaloIcons.Play, contentDescription = null, tint = SourcesPalette.OnPlay, modifier = Modifier.size(20.dp))
+            Text("Play", color = SourcesPalette.OnPlay, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
         if (save != SaveState.Unavailable) SaveButton(save, onSave)
     }
@@ -361,9 +362,9 @@ private fun SaveGlyph(save: SaveState, tint: Color) {
         is SaveState.Saving -> {
             val fraction = save.fraction
             if (fraction == null) {
-                CircularProgressIndicator(Modifier.size(16.dp), color = HaloColors.AccentLight, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.size(16.dp), color = HaloColors.AccentInk, strokeWidth = 2.dp)
             } else {
-                CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(16.dp), color = HaloColors.AccentLight, strokeWidth = 2.dp)
+                CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(16.dp), color = HaloColors.AccentInk, strokeWidth = 2.dp)
             }
         }
         SaveState.Saved -> Icon(HaloIcons.Check, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
@@ -459,12 +460,12 @@ private fun RowScope.RowSaveMark(save: SaveState) {
         is SaveState.Saving -> {
             val fraction = save.fraction
             if (fraction == null) {
-                CircularProgressIndicator(glyph.semantics { contentDescription = "Saving" }, color = HaloColors.AccentLight, strokeWidth = 2.dp)
+                CircularProgressIndicator(glyph.semantics { contentDescription = "Saving" }, color = HaloColors.AccentInk, strokeWidth = 2.dp)
             } else {
                 CircularProgressIndicator(
                     progress = { fraction },
                     modifier = glyph.semantics { contentDescription = "Saving" },
-                    color = HaloColors.AccentLight,
+                    color = HaloColors.AccentInk,
                     strokeWidth = 2.dp,
                 )
             }
@@ -478,6 +479,7 @@ private fun RowScope.RowSaveMark(save: SaveState) {
 @Composable
 internal fun MoreButton(count: Int, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
+    val dashed = DashedEdge
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -487,7 +489,7 @@ internal fun MoreButton(count: Int, onClick: () -> Unit) {
             .drawBehind {
                 val inset = 0.5.dp.toPx()
                 drawRoundRect(
-                    color = DashedEdge,
+                    color = dashed,
                     topLeft = Offset(inset, inset),
                     size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
                     cornerRadius = CornerRadius(10.dp.toPx()),
@@ -597,22 +599,23 @@ internal fun HowBuiltBar(
     insetNavigationBar: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val edge = SourcesPalette.CardEdge
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(FooterFill)
-            .drawBehind { drawLine(SourcesPalette.CardEdge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+            .drawBehind { drawLine(edge, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
             .clickable(role = Role.Button, onClick = onOpen)
             .then(if (insetNavigationBar) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
             .height(48.dp)
             .padding(horizontal = HaloSpacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("How this list was built", color = HaloColors.AccentLight, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
+        Text("How this list was built", color = HaloColors.AccentInk, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
         Icon(
             HaloIcons.ChevronDown,
             contentDescription = "Show",
-            tint = HaloColors.AccentLight,
+            tint = HaloColors.AccentInk,
             modifier = Modifier.size(20.dp).rotate(180f),
         )
     }
@@ -648,6 +651,8 @@ internal fun statusInk(status: SourceStatus): Color = when (status) {
     SourceStatus.Uncached, SourceStatus.Unknown -> HaloColors.TextDim
 }
 
+@Composable
+@ReadOnlyComposable
 private fun statusDot(status: SourceStatus): Color = when (status) {
     SourceStatus.Instant -> SourcesPalette.StatusGreen
     SourceStatus.Caching -> SourcesPalette.Caution
@@ -661,21 +666,33 @@ private val PickGlow: Brush @Composable @ReadOnlyComposable get() = Brush.linear
     0f to HaloColors.AccentLight.copy(alpha = 0.141f),
     0.62f to Color.Transparent,
 )
-private val DashedEdge = Color.White.copy(alpha = 0.149f)
-private val BannerFill = Color(0xFF433519)
-private val BannerEdge = SourcesPalette.Caution.copy(alpha = 0.24f)
-private val FooterFill = Color(0xFF1C1E24)
+private val DashedEdge: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.149f)
+private val BannerFill: Color @Composable @ReadOnlyComposable get() =
+    if (LocalHaloPalette.current.isDark) Color(0xFF433519) else SourcesPalette.Caution.copy(alpha = 0.12f)
+private val BannerEdge: Color @Composable @ReadOnlyComposable get() = SourcesPalette.Caution.copy(alpha = 0.24f)
+private val FooterFill: Color @Composable @ReadOnlyComposable get() =
+    if (LocalHaloPalette.current.isDark) Color(0xFF1C1E24) else Color(0xFFFAFBFD)
 
-/** The colours the sources page shares between its list and its details sheet. */
+/**
+ * The colours the sources page shares between its list and its details sheet.
+ * The light values are the desktop's light card, control and status colours.
+ */
 internal object SourcesPalette {
-    val StatusGreen = Color(0xFF6CCB5F)
-    val Caution = Color(0xFFFCE100)
-    val Faint = Color.White.copy(alpha = 0.365f)
-    val CardFill = Color.White.copy(alpha = 0.051f)
-    val CardEdge = Color.White.copy(alpha = 0.082f)
-    val ButtonFill = Color.White.copy(alpha = 0.059f)
+    private val dark: Boolean @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.isDark
+    private val Slate = Color(red = 16f / 255f, green = 24f / 255f, blue = 40f / 255f)
+
+    val StatusGreen: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFF6CCB5F) else Color(0xFF13875A)
+    val Caution: Color @Composable @ReadOnlyComposable get() = if (dark) Color(0xFFFCE100) else Color(0xFFA45F00)
+    val Faint: Color @Composable @ReadOnlyComposable get() = if (dark) Color.White.copy(alpha = 0.365f) else Color(0xFF8A92A3)
+    val CardFill: Color @Composable @ReadOnlyComposable get() = if (dark) Color.White.copy(alpha = 0.051f) else Color.White.copy(alpha = 0.82f)
+    val CardEdge: Color @Composable @ReadOnlyComposable get() = if (dark) Color.White.copy(alpha = 0.082f) else Slate.copy(alpha = 0.08f)
+    val ButtonFill: Color @Composable @ReadOnlyComposable get() = if (dark) Color.White.copy(alpha = 0.059f) else Color.White.copy(alpha = 0.85f)
     val ControlShape = RoundedCornerShape(4.dp)
-    val Track = Color.White.copy(alpha = 0.10f)
+    val Track: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.10f)
+
+    /** Play: the light accent with dark ink on the dark page, the deep accent with white on the light one. */
+    val PlayFill: Color @Composable @ReadOnlyComposable get() = if (dark) HaloColors.AccentLight else HaloColors.Accent
+    val OnPlay: Color @Composable @ReadOnlyComposable get() = if (dark) Color.Black else Color.White
 }
 
 /**

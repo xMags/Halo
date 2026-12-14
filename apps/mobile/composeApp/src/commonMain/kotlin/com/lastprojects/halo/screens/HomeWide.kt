@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import com.lastprojects.halo.browse.historyVideoTag
 import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloColors
+import com.lastprojects.halo.ui.LocalHaloPalette
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.ResponsiveInfo
 import com.lastprojects.halo.ui.fadeHiddenEdges
@@ -79,9 +81,11 @@ private val ChipFill = Color.Black.copy(alpha = 0.69f)
 private val HeroShape = RoundedCornerShape(8.dp)
 private val ButtonShape = RoundedCornerShape(6.dp)
 
-/** The desktop's dark hero scrim: solid behind the text, gone by the art's far side. */
-private val ScrimSolid = Color(0xF518181A)
-private val ScrimHalf = Color(0x9E18181A)
+/** The desktop's hero scrim: solid behind the text, gone by the art's far side; the page's own ground in the light scheme. */
+private val ScrimSolid: Color @Composable @ReadOnlyComposable get() =
+    if (LocalHaloPalette.current.isDark) Color(0xF518181A) else HaloColors.Background.copy(alpha = 0.96f)
+private val ScrimHalf: Color @Composable @ReadOnlyComposable get() =
+    if (LocalHaloPalette.current.isDark) Color(0x9E18181A) else HaloColors.Background.copy(alpha = 0.5f)
 
 /** Fades the layer out over its lower part, as the desktop masks the banner art into the page. */
 internal fun Modifier.fadeOutBelow(from: Float): Modifier = this
@@ -165,7 +169,7 @@ internal fun WideFeaturedHero(
                         HeroButton(
                             label = if (inLibrary) "In library" else "Add to library",
                             icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
-                            iconTint = if (inLibrary) HaloColors.AccentLight else HaloColors.Text,
+                            iconTint = if (inLibrary) HaloColors.AccentInk else HaloColors.Text,
                             accent = false,
                             onClick = onToggleLibrary,
                         )
@@ -225,7 +229,7 @@ internal fun HeroButton(
     icon: ImageVector?,
     accent: Boolean,
     onClick: () -> Unit,
-    iconTint: Color = if (accent) Color.White else HaloColors.Text,
+    iconTint: Color = if (accent) HaloColors.OnAccent else HaloColors.Text,
     iconDescription: String? = null,
     height: Dp = 36.dp,
 ) {
@@ -241,7 +245,7 @@ internal fun HeroButton(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         icon?.let { Icon(it, contentDescription = iconDescription, tint = iconTint, modifier = Modifier.size(16.dp)) }
-        label?.let { Text(it, color = if (accent) Color.White else HaloColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        label?.let { Text(it, color = if (accent) HaloColors.OnAccent else HaloColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
 }
 

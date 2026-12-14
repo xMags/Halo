@@ -137,7 +137,7 @@ fun ConfirmSheet(
             SheetButton(
                 label = cancelLabel,
                 labelColor = HaloColors.Text,
-                fill = Color.White.copy(alpha = 0.06f),
+                fill = HaloColors.wash(0.06f),
                 border = HaloColors.GlassBorder,
                 onClick = onDismiss,
             )
