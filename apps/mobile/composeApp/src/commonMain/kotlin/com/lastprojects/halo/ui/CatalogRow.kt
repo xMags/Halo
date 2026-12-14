@@ -148,7 +148,7 @@ fun RowHeading(title: String, source: String?, gutter: Dp, onSeeAll: (() -> Unit
         if (onSeeAll != null) {
             Text(
                 text = "See all",
-                color = HaloColors.AccentLight,
+                color = HaloColors.AccentInk,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

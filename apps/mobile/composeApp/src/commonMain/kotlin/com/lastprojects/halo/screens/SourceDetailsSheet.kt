@@ -284,5 +284,7 @@ private fun FileName(name: String, modifier: Modifier = Modifier) {
 }
 
 private const val CopiedMillis = 1600L
-private val ChipFill = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f)
-private val ChipMutedFill = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)
+private val ChipFill: androidx.compose.ui.graphics.Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = HaloColors.wash(0.08f)
+private val ChipMutedFill: androidx.compose.ui.graphics.Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = HaloColors.wash(0.06f)

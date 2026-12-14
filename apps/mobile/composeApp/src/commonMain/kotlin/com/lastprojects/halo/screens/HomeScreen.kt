@@ -38,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,6 +81,7 @@ import com.lastprojects.halo.ui.CatalogRow
 import com.lastprojects.halo.ui.CenterMessage
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloColors
+import com.lastprojects.halo.ui.LocalHaloPalette
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.HaloSpacing
@@ -773,7 +775,7 @@ private fun DotFill(dwellMillis: Int) {
 }
 
 private const val DotTransitionMs = 200
-private val DotIdleFill = Color.White.copy(alpha = 0.32f)
+private val DotIdleFill: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.32f)
 
 /**
  * Sits inside the hero's own clickable area. The inner press wins in Compose

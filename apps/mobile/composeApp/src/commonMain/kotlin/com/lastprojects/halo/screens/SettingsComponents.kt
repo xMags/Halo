@@ -139,7 +139,8 @@ internal fun AddonUrlRow(
             modifier = Modifier
                 .weight(1f)
                 .clip(AddonInputShape)
-                .background(Color.White.copy(alpha = 0.06f))
+                .background(HaloColors.InputFill)
+                .border(1.dp, HaloColors.InputEdge, AddonInputShape)
                 .semantics { contentDescription = label }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             decorationBox = { input ->
@@ -332,7 +333,7 @@ internal fun HaloSwitch(
                 when {
                     checked && enabled -> HaloColors.Accent
                     checked -> HaloColors.Accent.copy(alpha = 0.45f)
-                    else -> Color.White.copy(alpha = 0.16f)
+                    else -> HaloColors.wash(0.16f)
                 },
             )
             .toggleable(
@@ -400,7 +401,7 @@ internal fun ProfileRow(name: String, caption: String, avatar: @Composable () ->
             )
             Text(
                 text = caption,
-                style = monoStyle(11.5.sp, FontWeight.Bold, color = HaloColors.AccentLight, letterSpacing = 1.sp),
+                style = monoStyle(11.5.sp, FontWeight.Bold, color = HaloColors.AccentInk, letterSpacing = 1.sp),
                 maxLines = 1,
             )
         }

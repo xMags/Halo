@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -251,5 +252,5 @@ private val RailBodyBottomPadding = 22.dp
 
 private val RailScrim = Color(red = 4f / 255f, green = 5f / 255f, blue = 8f / 255f, alpha = 0.5f)
 private val RailFill = Color(red = 18f / 255f, green = 20f / 255f, blue = 27f / 255f, alpha = 0.94f)
-private val RailEdge = Color.White.copy(alpha = 0.11f)
-private val CloseButtonFill = Color.White.copy(alpha = 0.08f)
+private val RailEdge: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.11f)
+private val CloseButtonFill: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.08f)

@@ -52,6 +52,7 @@ import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.HaloSpacing
+import com.lastprojects.halo.ui.LocalHaloPalette
 import com.lastprojects.halo.ui.longPressClickable
 import com.lastprojects.halo.ui.monoStyle
 
@@ -66,16 +67,19 @@ private val TileShape = RoundedCornerShape(HaloRadius.Lg - 2.dp)
 private val CardShape = RoundedCornerShape(HaloRadius.Lg)
 private val PillShape = RoundedCornerShape(HaloRadius.Pill)
 private val SectionTitleSize = 21.sp
-private val DividerColor = Color.White.copy(alpha = 0.06f)
+private val DividerColor: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.06f)
+
+/** Under a still, so the same in both schemes. */
 private val ProgressTrack = Color.White.copy(alpha = 0.25f)
 
 /** A picker that narrows the list (a long season's episode range) is marked in the accent. */
 private val PillActiveFill: Color @Composable @ReadOnlyComposable get() = HaloColors.Accent.copy(alpha = 0.16f)
 private val PillActiveBorder: Color @Composable @ReadOnlyComposable get() = HaloColors.Accent.copy(alpha = 0.55f)
-private val PillActiveLabel = Color(0xFF7EC0FF)
+private val PillActiveLabel: Color @Composable @ReadOnlyComposable get() =
+    if (LocalHaloPalette.current.isDark) Color(0xFF7EC0FF) else HaloColors.Accent
 
 /** An episode's length and date: quieter than its synopsis. */
-private val EpisodeMetaColor = Color(0xFF6F7789)
+private val EpisodeMetaColor: Color @Composable @ReadOnlyComposable get() = HaloColors.TextFaint
 
 private val HeroLogoMaxWidth = 300.dp
 private val HeroLogoMaxHeight = 110.dp
@@ -199,7 +203,8 @@ private fun ImdbRating(rating: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = "IMDb",
-            color = Color.Black,
+            // Dark on the dark scheme's pale gold, white on the light scheme's deep one.
+            color = if (LocalHaloPalette.current.isDark) Color.Black else Color.White,
             fontSize = 10.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(HaloColors.Gold).padding(horizontal = 4.dp, vertical = 1.dp),
@@ -227,7 +232,7 @@ internal fun PlayBlock(target: PlayTarget, availability: Availability?, loading:
             ) {
                 Icon(HaloIcons.Play, contentDescription = null, tint = HaloColors.OnPrimary, modifier = Modifier.size(20.dp))
                 Text(text = target.label, color = HaloColors.OnPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                target.left?.let { Text(text = it, style = monoStyle(12.sp, color = Color(0xFF555555))) }
+                target.left?.let { Text(text = it, style = monoStyle(12.sp, color = HaloColors.OnPrimary.copy(alpha = 0.6f))) }
             }
             target.progress?.let { fraction ->
                 Box(
@@ -261,7 +266,7 @@ private fun QualityLine(availability: Availability?, loading: Boolean) {
             Text(
                 text = best.label,
                 style = monoStyle(11.5.sp, FontWeight.Bold, HaloColors.Text),
-                modifier = Modifier.border(1.dp, Color(0xFF3A4152), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
+                modifier = Modifier.border(1.dp, HaloColors.wash(0.2f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
             )
         }
         Text(text = text, style = monoStyle(11.5.sp, color = HaloColors.TextDim))
@@ -307,13 +312,13 @@ internal fun Synopsis(text: String, expanded: Boolean, onToggle: () -> Unit) {
     ) {
         Text(
             text = text,
-            color = Color(0xFFC3C9D6),
+            color = HaloColors.TextMeta,
             fontSize = 15.sp,
             lineHeight = 23.sp,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(text = if (expanded) "Less" else "More", color = HaloColors.AccentLight, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = if (expanded) "Less" else "More", color = HaloColors.AccentInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -449,7 +454,7 @@ internal fun PageButtons(previous: String?, next: String?, onPrevious: () -> Uni
 internal fun WaysToWatch(availability: Availability, onBrowse: () -> Unit) {
     val most = availability.groups.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
     Column(
-        Modifier.fillMaxWidth().clip(CardShape).background(HaloColors.Surface).border(1.dp, Color.White.copy(alpha = 0.08f), CardShape)
+        Modifier.fillMaxWidth().clip(CardShape).background(HaloColors.Surface).border(1.dp, HaloColors.wash(0.08f), CardShape)
             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
     ) {
         availability.groups.forEach { group ->
@@ -458,9 +463,9 @@ internal fun WaysToWatch(availability: Availability, onBrowse: () -> Unit) {
                     text = group.label,
                     style = monoStyle(11.sp, FontWeight.Bold, HaloColors.Text),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.width(72.dp).border(1.dp, Color(0xFF3A4152), RoundedCornerShape(4.dp)).padding(vertical = 4.dp),
+                    modifier = Modifier.width(72.dp).border(1.dp, HaloColors.wash(0.2f), RoundedCornerShape(4.dp)).padding(vertical = 4.dp),
                 )
-                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.10f))) {
+                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(HaloColors.wash(0.10f))) {
                     Box(Modifier.fillMaxWidth(group.count.toFloat() / most).fillMaxHeight().background(HaloColors.TextMeta))
                 }
                 Text(
@@ -512,7 +517,7 @@ internal fun initialsOf(name: String): String =
 /** Facts the addon sends, as label and value rows on one card. */
 @Composable
 internal fun AboutCard(rows: List<Pair<String, String>>) {
-    Column(Modifier.fillMaxWidth().clip(CardShape).background(HaloColors.Surface).border(1.dp, Color.White.copy(alpha = 0.08f), CardShape)) {
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(HaloColors.Surface).border(1.dp, HaloColors.wash(0.08f), CardShape)) {
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(DividerColor))
             Row(

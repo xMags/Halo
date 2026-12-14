@@ -22,7 +22,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -32,6 +33,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.lastprojects.halo.browse.HeroLogoPolicy
+import com.lastprojects.halo.browse.HeroLogoTreatment
+import com.lastprojects.halo.ui.LocalHaloPalette
 import coil3.PlatformContext
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
@@ -108,7 +112,7 @@ internal fun TitleArt(
     Box(Modifier.height(logoMaxHeight), contentAlignment = Alignment.BottomStart) {
         if (outOfPatience && state !is AsyncImagePainter.State.Success) nameText()
         when {
-            state is AsyncImagePainter.State.Success -> LoadedLogo(state.painter, name, logoMaxWidth, logoMaxHeight)
+            state is AsyncImagePainter.State.Success -> LoadedLogo(state.painter, name, logoMaxWidth, logoMaxHeight, nameText)
             // Stays composed until then: it is what asks for the picture.
             painter != null -> Image(
                 painter = painter,
@@ -123,18 +127,31 @@ internal fun TitleArt(
  * Draws only the part of the logo that shows. Logo files carry uneven
  * transparent margins, so fitting the whole file makes the art look small and
  * leaves it adrift from the line under it, by a different amount for every title.
+ *
+ * On a light page the logo is also judged ([HeroLogoPolicy]): a light one is
+ * drawn in the page's ink, and one that is a picture rather than a mark gives
+ * way to the name.
  */
 @Composable
-private fun LoadedLogo(painter: Painter, name: String, maxWidth: Dp, maxHeight: Dp) {
+private fun LoadedLogo(painter: Painter, name: String, maxWidth: Dp, maxHeight: Dp, nameText: @Composable () -> Unit) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val area = remember(painter) { visibleArea(painter, layoutDirection) }
+    val palette = LocalHaloPalette.current
+    val probe = remember(painter) { probeLogo(painter, layoutDirection) }
+    val treatment = HeroLogoPolicy.choose(probe?.luminance, probe?.coverage, lightTheme = !palette.isDark)
+    if (treatment == HeroLogoTreatment.Name) {
+        nameText()
+        return
+    }
+    val ink = if (treatment == HeroLogoTreatment.Inked) ColorFilter.tint(palette.text, BlendMode.SrcIn) else null
+    val area = probe?.area
     if (area == null) {
         Image(
             painter = painter,
             contentDescription = name,
             contentScale = ContentScale.Fit,
             alignment = Alignment.BottomStart,
+            colorFilter = ink,
             modifier = Modifier.widthIn(max = maxWidth).height(maxHeight),
         )
         return
@@ -153,18 +170,20 @@ private fun LoadedLogo(painter: Painter, name: String, maxWidth: Dp, maxHeight: 
             .drawBehind {
                 val whole = Size(size.width / area.width, size.height / area.height)
                 translate(left = -area.left * whole.width, top = -area.top * whole.height) {
-                    with(painter) { draw(whole) }
+                    with(painter) { draw(whole, colorFilter = ink) }
                 }
             },
     )
 }
 
+/** What one look at a logo's pixels tells: where it shows, and how light and how solid it is. */
+private class LogoProbe(val area: Rect?, val luminance: Double?, val coverage: Double?)
+
 /**
- * The part of [painter] that is not transparent, as fractions of its size. Null
- * when that cannot be told, for a painter with no size or nothing visible; the
- * caller then draws the whole file as it came.
+ * Draws [painter] small and reads it back. Null when that cannot be done, for
+ * a painter with no size; the caller then draws the whole file as it came.
  */
-private fun visibleArea(painter: Painter, layoutDirection: LayoutDirection): Rect? {
+private fun probeLogo(painter: Painter, layoutDirection: LayoutDirection): LogoProbe? {
     val size = painter.intrinsicSize
     if (size.isUnspecified() || size.width <= 0f || size.height <= 0f) return null
     val height = max(1, (ProbeWidth * size.height / size.width).roundToInt())
@@ -178,21 +197,28 @@ private fun visibleArea(painter: Painter, layoutDirection: LayoutDirection): Rec
         ) {
             with(painter) { draw(this@draw.size) }
         }
-        opaqueBounds(bitmap)
+        val argb = IntArray(bitmap.width * bitmap.height)
+        bitmap.readPixels(argb)
+        LogoProbe(
+            area = opaqueBounds(argb, bitmap.width, bitmap.height),
+            luminance = HeroLogoPolicy.luminance(argb),
+            coverage = HeroLogoPolicy.coverage(argb),
+        )
     }.getOrNull()
 }
 
 private fun Size.isUnspecified(): Boolean = this == Size.Unspecified
 
-private fun opaqueBounds(bitmap: ImageBitmap): Rect? {
-    val pixels = bitmap.toPixelMap()
-    var left = bitmap.width
-    var top = bitmap.height
+/** The bounds of the pixels at least [VisibleAlpha] opaque, as fractions of the picture; null when none are. */
+private fun opaqueBounds(argb: IntArray, width: Int, height: Int): Rect? {
+    val threshold = (VisibleAlpha * 255).roundToInt()
+    var left = width
+    var top = height
     var right = -1
     var bottom = -1
-    for (y in 0 until bitmap.height) {
-        for (x in 0 until bitmap.width) {
-            if (pixels[x, y].alpha < VisibleAlpha) continue
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            if (argb[y * width + x] ushr 24 < threshold) continue
             left = min(left, x)
             top = min(top, y)
             right = max(right, x)
@@ -201,9 +227,9 @@ private fun opaqueBounds(bitmap: ImageBitmap): Rect? {
     }
     if (right < 0) return null
     return Rect(
-        left = left.toFloat() / bitmap.width,
-        top = top.toFloat() / bitmap.height,
-        right = (right + 1).toFloat() / bitmap.width,
-        bottom = (bottom + 1).toFloat() / bitmap.height,
+        left = left.toFloat() / width,
+        top = top.toFloat() / height,
+        right = (right + 1).toFloat() / width,
+        bottom = (bottom + 1).toFloat() / height,
     )
 }

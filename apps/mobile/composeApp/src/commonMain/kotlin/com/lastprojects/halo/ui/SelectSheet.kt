@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +36,7 @@ data class SelectOption(
     val destructive: Boolean = false,
 )
 
-private val DividerColor = Color.White.copy(alpha = 0.08f)
+private val DividerColor: Color @Composable @ReadOnlyComposable get() = HaloColors.wash(0.08f)
 
 /**
  * Frosted picker for audio tracks, subtitles, seasons, and settings choices.
@@ -91,7 +92,7 @@ fun SelectSheet(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(HaloRadius.Pill))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(HaloColors.wash(0.08f))
                     .clickable(role = Role.Button, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) {
@@ -158,8 +159,8 @@ private fun SheetOptionRow(option: SelectOption, onClick: () -> Unit) {
                     text = option.label,
                     color = when {
                         option.destructive -> HaloColors.Danger
-                        option.selected -> Color.White
-                        else -> Color.White.copy(alpha = 0.9f)
+                        option.selected -> HaloColors.Text
+                        else -> HaloColors.Text.copy(alpha = 0.9f)
                     },
                     fontSize = 15.5.sp,
                     fontWeight = if (option.selected) FontWeight.Bold else FontWeight.Medium,
@@ -167,7 +168,7 @@ private fun SheetOptionRow(option: SelectOption, onClick: () -> Unit) {
                 if (option.detail != null) {
                     Text(
                         text = option.detail,
-                        color = Color.White.copy(alpha = 0.45f),
+                        color = HaloColors.TextDim,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 1.dp),
                     )

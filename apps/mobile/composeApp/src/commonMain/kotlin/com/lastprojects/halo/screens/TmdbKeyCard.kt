@@ -115,7 +115,7 @@ internal fun TmdbKeyCard(graph: SessionGraph) {
                 horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Md),
                 verticalAlignment = Alignment.Top,
             ) {
-                Icon(HaloIcons.Person, contentDescription = null, tint = HaloColors.AccentLight, modifier = Modifier.size(20.dp))
+                Icon(HaloIcons.Person, contentDescription = null, tint = HaloColors.AccentInk, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("People search", style = HaloType.Body.copy(color = HaloColors.Text, fontWeight = FontWeight.SemiBold))
                     Text(
@@ -176,7 +176,8 @@ internal fun TmdbKeyCard(graph: SessionGraph) {
                         modifier = Modifier
                             .weight(1f)
                             .clip(InputShape)
-                            .background(Color.White.copy(alpha = 0.06f))
+                            .background(HaloColors.InputFill)
+                            .border(1.dp, HaloColors.InputEdge, InputShape)
                             .semantics { contentDescription = "TMDB API key or read access token" }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         decorationBox = { input ->

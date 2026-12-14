@@ -112,7 +112,7 @@ fun PosterCard(
                     .fillMaxWidth()
                     .height(3.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.18f)),
+                    .background(HaloColors.wash(0.18f)),
             ) {
                 Box(
                     Modifier

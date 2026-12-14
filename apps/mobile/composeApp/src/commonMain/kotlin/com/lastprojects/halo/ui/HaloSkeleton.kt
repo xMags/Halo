@@ -27,6 +27,13 @@ private val highlightBand = listOf(
     Color.Transparent,
 )
 
+/** The light scheme's band: a white sheen over a grey tile, as a white tile on the pale page would show no sweep. */
+private val highlightBandLight = listOf(
+    Color.Transparent,
+    Color.White.copy(alpha = 0.7f),
+    Color.Transparent,
+)
+
 /**
  * Loading placeholder: a highlight band sweeping across a surface tile. Sized
  * and shaped entirely by the caller's [modifier] — clip it to match whatever it
@@ -52,7 +59,9 @@ fun HaloSkeleton(modifier: Modifier = Modifier) {
         ),
         label = "skeleton-sweep",
     )
-    val surface = HaloColors.Surface
+    val dark = LocalHaloPalette.current.isDark
+    val surface = if (dark) HaloColors.Surface else HaloColors.SurfaceHigh
+    val bandColors = if (dark) highlightBand else highlightBandLight
     Box(
         modifier.drawBehind {
             drawRect(surface)
@@ -60,7 +69,7 @@ fun HaloSkeleton(modifier: Modifier = Modifier) {
             val startX = -band + sweep * band * 2f
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = highlightBand,
+                    colors = bandColors,
                     start = Offset(startX, 0f),
                     end = Offset(startX + band, 0f),
                 ),

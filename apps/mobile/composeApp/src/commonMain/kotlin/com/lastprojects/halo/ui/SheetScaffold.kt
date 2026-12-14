@@ -115,7 +115,7 @@ internal fun SheetScaffold(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(Color.Black.copy(alpha = if (LocalHaloPalette.current.isDark) 0.55f else 0.32f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -179,7 +179,7 @@ internal fun SheetScaffold(
                             .width(38.dp)
                             .height(5.dp)
                             .clip(RoundedCornerShape(HaloRadius.Pill))
-                            .background(Color.White.copy(alpha = 0.25f)),
+                            .background(HaloColors.wash(0.25f)),
                     )
                 }
                 content()

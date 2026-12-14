@@ -90,6 +90,7 @@ import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.HaloLayout
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.HaloSpacing
+import com.lastprojects.halo.ui.LocalHaloPalette
 import com.lastprojects.halo.ui.LocalHazeState
 import com.lastprojects.halo.ui.ResponsiveInfo
 import com.lastprojects.halo.ui.SelectOption
@@ -487,7 +488,7 @@ private fun DetailBody(
                         ActionTile(
                             label = if (inLibrary) "In library" else "Add to library",
                             icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
-                            tint = if (inLibrary) HaloColors.AccentLight else HaloColors.Text,
+                            tint = if (inLibrary) HaloColors.AccentInk else HaloColors.Text,
                             onClick = onToggleLibrary,
                         ),
                         // The download starts from the sources, where one is picked.
@@ -771,12 +772,15 @@ private val CompactBarHeight = 56.dp
 
 @Composable
 private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Smoked over the art in the dark scheme, frosted white in the light one,
+    // so the icon in the page's text colour reads on it in both.
+    val dark = LocalHaloPalette.current.isDark
     Box(
         modifier = modifier
             .size(44.dp)
             .clip(RoundedCornerShape(HaloRadius.Pill))
-            .background(Color(0x8C090B10))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(HaloRadius.Pill))
+            .background(if (dark) Color(0x8C090B10) else Color.White.copy(alpha = 0.7f))
+            .border(1.dp, HaloColors.wash(0.14f), RoundedCornerShape(HaloRadius.Pill))
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

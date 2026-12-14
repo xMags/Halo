@@ -193,7 +193,7 @@ internal fun PersonScreen(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (kicker.isNotEmpty()) {
-                            Text(kicker.uppercase(), style = monoStyle(11.sp, FontWeight.Bold, HaloColors.AccentLight), letterSpacing = 1.76.sp)
+                            Text(kicker.uppercase(), style = monoStyle(11.sp, FontWeight.Bold, HaloColors.AccentInk), letterSpacing = 1.76.sp)
                         }
                         Text(shownName, color = HaloColors.Text, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
                         detail?.person?.biography?.let { Biography(it) }
