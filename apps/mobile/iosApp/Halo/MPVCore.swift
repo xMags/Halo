@@ -26,6 +26,9 @@ enum MPVCoreEvent {
     case ended
     /// The file left its end because the viewer sought back.
     case endCleared
+    /// Playback restarted after a seek (or the file's opening): the next
+    /// position is where the seek went.
+    case seekSettled
     case error(message: String)
 }
 
@@ -357,6 +360,8 @@ final class MPVCore {
             if endFile.reason == MPV_END_FILE_REASON_ERROR {
                 emit(.error(message: String(cString: mpv_error_string(endFile.error))))
             }
+        case MPV_EVENT_PLAYBACK_RESTART:
+            emit(.seekSettled)
         case MPV_EVENT_PROPERTY_CHANGE:
             handlePropertyChange(handle, event)
         case MPV_EVENT_LOG_MESSAGE:

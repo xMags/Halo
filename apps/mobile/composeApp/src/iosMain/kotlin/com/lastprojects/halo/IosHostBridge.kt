@@ -150,6 +150,9 @@ interface HaloIosPlayerEventSink {
     fun onEnded()
     /** The file left its end because the viewer sought back. */
     fun onEndCleared()
+
+    /** Playback restarted after a seek (or the file's opening): the next position is where it went. */
+    fun onSeekSettled()
     fun onError(message: String)
 }
 
@@ -311,6 +314,10 @@ internal class IosPlayerEventBridge : HaloIosPlayerEventSink {
         channel.trySend(PlayerEvent.EndCleared)
     }
 
+    override fun onSeekSettled() {
+        channel.trySend(PlayerEvent.SeekSettled)
+    }
+
     override fun onError(message: String) {
         channel.trySend(PlayerEvent.Error(message))
     }
@@ -433,6 +440,9 @@ internal class IosPlayerHostAdapter(
     override suspend fun seekTo(positionSeconds: Double) {
         host.seekTo(positionSeconds)
     }
+
+    /** mpv's playback restart after each seek, forwarded by the Swift host. */
+    override val reportsSeekSettled: Boolean get() = true
 
     override suspend fun selectAudioTrack(id: String?) {
         host.selectAudioTrack(id)
