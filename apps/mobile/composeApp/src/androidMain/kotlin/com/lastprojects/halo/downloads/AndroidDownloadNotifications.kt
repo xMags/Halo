@@ -123,6 +123,11 @@ internal class AndroidDownloadNotifications(private val context: Context) {
         runCatching { NotificationManagerCompat.from(context).notify(ResultTag, notificationId(jobId), notification) }
     }
 
+    /** Takes down the progress notice of a job that never ran in the foreground. */
+    fun clearProgress(jobId: String) {
+        runCatching { NotificationManagerCompat.from(context).cancel(notificationId(jobId)) }
+    }
+
     /** A job starting again takes back the result an earlier attempt left. */
     fun clearResult(jobId: String) {
         runCatching { NotificationManagerCompat.from(context).cancel(ResultTag, notificationId(jobId)) }
