@@ -48,6 +48,8 @@ internal class DeviceDownloadRuntime(
     private val scope: CoroutineScope,
     private val fileSystem: FileSystem = downloadFileSystem(),
     private val jobIdFactory: () -> String = ::newDownloadJobId,
+    /** Fetches the pictures kept beside finished videos; null keeps none (tests). */
+    private val pictureFetcher: DownloadPictureFetcher? = null,
 ) {
     private val directory: Path? = storage.directory()?.toPath()
     private val mutex = Mutex()
@@ -113,6 +115,13 @@ internal class DeviceDownloadRuntime(
             videoPath = (root / entry.fileName).toString(),
             subtitlePath = entry.subtitle?.let { (root / it.fileName).toString() },
         )
+    }
+
+    /** A saved picture of [entry]'s, as a file path, or null when it has none saved. */
+    fun picturePath(entry: DownloadEntry, picture: DownloadPicture): String? {
+        val root = directory ?: return null
+        if (picture !in entry.pictures) return null
+        return (root / entry.pictureFileName(picture)).toString()
     }
 
     fun storageSpace(): StorageSpace? {
@@ -207,10 +216,12 @@ internal class DeviceDownloadRuntime(
                 vault.delete(jobId)
                 return@withLock null
             }
+            // The same file name keeps its pictures: they are of the same video.
+            val ownPictures = DownloadPicture.entries.map { "$fileName.${it.suffix}" }.toSet()
             val retained = latest
                 ?.ownedFileNames()
                 .orEmpty()
-                .filterNot { it == fileName || it == "$fileName.part" || it.startsWith("$fileName.part.") }
+                .filterNot { it == fileName || it == "$fileName.part" || it.startsWith("$fileName.part.") || it in ownPictures }
                 .distinct()
             val next = DownloadEntry(
                 media = normalizedMedia,
@@ -224,6 +235,7 @@ internal class DeviceDownloadRuntime(
                 retainedFileNames = retained,
                 createdAt = latest?.createdAt ?: now,
                 updatedAt = now,
+                pictures = latest?.pictures?.takeIf { reusePartial }.orEmpty(),
             )
             pendingRequests[jobId] = request
             putLocked(next)
@@ -484,6 +496,11 @@ internal class DeviceDownloadRuntime(
 
         completedJobs.forEach(vault::delete)
         jobsToPause.forEach { port.pause(it) }
+        // Finished here or earlier: a picture that could not be had then (no
+        // network, say) is asked for again now.
+        _entries.value
+            .filter { it.status == DownloadStatus.Done && it.pictures.size < DownloadPicture.entries.size }
+            .forEach { entry -> scope.launch { savePictures(entry.videoId, entry.fileName) } }
 
         scope.launch {
             port.events.collect { event -> handle(event) }
@@ -542,10 +559,45 @@ internal class DeviceDownloadRuntime(
                 }
             }
         }
-        completedJob?.let {
-            vault.delete(it)
+        completedJob?.let { jobId ->
+            vault.delete(jobId)
+            currentJob(jobId)?.let { done -> scope.launch { savePictures(done.videoId, done.fileName) } }
         }
         pumpNext()
+    }
+
+    /**
+     * Saves the pictures [videoId]'s finished file does not have yet. Each is
+     * fetched outside the lock and written under it, and only while the entry
+     * is still that finished file: a removal or a replacement in the meantime
+     * means the bytes are dropped, never written beside nothing.
+     */
+    private suspend fun savePictures(videoId: String, fileName: String) {
+        val fetcher = pictureFetcher ?: return
+        for (picture in DownloadPicture.entries) {
+            val before = mutex.withLock { current(videoId) } ?: return
+            if (before.fileName != fileName || before.status != DownloadStatus.Done) return
+            if (picture in before.pictures) continue
+            val url = downloadPictureSource(before.media, picture) ?: continue
+            val bytes = fetcher.fetch(url) ?: continue
+            if (bytes.size > MaxPictureBytes || !looksLikePicture(bytes)) continue
+            mutex.withLock {
+                val entry = current(videoId) ?: return
+                if (entry.fileName != fileName || entry.status != DownloadStatus.Done) return
+                val root = directory ?: return
+                val target = root / entry.pictureFileName(picture)
+                val temporary = root / "${entry.pictureFileName(picture)}.tmp"
+                val written = try {
+                    fileSystem.write(temporary) { write(bytes) }
+                    fileSystem.atomicMove(temporary, target)
+                    true
+                } catch (_: okio.IOException) {
+                    deleteFile(temporary)
+                    false
+                }
+                if (written) putLocked(entry.copy(pictures = entry.pictures + picture))
+            }
+        }
     }
 
     /** Starts the oldest queued entry when no OS-owned transfer is active. */
@@ -709,6 +761,9 @@ internal class DeviceDownloadRuntime(
             add(partFileName)
             addAll(partRecordFileNames)
             subtitle?.let { add(it.fileName) }
+            addAll(pictureFileNames)
+            // A picture's half-written copy, should the app die mid-write.
+            pictureFileNames.forEach { add("$it.tmp") }
             addAll(retainedFileNames)
         }
 
@@ -718,7 +773,7 @@ internal class DeviceDownloadRuntime(
      * file the replaced download had.
      */
     private fun DownloadEntry.retainedNotInUse(): List<String> {
-        val inUse = setOfNotNull(fileName, partFileName, subtitle?.fileName)
+        val inUse = setOfNotNull(fileName, partFileName, subtitle?.fileName) + pictureFileNames
         return retainedFileNames.filterNot(inUse::contains)
     }
 

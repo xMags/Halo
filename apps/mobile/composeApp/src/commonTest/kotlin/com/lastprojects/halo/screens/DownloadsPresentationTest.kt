@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import com.lastprojects.halo.api.WatchState
 import com.lastprojects.halo.downloads.DownloadEntry
+import com.lastprojects.halo.downloads.DownloadPicture
 import com.lastprojects.halo.downloads.DownloadMedia
 import com.lastprojects.halo.downloads.DownloadStatus
 import com.lastprojects.halo.downloads.DownloadSubtitle
@@ -103,6 +104,23 @@ class DownloadsPresentationTest {
 
         assertEquals("https://art.test/still.jpg", downloadArt(still, sections))
         assertNull(downloadArt(sections.ready.single { it.videoId == "f" }, sections))
+    }
+
+    @Test
+    fun aPictureSavedBesideTheVideoIsDrawnBeforeAnyAddress() {
+        val still = episode("s1e1", tag = "S01E01", poster = "https://art.test/p.jpg").let { base ->
+            base.copy(media = base.media.copy(episodeThumbnail = "https://art.test/still.jpg"))
+        }
+        val sections = downloadSections(listOf(still))
+        val saved: SavedPicture = { entry, picture -> "/downloads/${entry.fileName}.${picture.suffix}" }
+        val posterOnly: SavedPicture = { entry, picture ->
+            if (picture == DownloadPicture.Poster) "/downloads/${entry.fileName}.poster" else null
+        }
+
+        assertEquals("/downloads/${still.fileName}.poster", downloadPoster(still, sections, saved))
+        assertEquals("/downloads/${still.fileName}.art", downloadArt(still, sections, saved))
+        // No saved art: the still's address still comes before the saved poster.
+        assertEquals("https://art.test/still.jpg", downloadArt(still, sections, posterOnly))
     }
 
     @Test

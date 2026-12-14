@@ -52,6 +52,8 @@ internal data class DownloadMedia(
     val episodeThumbnail: String? = null,
     /** The title's own art, for the section header this entry is grouped under. */
     val poster: String? = null,
+    /** The title's 16:9 backdrop, saved beside the video when the episode has no still of its own. */
+    val background: String? = null,
     /**
      * SHA-256 of the resolved source URL, used only to recognize the selected
      * source row without persisting its credential-bearing URL.
@@ -142,6 +144,8 @@ internal data class DownloadEntry(
      * finished before this was recorded, and on anything unfinished.
      */
     val completedAt: Long? = null,
+    /** The pictures saved beside the video (see [DownloadPicture]); a card draws these before any address. */
+    val pictures: Set<DownloadPicture> = emptySet(),
     /**
      * How fast bytes are currently arriving, smoothed over the last few
      * samples. Deliberately not persisted: it describes a transfer that is

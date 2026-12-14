@@ -147,7 +147,7 @@ internal fun DownloadsScreen(
                         Box(Modifier.fillMaxHeight().width(1.dp).background(HaloColors.SurfaceHigh))
                         DownloadDetailPane(
                             entry = selected,
-                            poster = selected?.let { downloadPoster(it, sections) },
+                            poster = selected?.let { downloadPoster(it, sections, downloads::picturePath) },
                             watched = selected?.let { watchedFraction(progress[it.videoId]) },
                             onPlay = { selected?.let(onPlay) },
                             onRemove = { pendingRemoval = selected },
@@ -304,7 +304,7 @@ private fun DownloadsList(
                                 }
                                 DownloadQueueRow(
                                     entry = entry,
-                                    art = downloadArt(entry, sections),
+                                    art = downloadArt(entry, sections, downloads::picturePath),
                                     compact = !wideQueue,
                                     onPause = { scope.launch { downloads.pause(entry.videoId) } },
                                     onResume = { scope.launch { downloads.resume(entry.videoId) } },
@@ -342,9 +342,9 @@ private fun DownloadsList(
                         DownloadReadyCard(
                             entry = entry,
                             art = if (posters) {
-                                downloadPoster(entry, sections) ?: downloadArt(entry, sections)
+                                downloadPoster(entry, sections, downloads::picturePath) ?: downloadArt(entry, sections, downloads::picturePath)
                             } else {
-                                downloadArt(entry, sections)
+                                downloadArt(entry, sections, downloads::picturePath)
                             },
                             watched = watchedFraction(progress[entry.videoId]),
                             selected = entry.videoId == selectedVideoId,

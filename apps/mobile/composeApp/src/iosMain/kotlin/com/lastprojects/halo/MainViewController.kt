@@ -9,6 +9,9 @@ import kotlinx.coroutines.SupervisorJob
 import com.lastprojects.halo.auth.SystemEpochClock
 import com.lastprojects.halo.downloads.DeviceDownloadRuntime
 import com.lastprojects.halo.downloads.DownloadIndex
+import com.lastprojects.halo.downloads.HttpDownloadPictureFetcher
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.darwin.Darwin
 import com.lastprojects.halo.downloads.HaloIosBackgroundDownloadHost
 import com.lastprojects.halo.downloads.IosBackgroundDownloadPort
 import com.lastprojects.halo.downloads.IosDownloadRequestVault
@@ -67,6 +70,7 @@ fun MainViewController(
         vault = downloadVault,
         clock = SystemEpochClock,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        pictureFetcher = HttpDownloadPictureFetcher(HttpClient(Darwin)),
     )
     val dependencies = PlatformDependencies(
         authConfigSource = authAdapter,

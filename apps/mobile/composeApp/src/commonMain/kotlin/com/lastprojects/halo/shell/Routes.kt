@@ -112,6 +112,8 @@ data class StreamsRoute(
      * tab has to render with no network at all.
      */
     val poster: String? = null,
+    /** The title's 16:9 backdrop, kept with a download started here for its offline card. */
+    val background: String? = null,
 ) {
     /** One line naming the video, for a header that has room for only one. */
     val displayTitle: String
@@ -332,6 +334,7 @@ internal fun StreamsRoute.downloadMedia(addon: AddonSource, stream: Stream, url:
         episodeName = episodeName,
         episodeThumbnail = episodeThumbnail,
         poster = poster,
+        background = background,
         sourceFingerprint = sourceFingerprint(url),
         sourceUrl = url,
         addonId = addon.id,
@@ -430,6 +433,7 @@ internal fun movieSources(meta: MetaCard) = StreamsRoute(
     videoId = meta.movieVideoId,
     showTitle = meta.name,
     poster = meta.poster,
+    background = meta.background,
 )
 
 /**
@@ -451,5 +455,6 @@ internal fun episodeSources(meta: MetaDetail, video: MetaVideo): StreamsRoute {
         episodeName = video.displayTitle?.takeIf { it != tag },
         episodeThumbnail = video.thumbnail,
         poster = meta.poster,
+        background = meta.background,
     )
 }

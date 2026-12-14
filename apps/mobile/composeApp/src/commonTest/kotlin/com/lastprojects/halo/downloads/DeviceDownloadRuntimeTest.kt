@@ -19,6 +19,82 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DeviceDownloadRuntimeTest {
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x01, 0x02)
+
+    @Test
+    fun aFinishedVideoKeepsItsPosterAndArtBesideIt() = runTest {
+        val asked = mutableListOf<String>()
+        val world = world(pictures = { url -> asked += url; jpeg })
+        testScheduler.advanceUntilIdle()
+
+        world.runtime.start(media())
+        testScheduler.advanceUntilIdle()
+        assertTrue(asked.isEmpty(), "nothing is fetched before the video is whole")
+        world.port.emit(BackgroundDownloadEvent.Completed("job-1", 100, 100))
+        testScheduler.advanceUntilIdle()
+
+        val done = world.entry("tt0111161")
+        assertEquals(setOf(DownloadPicture.Poster, DownloadPicture.Art), done.pictures)
+        // The poster the download was started with; no still or backdrop, so the title's backdrop by its IMDb id.
+        assertEquals(
+            listOf("https://art.test/poster.jpg", "https://images.metahub.space/background/medium/tt0111161/img"),
+            asked,
+        )
+        val poster = world.runtime.picturePath(done, DownloadPicture.Poster)
+        assertEquals("/downloads/${done.fileName}.poster", poster)
+        assertTrue(world.fileSystem.read(poster!!.toPath()) { readByteArray() }.contentEquals(jpeg))
+        // Kept in the index, so a relaunch draws it without asking again.
+        val reread = DownloadIndex(world.store, world.vault).read(directory = "/downloads".toPath(), resumeMigratedPartialFiles = false)
+        assertEquals(done.pictures, reread.entries.single().pictures)
+    }
+
+    @Test
+    fun anAnswerThatIsNoPictureIsNotKept() = runTest {
+        val world = world(pictures = { "<html>".encodeToByteArray() })
+        testScheduler.advanceUntilIdle()
+        world.runtime.start(media())
+        testScheduler.advanceUntilIdle()
+        world.port.emit(BackgroundDownloadEvent.Completed("job-1", 100, 100))
+        testScheduler.advanceUntilIdle()
+
+        val done = world.entry("tt0111161")
+        assertTrue(done.pictures.isEmpty())
+        assertNull(world.runtime.picturePath(done, DownloadPicture.Poster))
+        assertFalse(world.fileSystem.exists("/downloads/${done.fileName}.poster".toPath()))
+    }
+
+    @Test
+    fun removingADownloadDeletesItsPictures() = runTest {
+        val world = world(pictures = { jpeg })
+        testScheduler.advanceUntilIdle()
+        world.runtime.start(media())
+        testScheduler.advanceUntilIdle()
+        world.port.emit(BackgroundDownloadEvent.Completed("job-1", 100, 100))
+        testScheduler.advanceUntilIdle()
+        val fileName = world.entry("tt0111161").fileName
+        assertTrue(world.fileSystem.exists("/downloads/$fileName.art".toPath()))
+
+        world.runtime.remove("tt0111161")
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(world.fileSystem.exists("/downloads/$fileName.poster".toPath()))
+        assertFalse(world.fileSystem.exists("/downloads/$fileName.art".toPath()))
+    }
+
+    @Test
+    fun aPictureThatCouldNotBeHadIsAskedForAtTheNextLaunch() = runTest {
+        val store = FakeStore()
+        val vault = FakeDownloadVault()
+        DownloadIndex(store, vault).write(listOf(entry(videoId = "tt0111161").copy(pictures = setOf(DownloadPicture.Poster))))
+        val asked = mutableListOf<String>()
+        val world = world(store = store, vault = vault, files = listOf("tt0111161.mkv"), pictures = { url -> asked += url; jpeg })
+        testScheduler.advanceUntilIdle()
+
+        // Only the one it lacks.
+        assertEquals(listOf("https://images.metahub.space/background/medium/tt0111161/img"), asked)
+        assertEquals(setOf(DownloadPicture.Poster, DownloadPicture.Art), world.entry("tt0111161").pictures)
+    }
+
     @Test
     fun oneActiveJobRunsAndCompletionPumpsTheOldestQueuedEntry() = runTest {
         val world = world()
@@ -553,6 +629,7 @@ private fun TestScope.world(
     port: FakeBackgroundDownloadPort = FakeBackgroundDownloadPort(),
     storage: DownloadStoragePort = FakeDownloadStorage(),
     files: List<String> = emptyList(),
+    pictures: DownloadPictureFetcher? = null,
 ): World {
     val fileSystem = FakeFileSystem().apply {
         createDirectories("/downloads".toPath())
@@ -569,6 +646,7 @@ private fun TestScope.world(
         scope = CoroutineScope(coroutineContext + SupervisorJob()),
         fileSystem = fileSystem,
         jobIdFactory = { "job-${++nextJob}" },
+        pictureFetcher = pictures,
     )
     return World(runtime, port, vault, store, clock, fileSystem)
 }
