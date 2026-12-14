@@ -232,9 +232,10 @@ internal fun HeroButton(
     iconTint: Color = if (accent) HaloColors.OnAccent else HaloColors.Text,
     iconDescription: String? = null,
     height: Dp = 36.dp,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier
+        modifier
             .height(height)
             .clip(ButtonShape)
             .background(if (accent) HaloColors.Accent else HaloColors.Glass)
@@ -242,7 +243,8 @@ internal fun HeroButton(
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Centred, for a button stretched wider than its content.
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         icon?.let { Icon(it, contentDescription = iconDescription, tint = iconTint, modifier = Modifier.size(16.dp)) }
         label?.let { Text(it, color = if (accent) HaloColors.OnAccent else HaloColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
