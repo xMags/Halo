@@ -72,7 +72,8 @@ final class BackgroundDownloadServiceTests: XCTestCase {
                 sourceUrl: "https://source.test/movie.mkv",
                 partFilePath: "/tmp/movie.part",
                 targetFilePath: "/tmp/movie",
-                resumeValidator: nil
+                resumeValidator: nil,
+                title: ""
             )
         )
         XCTAssertFalse(
@@ -81,7 +82,8 @@ final class BackgroundDownloadServiceTests: XCTestCase {
                 sourceUrl: "file:///private/source",
                 partFilePath: "/tmp/movie.part",
                 targetFilePath: "/tmp/movie",
-                resumeValidator: nil
+                resumeValidator: nil,
+                title: ""
             )
         )
     }
@@ -103,7 +105,8 @@ final class BackgroundDownloadServiceTests: XCTestCase {
                 sourceUrl: "https://source.test/movie.mkv",
                 partFilePath: part.path,
                 targetFilePath: target.path,
-                resumeValidator: nil
+                resumeValidator: nil,
+                title: ""
             )
         )
         XCTAssertFalse(
@@ -112,7 +115,8 @@ final class BackgroundDownloadServiceTests: XCTestCase {
                 sourceUrl: "https://source.test/movie.mkv",
                 partFilePath: "/tmp/movie.mkv.part",
                 targetFilePath: "/tmp/movie.mkv",
-                resumeValidator: nil
+                resumeValidator: nil,
+                title: ""
             )
         )
     }

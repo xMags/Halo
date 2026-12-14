@@ -8,6 +8,11 @@ import UserNotifications
 /// sanitized state; resolved URLs remain in ThisDeviceOnly Keychain records.
 final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
     static let sessionIdentifier = "com.lastprojects.halo.background-downloads.v1"
+    /// The finished-download notice, which carries a Play button.
+    static let readyCategory = "halo-download-ready"
+    static let playAction = "halo-download-play"
+    /// The notice's `userInfo` key holding the job's id.
+    static let jobIdKey = "jobId"
 
     private enum JobState: String, Codable {
         case stored
@@ -30,6 +35,9 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
         var totalBytes: Int64
         var attemptCount: Int
         var failureCode: String?
+        /// The video's name for the notice. Optional so records written
+        /// before it existed still decode.
+        var title: String?
     }
 
     private struct Snapshot: Codable {
@@ -76,7 +84,8 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
         sourceUrl: String,
         partFilePath: String,
         targetFilePath: String,
-        resumeValidator: String?
+        resumeValidator: String?,
+        title: String
     ) -> Bool {
         stateQueue.sync {
             guard Self.validJobId(jobId),
@@ -94,7 +103,8 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
                 downloadedBytes: 0,
                 totalBytes: 0,
                 attemptCount: 0,
-                failureCode: nil
+                failureCode: nil,
+                title: title.isEmpty ? nil : title
             )
             return write(request)
         }
@@ -113,6 +123,7 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
     }
 
     func enqueue(jobId: String) {
+        clearNotice(jobId: jobId)
         startOrFind(jobId: jobId, resumeSuspended: false, resetAttempts: false)
     }
 
@@ -151,6 +162,7 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
     }
 
     func resume(jobId: String) {
+        clearNotice(jobId: jobId)
         requestNotificationAuthorization()
         startOrFind(jobId: jobId, resumeSuspended: true, resetAttempts: true)
     }
@@ -416,7 +428,20 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
         ]
     }
 
-    private func notify(jobId: String, title: String, body: String) {
+    /// A job starting again takes back the notice an earlier attempt left.
+    private func clearNotice(jobId: String) {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(
+            withIdentifiers: [Self.noticeIdentifier(jobId: jobId)]
+        )
+    }
+
+    private static func noticeIdentifier(jobId: String) -> String {
+        "halo-download-\(jobId)"
+    }
+
+    /// Only while Halo is off screen: on screen, its own Downloads already
+    /// says so. `playable` adds the Play button.
+    private func notify(jobId: String, title: String, body: String, playable: Bool = false) {
         DispatchQueue.main.async {
             guard UIApplication.shared.applicationState != .active else { return }
             let center = UNUserNotificationCenter.current()
@@ -428,9 +453,11 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
                 content.title = title
                 content.body = body
                 content.sound = .default
+                content.userInfo = [Self.jobIdKey: jobId]
+                if playable { content.categoryIdentifier = Self.readyCategory }
                 center.add(
                     UNNotificationRequest(
-                        identifier: "halo-download-\(jobId)",
+                        identifier: Self.noticeIdentifier(jobId: jobId),
                         content: content,
                         trigger: nil
                     )
@@ -524,7 +551,8 @@ final class BackgroundDownloadService: NSObject, HaloIosBackgroundDownloadHost {
             downloadedBytes: stored.downloadedBytes,
             totalBytes: stored.totalBytes,
             attemptCount: stored.attemptCount,
-            failureCode: stored.failureCode
+            failureCode: stored.failureCode,
+            title: stored.title
         )
     }
 
@@ -603,7 +631,12 @@ extension BackgroundDownloadService: URLSessionDownloadDelegate, URLSessionTaskD
                     downloadedBytes: completed.downloadedBytes,
                     totalBytes: completed.totalBytes
                 )
-                notify(jobId: jobId, title: "Download complete", body: "Ready to watch offline")
+                notify(
+                    jobId: jobId,
+                    title: "Ready to watch",
+                    body: completed.title ?? "A download has finished.",
+                    playable: true
+                )
             } catch let error as NSError {
                 let code = error.code == NSFileWriteOutOfSpaceError ? "storage_full" : "missing_file"
                 fail(request, code: code)

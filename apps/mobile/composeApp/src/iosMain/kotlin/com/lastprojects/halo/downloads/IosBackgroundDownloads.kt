@@ -20,6 +20,8 @@ interface HaloIosBackgroundDownloadHost {
         partFilePath: String,
         targetFilePath: String,
         resumeValidator: String?,
+        /** The video's name for the "Ready to watch" notice; empty when unknown. */
+        title: String,
     ): Boolean
 
     fun deleteProtectedRequest(jobId: String)
@@ -36,6 +38,33 @@ interface HaloIosDownloadEventSink {
     fun onCompleted(jobId: String, downloadedBytes: Long, totalBytes: Long)
     fun onPaused(jobId: String, downloadedBytes: Long, totalBytes: Long)
     fun onFailed(jobId: String, failureCode: String)
+}
+
+/**
+ * What the download notices ask of the app, handed in by the Swift host,
+ * which calls it from its notification delegate. Events are kept until the
+ * app collects them, so a tap that launched Halo is not lost before it opens.
+ */
+class HaloIosDownloadNotificationRoutes {
+    private val play = Channel<String>(Channel.UNLIMITED)
+    private val open = Channel<Unit>(Channel.UNLIMITED)
+
+    internal val playDownloadEvents: Flow<String> = play.receiveAsFlow()
+    internal val openDownloadsEvents: Flow<Unit> = open.receiveAsFlow()
+
+    /** The notice's Play button, for the finished download [jobId]. */
+    fun playDownload(jobId: String) {
+        if (jobId.isBlank()) {
+            open.trySend(Unit)
+            return
+        }
+        play.trySend(jobId)
+    }
+
+    /** The notice itself was tapped. */
+    fun openDownloads() {
+        open.trySend(Unit)
+    }
 }
 
 @Serializable
@@ -56,6 +85,7 @@ internal class IosDownloadRequestVault(
         partFilePath = request.partFilePath,
         targetFilePath = request.targetFilePath,
         resumeValidator = request.resumeValidator,
+        title = request.title,
     )
 
     override fun delete(jobId: String) {
