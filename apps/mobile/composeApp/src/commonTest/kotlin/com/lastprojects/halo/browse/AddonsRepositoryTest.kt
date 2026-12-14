@@ -4,10 +4,16 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import com.lastprojects.halo.addons.ReplaceRefusal
+import com.lastprojects.halo.api.HaloJson
 import com.lastprojects.halo.cache.QueryCache
+import io.ktor.http.content.TextContent
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import com.lastprojects.halo.sync.FakeClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AddonsRepositoryTest {
@@ -141,5 +147,62 @@ class AddonsRepositoryTest {
         val refetched = repository.observeEffective().first { it.value?.single()?.manifest?.catalogs?.isEmpty() == true }
 
         assertTrue(refetched.value?.single()?.manifest?.catalogs.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun aNewAddressTakesTheOldOnesPlaceAndKeepsItsCatalogsOffHome() = runTest {
+        val old = "https://t.test/key=OLD/manifest.json"
+        val new = "https://t.test/key=NEW/manifest.json"
+        val first = "https://first.test/manifest.json"
+        var saved = listOf(first, old)
+        val api = BrowseApi { request ->
+            when (request.method) {
+                HttpMethod.Put -> {
+                    saved = HaloJson.decodeFromString(ListSerializer(String.serializer()), (request.body as TextContent).text)
+                    HttpStatusCode.OK to "[]"
+                }
+                HttpMethod.Patch -> HttpStatusCode.OK to "{}"
+                else -> HttpStatusCode.OK to addonsJson(
+                    user = saved.mapIndexed { index, url ->
+                        // A new address is a new row, with a new id.
+                        addon(if (url == new) "row-new" else "row-$index", position = index)
+                            .copy(transportUrl = url, hideCatalogs = url == old)
+                    },
+                )
+            }
+        }
+        val repository = AddonsRepository(api.client, QueryCache(backgroundScope, FakeClock()))
+
+        val refusal = repository.replaceUserAddon(old, " stremio://t.test/key=NEW/manifest.json ", builtIn = emptyList())
+
+        assertNull(refusal)
+        assertEquals(listOf(first, new), saved)
+        val patch = api.requests.single { it.method == HttpMethod.Patch }
+        assertEquals("/addons/row-new", patch.url.encodedPath)
+        assertEquals("""{"hideCatalogs":true}""", (patch.body as TextContent).text)
+    }
+
+    @Test
+    fun aRefusedAddressSavesNothing() = runTest {
+        val api = BrowseApi { request ->
+            when (request.method) {
+                HttpMethod.Get -> HttpStatusCode.OK to addonsJson(
+                    global = listOf(addon("shared").copy(transportUrl = "https://shared.test/manifest.json")),
+                    user = listOf(addon("own").copy(transportUrl = "https://own.test/manifest.json")),
+                )
+                else -> HttpStatusCode.OK to "[]"
+            }
+        }
+        val repository = AddonsRepository(api.client, QueryCache(backgroundScope, FakeClock()))
+
+        assertEquals(
+            ReplaceRefusal.AlreadyForEveryone,
+            repository.replaceUserAddon("https://own.test/manifest.json", "https://shared.test/manifest.json", emptyList()),
+        )
+        assertEquals(
+            ReplaceRefusal.BuiltIn,
+            repository.replaceUserAddon("https://own.test/manifest.json", "https://new.test/manifest.json", listOf("https://own.test/manifest.json")),
+        )
+        assertTrue(api.requests.none { it.method != HttpMethod.Get })
     }
 }

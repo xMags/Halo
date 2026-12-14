@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.HaloRadius
@@ -49,7 +48,6 @@ import com.lastprojects.halo.ui.HaloSpacing
 import com.lastprojects.halo.ui.HaloType
 
 internal val SettingsCardShape = RoundedCornerShape(HaloRadius.Lg)
-private val AddonInputShape = RoundedCornerShape(HaloRadius.Sm + 1.dp)
 
 @Composable
 internal fun SettingsGroupLabel(label: String) {
@@ -114,155 +112,6 @@ internal fun ErrorBanner(message: String) {
 }
 
 @Composable
-internal fun AddonUrlRow(
-    value: String,
-    label: String,
-    enabled: Boolean,
-    busy: Boolean,
-    onValueChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(HaloSpacing.Sm + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),
-    ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            textStyle = TextStyle(color = HaloColors.Text, fontSize = 13.5.sp),
-            cursorBrush = SolidColor(HaloColors.Accent),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-            modifier = Modifier
-                .weight(1f)
-                .clip(AddonInputShape)
-                .background(HaloColors.InputFill)
-                .border(1.dp, HaloColors.InputEdge, AddonInputShape)
-                .semantics { contentDescription = label }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            decorationBox = { input ->
-                Box {
-                    if (value.isBlank()) Text("https://.../manifest.json", color = HaloColors.TextDim, fontSize = 13.5.sp)
-                    input()
-                }
-            },
-        )
-        Box(
-            modifier = Modifier
-                .height(40.dp)
-                .width(58.dp)
-                .clip(AddonInputShape)
-                .background(if (enabled) HaloColors.Accent else HaloColors.Accent.copy(alpha = 0.45f))
-                .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onSubmit)
-                .semantics { contentDescription = "Add $label" },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) {
-                CircularProgressIndicator(color = HaloColors.OnAccent, strokeWidth = 2.dp, modifier = Modifier.size(17.dp))
-            } else {
-                Text("Add", color = HaloColors.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun AddonRow(
-    addon: AddonEntry,
-    ownership: AddonOwnership,
-    enabled: Boolean,
-    busy: Boolean,
-    onToggleCatalogs: (AddonEntry, AddonOwnership) -> Unit,
-    onRemove: (AddonEntry, AddonOwnership) -> Unit,
-    /** False for an addon that must stay installed, such as a built-in one without an account. */
-    removable: Boolean = true,
-) {
-    // A personal copy the global entry stands in for: still removable, but its
-    // catalogs belong to the global copy, so there is nothing to show or hide.
-    val shadowed = ownership == AddonOwnership.User && addon.providedGlobally
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Sm + 4.dp, vertical = HaloSpacing.Sm + 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm + 4.dp),
-    ) {
-        Box(
-            Modifier.size(34.dp).clip(AddonInputShape).background(HaloColors.Accent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = HaloIcons.SettingsOutline,
-                contentDescription = null,
-                tint = HaloColors.Accent,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Xs)) {
-                Text(
-                    text = addon.manifest.name,
-                    color = if (shadowed) HaloColors.TextDim else HaloColors.Text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Text("v${addon.manifest.version}", color = HaloColors.TextDim, fontSize = 12.sp)
-            }
-            val detail = if (shadowed) "Provided globally, so this copy is not used" else addon.manifest.description
-            detail?.let { description ->
-                Text(
-                    text = description,
-                    color = HaloColors.TextDim,
-                    fontSize = 12.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
-            }
-        }
-        if (busy) {
-            CircularProgressIndicator(color = HaloColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-        } else if (enabled) {
-            if (!shadowed && (addon.manifest.catalogs.isNotEmpty() || addon.hideCatalogs)) {
-                Text(
-                    text = if (addon.hideCatalogs) "Show" else "Hide",
-                    color = if (addon.hideCatalogs) HaloColors.TextDim else HaloColors.Accent,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clickable(role = Role.Button) { onToggleCatalogs(addon, ownership) }
-                        .padding(HaloSpacing.Xs)
-                        .semantics {
-                            contentDescription = if (addon.hideCatalogs) {
-                                "Show ${addon.manifest.name} catalogs"
-                            } else {
-                                "Hide ${addon.manifest.name} catalogs"
-                            }
-                        },
-                )
-            }
-            if (removable) {
-                Icon(
-                    imageVector = HaloIcons.Trash,
-                    contentDescription = "Remove ${addon.manifest.name}",
-                    tint = HaloColors.Danger,
-                    modifier = Modifier
-                        .clickable(role = Role.Button) { onRemove(addon, ownership) }
-                        .padding(HaloSpacing.Xs)
-                        .size(19.dp),
-                )
-            }
-        } else {
-            Text("Managed", color = HaloColors.TextDim, fontSize = 11.5.sp)
-        }
-    }
-}
-
-@Composable
 internal fun EmptySettingsRow(message: String) {
     Text(
         text = message,
@@ -270,6 +119,27 @@ internal fun EmptySettingsRow(message: String) {
         fontSize = 12.5.sp,
         modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Md, vertical = HaloSpacing.Sm + 4.dp),
     )
+}
+
+/** A row that opens a page of its own, with what that page holds in brief. */
+@Composable
+internal fun SettingLinkRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = HaloColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(value, color = HaloColors.TextDim, fontSize = 14.sp, maxLines = 1)
+        Icon(
+            imageVector = HaloIcons.ChevronLeft,
+            contentDescription = null,
+            tint = HaloColors.TextDim,
+            modifier = Modifier.padding(start = HaloSpacing.Xs).size(18.dp).rotate(180f),
+        )
+    }
 }
 
 @Composable

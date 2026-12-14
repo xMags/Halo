@@ -18,7 +18,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import com.lastprojects.halo.SessionGraph
-import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.LanguageOptions
@@ -29,14 +28,13 @@ import com.lastprojects.halo.ui.glassSource
 import com.lastprojects.halo.ui.rememberResponsive
 
 private const val NoLanguage = "none"
-private const val RemoveAddon = "remove"
 
 private sealed interface SettingsOverlay {
     data class Language(val kind: SettingsLanguageKind) : SettingsOverlay
     data class CatalogLanguage(val choices: List<String>) : SettingsOverlay
     data object SeekStep : SettingsOverlay
-    data class Remove(val entry: AddonEntry, val ownership: AddonOwnership) : SettingsOverlay
 }
+
 /** The original app's settings surface, backed by the session graph. */
 @Composable
 internal fun SettingsScreen(
@@ -46,6 +44,7 @@ internal fun SettingsScreen(
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenDebugGate: (() -> Unit)? = null,
+    onOpenAddons: () -> Unit = {},
 ) {
     val (session, uiState) = rememberSettingsSession(graph)
     val theme by themeChoice.choice.collectAsState()
@@ -65,13 +64,7 @@ internal fun SettingsScreen(
             Box(Modifier.fillMaxSize().glassSource(bodyHaze), contentAlignment = Alignment.TopCenter) {
                 SettingsContent(
                     state = uiState,
-                    userAddonUrl = session.userAddonUrl,
-                    globalAddonUrl = session.globalAddonUrl,
-                    onUserAddonUrlChange = { session.userAddonUrl = it },
-                    onGlobalAddonUrlChange = { session.globalAddonUrl = it },
-                    onAddAddon = session::addAddon,
-                    onToggleCatalogs = session::toggleCatalogs,
-                    onRemoveAddon = { entry, ownership -> overlay = SettingsOverlay.Remove(entry, ownership) },
+                    onOpenAddons = onOpenAddons,
                     onOpenLanguage = { overlay = SettingsOverlay.Language(it) },
                     onOpenCatalogLanguage = { overlay = SettingsOverlay.CatalogLanguage(it) },
                     onAutoplayChange = session::updateAutoplay,
@@ -142,22 +135,6 @@ internal fun SettingsScreen(
                         SelectOption(key = seconds.toString(), label = "$seconds seconds", selected = seconds == seekStep)
                     },
                     onSelect = { key -> key.toIntOrNull()?.let(playbackPreferences::setSeekStepSeconds) },
-                    onClose = { overlay = null },
-                    bottomClearance = responsive.floatingBarClearance,
-                )
-                is SettingsOverlay.Remove -> SelectSheet(
-                    visible = true,
-                    title = "Remove addon?",
-                    description = activeOverlay.entry.manifest.name,
-                    options = listOf(
-                        SelectOption(
-                            key = RemoveAddon,
-                            label = "Remove addon",
-                            detail = "This removes it from ${if (activeOverlay.ownership == AddonOwnership.Global) "every user" else "your account"}.",
-                            destructive = true,
-                        ),
-                    ),
-                    onSelect = { session.removeAddon(activeOverlay.entry, activeOverlay.ownership) },
                     onClose = { overlay = null },
                     bottomClearance = responsive.floatingBarClearance,
                 )

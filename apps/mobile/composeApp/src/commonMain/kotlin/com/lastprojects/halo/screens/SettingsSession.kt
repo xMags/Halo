@@ -13,6 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lastprojects.halo.SessionGraph
+import com.lastprojects.halo.addons.isHttpUrl
+import com.lastprojects.halo.addons.message
+import com.lastprojects.halo.device.DefaultAddonUrls
 import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.AddonsResponse
 import com.lastprojects.halo.api.UserSettings
@@ -102,7 +105,51 @@ internal class SettingsSession(
         }
     }
 
-    fun removeAddon(entry: AddonEntry, ownership: AddonOwnership) {
+    /**
+     * Installs an add-on the viewer has already previewed ([AddonPreviewer]),
+     * by its exact address: a configured address keeps its spelling. Added to
+     * the list as the server has it now; [onInstalled] runs once it is saved.
+     */
+    fun installAddon(url: String, ownership: AddonOwnership, onInstalled: () -> Unit) {
+        if (!isHttpUrl(url)) {
+            mutationError = "Paste the add-on's address (it ends in manifest.json)."
+            return
+        }
+        val key = if (ownership == AddonOwnership.User) "user-add" else "global-add"
+        launchMutation(key, "Could not install the add-on. Check its address and try again.") {
+            val add = { current: List<String> -> if (url in current) current else current + url }
+            if (ownership == AddonOwnership.User) graph.addons.editUserAddons(add) else graph.addons.editGlobalAddons(add)
+            onInstalled()
+        }
+    }
+
+    /**
+     * Puts a configured add-on's new link in place of its old address, in the
+     * same place in the list. A refusal is said in [mutationError]; [onSaved]
+     * runs only once the new address is saved (or was already the one).
+     */
+    fun replaceAddon(entry: AddonEntry, pasted: String, onSaved: () -> Unit) {
+        val oldUrl = entry.transportUrl ?: run {
+            mutationError = "This add-on does not expose an editable address."
+            return
+        }
+        launchMutation("user-change-${entry.id}", "Could not save the new link. Try again.") {
+            val refusal = graph.addons.replaceUserAddon(oldUrl, pasted, DefaultAddonUrls)
+            if (refusal != null) {
+                mutationError = refusal.message()
+                return@launchMutation
+            }
+            onSaved()
+        }
+    }
+
+    /** Drops an error that belongs to a sheet the viewer has closed or reopened. */
+    fun clearError() {
+        mutationError = null
+    }
+
+    /** Removes [entry]; [onRemoved] runs once the list without it is saved. */
+    fun removeAddon(entry: AddonEntry, ownership: AddonOwnership, onRemoved: () -> Unit = {}) {
         val addons = addons.value ?: return
         val entries = if (ownership == AddonOwnership.User) addons.user else addons.global
         currentUrls(entries) ?: run {
@@ -121,6 +168,7 @@ internal class SettingsSession(
             } else {
                 graph.addons.editGlobalAddons(remove)
             }
+            onRemoved()
         }
     }
 
@@ -211,7 +259,11 @@ internal fun addonMoved(current: List<String>, url: String, earlier: Boolean): L
 
 /** The settings session for [graph], with its data observed and its latency measured while on screen. */
 @Composable
-internal fun rememberSettingsSession(graph: SessionGraph): Pair<SettingsSession, SettingsUiState> {
+internal fun rememberSettingsSession(
+    graph: SessionGraph,
+    /** Off on screens that show no Status row, which have nothing to time. */
+    measureLatency: Boolean = true,
+): Pair<SettingsSession, SettingsUiState> {
     val scope = rememberCoroutineScope()
     val session = remember(graph, scope) { SettingsSession(graph, scope) }
     val addonsState by remember(graph) { graph.addons.observe() }.collectAsState(QueryState())
@@ -226,7 +278,8 @@ internal fun rememberSettingsSession(graph: SessionGraph): Pair<SettingsSession,
     // screen's calls take, and re-measured while the screen stays open. A
     // failed probe keeps the last reading: the Status row reports outages.
     // Without an account there is no server to time.
-    LaunchedEffect(graph) {
+    LaunchedEffect(graph, measureLatency) {
+        if (!measureLatency) return@LaunchedEffect
         val client = graph.accountClient ?: return@LaunchedEffect
         while (true) {
             val started = TimeSource.Monotonic.markNow()
