@@ -297,6 +297,24 @@ internal class AddonResolver(
         return ManifestsResult.Fetched(urls.zip(settled.map { it.getOrThrow() }).toMap())
     }
 
+    /**
+     * One add-on's manifest, read before it is installed so the viewer sees
+     * what it adds. Says why when there is none: an address that could not
+     * be reached is told apart from one that answered with no usable add-on.
+     */
+    suspend fun preview(url: String): ManifestPreview = try {
+        parseManifest(fetch(manifestUrl(url)))?.let { ManifestPreview.Fetched(it) } ?: ManifestPreview.NotAnAddon
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: AddonRequestException) {
+        ManifestPreview.NotAnAddon
+    } catch (_: InvalidAddonResponseException) {
+        ManifestPreview.NotAnAddon
+    } catch (_: Exception) {
+        // Timeouts, refused connections, unknown hosts: nothing answered.
+        ManifestPreview.Unreachable
+    }
+
     /** One addon request under its budget; a timeout is reported as the addon's failure, not a cancellation. */
     private suspend fun fetch(url: String): JsonElement = try {
         withTimeout(timeoutMillis) { http.getAddonJson(url) }
@@ -321,6 +339,17 @@ internal class AddonResolver(
             }
         }.awaitAll()
     }
+}
+
+/** What [AddonResolver.preview] found at an address. */
+internal sealed interface ManifestPreview {
+    data class Fetched(val manifest: Manifest) : ManifestPreview
+
+    /** It answered, but not with a manifest Halo can use. */
+    data object NotAnAddon : ManifestPreview
+
+    /** Nothing answered in time. */
+    data object Unreachable : ManifestPreview
 }
 
 internal sealed interface ManifestsResult {

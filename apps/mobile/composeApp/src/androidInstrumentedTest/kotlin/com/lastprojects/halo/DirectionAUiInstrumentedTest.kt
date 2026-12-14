@@ -30,7 +30,6 @@ import com.lastprojects.halo.api.Manifest
 import com.lastprojects.halo.api.ManifestCatalog
 import com.lastprojects.halo.api.Me
 import com.lastprojects.halo.api.UserSettings
-import com.lastprojects.halo.screens.AddonOwnership
 import com.lastprojects.halo.screens.SettingsContent
 import com.lastprojects.halo.screens.SettingsLanguageKind
 import com.lastprojects.halo.screens.SettingsUiState
@@ -58,8 +57,7 @@ class DirectionAUiInstrumentedTest {
 
     @Test
     fun settingsRendersRealStateAndDispatchesActions() {
-        var added: AddonOwnership? = null
-        var toggled: Pair<String, AddonOwnership>? = null
+        var openedAddons = false
         var autoplay = true
         var signedOut = false
 
@@ -88,13 +86,7 @@ class DirectionAUiInstrumentedTest {
                     Box(Modifier.fillMaxSize().background(HaloColors.Background)) {
                         SettingsContent(
                             state = state,
-                            userAddonUrl = "",
-                            globalAddonUrl = "",
-                            onUserAddonUrlChange = {},
-                            onGlobalAddonUrlChange = {},
-                            onAddAddon = { added = it },
-                            onToggleCatalogs = { entry, ownership -> toggled = entry.id to ownership },
-                            onRemoveAddon = { _, _ -> },
+                            onOpenAddons = { openedAddons = true },
                             onOpenLanguage = { kind ->
                                 assertTrue(
                                     kind == SettingsLanguageKind.Audio || kind == SettingsLanguageKind.Subtitles,
@@ -114,12 +106,9 @@ class DirectionAUiInstrumentedTest {
         }
 
         rule.onNodeWithText("Settings").assertExists()
-        rule.onNodeWithText("Fixture Catalogs").assertExists()
-        rule.onNodeWithContentDescription("Add Personal addon URL").performClick()
-        rule.onNodeWithContentDescription("Hide Fixture Catalogs catalogs").performClick()
-
-        assertTrue(added == AddonOwnership.User)
-        assertTrue(toggled == ("fixture-catalogs" to AddonOwnership.User))
+        // The add-ons are a page of their own; Settings sums them up.
+        rule.onNodeWithText("1 installed · 1 on Home").performClick()
+        assertTrue(openedAddons)
 
         rule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Autoplay next episode"))
         rule.onNodeWithContentDescription("Autoplay next episode").performClick()

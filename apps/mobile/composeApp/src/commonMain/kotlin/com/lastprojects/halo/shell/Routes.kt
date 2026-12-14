@@ -38,6 +38,14 @@ data object DownloadsRoute
 @Serializable
 data object SettingsRoute
 
+/** The add-ons page, pushed over Settings. */
+@Serializable
+data object AddonsRoute
+
+/** One add-on's page, by its server-assigned id; [global] says which list it is in. */
+@Serializable
+data class AddonRoute(val id: String, val global: Boolean)
+
 /**
  * Search is a destination rather than a tab: it raises a keyboard and owns the
  * whole screen, and it is entered from Home's search field.
@@ -341,7 +349,16 @@ internal fun StreamsRoute.downloadMedia(addon: AddonSource, stream: Stream, url:
  * the trailing edge and back out, where a tab switch cuts.
  */
 internal val PushedRoutes =
-    listOf(SearchRoute::class, PersonRoute::class, DetailRoute::class, ShelfRoute::class, StreamsRoute::class, PlayerRoute::class)
+    listOf(
+        SearchRoute::class,
+        PersonRoute::class,
+        DetailRoute::class,
+        ShelfRoute::class,
+        StreamsRoute::class,
+        PlayerRoute::class,
+        AddonsRoute::class,
+        AddonRoute::class,
+    )
 
 /**
  * Pushed destinations that also replace the shell's chrome instead of living

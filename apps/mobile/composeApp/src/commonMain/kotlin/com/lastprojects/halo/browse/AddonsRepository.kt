@@ -9,6 +9,9 @@ import com.lastprojects.halo.api.HaloClient
 import com.lastprojects.halo.cache.HaloKey
 import com.lastprojects.halo.cache.QueryCache
 import com.lastprojects.halo.cache.QueryState
+import com.lastprojects.halo.addons.ReplaceRefusal
+import com.lastprojects.halo.addons.Replaced
+import com.lastprojects.halo.addons.replaceAddon
 
 /**
  * The installed addons: the admin-managed global list and the caller's own.
@@ -90,6 +93,36 @@ class AddonsRepository(
         val next = edit(current)
         if (next != current) account.putGlobalAddons(next)
         cache.invalidate(HaloKey.Addons)
+    }
+
+    /**
+     * Puts [pasted] in place of [oldUrl] in the viewer's own list, keeping its
+     * position: what a configured add-on's new link does. Built from both lists
+     * as the server has them now. The new copy is a new entry, so its catalogs
+     * stay off Home when the old one's were. Null when saved or unchanged,
+     * else why it was refused.
+     */
+    internal suspend fun replaceUserAddon(oldUrl: String, pasted: String, builtIn: List<String>): ReplaceRefusal? {
+        val addons = client.getAddons()
+        val entries = addons.user
+        val current = entries.mapNotNull { it.transportUrl }
+        check(current.size == entries.size) { "Your addon list could not be read in full." }
+        val global = addons.global.mapNotNull { it.transportUrl }
+        val next = when (val answer = replaceAddon(current, global, builtIn, oldUrl, pasted)) {
+            is Replaced.Refused -> return answer.reason
+            is Replaced.List -> answer.urls
+        }
+        if (next == current) return null
+        val hidden = entries.first { it.transportUrl == oldUrl }.hideCatalogs
+        client.putAddons(next)
+        if (hidden) {
+            val link = next[current.indexOf(oldUrl)]
+            client.getAddons().user
+                .firstOrNull { it.transportUrl == link && !it.providedGlobally }
+                ?.let { client.patchAddon(it.id, true) }
+        }
+        cache.invalidate(HaloKey.Addons)
+        return null
     }
 
     suspend fun setHideCatalogs(addonId: String, hidden: Boolean) {

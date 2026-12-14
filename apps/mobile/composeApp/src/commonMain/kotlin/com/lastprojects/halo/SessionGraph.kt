@@ -22,6 +22,7 @@ import com.lastprojects.halo.browse.PosterProbe
 import com.lastprojects.halo.cache.HaloKey
 import com.lastprojects.halo.cache.QueryCache
 import com.lastprojects.halo.device.AccountBackend
+import com.lastprojects.halo.device.AddonResolver
 import com.lastprojects.halo.device.DefaultAddonUrls
 import com.lastprojects.halo.device.DeviceBackend
 import com.lastprojects.halo.device.PlatformDeviceStore
@@ -150,6 +151,9 @@ internal class SessionGraph(
 
     /** Asks image hosts which search results have artwork; talks to them, not to Halo. */
     val posterProbe = PosterProbe(httpClient)
+
+    /** Reads an add-on's manifest on this device before it is installed, for the add-ons page's preview. */
+    internal val addonPreviews = AddonResolver(httpClient)
 
     /** Asks a play link whether a debrid add-on answered with a status clip; talks to the source, not to Halo. */
     val statusVideoProbe = StatusVideoProbe(httpClient)

@@ -75,6 +75,8 @@ import com.lastprojects.halo.NativePlayerSurface
 import com.lastprojects.halo.PlaybackHost
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.screens.AccountAvatar
+import com.lastprojects.halo.screens.addons.AddonPage
+import com.lastprojects.halo.screens.addons.AddonsScreen
 import com.lastprojects.halo.screens.DetailScreen
 import com.lastprojects.halo.screens.DownloadsScreen
 import com.lastprojects.halo.screens.HomeScreen
@@ -373,6 +375,23 @@ internal fun HaloShell(
                             onSignOut = onSignOut,
                             onSignIn = onSignIn,
                             onOpenDebugGate = onOpenDebugGate,
+                            onOpenAddons = { navController.navigate(AddonsRoute) },
+                        )
+                    }
+                    composable<AddonsRoute> {
+                        AddonsScreen(
+                            graph = graph,
+                            onBack = { navController.popBackStack() },
+                            onOpenAddon = { id, global -> navController.navigate(AddonRoute(id, global)) },
+                        )
+                    }
+                    composable<AddonRoute> { entry ->
+                        val route = entry.toRoute<AddonRoute>()
+                        AddonPage(
+                            graph = graph,
+                            id = route.id,
+                            global = route.global,
+                            onBack = { navController.popBackStack() },
                         )
                     }
                 }

@@ -25,12 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.AddonsResponse
+import com.lastprojects.halo.screens.addons.addonCountsLine
 import com.lastprojects.halo.api.Me
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.browse.homeLanguageChoices
-import com.lastprojects.halo.device.DefaultAddonUrls
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloSpacing
 import com.lastprojects.halo.ui.HaloType
@@ -98,13 +97,8 @@ internal data class SettingsUiState(
 @Composable
 internal fun SettingsContent(
     state: SettingsUiState,
-    userAddonUrl: String,
-    globalAddonUrl: String,
-    onUserAddonUrlChange: (String) -> Unit,
-    onGlobalAddonUrlChange: (String) -> Unit,
-    onAddAddon: (AddonOwnership) -> Unit,
-    onToggleCatalogs: (AddonEntry, AddonOwnership) -> Unit,
-    onRemoveAddon: (AddonEntry, AddonOwnership) -> Unit,
+    /** Opens the add-ons page. */
+    onOpenAddons: () -> Unit,
     onOpenLanguage: (SettingsLanguageKind) -> Unit,
     /** Opens the language picker for Home's language rows, with the languages they offer. */
     onOpenCatalogLanguage: (List<String>) -> Unit,
@@ -129,13 +123,7 @@ internal fun SettingsContent(
     val wide = usesWideSettings(responsive)
     val blocks = settingsBlocks(
         state = state,
-        userAddonUrl = userAddonUrl,
-        globalAddonUrl = globalAddonUrl,
-        onUserAddonUrlChange = onUserAddonUrlChange,
-        onGlobalAddonUrlChange = onGlobalAddonUrlChange,
-        onAddAddon = onAddAddon,
-        onToggleCatalogs = onToggleCatalogs,
-        onRemoveAddon = onRemoveAddon,
+        onOpenAddons = onOpenAddons,
         onOpenLanguage = onOpenLanguage,
         onOpenCatalogLanguage = onOpenCatalogLanguage,
         onAutoplayChange = onAutoplayChange,
@@ -199,13 +187,8 @@ internal class SettingsBlock(
  */
 private fun settingsBlocks(
     state: SettingsUiState,
-    userAddonUrl: String,
-    globalAddonUrl: String,
-    onUserAddonUrlChange: (String) -> Unit,
-    onGlobalAddonUrlChange: (String) -> Unit,
-    onAddAddon: (AddonOwnership) -> Unit,
-    onToggleCatalogs: (AddonEntry, AddonOwnership) -> Unit,
-    onRemoveAddon: (AddonEntry, AddonOwnership) -> Unit,
+    /** Opens the add-ons page. */
+    onOpenAddons: () -> Unit,
     onOpenLanguage: (SettingsLanguageKind) -> Unit,
     onOpenCatalogLanguage: (List<String>) -> Unit,
     onAutoplayChange: (Boolean) -> Unit,
@@ -235,80 +218,17 @@ private fun settingsBlocks(
         item(key = "addons-not-moved") { ErrorBanner(addonsNotMovedMessage(state.addonsNotMoved)) }
     }
 
-    item(key = "addons-label", starts = SettingsSection.Addons) { SettingsGroupLabel("Addons") }
+    item(key = "addons-label", starts = SettingsSection.Addons) { SettingsGroupLabel("Add-ons") }
     item(key = "addons-card") {
         when {
-            state.addons == null && state.addonsError -> SettingsStateCard("Could not load your addons.")
-            state.addons == null -> SettingsLoadingCard("Loading addons")
+            state.addons == null && state.addonsError -> SettingsStateCard("Could not load your add-ons.")
+            state.addons == null -> SettingsLoadingCard("Loading add-ons")
             else -> SettingsCard {
-                AddonUrlRow(
-                    value = userAddonUrl,
-                    label = "Personal addon URL",
-                    enabled = canMutate,
-                    busy = state.pendingAction == "user-add",
-                    onValueChange = onUserAddonUrlChange,
-                    onSubmit = { onAddAddon(AddonOwnership.User) },
+                SettingLinkRow(
+                    label = "Add-ons",
+                    value = addonCountsLine(state.addons),
+                    onClick = onOpenAddons,
                 )
-                if (state.addons.user.isNotEmpty()) SettingsDivider()
-                if (state.addons.user.isEmpty()) {
-                    EmptySettingsRow("No personal addons yet.")
-                } else {
-                    state.addons.user.forEachIndexed { index, addon ->
-                        AddonRow(
-                            addon = addon,
-                            ownership = AddonOwnership.User,
-                            enabled = canMutate,
-                            busy = state.pendingAction?.endsWith(addon.id) == true,
-                            onToggleCatalogs = onToggleCatalogs,
-                            onRemove = onRemoveAddon,
-                            // The built-in addons are what Halo needs to browse
-                            // at all, so they have no delete button, signed in
-                            // or not, as on the desktop app.
-                            removable = addon.transportUrl !in DefaultAddonUrls,
-                        )
-                        if (index != state.addons.user.lastIndex) SettingsDivider()
-                    }
-                }
-            }
-        }
-    }
-
-    val globalAddons = state.addons?.global.orEmpty()
-    if (state.account?.isAdmin == true || globalAddons.isNotEmpty()) {
-        item(key = "global-label") {
-            SettingsGroupLabel(if (state.account?.isAdmin == true) "Global, admin" else "Global")
-        }
-        item(key = "global-card") {
-            SettingsCard {
-                if (state.account?.isAdmin == true) {
-                    AddonUrlRow(
-                        value = globalAddonUrl,
-                        label = "Global addon URL",
-                        enabled = canMutate,
-                        busy = state.pendingAction == "global-add",
-                        onValueChange = onGlobalAddonUrlChange,
-                        onSubmit = { onAddAddon(AddonOwnership.Global) },
-                    )
-                    SettingsDivider()
-                }
-                if (globalAddons.isEmpty()) {
-                    EmptySettingsRow("No global addons yet.")
-                } else {
-                    globalAddons.forEachIndexed { index, addon ->
-                        AddonRow(
-                            addon = addon,
-                            ownership = AddonOwnership.Global,
-                            enabled = canMutate && state.account?.isAdmin == true,
-                            busy = state.pendingAction?.endsWith(addon.id) == true,
-                            onToggleCatalogs = onToggleCatalogs,
-                            onRemove = onRemoveAddon,
-                            // Global addons are managed on the server, never
-                            // removed from an app, admin or not.
-                            removable = false,
-                        )
-                        if (index != globalAddons.lastIndex) SettingsDivider()
-                    }
-                }
             }
         }
     }
