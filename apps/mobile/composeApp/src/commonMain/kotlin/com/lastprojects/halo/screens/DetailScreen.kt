@@ -134,6 +134,7 @@ internal fun DetailScreen(
     onOpenPerson: (PersonRoute) -> Unit,
 ) {
     val capabilitiesState by graph.capabilities.state.collectAsState()
+    val resumesPlayback by graph.playbackPreferences.resumePlayback.collectAsState()
     val creditUriHandler = LocalUriHandler.current
     // With people search a card opens the person page (by TMDB id when the cast
     // entry gave one, else by name); without, it looks them up on IMDb.
@@ -262,7 +263,13 @@ internal fun DetailScreen(
                         addons.value?.let { pickGenreCatalog(it, type, meta.genres) }
                     }
 
-                    val playTarget = playTargetOf(isSeries, targetVideo, resumeState, progress[targetVideoId])
+                    val playTarget = playTargetOf(
+                        isSeries,
+                        targetVideo,
+                        resumeState,
+                        progress[targetVideoId],
+                        resumes = resumesPlayback,
+                    )
                     compactPlay = playTarget
                     compactPlayAction = { openSources(targetVideo) }
                     if (wide) {

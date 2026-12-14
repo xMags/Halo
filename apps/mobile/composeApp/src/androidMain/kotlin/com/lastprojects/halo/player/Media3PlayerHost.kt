@@ -293,6 +293,8 @@ internal class Media3PlayerHost(private val appContext: Context) {
     suspend fun setSubtitleFont(font: String?) = onMain { subtitles.update { it.copy(font = font) } }
     suspend fun setSubtitleOutline(widthPixels: Double) = onMain { subtitles.update { it.copy(outlineUnits = widthPixels) } }
     suspend fun setSubtitleShadow(offsetPixels: Double) = onMain { subtitles.update { it.copy(shadowUnits = offsetPixels) } }
+    suspend fun setSubtitleLook(colorHex: String, background: Boolean) =
+        onMain { subtitles.update { it.copy(colorHex = colorHex, background = background) } }
     suspend fun setSubtitleLift(percent: Int) = onMain { subtitles.update { it.copy(position = 100 - percent) } }
 
     /**
@@ -864,6 +866,7 @@ internal class Media3PlayerPort(private val host: Media3PlayerHost) : PlayerPort
     override suspend fun setSubtitleTrackStyling(keepScript: Boolean) = Unit
     override suspend fun setSubtitleOutline(widthPixels: Double) = host.setSubtitleOutline(widthPixels)
     override suspend fun setSubtitleShadow(offsetPixels: Double) = host.setSubtitleShadow(offsetPixels)
+    override suspend fun setSubtitleLook(colorHex: String, background: Boolean) = host.setSubtitleLook(colorHex, background)
     override suspend fun setSubtitleLift(percent: Int) = host.setSubtitleLift(percent)
     override suspend fun addSubtitle(url: String, title: String?, lang: String?) = host.addSubtitle(url, title, lang)
     override suspend fun releaseVideoOutput() = host.releaseVideoOutput()

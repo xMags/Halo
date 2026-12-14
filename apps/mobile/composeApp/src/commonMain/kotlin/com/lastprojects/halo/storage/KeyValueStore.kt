@@ -42,6 +42,12 @@ object StorageKeys {
     /** Light, dark or the device's own setting. Not synced: see [ThemeChoiceStore]. */
     const val ThemeChoice = "halo.theme.v1"
 
+    /** Whether videos open where they were left. Not synced: see [PlaybackPreferencesStore]. */
+    const val ResumePlayback = "halo.resumePlayback.v1"
+
+    /** The player's skip length in seconds. Not synced: see [PlaybackPreferencesStore]. */
+    const val SeekStep = "halo.seekStep.v1"
+
     /**
      * This device's measured line speed in megabits per second, for ranking
      * sources. Not synced: each device has its own line. See [LineSpeedStore].

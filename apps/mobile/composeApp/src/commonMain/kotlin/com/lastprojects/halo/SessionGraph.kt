@@ -30,6 +30,7 @@ import com.lastprojects.halo.device.moveRecordsIntoAccount
 import com.lastprojects.halo.downloads.AddonDownloadSubtitles
 import com.lastprojects.halo.magnets.ReadyMagnet
 import com.lastprojects.halo.people.SessionCapabilities
+import com.lastprojects.halo.player.StatusVideoProbe
 import com.lastprojects.halo.people.TmdbKeySaveResult
 import com.lastprojects.halo.people.TmdbKeys
 import com.lastprojects.halo.people.saveTmdbKey
@@ -42,6 +43,7 @@ import com.lastprojects.halo.storage.KeyValueStore
 import com.lastprojects.halo.storage.LineSpeedStore
 import com.lastprojects.halo.storage.SearchHistoryStore
 import com.lastprojects.halo.storage.SubtitleChoiceStore
+import com.lastprojects.halo.storage.PlaybackPreferencesStore
 import com.lastprojects.halo.storage.VideoFitModeStore
 import com.lastprojects.halo.sync.AccountRepository
 import com.lastprojects.halo.sync.LibraryRepository
@@ -148,6 +150,9 @@ internal class SessionGraph(
 
     /** Asks image hosts which search results have artwork; talks to them, not to Halo. */
     val posterProbe = PosterProbe(httpClient)
+
+    /** Asks a play link whether a debrid add-on answered with a status clip; talks to the source, not to Halo. */
+    val statusVideoProbe = StatusVideoProbe(httpClient)
     val subtitleFiles = SubtitleFileCache(backend, subtitleCacheDirectory)
 
     /** People search, id lookups and magnets, as this session offers them; without an account it follows the TMDB key. */
@@ -209,6 +214,9 @@ internal class SessionGraph(
     val searchHistory = SearchHistoryStore(keyValueStore)
     val subtitleChoices = SubtitleChoiceStore(keyValueStore, clock)
     val videoFitMode = VideoFitModeStore(keyValueStore)
+
+    /** Resume and skip length on this device. */
+    val playbackPreferences = PlaybackPreferencesStore(keyValueStore)
 
     /** This device's measured line speed, which the player writes and the sources pages rank by. */
     val lineSpeed = LineSpeedStore(keyValueStore)

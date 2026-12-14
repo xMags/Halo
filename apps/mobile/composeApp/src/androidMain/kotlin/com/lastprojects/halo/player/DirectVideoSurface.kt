@@ -16,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -122,6 +123,27 @@ private fun DrawScope.drawSubtitle(measurer: TextMeasurer, subtitles: AppSubtitl
     // as libass does.
     val top = (geometry.bottomPixels - layout.size.height).coerceAtLeast(0f)
     val origin = Offset(geometry.sideMarginPixels, top)
+    val ink = Color(argbOfHex(subtitles.colorHex))
+    if (subtitles.background) {
+        // As mpv's `background-box`: one box around all the lines, padded by
+        // the outline width, and neither outline nor shadow drawn.
+        var left = Float.MAX_VALUE
+        var right = 0f
+        for (line in 0 until layout.lineCount) {
+            left = minOf(left, layout.getLineLeft(line))
+            right = maxOf(right, layout.getLineRight(line))
+        }
+        if (right > left) {
+            val pad = geometry.outlinePixels.coerceAtLeast(geometry.fontPixels * 0.08f)
+            drawRect(
+                color = Color(argbOfHex(SubtitleStyle.BackgroundBoxHex)),
+                topLeft = origin + Offset(left - pad, -pad),
+                size = Size(right - left + pad * 2, layout.size.height + pad * 2),
+            )
+        }
+        drawText(layout, color = ink, topLeft = origin, drawStyle = Fill)
+        return
+    }
     // A stroke is centred on the glyph's edge, so twice the outline width
     // reaches the outline's distance outside it; the inner half is under the fill.
     val outline = if (geometry.outlinePixels > 0f) {
@@ -139,7 +161,7 @@ private fun DrawScope.drawSubtitle(measurer: TextMeasurer, subtitles: AppSubtitl
         drawText(layout, color = Color.Black, topLeft = shadowOrigin, drawStyle = Fill)
     }
     if (outline != null) drawText(layout, color = Color.Black, topLeft = origin, drawStyle = outline)
-    drawText(layout, color = Color.White, topLeft = origin, drawStyle = Fill)
+    drawText(layout, color = ink, topLeft = origin, drawStyle = Fill)
 }
 
 /**

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import com.lastprojects.halo.player.usableChapters
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +51,6 @@ private const val ChromeFadeMillis = 180
 private const val BottomBarRiseMillis = 220
 private const val RailEnterMillis = 220
 private const val DrawerEnterMillis = 240
-private const val SeekStepSeconds = 10.0
 
 /**
  * The playback screen.
@@ -104,6 +105,9 @@ internal fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val metrics = rememberPlayerMetrics()
     val controller = remember(scope) { PlayerScreenController(scope) }
+    val preferences = graph.playbackPreferences
+    val seekStep by preferences.seekStepSeconds.collectAsState()
+    val seekStepSeconds = seekStep.toDouble()
     val session = rememberPlayerSession(
         graph = graph,
         playback = playback,
@@ -112,10 +116,15 @@ internal fun PlayerScreen(
         context = context,
         onSelectEpisode = onSelectEpisode,
         onBack = onBack,
+        // Read as the video opens: turning it off mid-film moves nothing.
+        resumes = preferences.resumePlayback.value,
     )
     val state = session.state
     val item = session.item
     val qualityMedal = remember(state.videoFormat) { classifyVideoQuality(state.videoFormat) }
+    val chapters = remember(state.chapters, state.durationSeconds) {
+        usableChapters(state.chapters, state.durationSeconds)
+    }
     // Held across the frames of one drag; null between gestures, and null
     // during one the platform could not give a starting value for.
     var dragAdjustment by remember { mutableStateOf<VerticalDragAdjustment?>(null) }
@@ -236,10 +245,10 @@ internal fun PlayerScreen(
                 .playerGestures(
                     onTap = controller::toggleChrome,
                     onDoubleTapLeft = {
-                        scope.launch { playback.seekTo(state.positionSeconds - SeekStepSeconds) }
+                        scope.launch { playback.seekTo(state.positionSeconds - seekStepSeconds) }
                     },
                     onDoubleTapRight = {
-                        scope.launch { playback.seekTo(state.positionSeconds + SeekStepSeconds) }
+                        scope.launch { playback.seekTo(state.positionSeconds + seekStepSeconds) }
                     },
                     onDragStart = { target, heightPx ->
                         val baseline = when (target) {
@@ -342,7 +351,7 @@ internal fun PlayerScreen(
                 paused = paused,
                 onSeekBack = {
                     controller.onTransportUsed()
-                    scope.launch { playback.seekTo(state.positionSeconds - SeekStepSeconds) }
+                    scope.launch { playback.seekTo(state.positionSeconds - seekStepSeconds) }
                 },
                 onTogglePlay = {
                     controller.onTransportUsed()
@@ -350,8 +359,9 @@ internal fun PlayerScreen(
                 },
                 onSeekForward = {
                     controller.onTransportUsed()
-                    scope.launch { playback.seekTo(state.positionSeconds + SeekStepSeconds) }
+                    scope.launch { playback.seekTo(state.positionSeconds + seekStepSeconds) }
                 },
+                stepSeconds = seekStep,
             )
         }
 
@@ -383,6 +393,7 @@ internal fun PlayerScreen(
                     state.bufferedPositionSeconds ?: 0.0,
                     state.durationSeconds,
                 ),
+                chapters = chapters,
                 scrubFraction = controller.scrubFraction,
                 scrubPreviewFrame = controller.scrubFraction?.let { fraction ->
                     scrubFrames.frameFor(secondsAt(fraction, state.durationSeconds))
@@ -470,6 +481,8 @@ internal fun PlayerScreen(
                 subtitleFont = state.subtitleFont,
                 subtitleOutline = session.subtitleOutline,
                 subtitleShadow = session.subtitleShadow,
+                subtitleLook = session.subtitleLook,
+                onSubtitleLookChange = session::changeSubtitleLook,
                 trackStyling = state.subtitleTrackStyling,
                 selectedAddonSubtitleId = controller.selectedAddonSubtitleId,
                 bundledSubtitleFonts = bundledSubtitleFonts,
@@ -482,6 +495,10 @@ internal fun PlayerScreen(
                 addonSubtitlesFetching = session.addonSubtitlesFetching,
                 subtitleLoadError = session.subtitleLoadError,
                 preferredSubtitleLang = session.preferredSubtitleLang,
+                secondarySubtitleLang = session.secondarySubtitleLang,
+                subtitlePreferredOnly = session.subtitlePreferredOnly,
+                showAllSubtitleLanguages = session.showAllSubtitleLanguages,
+                onShowAllSubtitleLanguages = { session.showAllSubtitleLanguages = true },
                 expandedSubtitleLanguages = controller.expandedSubtitleLanguages,
                 onToggleSubtitleLanguage = controller::toggleSubtitleLanguage,
                 onSelectSubtitleTrack = session::selectSubtitleTrack,
@@ -549,7 +566,19 @@ internal fun PlayerScreen(
             )
         }
 
-        if (state.status == PlaybackStatus.Failed) {
+        val notReady = session.notReady
+        if (notReady != null) {
+            PlaybackErrorCard(
+                engineMessage = null,
+                onRetry = if (notReady.canRetry) session::retry else null,
+                onPickAnotherSource = onPickAnotherSource?.let { pick -> { session.leaveTo(pick) } },
+                kicker = "NOT READY",
+                title = notReady.copy.title,
+                text = notReady.copy.text,
+                tone = HaloColors.Gold,
+                onBack = session::leave,
+            )
+        } else if (state.status == PlaybackStatus.Failed) {
             PlaybackErrorCard(
                 engineMessage = state.error,
                 onRetry = session::retry,

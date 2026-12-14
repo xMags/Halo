@@ -236,8 +236,9 @@ internal fun TvPlayerScreen(
         session.leaveTo { onPlaySource(next.first, next.second) }
     }
     val switchingSource = sourceFallback?.switching == true
-    LaunchedEffect(session.ownState, state.opened, state.status) {
-        val settled = state.opened || (state.status == PlaybackStatus.Failed && !pictureUnsupported)
+    LaunchedEffect(session.ownState, state.opened, state.status, session.notReady) {
+        val settled = state.opened || session.notReady != null ||
+            (state.status == PlaybackStatus.Failed && !pictureUnsupported)
         // A player on its way out to the next source has not settled anything:
         // its pause on the way out must not take the notice down early.
         if (session.ownState && settled && !session.leaving) sourceFallback?.settled()
@@ -477,6 +478,16 @@ internal fun TvPlayerScreen(
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
+        } else if (session.notReady != null) {
+            val notReady = session.notReady
+            ErrorCard(
+                title = notReady?.copy?.title.orEmpty(),
+                message = notReady?.copy?.text,
+                onRetry = if (notReady?.canRetry == true) session::retry else null,
+                onPickAnotherSource = onPickAnotherSource?.let { pick -> { session.leaveTo(pick) } },
+                onBack = session::leave,
+                modifier = Modifier.align(Alignment.Center),
+            )
         } else if (state.status == PlaybackStatus.Failed) {
             ErrorCard(
                 message = state.error,
@@ -792,7 +803,16 @@ private fun UpNextCard(
 }
 
 @Composable
-private fun ErrorCard(message: String?, onRetry: () -> Unit, onPickAnotherSource: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun ErrorCard(
+    message: String?,
+    /** Null leaves Try again out, for a failure retrying cannot change. */
+    onRetry: (() -> Unit)?,
+    onPickAnotherSource: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    title: String = "This source didn't play",
+    /** Offered when neither of the others is, so the card always has a way on. */
+    onBack: (() -> Unit)? = null,
+) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Column(
@@ -802,11 +822,22 @@ private fun ErrorCard(message: String?, onRetry: () -> Unit, onPickAnotherSource
             .padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("This source didn't play", style = TvType.Title)
+        Text(title, style = TvType.Title)
         Text(message?.takeIf { it.isNotBlank() } ?: "The file could not be opened.", style = TvType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            TvButton("Try again", onClick = onRetry, style = TvButtonStyle.Primary, modifier = Modifier.focusRequester(first))
-            onPickAnotherSource?.let { TvButton("Choose another source", onClick = it) }
+            // The first button shown takes focus, whichever it is.
+            val pick = onPickAnotherSource
+            val back = onBack.takeIf { onRetry == null && pick == null }
+            onRetry?.let { TvButton("Try again", onClick = it, style = TvButtonStyle.Primary, modifier = Modifier.focusRequester(first)) }
+            pick?.let {
+                TvButton(
+                    "Choose another source",
+                    onClick = it,
+                    style = if (onRetry == null) TvButtonStyle.Primary else TvButtonStyle.Secondary,
+                    modifier = if (onRetry == null) Modifier.focusRequester(first) else Modifier,
+                )
+            }
+            back?.let { TvButton("Back", onClick = it, style = TvButtonStyle.Primary, modifier = Modifier.focusRequester(first)) }
         }
     }
 }

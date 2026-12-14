@@ -163,15 +163,21 @@ internal class SettingsSession(
     }
 
     fun updateLanguage(kind: SettingsLanguageKind, code: String?) {
-        val key = if (kind == SettingsLanguageKind.Audio) "audio-language" else "subtitle-language"
-        launchMutation(key, "Could not save the language preference. Try again.") {
+        launchMutation("language-${kind.name}", "Could not save the language preference. Try again.") {
             graph.settings.update { current ->
-                if (kind == SettingsLanguageKind.Audio) {
-                    current.withPreferredAudioLang(code)
-                } else {
-                    current.withPreferredSubtitleLang(code)
+                when (kind) {
+                    SettingsLanguageKind.Audio -> current.withPreferredAudioLang(code)
+                    SettingsLanguageKind.Subtitles -> current.withPreferredSubtitleLang(code)
+                    SettingsLanguageKind.SecondAudio -> current.withSecondaryAudioLang(code)
+                    SettingsLanguageKind.SecondSubtitles -> current.withSecondarySubtitleLang(code)
                 }
             }
+        }
+    }
+
+    fun updateSubtitlePreferredOnly(enabled: Boolean) {
+        launchMutation("preferred-only", "Could not save the subtitle language filter. Try again.") {
+            graph.settings.update { it.withSubtitlePreferredOnly(enabled) }
         }
     }
 

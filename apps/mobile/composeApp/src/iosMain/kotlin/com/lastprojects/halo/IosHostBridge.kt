@@ -27,6 +27,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.lastprojects.halo.player.VideoFormat
 import com.lastprojects.halo.player.MediaItem
+import com.lastprojects.halo.player.PlayerChapter
 import com.lastprojects.halo.player.PlayerEvent
 import com.lastprojects.halo.player.PlayerPort
 import com.lastprojects.halo.player.PlayerTrack
@@ -143,6 +144,9 @@ interface HaloIosPlayerEventSink {
      * the buffering figures above.
      */
     fun onVideoFormatChanged(width: Int, height: Int, gamma: String, dolbyVision: Boolean)
+
+    /** The file's chapters as a neutral JSON list of `{"start": seconds, "title": name}` ([PlayerChapterJson]). */
+    fun onChapters(chaptersJson: String)
     fun onEnded()
     /** The file left its end because the viewer sought back. */
     fun onEndCleared()
@@ -183,6 +187,7 @@ interface HaloIosPlayerHost {
     fun setSubtitleTrackStyling(keepScript: Boolean)
     fun setSubtitleOutline(widthPixels: Double)
     fun setSubtitleShadow(offsetPixels: Double)
+    fun setSubtitleLook(colorHex: String, background: Boolean)
     fun setSubtitleLift(percent: Int)
     /** Null [title] or [lang] is left off mpv's `sub-add`; see `subAddArguments`. */
     fun addSubtitle(url: String, title: String?, lang: String?)
@@ -199,6 +204,12 @@ internal data class PlayerTrackJson(
     val channels: Int? = null,
     val sampleRateHz: Int? = null,
     val external: Boolean = false,
+)
+
+@Serializable
+internal data class PlayerChapterJson(
+    val start: Double,
+    val title: String = "",
 )
 
 @Serializable
@@ -284,6 +295,12 @@ internal class IosPlayerEventBridge : HaloIosPlayerEventSink {
                 ),
             ),
         )
+    }
+
+    override fun onChapters(chaptersJson: String) {
+        val parsed = runCatching { json.decodeFromString<List<PlayerChapterJson>>(chaptersJson) }
+            .getOrNull() ?: return
+        channel.trySend(PlayerEvent.ChaptersChanged(parsed.map { PlayerChapter(it.start, it.title) }))
     }
 
     override fun onEnded() {
@@ -459,6 +476,10 @@ internal class IosPlayerHostAdapter(
 
     override suspend fun setSubtitleShadow(offsetPixels: Double) {
         host.setSubtitleShadow(offsetPixels)
+    }
+
+    override suspend fun setSubtitleLook(colorHex: String, background: Boolean) {
+        host.setSubtitleLook(colorHex = colorHex, background = background)
     }
 
     override suspend fun setSubtitleLift(percent: Int) {

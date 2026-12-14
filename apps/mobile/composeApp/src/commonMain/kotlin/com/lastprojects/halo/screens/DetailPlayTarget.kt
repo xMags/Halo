@@ -24,8 +24,15 @@ internal fun resumeStateOf(meta: MetaDetail, watchStates: List<WatchState>?, ite
         .maxByOrNull { it.updatedAt }
 }
 
-internal fun playTargetOf(isSeries: Boolean, video: MetaVideo?, resume: WatchState?, targetState: WatchState?): PlayTarget {
-    val partway = targetState?.takeIf { !it.watched && it.durationSec > 0 && it.positionSec > 0 }
+internal fun playTargetOf(
+    isSeries: Boolean,
+    video: MetaVideo?,
+    resume: WatchState?,
+    targetState: WatchState?,
+    /** Off, the video under way opens from its start: the button says Play and shows no place. */
+    resumes: Boolean = true,
+): PlayTarget {
+    val partway = targetState?.takeIf { resumes && !it.watched && it.durationSec > 0 && it.positionSec > 0 }
     val verb = if (partway != null) "Resume" else "Play"
     val label = when {
         !isSeries -> verb

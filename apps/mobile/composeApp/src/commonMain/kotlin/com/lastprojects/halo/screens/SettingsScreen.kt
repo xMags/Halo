@@ -1,6 +1,7 @@
 package com.lastprojects.halo.screens
 
 import androidx.compose.runtime.collectAsState
+import com.lastprojects.halo.storage.SeekStepChoices
 import com.lastprojects.halo.storage.ThemeChoiceStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ private const val RemoveAddon = "remove"
 private sealed interface SettingsOverlay {
     data class Language(val kind: SettingsLanguageKind) : SettingsOverlay
     data class CatalogLanguage(val choices: List<String>) : SettingsOverlay
+    data object SeekStep : SettingsOverlay
     data class Remove(val entry: AddonEntry, val ownership: AddonOwnership) : SettingsOverlay
 }
 /** The original app's settings surface, backed by the session graph. */
@@ -47,6 +49,9 @@ internal fun SettingsScreen(
 ) {
     val (session, uiState) = rememberSettingsSession(graph)
     val theme by themeChoice.choice.collectAsState()
+    val playbackPreferences = graph.playbackPreferences
+    val resumePlayback by playbackPreferences.resumePlayback.collectAsState()
+    val seekStep by playbackPreferences.seekStepSeconds.collectAsState()
     var overlay by remember { mutableStateOf<SettingsOverlay?>(null) }
 
     // The sheets frost this screen, so the blur source is the screen's own
@@ -70,6 +75,13 @@ internal fun SettingsScreen(
                     onOpenLanguage = { overlay = SettingsOverlay.Language(it) },
                     onOpenCatalogLanguage = { overlay = SettingsOverlay.CatalogLanguage(it) },
                     onAutoplayChange = session::updateAutoplay,
+                    onPreferredOnlyChange = session::updateSubtitlePreferredOnly,
+                    devicePlayback = DevicePlaybackSettings(
+                        resume = resumePlayback,
+                        seekStepSeconds = seekStep,
+                        onResumeChange = playbackPreferences::setResumePlayback,
+                        onOpenSeekStep = { overlay = SettingsOverlay.SeekStep },
+                    ),
                     theme = theme,
                     onThemeChange = themeChoice::set,
                     onSignOut = onSignOut,
@@ -83,26 +95,15 @@ internal fun SettingsScreen(
             when (val activeOverlay = overlay) {
                 is SettingsOverlay.Language -> {
                     val settings = uiState.settings ?: UserSettings.Empty
-                    val selected = if (activeOverlay.kind == SettingsLanguageKind.Audio) {
-                        settings.preferredAudioLang
-                    } else {
-                        settings.preferredSubtitleLang
-                    }
+                    val selected = activeOverlay.kind.selectedIn(settings)
                     SelectSheet(
                         visible = true,
-                        title = if (activeOverlay.kind == SettingsLanguageKind.Audio) {
-                            "Default audio language"
-                        } else {
-                            "Default subtitles"
-                        },
+                        title = activeOverlay.kind.title,
+                        description = activeOverlay.kind.description,
                         options = listOf(
                             SelectOption(
                                 key = NoLanguage,
-                                label = if (activeOverlay.kind == SettingsLanguageKind.Audio) {
-                                    "Auto (first track)"
-                                } else {
-                                    "Off"
-                                },
+                                label = activeOverlay.kind.noneLabel,
                                 selected = selected == null,
                             ),
                         ) + LanguageOptions.map { language ->
@@ -133,6 +134,17 @@ internal fun SettingsScreen(
                         bottomClearance = responsive.floatingBarClearance,
                     )
                 }
+                SettingsOverlay.SeekStep -> SelectSheet(
+                    visible = true,
+                    title = "Skip length",
+                    description = "How far the skip buttons and a double tap jump.",
+                    options = SeekStepChoices.map { seconds ->
+                        SelectOption(key = seconds.toString(), label = "$seconds seconds", selected = seconds == seekStep)
+                    },
+                    onSelect = { key -> key.toIntOrNull()?.let(playbackPreferences::setSeekStepSeconds) },
+                    onClose = { overlay = null },
+                    bottomClearance = responsive.floatingBarClearance,
+                )
                 is SettingsOverlay.Remove -> SelectSheet(
                     visible = true,
                     title = "Remove addon?",

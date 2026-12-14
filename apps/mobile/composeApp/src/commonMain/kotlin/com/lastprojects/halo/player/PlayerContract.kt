@@ -60,10 +60,20 @@ data class SubtitleStyle(
     val font: String? = null,
     val outlineWidthPixels: Double = DefaultOutlineWidthPixels,
     val shadowOffsetPixels: Double = 0.0,
+    /** The text colour as `#RRGGBB`. */
+    val colorHex: String = DefaultColorHex,
+    /** A dark box behind the whole line, in place of outline and shadow. */
+    val background: Boolean = false,
+    /** How far the line rests above its usual place, in percent of the picture's height. */
+    val raisePercent: Int = 0,
 ) {
     companion object {
         /** The renderer's own outline weight, which is what "normal" means. */
         const val DefaultOutlineWidthPixels = 3.0
+        const val DefaultColorHex = "#FFFFFF"
+
+        /** The box behind the line when [background] is on: black at 70%, as `#AARRGGBB`. */
+        const val BackgroundBoxHex = "#B3000000"
     }
 }
 
@@ -120,6 +130,9 @@ sealed interface PlayerEvent {
     data class BufferedPositionChanged(val positionSeconds: Double) : PlayerEvent
 
     data class VideoFormatChanged(val format: VideoFormat) : PlayerEvent
+
+    /** The file's chapters as the engine lists them, uncleaned; see [usableChapters]. */
+    data class ChaptersChanged(val chapters: List<PlayerChapter>) : PlayerEvent
 
     data object NaturalEnd : PlayerEvent
     /**
@@ -217,6 +230,12 @@ interface PlayerPort {
      */
     suspend fun setSubtitleOutline(widthPixels: Double)
     suspend fun setSubtitleShadow(offsetPixels: Double)
+
+    /**
+     * The text's colour ([colorHex], `#RRGGBB`) and whether a dark box sits
+     * behind the whole line ([background]), as the desktop draws it.
+     */
+    suspend fun setSubtitleLook(colorHex: String, background: Boolean)
 
     /**
      * Lifts the caption off the bottom edge by [percent] of the video height,

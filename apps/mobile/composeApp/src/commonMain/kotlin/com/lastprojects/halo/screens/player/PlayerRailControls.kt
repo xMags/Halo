@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
@@ -545,6 +546,28 @@ internal fun RailOutlineChips(
 ) {
     RailChoiceChips(
         choices = SubtitleOutlineChoices,
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier,
+        inert = inert,
+    )
+}
+
+private val SubtitleColorChoices = listOf(
+    "White" to SubtitleColor.White,
+    "Yellow" to SubtitleColor.Yellow,
+    "Grey" to SubtitleColor.Grey,
+)
+
+@Composable
+internal fun RailColorChips(
+    selected: SubtitleColor,
+    onSelect: (SubtitleColor) -> Unit,
+    modifier: Modifier = Modifier,
+    inert: Boolean = false,
+) {
+    RailChoiceChips(
+        choices = SubtitleColorChoices,
         selected = selected,
         onSelect = onSelect,
         modifier = modifier,

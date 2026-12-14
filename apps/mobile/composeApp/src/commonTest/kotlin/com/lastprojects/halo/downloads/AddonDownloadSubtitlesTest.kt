@@ -72,6 +72,13 @@ class AddonDownloadSubtitlesTest {
     }
 
     @Test
+    fun theSecondLanguageIsKeptWhenTheFirstIsNotOffered() = runTest {
+        val world = subtitleWorld(preferredLang = "jpn", secondaryLang = "eng")
+
+        assertEquals("eng", assertNotNull(world.source.fetch(media(videoId = "tt1"))).lang)
+    }
+
+    @Test
     fun withNoPreferredLanguageNothingIsFetchedAtAll() = runTest {
         val world = subtitleWorld(preferredLang = null)
 
@@ -114,6 +121,7 @@ private const val SubtitlesBody = """
 
 private fun CoroutineScope.subtitleWorld(
     preferredLang: String?,
+    secondaryLang: String? = null,
     storage: DownloadStoragePort = FakeDownloadStorage(),
     subtitlesStatus: HttpStatusCode = HttpStatusCode.OK,
 ): SubtitleWorld {
@@ -142,7 +150,10 @@ private fun CoroutineScope.subtitleWorld(
             StorageKeys.SettingsMirror,
             HaloJson.encodeToString(
                 SettingsPayload.serializer(),
-                SettingsPayload(UserSettings().withPreferredSubtitleLang(it), clock.nowMs()),
+                SettingsPayload(
+                    UserSettings().withPreferredSubtitleLang(it).withSecondarySubtitleLang(secondaryLang),
+                    clock.nowMs(),
+                ),
             ),
         )
     }

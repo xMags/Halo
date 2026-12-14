@@ -30,6 +30,8 @@ data class PlayerState(
     val bufferedPositionSeconds: Double? = null,
     /** The decoded picture; empty until the engine has one. */
     val videoFormat: VideoFormat = VideoFormat(),
+    /** The file's chapters as the engine reported them, before [usableChapters]. */
+    val chapters: List<PlayerChapter> = emptyList(),
     val error: String? = null,
     /** Set with [error]: which kind of failure it is. */
     val failure: PlaybackFailure? = null,
@@ -172,6 +174,11 @@ class PlayerPresenter(
         player.setSubtitleShadow(offsetPixels)
     }
 
+    suspend fun setSubtitleLook(colorHex: String, background: Boolean) {
+        if (state.status == PlaybackStatus.Released || !SubtitleColorHexPattern.matches(colorHex)) return
+        player.setSubtitleLook(colorHex, background)
+    }
+
     suspend fun setSubtitleLift(percent: Int) {
         if (state.status == PlaybackStatus.Released) return
         player.setSubtitleLift(percent.coerceIn(0, MaxSubtitleLiftPercent))
@@ -229,6 +236,7 @@ class PlayerPresenter(
                     ?: state.bufferedPositionSeconds,
             )
             is PlayerEvent.VideoFormatChanged -> state.copy(videoFormat = event.format)
+            is PlayerEvent.ChaptersChanged -> state.copy(chapters = event.chapters)
             PlayerEvent.NaturalEnd -> state.copy(status = PlaybackStatus.Ended, buffering = null)
             // Only meaningful at the end, which is handled above.
             PlayerEvent.EndCleared -> state
@@ -261,6 +269,7 @@ class PlayerPresenter(
  * off the top of the frame.
  */
 private const val MaxSubtitleLiftPercent = 50
+private val SubtitleColorHexPattern = Regex("^#[0-9A-Fa-f]{6}$")
 
 /**
  * Drops the figures a host reported as unusable, so the state never carries a

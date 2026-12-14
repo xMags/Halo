@@ -7,6 +7,7 @@ import com.lastprojects.halo.player.PlayerTracks
 import com.lastprojects.halo.player.SubtitleFileException
 import com.lastprojects.halo.storage.SubtitleChoice
 import com.lastprojects.halo.storage.SubtitleChoiceKind
+import com.lastprojects.halo.ui.languageCodeVariants
 import com.lastprojects.halo.ui.languageLabel
 import com.lastprojects.halo.ui.languageMatches
 import kotlinx.coroutines.sync.Mutex
@@ -129,15 +130,17 @@ internal data class SubtitleLanguageGroup(
 internal fun subtitleLanguageGroups(
     options: List<AddonSubtitleOption>,
     preferredLang: String?,
+    /** The second language, which follows the first when there is one. */
+    secondaryLang: String? = null,
 ): List<SubtitleLanguageGroup> {
     if (options.isEmpty()) return emptyList()
-    val preferred = preferredLang?.takeIf { it.isNotBlank() }?.let(::languageLabel)
+    val wanted = wantedSubtitleLanguages(preferredLang, secondaryLang).map(::languageLabel)
     return options
         .groupBy { languageLabel(it.lang) }
         .map { (language, group) -> SubtitleLanguageGroup(language, group) }
         .sortedWith(
             compareBy(
-                { it.language != preferred },
+                { wanted.indexOf(it.language).let { rank -> if (rank < 0) wanted.size else rank } },
                 { -it.options.size },
                 { it.language },
             ),
@@ -244,8 +247,12 @@ internal fun resolveSubtitleSelection(
     tracks: PlayerTracks,
     addonSubtitles: List<AddonSubtitleOption>,
     preferredLang: String?,
+    /** Used when nothing speaks [preferredLang]; ignored without one, as on the desktop. */
+    secondaryLang: String? = null,
 ): SubtitleSelection {
-    if (remembered == null) return preferredSelection(tracks, addonSubtitles, preferredLang)
+    if (remembered == null) {
+        return preferredSelection(tracks, addonSubtitles, wantedSubtitleLanguages(preferredLang, secondaryLang))
+    }
 
     return when (remembered.kind) {
         SubtitleChoiceKind.Off -> SubtitleSelection.Off
@@ -289,12 +296,42 @@ internal fun resolveSubtitleSelection(
 private fun preferredSelection(
     tracks: PlayerTracks,
     addonSubtitles: List<AddonSubtitleOption>,
-    preferredLang: String?,
+    wanted: List<String>,
 ): SubtitleSelection {
-    val lang = preferredLang?.takeIf { it.isNotBlank() } ?: return SubtitleSelection.Unchanged
-    tracks.subtitles.firstOrNull { it.matches(lang) }?.let { return SubtitleSelection.Embedded(it.id) }
-    addonSubtitles.firstOrNull { it.matches(lang) }?.let { return SubtitleSelection.External(it) }
+    // The first language anywhere beats the second in the file.
+    for (lang in wanted) {
+        tracks.subtitles.firstOrNull { it.matches(lang) }?.let { return SubtitleSelection.Embedded(it.id) }
+        addonSubtitles.firstOrNull { it.matches(lang) }?.let { return SubtitleSelection.External(it) }
+    }
     return SubtitleSelection.Unchanged
+}
+
+/**
+ * The subtitle languages the viewer asked for, most wanted first: the
+ * preferred one, then the second. Nothing without a preferred one, since the
+ * second only stands in for it, as on the desktop.
+ */
+internal fun wantedSubtitleLanguages(preferred: String?, secondary: String?): List<String> {
+    val first = preferred?.takeIf { it.isNotBlank() } ?: return emptyList()
+    val second = secondary?.takeIf { it.isNotBlank() && !languageMatches(it, first) }
+    return listOfNotNull(first, second)
+}
+
+/**
+ * Whether a subtitle in [lang] is listed when the viewer chose to see their
+ * languages only. Always when that is off or nothing is wanted, when it is
+ * the one on, when it has no language tag (it may be the only one, or the
+ * forced one), and when the viewer asked to see everything for this file.
+ */
+internal fun subtitleListed(
+    lang: String?,
+    selected: Boolean,
+    wanted: List<String>,
+    preferredOnly: Boolean,
+    showAll: Boolean,
+): Boolean {
+    if (!preferredOnly || showAll || selected || wanted.isEmpty() || lang.isNullOrBlank()) return true
+    return wanted.any { languageMatches(lang, it) }
 }
 
 /** What the viewer just picked, in the form the store keeps it. */
@@ -398,3 +435,14 @@ internal fun subtitleLoadErrorMessage(failure: Throwable): String =
 
 internal fun subtitleCacheIdentity(context: PlaybackContext, option: AddonSubtitleOption): String =
     listOf(context.itemId, context.videoId, option.addonId, option.subId).joinToString("|")
+
+/**
+ * The audio languages the engine tries in order: every spelling of the
+ * preferred one, then of the second. Nothing without a preferred one, so the
+ * file's own default plays.
+ */
+internal fun preferredAudioCodes(preferred: String?, secondary: String?): List<String> {
+    val first = preferred?.takeIf { it.isNotBlank() } ?: return emptyList()
+    val second = secondary?.takeIf { it.isNotBlank() }?.let(::languageCodeVariants).orEmpty()
+    return (languageCodeVariants(first) + second).distinct()
+}
