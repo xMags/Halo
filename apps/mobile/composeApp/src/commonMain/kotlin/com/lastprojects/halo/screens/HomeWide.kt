@@ -296,8 +296,8 @@ private fun ContinueCard(graph: SessionGraph, entry: ContinueEntry, onClick: () 
     val meta = metaState.value
     val still = meta?.videos?.firstOrNull { it.id == entry.videoId }?.thumbnail
         ?: meta?.background ?: entry.meta.background ?: meta?.poster ?: entry.meta.poster
-    val tag = historyVideoTag(entry.videoId, entry.meta.id)
-    val episode = tag.takeIf { it != "MOVIE" && it != "SERIES" }
+    // The episode in the corner; under the card, only the title's name.
+    val episode = historyVideoTag(entry.videoId, entry.meta.id).takeIf { it != "MOVIE" && it != "SERIES" }
 
     Column(
         Modifier
@@ -330,12 +330,6 @@ private fun ContinueCard(graph: SessionGraph, entry: ContinueEntry, onClick: () 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 1.dp, end = 1.dp, top = 8.dp),
-        )
-        Text(
-            text = tag,
-            style = monoStyle(12.sp, FontWeight.Normal, HaloColors.TextDim),
-            maxLines = 1,
-            modifier = Modifier.padding(start = 1.dp, end = 1.dp, top = 3.dp),
         )
     }
 }
