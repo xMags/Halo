@@ -13,6 +13,7 @@ import com.lastprojects.halo.downloads.HttpDownloadPictureFetcher
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import com.lastprojects.halo.downloads.HaloIosBackgroundDownloadHost
+import com.lastprojects.halo.downloads.HaloIosDownloadNotificationRoutes
 import com.lastprojects.halo.downloads.IosBackgroundDownloadPort
 import com.lastprojects.halo.downloads.IosDownloadRequestVault
 import com.lastprojects.halo.auth.IosKeychainStorage
@@ -50,6 +51,7 @@ fun MainViewController(
     playerHost: HaloIosPlayerHost,
     playerSystemHost: HaloIosPlayerSystemHost,
     backgroundDownloadHost: HaloIosBackgroundDownloadHost,
+    downloadNotificationRoutes: HaloIosDownloadNotificationRoutes,
     initialServerUrl: String,
     mediaHttpBase: String,
     mediaLocalBase: String,
@@ -96,6 +98,8 @@ fun MainViewController(
         videoFrameSource = IosVideoFrameSource,
         playerEvents = playerEventBridge.events,
         authEvents = authEventBridge.events,
+        openDownloadsEvents = downloadNotificationRoutes.openDownloadsEvents,
+        playDownloadEvents = downloadNotificationRoutes.playDownloadEvents,
         nativePlayerSurface = IosNativePlayerSurface(playerHost),
         nativeHostDiagnostics = IosNativeHostDiagnostics(authHost, playerHost),
         initialServerUrl = initialServerUrl,
