@@ -52,6 +52,8 @@ data class PosterItem(
      * without a poster is common and still worth reading.
      */
     val softPlaceholder: Boolean = false,
+    /** A short label in the art's top-left corner: the episode on a Continue watching card. */
+    val corner: String? = null,
 ) {
     /** Stremio's poster for the title, when the key's id is an IMDb one. */
     val fallbackPosterUrl: String? get() = metahubPosterUrl(key.substringAfter(':'))
@@ -90,20 +92,40 @@ fun PosterCard(
     onLongPress: (() -> Unit)? = null,
 ) {
     Column(modifier.longPressClickable(onClick = onClick, role = null, onLongPress = onLongPress)) {
-        HaloAsyncImage(
-            url = item.posterUrl,
-            fallbackUrl = item.fallbackPosterUrl,
-            contentDescription = item.title,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f / HaloDimensions.PosterRatio)
                 .clip(PosterShape),
-            failure = if (item.softPlaceholder) {
-                { SoftPosterPlaceholder(item.title) }
-            } else {
-                null
-            },
-        )
+        ) {
+            HaloAsyncImage(
+                url = item.posterUrl,
+                fallbackUrl = item.fallbackPosterUrl,
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                failure = if (item.softPlaceholder) {
+                    { SoftPosterPlaceholder(item.title) }
+                } else {
+                    null
+                },
+            )
+            item.corner?.let { label ->
+                // White on a dark chip in both schemes: it sits on the art.
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.Black.copy(alpha = 0.69f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                )
+            }
+        }
         val progress = item.progress
         if (progress != null && progress > MinVisibleProgress) {
             Box(

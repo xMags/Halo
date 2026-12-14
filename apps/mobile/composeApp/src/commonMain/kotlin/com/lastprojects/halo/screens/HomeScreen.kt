@@ -71,6 +71,7 @@ import com.lastprojects.halo.browse.ratedValue
 import com.lastprojects.halo.browse.CatalogPageSource
 import com.lastprojects.halo.browse.CatalogRowSpec
 import com.lastprojects.halo.browse.ContinueEntry
+import com.lastprojects.halo.browse.historyVideoTag
 import com.lastprojects.halo.browse.catalogExtra
 import com.lastprojects.halo.browse.catalogRows
 import com.lastprojects.halo.browse.homeShelves
@@ -479,7 +480,11 @@ private fun ContinueWatchingRow(
                     )
                 }.collectAsState(QueryState())
                 val poster = entry.meta.poster ?: metaState.value?.poster
-                add(entry.meta.copy(poster = poster).posterItem(progress = entry.progress))
+                // The episode in the corner and the title's name under it,
+                // as on the wide cards: a poster names the show, not where
+                // in it the viewer is.
+                val episode = historyVideoTag(entry.videoId, entry.meta.id).takeIf { it != "MOVIE" && it != "SERIES" }
+                add(entry.meta.copy(poster = poster).posterItem(progress = entry.progress).copy(corner = episode))
             }
         }
     }
@@ -497,6 +502,7 @@ private fun ContinueWatchingRow(
         onItemClick = onItemClick,
         // A card's key is its item id, the same `type:metaId` form.
         itemMenu = menus?.let { m -> { item -> entries.firstOrNull { it.itemId == item.key }?.let(m::openContinue) } },
+        showLabels = true,
         posterWidth = posterWidth,
         gutter = gutter,
         gap = gap,
