@@ -103,6 +103,38 @@ class WatchStateRepositoryTest {
     }
 
     @Test
+    fun progressNotSentYetShowsOverTheServersOlderCopy() = runTest {
+        var offline = false
+        val server = """[{"videoId":"v","itemId":"i","positionSec":100.0,"durationSec":3600.0,"watched":false,"updatedAt":10}]"""
+        val api = RecordingApi { request ->
+            if (offline) error("offline")
+            if (request.method == io.ktor.http.HttpMethod.Put) "[]" else server
+        }
+        val clock = FakeClock()
+        val repo = repository(api, clock, QueryCache(backgroundScope, clock))
+        repo.observe().first { it.value != null }
+        offline = true
+        assertFailsWith<IllegalStateException> { repo.report("v", "i", positionSec = 900.0, durationSec = 3600.0) }
+        offline = false
+
+        // The failed report made the history stale: reading it again fetches
+        // the server's copy, which still has the older place.
+        val shown = onRealTime { repo.observe().first { it.value != null && !it.isFetching && it.error == null } }
+        assertEquals(listOf(900.0), shown.value?.map { it.positionSec })
+        assertEquals(900.0, repo.progressFor("v")?.positionSec)
+    }
+
+    @Test
+    fun unsentRowsReplaceOnlyOlderRowsAndJoinAtTheEnd() {
+        fun row(id: String, at: Long) = WatchState(videoId = id, itemId = "i", positionSec = at.toDouble(), durationSec = 3600.0, watched = false, updatedAt = at)
+        val merged = WatchStateRepository.withUnsent(
+            server = listOf(row("a", 10), row("b", 50)),
+            unsent = listOf(row("b", 20), row("a", 30), row("c", 5)),
+        )
+        assertEquals(listOf("a" to 30L, "b" to 50L, "c" to 5L), merged.map { it.videoId to it.updatedAt })
+    }
+
+    @Test
     fun aRemovalThatGoesThroughForgetsAnOlderUnsentPosition() = runTest {
         var offline = false
         val api = RecordingApi { request ->
