@@ -89,7 +89,7 @@ internal fun addonViews(addons: AddonsResponse): List<AddonView> {
     return addons.user.map { view(it, AddonOwnership.User) } + addons.global.map { view(it, AddonOwnership.Global) }
 }
 
-/** The add-on's logo on a soft tile, or a puzzle piece when it has none or it fails to load. */
+/** The add-on's logo on a dark plate in both themes, or a puzzle piece when it has none or it fails to load. */
 @Composable
 internal fun AddonLogo(logo: String?, size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(if (size > 48.dp) HaloRadius.Lg else HaloRadius.Md)
@@ -97,7 +97,7 @@ internal fun AddonLogo(logo: String?, size: Dp, modifier: Modifier = Modifier) {
         Icon(
             imageVector = HaloIcons.Extension,
             contentDescription = null,
-            tint = HaloColors.Accent,
+            tint = HaloColors.OnLogoPlate,
             modifier = Modifier.size(size * 0.5f),
         )
     }
@@ -105,7 +105,7 @@ internal fun AddonLogo(logo: String?, size: Dp, modifier: Modifier = Modifier) {
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(HaloColors.wash(0.06f))
+            .background(HaloColors.LogoPlate)
             .border(1.dp, HaloColors.Hairline, shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -118,6 +118,7 @@ internal fun AddonLogo(logo: String?, size: Dp, modifier: Modifier = Modifier) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(size * 0.78f),
                 failure = { Box(Modifier.align(Alignment.Center)) { fallback() } },
+                backing = Color.Transparent,
             )
         }
     }
