@@ -37,7 +37,22 @@ internal data class AppSubtitleState(
     val shadowUnits: Double = 0.0,
     /** mpv's `sub-pos`: 100 rests at the bottom, smaller lifts the text. */
     val position: Int = 100,
+    /** mpv's `sub-color`, `#RRGGBB`. */
+    val colorHex: String = SubtitleStyle.DefaultColorHex,
+    /** mpv's `background-box` border style: one dark box behind the lines, no outline or shadow. */
+    val background: Boolean = false,
 )
+
+/** `#RRGGBB` or `#AARRGGBB` as a packed ARGB colour; white for anything else. */
+internal fun argbOfHex(hex: String): Long {
+    val digits = hex.removePrefix("#")
+    val value = digits.toLongOrNull(16) ?: return 0xFFFFFFFF
+    return when (digits.length) {
+        6 -> 0xFF000000 or value
+        8 -> value
+        else -> 0xFFFFFFFF
+    }
+}
 
 /** A whole-pixel size. */
 internal data class PixelSize(val width: Int, val height: Int)

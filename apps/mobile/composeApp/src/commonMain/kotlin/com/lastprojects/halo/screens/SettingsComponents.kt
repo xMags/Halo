@@ -294,23 +294,46 @@ internal fun SettingValueRow(label: String, value: String, enabled: Boolean, onC
 
 @Composable
 internal fun AutoplayRow(enabled: Boolean, interactive: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
+    SettingSwitchRow(
+        label = "Autoplay next episode",
+        checked = enabled,
+        interactive = interactive,
+        busy = busy,
+        onChange = onChange,
+    )
+}
+
+/** A label, an optional line under it, and a switch; a spinner while the change saves. */
+@Composable
+internal fun SettingSwitchRow(
+    label: String,
+    checked: Boolean,
+    interactive: Boolean,
+    busy: Boolean,
+    onChange: (Boolean) -> Unit,
+    detail: String? = null,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Md, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "Autoplay next episode",
-            color = if (interactive) HaloColors.Text else HaloColors.TextDim,
-            fontSize = 15.sp,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f).padding(end = HaloSpacing.Sm)) {
+            Text(
+                label,
+                color = if (interactive) HaloColors.Text else HaloColors.TextDim,
+                fontSize = 15.sp,
+            )
+            if (detail != null) {
+                Text(detail, color = HaloColors.TextFaint, fontSize = 12.5.sp)
+            }
+        }
         if (busy) {
             CircularProgressIndicator(color = HaloColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
         } else {
             HaloSwitch(
-                checked = enabled,
+                checked = checked,
                 enabled = interactive,
-                contentDescription = "Autoplay next episode",
+                contentDescription = label,
                 onCheckedChange = onChange,
             )
         }

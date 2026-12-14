@@ -455,6 +455,20 @@ class PlayerPresenterTest {
     }
 
     @Test
+    fun onlyAWholeHexColourReachesTheCore() = runTest {
+        val port = RecordingPlayerPort()
+        val presenter = PlayerPresenter(port)
+        presenter.start(first)
+
+        presenter.setSubtitleLook("#FFE45C", background = true)
+        presenter.setSubtitleLook("yellow", background = false)
+        presenter.setSubtitleLook("#FFF", background = false)
+        presenter.setSubtitleLook("#FFE45C; sub-pos=0", background = false)
+
+        assertEquals(listOf("#FFE45C" to true), port.looks)
+    }
+
+    @Test
     fun subtitleStylingAfterReleaseIsDropped() = runTest {
         val port = RecordingPlayerPort()
         val presenter = PlayerPresenter(port)
@@ -517,6 +531,7 @@ class PlayerPresenterTest {
         val trackStylings = mutableListOf<Boolean>()
         val outlineWidths = mutableListOf<Double>()
         val shadowOffsets = mutableListOf<Double>()
+        val looks = mutableListOf<Pair<String, Boolean>>()
         val lifts = mutableListOf<Int>()
         val addedSubtitles = mutableListOf<String>()
         val addedSubtitleNames = mutableListOf<Pair<String?, String?>>()
@@ -566,6 +581,10 @@ class PlayerPresenterTest {
 
         override suspend fun setSubtitleShadow(offsetPixels: Double) {
             shadowOffsets += offsetPixels
+        }
+
+        override suspend fun setSubtitleLook(colorHex: String, background: Boolean) {
+            looks += colorHex to background
         }
 
         override suspend fun setSubtitleLift(percent: Int) {

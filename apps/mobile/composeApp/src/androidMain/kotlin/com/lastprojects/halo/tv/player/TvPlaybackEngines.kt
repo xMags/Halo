@@ -169,6 +169,7 @@ internal class TvPlaybackEngines(
     override suspend fun setSubtitleTrackStyling(keepScript: Boolean) = both { it.setSubtitleTrackStyling(keepScript) }
     override suspend fun setSubtitleOutline(widthPixels: Double) = both { it.setSubtitleOutline(widthPixels) }
     override suspend fun setSubtitleShadow(offsetPixels: Double) = both { it.setSubtitleShadow(offsetPixels) }
+    override suspend fun setSubtitleLook(colorHex: String, background: Boolean) = both { it.setSubtitleLook(colorHex, background) }
     override suspend fun setSubtitleLift(percent: Int) = both { it.setSubtitleLift(percent) }
     override suspend fun teardown() = both { it.teardown() }
 

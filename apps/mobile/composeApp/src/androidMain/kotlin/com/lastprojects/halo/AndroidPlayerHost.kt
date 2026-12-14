@@ -38,6 +38,7 @@ import com.lastprojects.halo.player.PlaybackFailure
 import com.lastprojects.halo.player.PassthroughForLoad
 import com.lastprojects.halo.player.PlaybackFile
 import com.lastprojects.halo.player.PlayerBuffering
+import com.lastprojects.halo.player.PlayerChapter
 import com.lastprojects.halo.player.PlayerEvent
 import com.lastprojects.halo.player.PlayerPort
 import com.lastprojects.halo.player.PlayerTracks
@@ -187,6 +188,9 @@ internal class AndroidMpvPlayerHost(
             if (!isCurrentCore(generation)) return
             updateDirectFrame { it.copy(videoWidth = format.width, videoHeight = format.height) }
         }
+
+        override fun onChapters(chapters: List<PlayerChapter>) =
+            emitFromCore(generation, PlayerEvent.ChaptersChanged(chapters))
 
         override fun onEnded() = emitFromCore(generation, PlayerEvent.NaturalEnd)
         override fun onEndCleared() = emitFromCore(generation, PlayerEvent.EndCleared)
@@ -436,6 +440,11 @@ internal class AndroidMpvPlayerHost(
         updateAppSubtitles { state -> state.copy(shadowUnits = offsetPixels) }
     }
 
+    suspend fun setSubtitleLook(colorHex: String, background: Boolean) = enqueue("subtitle-look") {
+        it.setSubtitleLook(colorHex, background)
+        updateAppSubtitles { state -> state.copy(colorHex = colorHex, background = background) }
+    }
+
     suspend fun setPreferredAudioLanguages(codes: List<String>) =
         enqueue("audio-languages") { it.setPreferredAudioLanguages(codes) }
 
@@ -610,6 +619,7 @@ internal class AndroidPlayerPort(
     override suspend fun setSubtitleTrackStyling(keepScript: Boolean) = host.setSubtitleTrackStyling(keepScript)
     override suspend fun setSubtitleOutline(widthPixels: Double) = host.setSubtitleOutline(widthPixels)
     override suspend fun setSubtitleShadow(offsetPixels: Double) = host.setSubtitleShadow(offsetPixels)
+    override suspend fun setSubtitleLook(colorHex: String, background: Boolean) = host.setSubtitleLook(colorHex, background)
     override suspend fun setPreferredAudioLanguages(codes: List<String>) = host.setPreferredAudioLanguages(codes)
     override suspend fun setSubtitleLift(percent: Int) = host.setSubtitleLift(percent)
     override suspend fun addSubtitle(url: String, title: String?, lang: String?) =

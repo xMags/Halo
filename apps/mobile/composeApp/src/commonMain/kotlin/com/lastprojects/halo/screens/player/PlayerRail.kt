@@ -118,6 +118,13 @@ internal fun PlayerRail(
     onAudioDelayChange: (Double) -> Unit,
     onPlaybackRateChange: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    /** Colour, box and raise; the preview harness leaves them at their defaults. */
+    subtitleLook: SubtitleLook = SubtitleLook(),
+    onSubtitleLookChange: (SubtitleLook) -> Unit = {},
+    secondarySubtitleLang: String? = null,
+    subtitlePreferredOnly: Boolean = false,
+    showAllSubtitleLanguages: Boolean = false,
+    onShowAllSubtitleLanguages: () -> Unit = {},
 ) {
     Box(modifier.fillMaxSize()) {
         // Tapping away closes, which is the fastest way out of a panel that
@@ -213,6 +220,10 @@ internal fun PlayerRail(
                             onSelectTrack = onSelectSubtitleTrack,
                             onSelectAddonSubtitle = onSelectAddonSubtitle,
                             onToggleLanguage = onToggleSubtitleLanguage,
+                            secondaryLang = secondarySubtitleLang,
+                            preferredOnly = subtitlePreferredOnly,
+                            showAllLanguages = showAllSubtitleLanguages,
+                            onShowAllLanguages = onShowAllSubtitleLanguages,
                         )
                         SubtitlePane.Appearance -> SubtitleAppearanceTab(
                             tracks = tracks,
@@ -230,6 +241,8 @@ internal fun PlayerRail(
                             onShadowChange = onSubtitleShadowChange,
                             onTrackStylingChange = onTrackStylingChange,
                             onFontChange = onSubtitleFontChange,
+                            look = subtitleLook,
+                            onLookChange = onSubtitleLookChange,
                         )
                     }
                     RailTab.Audio -> AudioTab(

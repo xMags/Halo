@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.player.PlayerTrack
 import com.lastprojects.halo.player.PlayerTracks
@@ -83,7 +85,27 @@ internal fun SubtitleTracksTab(
     onSelectTrack: (String?) -> Unit,
     onSelectAddonSubtitle: (AddonSubtitleOption) -> Unit,
     onToggleLanguage: (String, Set<String>) -> Unit,
+    secondaryLang: String? = null,
+    /** List only the wanted languages, unless [showAllLanguages]. */
+    preferredOnly: Boolean = false,
+    showAllLanguages: Boolean = false,
+    onShowAllLanguages: () -> Unit = {},
 ) {
+    val wanted = wantedSubtitleLanguages(preferredLang, secondaryLang)
+    val fileTracks = inFileSubtitleTracks(tracks.subtitles, addonSubtitles)
+    val listedTracks = fileTracks.filter { track ->
+        subtitleListed(
+            lang = track.language,
+            selected = track.id == tracks.selectedSubtitleId && selectedAddonId == null,
+            wanted = wanted,
+            preferredOnly = preferredOnly,
+            showAll = showAllLanguages,
+        )
+    }
+    val listedAddons = addonSubtitles.filter { option ->
+        subtitleListed(option.lang, option.id == selectedAddonId, wanted, preferredOnly, showAllLanguages)
+    }
+    val hidden = fileTracks.size - listedTracks.size + addonSubtitles.size - listedAddons.size
     RailSectionLabel("IN THIS FILE")
     RailSelectableRow(
         label = "Off",
@@ -92,7 +114,7 @@ internal fun SubtitleTracksTab(
         onClick = { onSelectTrack(null) },
     )
     // Added addon subtitles are listed once, under FROM ADDONS below.
-    inFileSubtitleTracks(tracks.subtitles, addonSubtitles).forEach { track ->
+    listedTracks.forEach { track ->
         RailSelectableRow(
             label = track.label,
             detail = subtitleDetail(track),
@@ -106,10 +128,12 @@ internal fun SubtitleTracksTab(
     // Three states, and they are not the same thing: still asking, asked and
     // told nothing, and told something. Showing an empty section while the
     // request is in flight reads as "there are none".
-    if (addonSubtitles.isEmpty()) {
+    if (listedAddons.isEmpty()) {
         Text(
             text = if (addonSubtitlesFetching) {
                 "Looking for subtitles…"
+            } else if (addonSubtitles.isNotEmpty()) {
+                "None in your languages."
             } else {
                 "No addon offered subtitles for this file."
             },
@@ -119,8 +143,8 @@ internal fun SubtitleTracksTab(
         )
     }
 
-    val groups = remember(addonSubtitles, preferredLang) {
-        subtitleLanguageGroups(addonSubtitles, preferredLang)
+    val groups = remember(listedAddons, preferredLang, secondaryLang) {
+        subtitleLanguageGroups(listedAddons, preferredLang, secondaryLang)
     }
     // Recomputed rather than remembered: results arrive after the rail is
     // already open, and the group holding the current choice is only knowable
@@ -149,6 +173,20 @@ internal fun SubtitleTracksTab(
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
+    }
+    if (hidden > 0) {
+        Text(
+            text = "Show all languages · $hidden hidden by Settings",
+            color = HaloColors.AccentInk,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(HaloRadius.Sm))
+                .clickable(role = Role.Button, onClick = onShowAllLanguages)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+        )
     }
     if (subtitleLoadError != null) {
         Text(
@@ -181,6 +219,8 @@ internal fun SubtitleAppearanceTab(
     onShadowChange: (Boolean) -> Unit,
     onTrackStylingChange: (Boolean) -> Unit,
     onFontChange: (String?) -> Unit,
+    look: SubtitleLook = SubtitleLook(),
+    onLookChange: (SubtitleLook) -> Unit = {},
 ) {
     val selectedTrack = tracks.subtitles.firstOrNull { it.id == tracks.selectedSubtitleId }
     val format = subtitleFormat(selectedTrack?.codec)
@@ -241,9 +281,63 @@ internal fun SubtitleAppearanceTab(
             RailSwitch(
                 checked = subtitleShadow,
                 onCheckedChange = onShadowChange,
+                enabled = !looksInert && !look.background,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Background",
+                    color = HaloColors.Text,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "A dark box behind the line",
+                    color = HaloColors.TextDim,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            RailSwitch(
+                checked = look.background,
+                onCheckedChange = { onLookChange(look.copy(background = it)) },
                 enabled = !looksInert,
             )
         }
+    }
+
+    RailCard {
+        RailCardHeader(label = "Colour", hint = "The text's own colour")
+        RailColorChips(
+            selected = look.color,
+            onSelect = { onLookChange(look.copy(color = it)) },
+            modifier = Modifier.padding(top = 10.dp),
+            inert = looksInert,
+        )
+    }
+
+    RailCard {
+        RailCardHeader(
+            label = "Position",
+            hint = "Raises the line above its usual place",
+            value = "${look.raisePercent}%",
+        )
+        RailSlider(
+            value = look.raisePercent.toFloat(),
+            valueRange = 0f..MaxSubtitleRaisePercent.toFloat(),
+            onValueChange = { onLookChange(look.copy(raisePercent = it.roundToInt())) },
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        RailSliderTicks(
+            ticks = listOf(0f, 15f, MaxSubtitleRaisePercent.toFloat()),
+            valueRange = 0f..MaxSubtitleRaisePercent.toFloat(),
+            label = { "${it.roundToInt()}" },
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 
     RailCard {
@@ -327,6 +421,17 @@ internal fun SubtitleAppearanceTab(
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
+            val ink = previewInk(look.color)
+            if (look.background) {
+                // The box replaces outline and shadow, as the renderer draws it.
+                Text(
+                    text = PlayerFixtures.CaptionSample,
+                    color = ink,
+                    style = previewStyle,
+                    modifier = Modifier.background(PreviewBoxFill).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                return@Box
+            }
             // The outline is a stroked copy under the letters, carrying the
             // shadow when there is one, as the renderer casts it from the edge.
             if (outlinePx > 0f) {
@@ -338,11 +443,21 @@ internal fun SubtitleAppearanceTab(
             }
             Text(
                 text = PlayerFixtures.CaptionSample,
-                color = HaloColors.Text,
+                color = ink,
                 style = if (outlinePx > 0f) previewStyle else previewStyle.copy(shadow = shadow),
             )
         }
     }
+}
+
+/** The box behind a previewed line: the engine's `#B3000000`. */
+private val PreviewBoxFill = Color(0xB3000000)
+
+/** The text colours as the engine draws them (`subtitleColorHex`). */
+private fun previewInk(color: SubtitleColor): Color = when (color) {
+    SubtitleColor.White -> Color.White
+    SubtitleColor.Yellow -> Color(0xFFFFE45C)
+    SubtitleColor.Grey -> Color(0xFFC8C8C8)
 }
 
 internal enum class SubtitlePreviewFamily {

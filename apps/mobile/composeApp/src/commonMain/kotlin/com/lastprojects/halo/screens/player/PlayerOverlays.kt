@@ -438,9 +438,17 @@ internal fun UpNextCard(
 @Composable
 internal fun PlaybackErrorCard(
     engineMessage: String?,
-    onRetry: () -> Unit,
+    /** Null leaves Retry out, for a failure that retrying cannot change. */
+    onRetry: (() -> Unit)?,
     onPickAnotherSource: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    kicker: String = "PLAYBACK FAILED",
+    title: String = "This source could not be played.",
+    text: String = "Others for this episode are usually fine.",
+    /** Red for a failure; the not-ready card's gold says "not yet" rather than "broken". */
+    tone: Color = HaloColors.Danger,
+    /** Shown only when neither other button is, so the card always has a way on. */
+    onBack: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -471,11 +479,11 @@ internal fun PlaybackErrorCard(
                     Modifier
                         .size(6.dp)
                         .clip(RoundedCornerShape(HaloRadius.Pill))
-                        .background(HaloColors.Danger),
+                        .background(tone),
                 )
                 Text(
-                    text = "PLAYBACK FAILED",
-                    color = HaloColors.Danger,
+                    text = kicker,
+                    color = tone,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.2.sp,
@@ -483,7 +491,7 @@ internal fun PlaybackErrorCard(
             }
 
             Text(
-                text = "This source could not be played.",
+                text = title,
                 color = HaloColors.Text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -491,7 +499,7 @@ internal fun PlaybackErrorCard(
                 modifier = Modifier.padding(top = 10.dp),
             )
             Text(
-                text = "Others for this episode are usually fine.",
+                text = text,
                 color = HaloColors.TextDim,
                 fontSize = 12.5.sp,
                 modifier = Modifier.padding(top = 5.dp),
@@ -510,18 +518,36 @@ internal fun PlaybackErrorCard(
                 modifier = Modifier.padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = "Retry",
-                    color = HaloColors.Text,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(HaloRadius.Md))
-                        .background(GlassFill)
-                        .border(1.dp, GlassBorder, RoundedCornerShape(HaloRadius.Md))
-                        .clickable(role = Role.Button, onClick = onRetry)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                )
+                if (onRetry != null) {
+                    Text(
+                        text = "Retry",
+                        color = HaloColors.Text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(HaloRadius.Md))
+                            .background(GlassFill)
+                            .border(1.dp, GlassBorder, RoundedCornerShape(HaloRadius.Md))
+                            .clickable(role = Role.Button, onClick = onRetry)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+                val back = onBack.takeIf { onRetry == null && onPickAnotherSource == null }
+                if (back != null) {
+                    Text(
+                        text = "Back",
+                        color = HaloColors.OnPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(HaloRadius.Md))
+                            .background(HaloColors.Primary)
+                            .clickable(role = Role.Button, onClick = back)
+                            .padding(vertical = 10.dp),
+                    )
+                }
                 if (onPickAnotherSource != null) {
                     Text(
                         text = "Pick another source",

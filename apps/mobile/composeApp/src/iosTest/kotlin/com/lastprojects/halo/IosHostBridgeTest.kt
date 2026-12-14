@@ -388,6 +388,7 @@ class IosHostBridgeTest {
         val subtitleTrackStyling = mutableListOf<Boolean>()
         val subtitleOutlines = mutableListOf<Double>()
         val subtitleShadows = mutableListOf<Double>()
+        val subtitleLooks = mutableListOf<Pair<String, Boolean>>()
         val subtitleLifts = mutableListOf<Int>()
         val addedSubtitles = mutableListOf<String>()
         val addedSubtitleNames = mutableListOf<Pair<String?, String?>>()
@@ -457,6 +458,10 @@ class IosHostBridgeTest {
 
         override fun setSubtitleShadow(offsetPixels: Double) {
             subtitleShadows += offsetPixels
+        }
+
+        override fun setSubtitleLook(colorHex: String, background: Boolean) {
+            subtitleLooks += colorHex to background
         }
 
         override fun setSubtitleLift(percent: Int) {

@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens.player
 
+import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.player.SubtitleStyle
@@ -78,5 +79,38 @@ class PlayerSubtitleStyleTest {
         assertEquals(SubtitleOutline.Thick, written.subtitleOutline)
         assertEquals(true, written.subtitleShadow)
         assertEquals("jpn", written.preferredSubtitleLang)
+    }
+
+    @Test
+    fun theLookReadsTheDesktopsColoursBoxAndRaise() {
+        val unset = subtitleStyleOf(UserSettings.Empty)
+        assertEquals("#FFFFFF", unset.colorHex)
+        assertEquals(false, unset.background)
+        assertEquals(0, unset.raisePercent)
+
+        val chosen = subtitleStyleOf(
+            UserSettings.Empty
+                .withSubtitleColor(SubtitleColor.Yellow)
+                .withSubtitleBackground(true)
+                .withSubtitlePositionPercent(12),
+        )
+        assertEquals("#FFE45C", chosen.colorHex)
+        assertEquals(true, chosen.background)
+        assertEquals(12, chosen.raisePercent)
+        assertEquals("#C8C8C8", subtitleStyleOf(UserSettings.Empty.withSubtitleColor(SubtitleColor.Grey)).colorHex)
+    }
+
+    @Test
+    fun aRaiseAnotherClientWroteOutOfRangeIsHeldToTheScale() {
+        assertEquals(30, subtitleStyleOf(UserSettings.Empty.withSubtitlePositionPercent(90)).raisePercent)
+        assertEquals(0, subtitleStyleOf(UserSettings.Empty.withSubtitlePositionPercent(-5)).raisePercent)
+    }
+
+    @Test
+    fun theControlsLiftTheLineOnlyWhenItIsLowerThanThem() {
+        assertEquals(10, subtitleLiftPercent(raisePercent = 10, chromeLiftPercent = 12, chromeVisible = false))
+        assertEquals(12, subtitleLiftPercent(raisePercent = 10, chromeLiftPercent = 12, chromeVisible = true))
+        assertEquals(25, subtitleLiftPercent(raisePercent = 25, chromeLiftPercent = 12, chromeVisible = true))
+        assertEquals(0, subtitleLiftPercent(raisePercent = 0, chromeLiftPercent = 12, chromeVisible = false))
     }
 }

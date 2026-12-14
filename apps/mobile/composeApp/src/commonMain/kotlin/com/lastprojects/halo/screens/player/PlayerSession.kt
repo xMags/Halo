@@ -10,6 +10,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,11 +28,15 @@ import com.lastprojects.halo.PlaybackHost
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.api.AddonSubtitles
 import com.lastprojects.halo.api.MetaDetail
+import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.api.VideoFitMode
 import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.player.MediaItem
+import com.lastprojects.halo.player.StatusVideoCopy
+import com.lastprojects.halo.player.StatusVideoKind
+import com.lastprojects.halo.player.statusVideoCopy
 import com.lastprojects.halo.player.PlaybackStatus
 import com.lastprojects.halo.player.PlayerState
 import com.lastprojects.halo.sync.FreshProgress
@@ -110,10 +115,24 @@ internal class PlayerSession internal constructor(
     var subtitleOutline by mutableStateOf(SubtitleOutline.Normal)
         internal set
     var subtitleShadow by mutableStateOf(true)
+
+    /** Colour, box and raise, as applied now. */
+    var subtitleLook by mutableStateOf(SubtitleLook())
+
+    /** The look as the settings held it when the item opened; null until read. Only a change from it is saved. */
+    internal var storedSubtitleLook: SubtitleLook? = null
         internal set
 
     var subtitleLoadError by mutableStateOf<String?>(null)
         internal set
+
+    /**
+     * Set when the source answered with a debrid add-on's status clip instead
+     * of the file: the clip is not played, and this says why. Cleared by the
+     * next open.
+     */
+    var notReady by mutableStateOf<NotReadySource?>(null)
+        private set
 
     /** What follows this episode, once looked up; null when nothing does. */
     var upNext by mutableStateOf<PlaybackContext?>(null)
@@ -124,6 +143,15 @@ internal class PlayerSession internal constructor(
     var addonSubtitlesFetching: Boolean = false
         internal set
     var preferredSubtitleLang: String? = null
+
+    /** The second subtitle language, after [preferredSubtitleLang]. */
+    var secondarySubtitleLang: String? by mutableStateOf(null)
+
+    /** The viewer listed their own subtitle languages only. */
+    var subtitlePreferredOnly by mutableStateOf(false)
+
+    /** This file's list shows every language anyway; a new item starts filtered again. */
+    var showAllSubtitleLanguages by mutableStateOf(false)
         internal set
 
     /** The title's full record, for an episode's season; null for a film. */
@@ -170,6 +198,18 @@ internal class PlayerSession internal constructor(
      */
     internal suspend fun CoroutineScope.openItem(onOpened: () -> Unit = {}) {
         openFollowUps?.cancel()
+        notReady = null
+        // A debrid add-on with no file ready answers with a short clip that
+        // says so; ask first, so the clip is not played as the title. A pasted
+        // link may really be a short clip, so only add-on streams are judged
+        // by size. Fails open: any trouble just plays the link.
+        if (!context.isDownload && isWebAddress(context.url)) {
+            val kind = graph.statusVideoProbe.kindOf(context.url, context.requestHeaders, bySize = context.recordsHistory)
+            if (kind != null) {
+                notReady = NotReadySource(statusVideoCopy(kind), canRetry = kind != StatusVideoKind.Failed)
+                return
+            }
+        }
         val resuming = context.recordsHistory && resumes
         // Where the engine can open a file at a place, it opens at the cached
         // one (a cache read, no network), so the file is not started from the
@@ -322,6 +362,26 @@ internal class PlayerSession internal constructor(
         }
     }
 
+    /**
+     * Applied at once; saved by the screen after the viewer settles, as the
+     * raise is a slider that emits continuously.
+     */
+    fun changeSubtitleLook(look: SubtitleLook) {
+        val clamped = look.copy(raisePercent = subtitleRaisePercent(look.raisePercent))
+        val before = subtitleLook
+        subtitleLook = clamped
+        if (clamped.color == before.color && clamped.background == before.background) return
+        scope.launch { playback.setSubtitleLook(subtitleColorHex(clamped.color), clamped.background) }
+    }
+
+    internal suspend fun saveSubtitleLook(look: SubtitleLook) {
+        saveSubtitleLooks {
+            it.withSubtitleColor(look.color)
+                .withSubtitleBackground(look.background)
+                .withSubtitlePositionPercent(look.raisePercent)
+        }
+    }
+
     fun changeSubtitleShadow(shadow: Boolean) {
         subtitleShadow = shadow
         scope.launch {
@@ -436,11 +496,14 @@ internal fun rememberPlayerSession(
         val stored = subtitleStyleOf(settings)
         session.subtitleOutline = settings.subtitleOutline ?: SubtitleOutline.Normal
         session.subtitleShadow = settings.subtitleShadow != false
+        val storedLook = SubtitleLook(settings.subtitleColor ?: SubtitleColor.White, stored.background, stored.raisePercent)
+        session.subtitleLook = storedLook
+        session.storedSubtitleLook = storedLook
         playback.applySubtitleStyle(stored)
         // Before the source, like the appearance: the engine picks the audio
         // track as the file opens, so the preferred language plays from the
         // first frame instead of the file's default one.
-        playback.setPreferredAudioLanguages(languageCodeVariants(settings.preferredAudioLang))
+        playback.setPreferredAudioLanguages(preferredAudioCodes(settings.preferredAudioLang, settings.secondaryAudioLang))
         with(session) { openItem() }
 
         val storedPreference = SubtitlePreference(stored.scale, stored.font)
@@ -524,6 +587,8 @@ internal fun rememberPlayerSession(
     // the file loads and never re-made from this value.
     val settingsState by remember(graph) { graph.settings.observe() }.collectAsState(QueryState())
     session.preferredSubtitleLang = settingsState.value?.preferredSubtitleLang
+    session.secondarySubtitleLang = settingsState.value?.secondarySubtitleLang
+    session.subtitlePreferredOnly = settingsState.value?.subtitlePreferredOnly == true
 
     // A download has no addon query; otherwise its first answer has to be in,
     // since the query starts out as an empty result that is not fetching yet.
@@ -550,11 +615,13 @@ internal fun rememberPlayerSession(
         )
         if (!mayRun) return@LaunchedEffect
 
+        val languages = graph.settings.current()
         val selection = resolveSubtitleSelection(
             remembered = if (context.recordsHistory) graph.subtitleChoices.choiceFor(context.videoId, context.itemId) else null,
             tracks = state.tracks,
             addonSubtitles = addonSubtitles,
-            preferredLang = graph.settings.current().preferredSubtitleLang,
+            preferredLang = languages.preferredSubtitleLang,
+            secondaryLang = languages.secondarySubtitleLang,
         )
         // Claimed after the reads, not before them: reading settings suspends,
         // and the engine reporting its tracks again in that window cancels this
@@ -593,8 +660,22 @@ internal fun rememberPlayerSession(
 
     // The bottom bar sits exactly where captions do, so the caption steps up
     // out of its way while the chrome is up and drops back when it goes.
-    LaunchedEffect(controller.chromeVisible) {
-        playback.setSubtitleLift(if (controller.chromeVisible) captionLiftPercent else 0)
+    LaunchedEffect(controller.chromeVisible, session.subtitleLook.raisePercent) {
+        playback.setSubtitleLift(subtitleLiftPercent(session.subtitleLook.raisePercent, captionLiftPercent, controller.chromeVisible))
+    }
+
+    // The look's write-back, debounced for the raise slider; a value equal to
+    // what the settings held is never written, so opening a title writes nothing.
+    LaunchedEffect(item) {
+        snapshotFlow { session.subtitleLook }
+            .distinctUntilChanged()
+            .debounce(SettingsWriteDelayMillis)
+            .collect { look ->
+                val stored = session.storedSubtitleLook ?: return@collect
+                if (look == stored) return@collect
+                session.saveSubtitleLook(look)
+                session.storedSubtitleLook = look
+            }
     }
 
     // The season this episode belongs to, for the episode list. Films have no
@@ -681,4 +762,12 @@ internal fun rememberPlayerSession(
     }
 
     return session
+}
+
+/** What the player shows in place of a debrid status clip; a failed download has nothing to retry. */
+internal data class NotReadySource(val copy: StatusVideoCopy, val canRetry: Boolean)
+
+private fun isWebAddress(url: String): Boolean {
+    val scheme = url.substringBefore("://", "").lowercase()
+    return scheme == "http" || scheme == "https"
 }

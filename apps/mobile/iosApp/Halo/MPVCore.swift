@@ -21,6 +21,8 @@ enum MPVCoreEvent {
     /// The decoded picture: zero sizes mean none, an empty gamma means mpv
     /// did not report a transfer.
     case videoFormat(width: Int32, height: Int32, gamma: String, dolbyVision: Bool)
+    /// The file's chapters as a JSON list of `{"start", "title"}`.
+    case chapters(json: String)
     case ended
     /// The file left its end because the viewer sought back.
     case endCleared
@@ -83,6 +85,7 @@ final class MPVCore {
         case videoHeight = 11
         case videoGamma = 12
         case videoColorMatrix = 13
+        case chapterList = 14
     }
 
     init(muted: Bool) {
@@ -118,6 +121,7 @@ final class MPVCore {
         mpv_observe_property(handle, Observed.pause.rawValue, "pause", MPV_FORMAT_FLAG)
         mpv_observe_property(handle, Observed.eofReached.rawValue, "eof-reached", MPV_FORMAT_FLAG)
         mpv_observe_property(handle, Observed.trackList.rawValue, "track-list", MPV_FORMAT_NONE)
+        mpv_observe_property(handle, Observed.chapterList.rawValue, "chapter-list", MPV_FORMAT_NONE)
         mpv_observe_property(handle, Observed.audioId.rawValue, "aid", MPV_FORMAT_NONE)
         mpv_observe_property(handle, Observed.subtitleId.rawValue, "sid", MPV_FORMAT_NONE)
         mpv_observe_property(handle, Observed.pausedForCache.rawValue, "paused-for-cache", MPV_FORMAT_FLAG)
@@ -241,6 +245,23 @@ final class MPVCore {
         perform { handle in self.setDouble(handle, "sub-shadow-offset", offsetPixels) }
     }
 
+    /// Text colour, and one dark box behind the whole line in place of outline
+    /// and shadow. `background-box` is mpv 0.38's; an older build rejects it
+    /// and takes `opaque-box`, a box behind each run of glyphs.
+    func setSubtitleLook(colorHex: String, background: Bool) {
+        perform { handle in
+            mpv_set_property_string(handle, "sub-color", colorHex)
+            guard background else {
+                mpv_set_property_string(handle, "sub-border-style", "outline-and-shadow")
+                return
+            }
+            mpv_set_property_string(handle, "sub-back-color", "#B3000000")
+            if mpv_set_property_string(handle, "sub-border-style", "background-box") < 0 {
+                mpv_set_property_string(handle, "sub-border-style", "opaque-box")
+            }
+        }
+    }
+
     /// mpv counts `sub-pos` down from the top; the UI expresses a lift.
     func setSubtitleLift(percent: Int32) {
         perform { handle in self.setInt64(handle, "sub-pos", Int64(100 - percent)) }
@@ -285,6 +306,7 @@ final class MPVCore {
             mpv_unobserve_property(handle, Observed.pause.rawValue)
             mpv_unobserve_property(handle, Observed.eofReached.rawValue)
             mpv_unobserve_property(handle, Observed.trackList.rawValue)
+            mpv_unobserve_property(handle, Observed.chapterList.rawValue)
             mpv_unobserve_property(handle, Observed.audioId.rawValue)
             mpv_unobserve_property(handle, Observed.subtitleId.rawValue)
             mpv_unobserve_property(handle, Observed.pausedForCache.rawValue)
@@ -372,6 +394,8 @@ final class MPVCore {
             }
         case .trackList, .audioId, .subtitleId:
             emitTracks(handle)
+        case .chapterList:
+            emitChapters(handle)
         case .pausedForCache:
             guard property.format == MPV_FORMAT_FLAG, let value = property.data else { return }
             pausedForCache = value.assumingMemoryBound(to: Int32.self).pointee != 0
@@ -494,6 +518,27 @@ final class MPVCore {
             return
         }
         emit(.tracks(json: normalizedJson))
+    }
+
+    /// Normalizes mpv's `chapter-list` into `[{"start": seconds, "title": name}]`;
+    /// the Kotlin side drops unusable ones and names the unnamed.
+    private func emitChapters(_ handle: OpaquePointer) {
+        var chapters: [[String: Any]] = []
+        if let raw = mpv_get_property_string(handle, "chapter-list") {
+            defer { mpv_free(raw) }
+            if let data = String(cString: raw).data(using: .utf8),
+               let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                for entry in entries {
+                    guard let start = (entry["time"] as? NSNumber)?.doubleValue, start.isFinite else { continue }
+                    chapters.append(["start": start, "title": entry["title"] as? String ?? ""])
+                }
+            }
+        }
+        guard let normalized = try? JSONSerialization.data(withJSONObject: chapters),
+              let json = String(data: normalized, encoding: .utf8) else {
+            return
+        }
+        emit(.chapters(json: json))
     }
 
     private func emit(_ event: MPVCoreEvent) {

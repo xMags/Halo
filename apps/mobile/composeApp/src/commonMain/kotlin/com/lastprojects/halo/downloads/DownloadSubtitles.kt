@@ -67,7 +67,10 @@ internal class AddonDownloadSubtitles(
 
     private suspend fun find(media: DownloadMedia): DownloadSubtitle? {
         val directory = storage.directory() ?: return null
-        val preferred = settings.current().preferredSubtitleLang?.takeIf { it.isNotBlank() } ?: return null
+        val stored = settings.current()
+        val preferred = stored.preferredSubtitleLang?.takeIf { it.isNotBlank() } ?: return null
+        // The second language stands in when nothing speaks the first, as when playing.
+        val secondary = stored.secondarySubtitleLang?.takeIf { it.isNotBlank() }
 
         val fingerprint = media.fingerprint() ?: hasher.fingerprint(media.sourceUrl, media.videoSize)
         val results = client.getSubtitles(
@@ -77,19 +80,19 @@ internal class AddonDownloadSubtitles(
             videoSize = fingerprint?.sizeBytes,
             filename = media.filename,
         )
-        val match = results.results
-            .flatMap { it.subtitles }
-            .firstOrNull { languageMatches(it.lang, preferred) }
+        val offered = results.results.flatMap { it.subtitles }
+        val match = offered.firstOrNull { languageMatches(it.lang, preferred) }
+            ?: secondary?.let { second -> offered.firstOrNull { languageMatches(it.lang, second) } }
             ?: return null
 
-        val stored = cacheFor(directory).resolve(
+        val file = cacheFor(directory).resolve(
             identity = "${media.videoId}\u0000${match.id}",
             sourceUrl = match.url,
         )
         return DownloadSubtitle(
             // Stored as a name, like the video's own: an absolute path goes
             // stale the next time the app container is renumbered.
-            fileName = stored.toPath().name,
+            fileName = file.toPath().name,
             lang = match.lang,
             subId = match.id,
         )

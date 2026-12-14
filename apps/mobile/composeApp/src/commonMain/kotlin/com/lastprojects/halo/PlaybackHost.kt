@@ -153,6 +153,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
         playerPresenter.setSubtitleFont(style.font)
         playerPresenter.setSubtitleOutline(style.outlineWidthPixels)
         playerPresenter.setSubtitleShadow(style.shadowOffsetPixels)
+        playerPresenter.setSubtitleLook(style.colorHex, style.background)
         // The engine starts at mpv's own `yes`, which is neither of the
         // switch's two states, so the switch's state is applied as well.
         playerPresenter.setSubtitleTrackStyling(playerPresenter.state.subtitleTrackStyling)
@@ -171,6 +172,11 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
 
     suspend fun setSubtitleShadow(offsetPixels: Double) {
         playerPresenter.setSubtitleShadow(offsetPixels)
+        publish()
+    }
+
+    suspend fun setSubtitleLook(colorHex: String, background: Boolean) {
+        playerPresenter.setSubtitleLook(colorHex, background)
         publish()
     }
 

@@ -90,12 +90,19 @@ class PlaybackHostTest {
         host.play(current)
 
         host.applySubtitleStyle(
-            SubtitleStyle(scale = 1.5, font = "JetBrains Mono", outlineWidthPixels = 1.0, shadowOffsetPixels = 2.0),
+            SubtitleStyle(
+                scale = 1.5,
+                font = "JetBrains Mono",
+                outlineWidthPixels = 1.0,
+                shadowOffsetPixels = 2.0,
+                colorHex = "#FFE45C",
+                background = true,
+            ),
         )
 
         assertEquals(
             // Track styling too: the engine starts in neither of its states.
-            listOf("scale=1.5", "font=JetBrains Mono", "outline=1.0", "shadow=2.0", "trackStyling=true"),
+            listOf("scale=1.5", "font=JetBrains Mono", "outline=1.0", "shadow=2.0", "look=#FFE45C,true", "trackStyling=true"),
             port.subtitleCalls,
         )
         assertEquals(1.5, host.state.value.subtitleScale)
@@ -196,6 +203,10 @@ class PlaybackHostTest {
 
         override suspend fun setSubtitleShadow(offsetPixels: Double) {
             subtitleCalls += "shadow=$offsetPixels"
+        }
+
+        override suspend fun setSubtitleLook(colorHex: String, background: Boolean) {
+            subtitleCalls += "look=$colorHex,$background"
         }
 
         override suspend fun setSubtitleLift(percent: Int) {

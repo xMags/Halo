@@ -202,6 +202,22 @@ object HaloIcons {
         )
     }
 
+    /** [Replay10]'s arrow without its digits, for a skip of any other length. */
+    val ReplayStep: ImageVector by lazy {
+        icon(
+            "M11.99,5V1l-5,5l5,5V7c3.31,0,6,2.69,6,6s-2.69,6-6,6s-6-2.69-6-6h-2c0,4.42,3.58,8,8,8s8" +
+                "-3.58,8-8S16.41,5,11.99,5z",
+        )
+    }
+
+    /** [Forward10]'s arrow without its digits, for a skip of any other length. */
+    val ForwardStep: ImageVector by lazy {
+        icon(
+            "M18,13c0,3.31-2.69,6-6,6s-6-2.69-6-6s2.69-6,6-6v4l5-5l-5-5v4c-4.42,0-8,3.58-8,8c0,4.42," +
+                "3.58,8,8,8s8-3.58,8-8H18z",
+        )
+    }
+
     /**
      * Opens the episode drawer. Upstream declares `fill-rule="evenodd"`; the
      * four cut-outs are wound opposite to their tiles, so the default nonzero

@@ -114,6 +114,55 @@ class PlayerSubtitleOptionsTest {
     }
 
     @Test
+    fun theSecondLanguageStandsInOnlyWhenNothingSpeaksTheFirst() {
+        // French is nowhere, so the second language decides.
+        assertEquals(
+            SubtitleSelection.External(addons[1]),
+            resolveSubtitleSelection(null, tracks, addons, preferredLang = "fre", secondaryLang = "spa"),
+        )
+        // The first language from an addon beats the second in the file.
+        assertEquals(
+            SubtitleSelection.External(addons[1]),
+            resolveSubtitleSelection(null, tracks, addons, preferredLang = "spa", secondaryLang = "eng"),
+        )
+        // Without a first language the second means nothing, as on the desktop.
+        assertEquals(
+            SubtitleSelection.Unchanged,
+            resolveSubtitleSelection(null, tracks, addons, preferredLang = null, secondaryLang = "eng"),
+        )
+    }
+
+    @Test
+    fun onlyTheViewersLanguagesAreListedWhenTheyAskedForThat() {
+        val wanted = wantedSubtitleLanguages("eng", "spa")
+        assertEquals(listOf("eng", "spa"), wanted)
+        assertTrue(subtitleListed("en", selected = false, wanted, preferredOnly = true, showAll = false))
+        assertTrue(subtitleListed("spa", selected = false, wanted, preferredOnly = true, showAll = false))
+        assertFalse(subtitleListed("jpn", selected = false, wanted, preferredOnly = true, showAll = false))
+        // The one on, an untagged one, and everything once asked for, stay.
+        assertTrue(subtitleListed("jpn", selected = true, wanted, preferredOnly = true, showAll = false))
+        assertTrue(subtitleListed(null, selected = false, wanted, preferredOnly = true, showAll = false))
+        assertTrue(subtitleListed("jpn", selected = false, wanted, preferredOnly = true, showAll = true))
+        // Off, or no language chosen, lists everything.
+        assertTrue(subtitleListed("jpn", selected = false, wanted, preferredOnly = false, showAll = false))
+        assertTrue(subtitleListed("jpn", selected = false, emptyList(), preferredOnly = true, showAll = false))
+    }
+
+    @Test
+    fun theSecondAudioLanguageFollowsTheFirstInTheEnginesList() {
+        val codes = preferredAudioCodes("jpn", "eng")
+        assertTrue(codes.indexOf("jpn") < codes.indexOf("eng"))
+        assertTrue(preferredAudioCodes(null, "eng").isEmpty())
+    }
+
+    @Test
+    fun groupsLeadWithTheFirstLanguageThenTheSecond() {
+        val groups = subtitleLanguageGroups(manyAddons, preferredLang = "spa", secondaryLang = "jpn")
+
+        assertEquals(listOf("Spanish", "Japanese", "English"), groups.map { it.language })
+    }
+
+    @Test
     fun offIsRememberedAsADecisionAndRestoredAsOne() {
         assertEquals(
             SubtitleSelection.Off,

@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.lastprojects.halo.player.PlayerChapter
+import com.lastprojects.halo.player.chapterAt
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -285,10 +290,10 @@ private fun CircleButton(
 }
 
 /**
- * Seek by ten in both directions, either side of play/pause.
+ * Seek by the same step in both directions, either side of play/pause: ten
+ * seconds unless the viewer picked another in Settings.
  *
- * The old player offered −10 and +30. A symmetric pair is a better target pair
- * under a thumb, and a thirty-second jump is the scrubber's job.
+ * A symmetric pair is a better target pair under a thumb than −10 and +30.
  */
 @Composable
 internal fun PlayerCentreControls(
@@ -298,13 +303,19 @@ internal fun PlayerCentreControls(
     onTogglePlay: () -> Unit,
     onSeekForward: () -> Unit,
     modifier: Modifier = Modifier,
+    stepSeconds: Int = 10,
 ) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(metrics.centreGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SeekButton(HaloIcons.Replay10, "Back ten seconds", onSeekBack)
+        SeekButton(
+            icon = if (stepSeconds == 10) HaloIcons.Replay10 else HaloIcons.ReplayStep,
+            contentDescription = "Back $stepSeconds seconds",
+            label = stepSeconds.toString(),
+            onClick = onSeekBack,
+        )
 
         Box(
             modifier = Modifier
@@ -323,17 +334,22 @@ internal fun PlayerCentreControls(
             )
         }
 
-        SeekButton(HaloIcons.Forward10, "Forward ten seconds", onSeekForward)
+        SeekButton(
+            icon = if (stepSeconds == 10) HaloIcons.Forward10 else HaloIcons.ForwardStep,
+            contentDescription = "Forward $stepSeconds seconds",
+            label = stepSeconds.toString(),
+            onClick = onSeekForward,
+        )
     }
 }
 
 /**
- * The glyph already carries the "10", but it is small and sits inside a circular
- * arrow; the design repeats it as text underneath so the amount is readable at a
- * glance rather than deciphered.
+ * The ten-second glyph carries its "10", but small and inside a circular arrow;
+ * the design repeats the amount as text underneath so it reads at a glance.
+ * Other steps draw the arrow alone, with the amount only underneath.
  */
 @Composable
-private fun SeekButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
+private fun SeekButton(icon: ImageVector, contentDescription: String, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(52.dp)
@@ -351,7 +367,7 @@ private fun SeekButton(icon: ImageVector, contentDescription: String, onClick: (
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                text = "10",
+                text = label,
                 style = monoStyle(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
                 modifier = Modifier.offset(y = (-1).dp),
             )
@@ -385,6 +401,8 @@ internal fun PlayerBottomBar(
     onScrubCancel: () -> Unit,
     onSeekToFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    /** Cleaned by [usableChapters]: marked on the track and named over the scrub card. */
+    chapters: List<PlayerChapter> = emptyList(),
 ) {
     Column(
         modifier = modifier
@@ -419,6 +437,7 @@ internal fun PlayerBottomBar(
             onScrubEnd = onScrubEnd,
             onScrubCancel = onScrubCancel,
             onSeekToFraction = onSeekToFraction,
+            chapters = chapters,
         )
     }
 }
@@ -520,6 +539,7 @@ private fun TransportRow(
     onScrubEnd: () -> Unit,
     onScrubCancel: () -> Unit,
     onSeekToFraction: (Float) -> Unit,
+    chapters: List<PlayerChapter>,
 ) {
     // The thumb and the played fill follow the finger during a drag, while the
     // elapsed readout keeps showing where playback actually is. The prototype
@@ -606,6 +626,21 @@ private fun TransportRow(
                             .background(Color.White),
                     )
                 }
+                val marks = remember(chapters, durationSeconds) { chapterMarkFractions(chapters, durationSeconds) }
+                if (marks.isNotEmpty()) {
+                    // A gap cut across the track where each chapter starts,
+                    // dark on both the played and the unplayed part.
+                    Canvas(Modifier.matchParentSize()) {
+                        val gap = ChapterMarkWidth.toPx()
+                        marks.forEach { fraction ->
+                            drawRect(
+                                color = ChapterMarkColor,
+                                topLeft = Offset(fraction * size.width - gap / 2f, 0f),
+                                size = Size(gap, size.height),
+                            )
+                        }
+                    }
+                }
             }
 
             Box(
@@ -626,6 +661,7 @@ private fun TransportRow(
                     fraction = scrubFraction,
                     trackWidthPx = trackWidthPx,
                     targetSeconds = scrubTarget(scrubFraction, durationSeconds),
+                    chapterTitle = chapters.getOrNull(chapterAt(chapters, scrubTarget(scrubFraction, durationSeconds)))?.title,
                     frame = scrubPreviewFrame,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
@@ -639,6 +675,21 @@ private fun TransportRow(
             modifier = Modifier.widthIn(min = 52.dp),
         )
     }
+}
+
+private val ChapterMarkWidth = 2.dp
+private val ChapterMarkColor = Color.Black.copy(alpha = 0.6f)
+
+/**
+ * Where on the track each chapter after the first begins, as fractions of the
+ * length; none while the length is unknown. The first starts the track, which
+ * needs no mark.
+ */
+internal fun chapterMarkFractions(chapters: List<PlayerChapter>, durationSeconds: Double?): List<Float> {
+    val duration = durationSeconds?.takeIf { it.isFinite() && it > 0.0 } ?: return emptyList()
+    return chapters
+        .map { (it.startSeconds / duration).toFloat() }
+        .filter { it > 0f && it < 1f }
 }
 
 private fun scrubTarget(fraction: Float, durationSeconds: Double?): Double {
@@ -664,6 +715,8 @@ private fun ScrubPreview(
     fraction: Float,
     trackWidthPx: Int,
     targetSeconds: Double,
+    /** The chapter the scrub would land in; null without chapters. */
+    chapterTitle: String?,
     frame: ImageBitmap?,
     modifier: Modifier = Modifier,
 ) {
@@ -696,9 +749,7 @@ private fun ScrubPreview(
                 contentScale = ContentScale.Fit,
             )
         }
-        Text(
-            text = formatTimecode(targetSeconds),
-            style = monoStyle(fontSize = 10.sp, color = Color(0xFFE7EAF1)),
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
@@ -708,6 +759,23 @@ private fun ScrubPreview(
                     ),
                 )
                 .padding(horizontal = 7.dp, vertical = 5.dp),
-        )
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatTimecode(targetSeconds),
+                style = monoStyle(fontSize = 10.sp, color = Color(0xFFE7EAF1)),
+            )
+            if (chapterTitle != null) {
+                Text(
+                    text = chapterTitle,
+                    color = Color(0xFFE7EAF1),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

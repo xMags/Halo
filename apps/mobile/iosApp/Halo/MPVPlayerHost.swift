@@ -158,6 +158,8 @@ final class MPVPlayerHost: NSObject, HaloIosPlayerHost {
             sink.onBufferedPositionChanged(positionSeconds: seconds)
         case .videoFormat(let width, let height, let gamma, let dolbyVision):
             sink.onVideoFormatChanged(width: width, height: height, gamma: gamma, dolbyVision: dolbyVision)
+        case .chapters(let json):
+            sink.onChapters(chaptersJson: json)
         case .ended:
             sink.onEnded()
         case .endCleared:
@@ -224,6 +226,10 @@ final class MPVPlayerHost: NSObject, HaloIosPlayerHost {
 
     func setSubtitleShadow(offsetPixels: Double) {
         core.setSubtitleShadow(offsetPixels: offsetPixels)
+    }
+
+    func setSubtitleLook(colorHex: String, background: Bool) {
+        core.setSubtitleLook(colorHex: colorHex, background: background)
     }
 
     func setSubtitleLift(percent: Int32) {

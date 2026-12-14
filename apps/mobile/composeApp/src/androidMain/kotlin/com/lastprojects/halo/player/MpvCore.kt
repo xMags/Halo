@@ -56,6 +56,9 @@ internal class MpvCore private constructor(
         fun onBuffering(buffering: PlayerBuffering?)
         fun onBufferedPosition(positionSeconds: Double)
         fun onVideoFormat(format: VideoFormat)
+
+        /** The file's chapters, as mpv lists them; empty for none. */
+        fun onChapters(chapters: List<PlayerChapter>) {}
         fun onEnded()
         /** The file left its end because the viewer sought back. */
         fun onEndCleared()
@@ -293,6 +296,7 @@ internal class MpvCore private constructor(
     private fun handleProperty(property: String, value: Long) {
         when (property) {
             "track-list/count" -> emitTracks()
+            "chapter-list/count" -> emitChapters(value.toInt())
             VideoWidth -> updateVideoFormat(videoFormat.copy(width = value.toInt().coerceAtLeast(0)))
             VideoHeight -> updateVideoFormat(videoFormat.copy(height = value.toInt().coerceAtLeast(0)))
             "cache-buffering-state" -> {
@@ -636,6 +640,25 @@ internal class MpvCore private constructor(
     fun setSubtitleShadow(offsetPixels: Double) {
         if (destroyed) return
         mpv.setPropertyDouble("sub-shadow-offset", offsetPixels)
+    }
+
+    /**
+     * Text colour, and one dark box behind the whole line in place of outline
+     * and shadow. `background-box` is mpv 0.38's; an older build rejects it
+     * and takes `opaque-box`, a box behind each run of glyphs.
+     */
+    fun setSubtitleLook(colorHex: String, background: Boolean) {
+        if (destroyed) return
+        mpv.setPropertyString("sub-color", colorHex)
+        if (!background) {
+            mpv.setPropertyString("sub-border-style", "outline-and-shadow")
+            return
+        }
+        mpv.setPropertyString("sub-back-color", SubtitleStyle.BackgroundBoxHex)
+        mpv.setPropertyString("sub-border-style", "background-box")
+        if (mpv.getPropertyString("sub-border-style") != "background-box") {
+            mpv.setPropertyString("sub-border-style", "opaque-box")
+        }
     }
 
     /**
@@ -1066,6 +1089,15 @@ internal class MpvCore private constructor(
         )
     }
 
+    private fun emitChapters(count: Int) {
+        if (destroyed) return
+        val chapters = (0 until count.coerceAtLeast(0)).mapNotNull { index ->
+            val start = mpv.getPropertyDouble("chapter-list/$index/time") ?: return@mapNotNull null
+            PlayerChapter(start, mpv.getPropertyString("chapter-list/$index/title").orEmpty())
+        }
+        listener?.onChapters(chapters)
+    }
+
     private fun emitTracks() {
         if (destroyed) return
         val count = mpv.getPropertyInt("track-list/count") ?: return
@@ -1178,6 +1210,9 @@ internal class MpvCore private constructor(
             mpv.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
             mpv.observeProperty("eof-reached", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
             mpv.observeProperty("track-list/count", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+            // The chapters, read whole when their count changes; a new file
+            // reports its count again, zero included.
+            mpv.observeProperty("chapter-list/count", MPVLib.MpvFormat.MPV_FORMAT_INT64)
             // Selection, which the count cannot report. Same pair the iOS core
             // observes, so both platforms answer "which track is playing" from
             // the engine rather than from what the UI last asked for.

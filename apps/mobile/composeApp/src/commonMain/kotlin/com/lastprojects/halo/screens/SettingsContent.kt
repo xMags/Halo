@@ -37,10 +37,39 @@ import com.lastprojects.halo.ui.HaloType
 import com.lastprojects.halo.ui.languageLabel
 import com.lastprojects.halo.ui.rememberResponsive
 
-internal enum class SettingsLanguageKind {
-    Audio,
-    Subtitles,
+internal enum class SettingsLanguageKind(
+    /** The picker's title. */
+    val title: String,
+    /** The first row, which clears the choice. */
+    val noneLabel: String,
+    /** A line under the title, when the choice needs one. */
+    val description: String? = null,
+) {
+    Audio("Default audio language", "Auto (first track)"),
+    Subtitles("Default subtitles", "Off"),
+    SecondAudio("Second audio language", "None", "Used when no track speaks the first."),
+    SecondSubtitles("Second subtitle language", "None", "Used when none is found in the first."),
+    ;
+
+    /** The stored choice this picker edits. */
+    fun selectedIn(settings: UserSettings): String? = when (this) {
+        Audio -> settings.preferredAudioLang
+        Subtitles -> settings.preferredSubtitleLang
+        SecondAudio -> settings.secondaryAudioLang
+        SecondSubtitles -> settings.secondarySubtitleLang
+    }
 }
+
+/**
+ * The playback choices kept on this device rather than in the account: whether
+ * a video opens where it was left, and how far a skip jumps.
+ */
+internal class DevicePlaybackSettings(
+    val resume: Boolean = true,
+    val seekStepSeconds: Int = 10,
+    val onResumeChange: (Boolean) -> Unit = {},
+    val onOpenSeekStep: () -> Unit = {},
+)
 
 internal enum class AddonOwnership {
     User,
@@ -82,6 +111,8 @@ internal fun SettingsContent(
     onAutoplayChange: (Boolean) -> Unit,
     /** This device's theme choice, which never syncs. */
     theme: ThemeChoice,
+    onPreferredOnlyChange: (Boolean) -> Unit = {},
+    devicePlayback: DevicePlaybackSettings = DevicePlaybackSettings(),
     onThemeChange: (ThemeChoice) -> Unit,
     onSignOut: () -> Unit,
     onSignIn: () -> Unit,
@@ -108,6 +139,8 @@ internal fun SettingsContent(
         onOpenLanguage = onOpenLanguage,
         onOpenCatalogLanguage = onOpenCatalogLanguage,
         onAutoplayChange = onAutoplayChange,
+        onPreferredOnlyChange = onPreferredOnlyChange,
+        devicePlayback = devicePlayback,
         theme = theme,
         onThemeChange = onThemeChange,
         onSignOut = onSignOut,
@@ -176,6 +209,8 @@ private fun settingsBlocks(
     onOpenLanguage: (SettingsLanguageKind) -> Unit,
     onOpenCatalogLanguage: (List<String>) -> Unit,
     onAutoplayChange: (Boolean) -> Unit,
+    onPreferredOnlyChange: (Boolean) -> Unit,
+    devicePlayback: DevicePlaybackSettings,
     theme: ThemeChoice,
     onThemeChange: (ThemeChoice) -> Unit,
     onSignOut: () -> Unit,
@@ -323,25 +358,68 @@ private fun settingsBlocks(
     item(key = "playback-label", starts = SettingsSection.Playback) { SettingsGroupLabel("Playback") }
     item(key = "playback-card") {
         SettingsCard {
+            val ready = state.settings != null && canMutate
+            // A second language only stands in for the first, so it waits for one.
+            val hasAudio = !preferences.preferredAudioLang.isNullOrBlank()
+            val hasSubtitles = !preferences.preferredSubtitleLang.isNullOrBlank()
             SettingValueRow(
                 label = "Default audio language",
                 value = preferences.preferredAudioLang?.let(::languageLabel) ?: "Auto",
-                enabled = state.settings != null && canMutate,
+                enabled = ready,
                 onClick = { onOpenLanguage(SettingsLanguageKind.Audio) },
+            )
+            SettingsDivider()
+            SettingValueRow(
+                label = "Second audio language",
+                value = preferences.secondaryAudioLang?.takeIf { hasAudio }?.let(::languageLabel) ?: "None",
+                enabled = ready && hasAudio,
+                onClick = { onOpenLanguage(SettingsLanguageKind.SecondAudio) },
             )
             SettingsDivider()
             SettingValueRow(
                 label = "Default subtitles",
                 value = preferences.preferredSubtitleLang?.let(::languageLabel) ?: "Off",
-                enabled = state.settings != null && canMutate,
+                enabled = ready,
                 onClick = { onOpenLanguage(SettingsLanguageKind.Subtitles) },
+            )
+            SettingsDivider()
+            SettingValueRow(
+                label = "Second subtitle language",
+                value = preferences.secondarySubtitleLang?.takeIf { hasSubtitles }?.let(::languageLabel) ?: "None",
+                enabled = ready && hasSubtitles,
+                onClick = { onOpenLanguage(SettingsLanguageKind.SecondSubtitles) },
+            )
+            SettingsDivider()
+            SettingSwitchRow(
+                label = "Only these subtitle languages",
+                detail = "Hides subtitles in other languages, the file's own too",
+                checked = hasSubtitles && preferences.subtitlePreferredOnly == true,
+                interactive = ready && hasSubtitles,
+                busy = state.pendingAction == "preferred-only",
+                onChange = onPreferredOnlyChange,
             )
             SettingsDivider()
             AutoplayRow(
                 enabled = preferences.autoplayNextEpisode ?: true,
-                interactive = state.settings != null && canMutate,
+                interactive = ready,
                 busy = state.pendingAction == "autoplay",
                 onChange = onAutoplayChange,
+            )
+            SettingsDivider()
+            SettingSwitchRow(
+                label = "Resume where you stopped",
+                detail = "Opens a video at its saved position",
+                checked = devicePlayback.resume,
+                interactive = true,
+                busy = false,
+                onChange = devicePlayback.onResumeChange,
+            )
+            SettingsDivider()
+            SettingValueRow(
+                label = "Skip length",
+                value = "${devicePlayback.seekStepSeconds} seconds",
+                enabled = true,
+                onClick = devicePlayback.onOpenSeekStep,
             )
         }
     }
