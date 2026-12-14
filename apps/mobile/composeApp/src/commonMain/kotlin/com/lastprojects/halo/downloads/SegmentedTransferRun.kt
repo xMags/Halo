@@ -577,7 +577,9 @@ internal class SegmentedTransferRun(
             if (now - lastReportMs < progressIntervalMs) return
             lastReportMs = now
             val (done, receiving, sidecar) = tableLock.withLock {
-                Triple(doneBytesLocked(), receivingLocked(), sidecarLocked().takeIf { sidecarActive })
+                // The record is built only once it is kept: without a
+                // validator there is none, and building one would fail.
+                Triple(doneBytesLocked(), receivingLocked(), if (sidecarActive) sidecarLocked() else null)
             }
             if (sidecar != null) {
                 checkNotNull(handle).flush()
