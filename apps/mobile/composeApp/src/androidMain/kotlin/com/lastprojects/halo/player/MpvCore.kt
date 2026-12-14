@@ -62,6 +62,9 @@ internal class MpvCore private constructor(
         fun onEnded()
         /** The file left its end because the viewer sought back. */
         fun onEndCleared()
+
+        /** Playback restarted after a seek (or the file's opening): the next position is where it went. */
+        fun onSeekSettled() {}
         fun onError(message: String)
 
         /**
@@ -334,6 +337,7 @@ internal class MpvCore private constructor(
             MPVLib.MpvEvent.MPV_EVENT_START_FILE -> fileLifecycle.onFileStarted()
             MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> onFileLoaded()
             MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
+                listener?.onSeekSettled()
                 lineSampler?.playbackStarted()
                 // A picture is up by now on whatever path the file is on.
                 judgeDolbyVisionProcessing()

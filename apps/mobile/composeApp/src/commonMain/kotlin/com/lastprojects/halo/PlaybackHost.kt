@@ -88,13 +88,22 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
     }
 
     suspend fun seekTo(positionSeconds: Double) {
-        playerPresenter.seekTo(positionSeconds)
+        playerPresenter.seekTo(positionSeconds, onTargetSet = ::publish)
         publish()
+    }
+
+    /**
+     * A skip of [seconds] from where playback is headed, read when the skip
+     * runs: presses quicker than the screen redraws each count from the
+     * point the one before set, so they add up instead of repeating.
+     */
+    suspend fun skipBy(seconds: Double) {
+        seekTo(state.value.intendedPositionSeconds + seconds)
     }
 
     /** A remote press's seek: the nearest keyframe that way; see [PlayerPort.seekNearKeyframe]. */
     suspend fun seekNearKeyframe(positionSeconds: Double, forward: Boolean) {
-        playerPresenter.seekNearKeyframe(positionSeconds, forward)
+        playerPresenter.seekNearKeyframe(positionSeconds, forward, onTargetSet = ::publish)
         publish()
     }
 

@@ -520,8 +520,96 @@ class PlayerPresenterTest {
         assertEquals(emptyList<String>(), port.addedSubtitles)
     }
 
-    private class RecordingPlayerPort : PlayerPort {
+    @Test
+    fun aSeekOnItsWayCountsAsThePlaceUntilItLands() = runTest {
+        val port = RecordingPlayerPort(reportsSeekSettled = true)
+        val presenter = PlayerPresenter(port)
+        presenter.start(first)
+        presenter.onEvent(PlayerEvent.Ready(durationSeconds = 600.0))
+        presenter.onEvent(PlayerEvent.PositionChanged(100.0))
+
+        // Before the engine says anything: the point asked for, and a skip
+        // counted from it.
+        presenter.seekTo(presenter.state.intendedPositionSeconds + 10.0)
+        assertEquals(110.0, presenter.state.intendedPositionSeconds)
+        presenter.seekTo(presenter.state.intendedPositionSeconds + 10.0)
+        assertEquals(120.0, presenter.state.intendedPositionSeconds)
+        assertEquals(listOf(110.0, 120.0), port.seeks)
+        // The old place still coming in, even with the seek handed over.
+        presenter.onEvent(PlayerEvent.PositionChanged(100.5))
+        assertEquals(120.0, presenter.state.intendedPositionSeconds)
+
+        // Landed: the next position is where it went, and the place follows playback.
+        presenter.onEvent(PlayerEvent.SeekSettled)
+        presenter.onEvent(PlayerEvent.PositionChanged(119.6))
+        assertNull(presenter.state.seekTargetSeconds)
+        assertEquals(119.6, presenter.state.intendedPositionSeconds)
+        presenter.onEvent(PlayerEvent.PositionChanged(121.0))
+        assertEquals(121.0, presenter.state.intendedPositionSeconds)
+    }
+
+    @Test
+    fun aSeekPointStaysInsideTheFile() = runTest {
+        val port = RecordingPlayerPort(reportsSeekSettled = true)
+        val presenter = PlayerPresenter(port)
+        presenter.start(first)
+        presenter.onEvent(PlayerEvent.Ready(durationSeconds = 600.0))
+
+        presenter.seekTo(-30.0)
+        assertEquals(0.0, presenter.state.intendedPositionSeconds)
+        presenter.seekTo(900.0)
+        assertEquals(600.0, presenter.state.intendedPositionSeconds)
+        assertEquals(listOf(0.0, 600.0), port.seeks)
+    }
+
+    @Test
+    fun aLandingBeforeTheNextSeekDoesNotLetTheNextOneGo() = runTest {
+        val port = RecordingPlayerPort(reportsSeekSettled = true)
+        val presenter = PlayerPresenter(port)
+        presenter.start(first)
+        presenter.onEvent(PlayerEvent.Ready(durationSeconds = 600.0))
+
+        presenter.seekTo(200.0)
+        presenter.onEvent(PlayerEvent.SeekSettled)
+        presenter.seekTo(300.0)
+        presenter.onEvent(PlayerEvent.PositionChanged(200.0))
+
+        assertEquals(300.0, presenter.state.intendedPositionSeconds)
+    }
+
+    @Test
+    fun aHostWithoutLandingsLetsThePointGoAtTheNextPosition() = runTest {
+        val port = RecordingPlayerPort(reportsSeekSettled = false)
+        val presenter = PlayerPresenter(port)
+        presenter.start(first)
+        presenter.onEvent(PlayerEvent.Ready(durationSeconds = 600.0))
+
+        presenter.seekTo(250.0)
+        assertEquals(250.0, presenter.state.intendedPositionSeconds)
+        presenter.onEvent(PlayerEvent.PositionChanged(250.0))
+        presenter.onEvent(PlayerEvent.PositionChanged(251.0))
+
+        assertNull(presenter.state.seekTargetSeconds)
+        assertEquals(251.0, presenter.state.intendedPositionSeconds)
+    }
+
+    @Test
+    fun aNewFileForgetsTheLastOnesSeek() = runTest {
+        val port = RecordingPlayerPort(reportsSeekSettled = true)
+        val presenter = PlayerPresenter(port)
+        presenter.start(first)
+        presenter.onEvent(PlayerEvent.Ready(durationSeconds = 600.0))
+        presenter.seekTo(400.0)
+
+        presenter.start(second)
+
+        assertNull(presenter.state.seekTargetSeconds)
+        assertEquals(0.0, presenter.state.intendedPositionSeconds)
+    }
+
+    private class RecordingPlayerPort(override val reportsSeekSettled: Boolean = false) : PlayerPort {
         val loads = mutableListOf<MediaItem>()
+        val seeks = mutableListOf<Double>()
         val playbackRates = mutableListOf<Double>()
         val audioDelays = mutableListOf<Double>()
         val videoFills = mutableListOf<Boolean>()
@@ -543,7 +631,9 @@ class PlayerPresenterTest {
         }
 
         override suspend fun setPaused(paused: Boolean) = Unit
-        override suspend fun seekTo(positionSeconds: Double) = Unit
+        override suspend fun seekTo(positionSeconds: Double) {
+            seeks += positionSeconds
+        }
         override suspend fun selectAudioTrack(id: String?) = Unit
         override suspend fun selectSubtitleTrack(id: String?) = Unit
 

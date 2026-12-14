@@ -194,6 +194,7 @@ internal class AndroidMpvPlayerHost(
 
         override fun onEnded() = emitFromCore(generation, PlayerEvent.NaturalEnd)
         override fun onEndCleared() = emitFromCore(generation, PlayerEvent.EndCleared)
+        override fun onSeekSettled() = emitFromCore(generation, PlayerEvent.SeekSettled)
         override fun onError(message: String) = emitFromCore(generation, PlayerEvent.Error(message))
         override fun onVideoUnsupported() = emitFromCore(
             generation,
@@ -608,6 +609,9 @@ internal class AndroidPlayerPort(
     override suspend fun load(item: MediaItem) = host.load(item)
     override suspend fun setPaused(paused: Boolean) = host.setPaused(paused)
     override suspend fun seekTo(positionSeconds: Double) = host.seekTo(positionSeconds)
+
+    /** mpv's playback restart after each seek; see [MpvCore.Listener.onSeekSettled]. */
+    override val reportsSeekSettled: Boolean get() = true
     override suspend fun selectAudioTrack(id: String?) = host.selectAudioTrack(id)
     override suspend fun selectSubtitleTrack(id: String?) = host.selectSubtitleTrack(id)
     override suspend fun setPlaybackRate(rate: Double) = host.setPlaybackRate(rate)

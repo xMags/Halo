@@ -1,6 +1,8 @@
 package com.lastprojects.halo
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import com.lastprojects.halo.player.MediaItem
 import com.lastprojects.halo.player.PlaybackStatus
@@ -13,6 +15,27 @@ import kotlin.test.assertEquals
 class PlaybackHostTest {
     private val current = MediaItem("one", "Episode one", "https://example.test/one.mp4")
     private val next = MediaItem("two", "Episode two", "https://example.test/two.mp4")
+
+    @Test
+    fun quickSkipsAddUpWhileTheEngineIsStillSeeking() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+        host.play(current)
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 60.0))
+        host.onEvent(PlayerEvent.PositionChanged(45.0))
+        // The engine holds every seek, as one on a slow stream does.
+        port.seekGate = CompletableDeferred()
+
+        val first = launch { host.skipBy(-10.0) }
+        val second = launch { host.skipBy(-10.0) }
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(35.0, 25.0), port.seeks)
+        assertEquals(25.0, host.state.value.intendedPositionSeconds)
+        port.seekGate?.complete(Unit)
+        first.join()
+        second.join()
+    }
 
     @Test
     fun repeatedScreenEntryDoesNotReloadOrReplaceThePlayerCore() = runTest {
@@ -172,7 +195,13 @@ class PlaybackHostTest {
             pauses += paused
             if (pauseNeverAnswers) awaitCancellation()
         }
-        override suspend fun seekTo(positionSeconds: Double) = Unit
+        val seeks = mutableListOf<Double>()
+        var seekGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun seekTo(positionSeconds: Double) {
+            seeks += positionSeconds
+            seekGate?.await()
+        }
         override suspend fun selectAudioTrack(id: String?) = Unit
         override suspend fun selectSubtitleTrack(id: String?) = Unit
         override suspend fun setPlaybackRate(rate: Double) {

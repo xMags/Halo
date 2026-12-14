@@ -710,7 +710,7 @@ private fun PlayerShellScreen(
                 compact = true,
                 onClick = {
                     scope.launch {
-                        presenter.seekTo(state.positionSeconds - 10.0)
+                        presenter.seekTo(state.intendedPositionSeconds - 10.0)
                         onStateChanged()
                     }
                 },
@@ -720,7 +720,7 @@ private fun PlayerShellScreen(
                 compact = true,
                 onClick = {
                     scope.launch {
-                        presenter.seekTo(state.positionSeconds + 10.0)
+                        presenter.seekTo(state.intendedPositionSeconds + 10.0)
                         onStateChanged()
                     }
                 },

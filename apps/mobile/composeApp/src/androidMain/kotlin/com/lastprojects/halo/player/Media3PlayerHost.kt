@@ -190,6 +190,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
         val current = player ?: return@onMain
         current.setSeekParameters(SeekParameters.EXACT)
         current.seekTo((positionSeconds * 1000).toLong().coerceAtLeast(0L))
+        settleSeek()
     }
 
     /** To the nearest keyframe at or past [positionSeconds] the way the seek goes; see [PlayerPort.seekNearKeyframe]. */
@@ -197,6 +198,16 @@ internal class Media3PlayerHost(private val appContext: Context) {
         val current = player ?: return@onMain
         current.setSeekParameters(if (forward) SeekParameters.NEXT_SYNC else SeekParameters.PREVIOUS_SYNC)
         current.seekTo((positionSeconds * 1000).toLong().coerceAtLeast(0L))
+        settleSeek()
+    }
+
+    /**
+     * Media3 reports the seek's point as its position from the moment it is
+     * asked, so the next position the tick sends already counts as landed.
+     */
+    private fun settleSeek() {
+        val state = file ?: return
+        emit(state, PlayerEvent.SeekSettled)
     }
 
     suspend fun setPlaybackRate(rate: Double) = onMain<Unit> {
@@ -849,6 +860,7 @@ internal class Media3PlayerPort(private val host: Media3PlayerHost) : PlayerPort
     override suspend fun setPaused(paused: Boolean) = host.setPaused(paused)
     override suspend fun seekTo(positionSeconds: Double) = host.seekTo(positionSeconds)
     override suspend fun seekNearKeyframe(positionSeconds: Double, forward: Boolean) = host.seekNearKeyframe(positionSeconds, forward)
+    override val reportsSeekSettled: Boolean get() = true
     override suspend fun selectAudioTrack(id: String?) = host.selectAudioTrack(id)
     override suspend fun selectSubtitleTrack(id: String?) = host.selectSubtitleTrack(id)
     override suspend fun setPlaybackRate(rate: Double) = host.setPlaybackRate(rate)
