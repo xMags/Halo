@@ -164,6 +164,8 @@ final class MPVPlayerHost: NSObject, HaloIosPlayerHost {
             sink.onEnded()
         case .endCleared:
             sink.onEndCleared()
+        case .seekSettled:
+            sink.onSeekSettled()
         case .error(let message):
             sink.onError(message: message)
         }

@@ -89,6 +89,20 @@ class IosHostBridgeTest {
     }
 
     @Test
+    fun playerEventBridgePassesOnASeekLanding() = runTest {
+        val bridge = IosPlayerEventBridge()
+
+        bridge.onSeekSettled()
+
+        val received = mutableListOf<PlayerEvent>()
+        val job = launch { bridge.events.collect { received += it } }
+        while (received.isEmpty()) yield()
+        job.cancel()
+
+        assertEquals(listOf<PlayerEvent>(PlayerEvent.SeekSettled), received)
+    }
+
+    @Test
     fun authEventBridgeTranslatesSinkCallsIntoTypedEvents() = runTest {
         val bridge = IosAuthEventBridge()
 
