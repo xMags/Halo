@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.settings
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +69,8 @@ internal enum class TvSettingsSection(val label: String, val icon: ImageVector) 
 }
 
 /** A section's name rests bare; the open one keeps a quiet fill while focus is in its pane. */
-private val SectionColors = TvSurfaceColors(rest = Color.Transparent, focused = HaloColors.SurfaceHigh)
-private val OpenSectionColors = TvSurfaceColors(rest = HaloColors.Surface, focused = HaloColors.SurfaceHigh)
+private val SectionColors = TvSurfaceColors(rest = Color.Transparent, focused = HaloPalette.Dark.surfaceHigh)
+private val OpenSectionColors = TvSurfaceColors(rest = HaloPalette.Dark.surface, focused = HaloPalette.Dark.surfaceHigh)
 
 /** What a choice list in a side panel is choosing. */
 private sealed interface TvSettingsPanel {

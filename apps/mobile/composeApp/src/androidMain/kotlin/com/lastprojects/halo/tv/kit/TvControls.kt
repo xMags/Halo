@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.kit
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,12 +35,12 @@ internal enum class TvButtonStyle { Primary, Secondary, Danger }
 
 private fun buttonColors(style: TvButtonStyle): Pair<TvSurfaceColors, Pair<Color, Color>> = when (style) {
     // White at rest and focused: the main action reads first.
-    TvButtonStyle.Primary -> TvSurfaceColors(HaloColors.Primary, HaloColors.Primary) to
-        (HaloColors.OnPrimary to HaloColors.OnPrimary)
-    TvButtonStyle.Secondary -> TvSurfaceColors(HaloColors.FieldFill, HaloColors.Primary) to
-        (HaloColors.Text to HaloColors.OnPrimary)
-    TvButtonStyle.Danger -> TvSurfaceColors(HaloColors.DangerFill, HaloColors.Danger) to
-        (HaloColors.Danger to HaloColors.OnAccent)
+    TvButtonStyle.Primary -> TvSurfaceColors(HaloPalette.Dark.primary, HaloPalette.Dark.primary) to
+        (HaloPalette.Dark.onPrimary to HaloPalette.Dark.onPrimary)
+    TvButtonStyle.Secondary -> TvSurfaceColors(HaloPalette.Dark.fieldFill, HaloPalette.Dark.primary) to
+        (HaloPalette.Dark.text to HaloPalette.Dark.onPrimary)
+    TvButtonStyle.Danger -> TvSurfaceColors(HaloPalette.Dark.dangerFill, HaloPalette.Dark.danger) to
+        (HaloPalette.Dark.danger to HaloPalette.Dark.onAccent)
 }
 
 /** A pill button. A focused secondary button turns white, as the primary one is. */
@@ -98,7 +99,7 @@ internal fun TvIconButton(
     }
 }
 
-private val RowColors = TvSurfaceColors(rest = HaloColors.Surface, focused = HaloColors.SurfaceHigh)
+private val RowColors = TvSurfaceColors(rest = HaloPalette.Dark.surface, focused = HaloPalette.Dark.surfaceHigh)
 
 /** A settings row: a title, an optional hint under it, and a trailing control. */
 @Composable

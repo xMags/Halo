@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.kit
 
+import com.lastprojects.halo.ui.HaloPalette
 import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.DisposableEffect
@@ -50,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastprojects.halo.ui.HaloColors
 
-private val FieldColors = TvSurfaceColors(rest = HaloColors.FieldFill, focused = HaloColors.SurfaceHigh)
+private val FieldColors = TvSurfaceColors(rest = HaloPalette.Dark.fieldFill, focused = HaloPalette.Dark.surfaceHigh)
 
 /**
  * A text field for the remote. Moving focus onto it does not open the

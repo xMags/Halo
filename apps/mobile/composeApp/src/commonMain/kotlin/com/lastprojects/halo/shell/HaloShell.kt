@@ -1,5 +1,8 @@
 package com.lastprojects.halo.shell
 
+import com.lastprojects.halo.storage.ThemeChoiceStore
+import com.lastprojects.halo.ui.AlwaysDark
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -130,6 +133,8 @@ private const val SearchFieldKey = "search-field"
 @Composable
 internal fun HaloShell(
     graph: SessionGraph,
+    /** This device's light, dark or system choice; Settings changes it. */
+    themeChoice: ThemeChoiceStore,
     /** The app's one playback owner; the player route drives it, nothing else does. */
     playback: PlaybackHost,
     playerSurface: NativePlayerSurface,
@@ -311,40 +316,42 @@ internal fun HaloShell(
                     }
                     composable<PlayerRoute> { entry ->
                         val route = entry.toRoute<PlayerRoute>()
-                        PlayerScreen(
-                            graph = graph,
-                            playback = playback,
-                            surface = playerSurface,
-                            bundledSubtitleFonts = bundledSubtitleFonts,
-                            system = playerSystem,
-                            videoFrames = videoFrames,
-                            context = route.playbackContext(),
-                            // Both outcomes replace the player rather than stacking
-                            // on it, so back still returns to the title rather than
-                            // walking every episode watched in this sitting.
-                            onSelectEpisode = { choice ->
-                                when (choice) {
-                                    is EpisodeChoice.Resolved ->
-                                        navController.navigate(route.withContext(choice.context)) {
-                                            popUpTo<PlayerRoute> { inclusive = true }
-                                        }
-                                    is EpisodeChoice.NeedsSource ->
-                                        navController.navigate(route.episodeSources(choice)) {
-                                            popUpTo<PlayerRoute> { inclusive = true }
-                                        }
-                                }
-                            },
-                            onPickAnotherSource = if (route.recordsHistory) {
-                                {
-                                    navController.navigate(route.sourcesRoute()) {
-                                        popUpTo<PlayerRoute> { inclusive = true }
+                        AlwaysDark {
+                            PlayerScreen(
+                                graph = graph,
+                                playback = playback,
+                                surface = playerSurface,
+                                bundledSubtitleFonts = bundledSubtitleFonts,
+                                system = playerSystem,
+                                videoFrames = videoFrames,
+                                context = route.playbackContext(),
+                                // Both outcomes replace the player rather than stacking
+                                // on it, so back still returns to the title rather than
+                                // walking every episode watched in this sitting.
+                                onSelectEpisode = { choice ->
+                                    when (choice) {
+                                        is EpisodeChoice.Resolved ->
+                                            navController.navigate(route.withContext(choice.context)) {
+                                                popUpTo<PlayerRoute> { inclusive = true }
+                                            }
+                                        is EpisodeChoice.NeedsSource ->
+                                            navController.navigate(route.episodeSources(choice)) {
+                                                popUpTo<PlayerRoute> { inclusive = true }
+                                            }
                                     }
-                                }
-                            } else {
-                                null
-                            },
-                            onBack = { navController.popBackStack() },
-                        )
+                                },
+                                onPickAnotherSource = if (route.recordsHistory) {
+                                    {
+                                        navController.navigate(route.sourcesRoute()) {
+                                            popUpTo<PlayerRoute> { inclusive = true }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                     composable<DownloadsRoute> {
                         DownloadsScreen(
@@ -362,6 +369,7 @@ internal fun HaloShell(
                     composable<SettingsRoute> {
                         SettingsScreen(
                             graph = graph,
+                            themeChoice = themeChoice,
                             onSignOut = onSignOut,
                             onSignIn = onSignIn,
                             onOpenDebugGate = onOpenDebugGate,
@@ -680,7 +688,7 @@ private fun AppMark() {
 }
 
 /** Selected tabs are tinted rather than filled: the rail is translucent too. */
-private val RailSelectedFill = HaloColors.Accent.copy(alpha = 0.14f)
+private val RailSelectedFill: Color @Composable @ReadOnlyComposable get() = HaloColors.Accent.copy(alpha = 0.14f)
 
 @Composable
 private fun RailTabButton(tab: Tab, selected: Boolean, onClick: () -> Unit) {

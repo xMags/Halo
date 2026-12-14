@@ -52,9 +52,10 @@ fun HaloSkeleton(modifier: Modifier = Modifier) {
         ),
         label = "skeleton-sweep",
     )
+    val surface = HaloColors.Surface
     Box(
         modifier.drawBehind {
-            drawRect(HaloColors.Surface)
+            drawRect(surface)
             val band = size.width
             val startX = -band + sweep * band * 2f
             drawRect(

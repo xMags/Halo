@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.kit
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,26 +52,26 @@ internal object TvMetrics {
 /** TV type sizes: larger than the phone's, read from across a room. */
 internal object TvType {
     val Hero = TextStyle(
-        color = HaloColors.Text,
+        color = HaloPalette.Dark.text,
         fontSize = 40.sp,
         lineHeight = 48.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.02).em,
     )
     val Title = TextStyle(
-        color = HaloColors.Text,
+        color = HaloPalette.Dark.text,
         fontSize = 28.sp,
         lineHeight = 36.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.01).em,
     )
-    val Heading = TextStyle(color = HaloColors.Text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-    val Body = TextStyle(color = HaloColors.TextDim, fontSize = 18.sp, lineHeight = 26.sp)
-    val Label = TextStyle(color = HaloColors.Text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-    val Meta = TextStyle(color = HaloColors.TextMeta, fontSize = 15.sp, lineHeight = 20.sp)
-    val Caption = TextStyle(color = HaloColors.TextDim, fontSize = 14.sp, lineHeight = 18.sp)
+    val Heading = TextStyle(color = HaloPalette.Dark.text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+    val Body = TextStyle(color = HaloPalette.Dark.textDim, fontSize = 18.sp, lineHeight = 26.sp)
+    val Label = TextStyle(color = HaloPalette.Dark.text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val Meta = TextStyle(color = HaloPalette.Dark.textMeta, fontSize = 15.sp, lineHeight = 20.sp)
+    val Caption = TextStyle(color = HaloPalette.Dark.textDim, fontSize = 14.sp, lineHeight = 18.sp)
     val Overline = TextStyle(
-        color = HaloColors.TextDim,
+        color = HaloPalette.Dark.textDim,
         fontSize = 13.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,

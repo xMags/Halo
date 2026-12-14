@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +49,7 @@ private const val ArtFadeFrom = 0.5f
 private val TitleSlotHeight = 72.dp
 private val LogoMaxWidth = 280.dp
 private val ButtonHeight = 42.dp
-private val ArtScrim = Brush.verticalGradient(
+private val ArtScrim: Brush @Composable @ReadOnlyComposable get() = Brush.verticalGradient(
     0.4f to Color.Transparent,
     1f to HaloColors.Background.copy(alpha = 0.72f),
 )

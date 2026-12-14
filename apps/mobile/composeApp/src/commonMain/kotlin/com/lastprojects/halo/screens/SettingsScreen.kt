@@ -1,5 +1,7 @@
 package com.lastprojects.halo.screens
 
+import androidx.compose.runtime.collectAsState
+import com.lastprojects.halo.storage.ThemeChoiceStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,12 +39,14 @@ private sealed interface SettingsOverlay {
 @Composable
 internal fun SettingsScreen(
     graph: SessionGraph,
+    themeChoice: ThemeChoiceStore,
     onSignOut: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenDebugGate: (() -> Unit)? = null,
 ) {
     val (session, uiState) = rememberSettingsSession(graph)
+    val theme by themeChoice.choice.collectAsState()
     var overlay by remember { mutableStateOf<SettingsOverlay?>(null) }
 
     // The sheets frost this screen, so the blur source is the screen's own
@@ -66,6 +70,8 @@ internal fun SettingsScreen(
                     onOpenLanguage = { overlay = SettingsOverlay.Language(it) },
                     onOpenCatalogLanguage = { overlay = SettingsOverlay.CatalogLanguage(it) },
                     onAutoplayChange = session::updateAutoplay,
+                    theme = theme,
+                    onThemeChange = themeChoice::set,
                     onSignOut = onSignOut,
                     onSignIn = onSignIn,
                     accountAvatar = { size -> AccountAvatar(graph, onClick = null, size = size) },

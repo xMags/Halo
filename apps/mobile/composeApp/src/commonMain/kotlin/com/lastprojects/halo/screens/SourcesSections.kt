@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -639,6 +640,8 @@ private fun SourceWarningLine(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+@Composable
+@ReadOnlyComposable
 internal fun statusInk(status: SourceStatus): Color = when (status) {
     SourceStatus.Instant -> SourcesPalette.StatusGreen
     SourceStatus.Caching -> SourcesPalette.Caution
@@ -652,9 +655,9 @@ private fun statusDot(status: SourceStatus): Color = when (status) {
 }
 
 private val PillShape = RoundedCornerShape(4.dp)
-private val PillOnFill = HaloColors.AccentLight.copy(alpha = 0.141f)
-private val PillOnEdge = HaloColors.AccentLight.copy(alpha = 0.278f)
-private val PickGlow = Brush.linearGradient(
+private val PillOnFill: Color @Composable @ReadOnlyComposable get() = HaloColors.AccentLight.copy(alpha = 0.141f)
+private val PillOnEdge: Color @Composable @ReadOnlyComposable get() = HaloColors.AccentLight.copy(alpha = 0.278f)
+private val PickGlow: Brush @Composable @ReadOnlyComposable get() = Brush.linearGradient(
     0f to HaloColors.AccentLight.copy(alpha = 0.141f),
     0.62f to Color.Transparent,
 )

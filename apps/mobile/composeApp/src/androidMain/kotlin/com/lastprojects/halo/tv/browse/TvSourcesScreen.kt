@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.browse
 
+import com.lastprojects.halo.ui.HaloPalette
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -467,9 +468,9 @@ private fun SortPill(label: String, onClick: () -> Unit, modifier: Modifier = Mo
 }
 
 private fun statusColor(status: SourceStatus): Color = when (status) {
-    SourceStatus.Instant -> HaloColors.Success
-    SourceStatus.Caching -> HaloColors.Gold
-    SourceStatus.Uncached, SourceStatus.Unknown -> HaloColors.TextDim
+    SourceStatus.Instant -> HaloPalette.Dark.success
+    SourceStatus.Caching -> HaloPalette.Dark.gold
+    SourceStatus.Uncached, SourceStatus.Unknown -> HaloPalette.Dark.textDim
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.lastprojects.halo.ui
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,8 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val heroScrimStops = HaloHeroScrimLocations.zip(HaloHeroScrim).toTypedArray()
-
 /**
  * Bottom-weighted scrim over hero art, so titles and controls stay legible on
  * top of arbitrary poster photography. Place it over the art and size it with
@@ -45,7 +44,11 @@ private val heroScrimStops = HaloHeroScrimLocations.zip(HaloHeroScrim).toTypedAr
  */
 @Composable
 fun HeroScrim(modifier: Modifier = Modifier) {
-    Box(modifier.background(Brush.verticalGradient(colorStops = heroScrimStops)))
+    val scrim = HaloHeroScrim
+    val brush = remember(scrim) {
+        Brush.verticalGradient(colorStops = HaloHeroScrimLocations.zip(scrim).toTypedArray())
+    }
+    Box(modifier.background(brush))
 }
 
 private val SegmentedTrackShape = RoundedCornerShape(HaloRadius.Md - 3.dp)
@@ -210,7 +213,7 @@ fun SearchField(
     }
 }
 
-private val MetaTextColor = HaloColors.TextMeta
+private val MetaTextColor: Color @Composable @ReadOnlyComposable get() = HaloColors.TextMeta
 
 /** Dot-separated metadata (year · runtime · genre), with an optional gold rating. */
 @Composable

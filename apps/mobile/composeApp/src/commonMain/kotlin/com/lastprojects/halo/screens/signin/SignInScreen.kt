@@ -87,6 +87,7 @@ import com.lastprojects.halo.auth.signInWithPassword
 import com.lastprojects.halo.resources.Res
 import com.lastprojects.halo.resources.halo_mark
 import com.lastprojects.halo.ui.HaloColors
+import com.lastprojects.halo.ui.HaloPalette
 import com.lastprojects.halo.ui.HaloDimensions
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.ResponsiveInfo
@@ -103,9 +104,9 @@ private const val HelpUrl = "https://github.com/xMags/Halo/issues"
  * draws them; the token's "never text" rule is the shell's, and this screen
  * matches the desktop sign-in instead.
  */
-private val Teal = HaloColors.AccentLight
-private val Ink2 = HaloColors.Text.copy(alpha = 0.8f)
-private val Ink3 = HaloColors.Text.copy(alpha = 0.62f)
+private val Teal = HaloPalette.Dark.accentLight
+private val Ink2 = HaloPalette.Dark.text.copy(alpha = 0.8f)
+private val Ink3 = HaloPalette.Dark.text.copy(alpha = 0.62f)
 private val Stroke = Color.White.copy(alpha = 0.11f)
 
 /** The desktop's deck and card, which a tablet held sideways has the room for. */

@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloColors
+import com.lastprojects.halo.ui.HaloPalette
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.monoStyle
 
@@ -101,18 +102,18 @@ internal fun SignInBackdrop(wide: Boolean, modifier: Modifier = Modifier) {
                 Modifier.fillMaxSize().drawBehind {
                     drawRect(
                         Brush.radialGradient(
-                            0f to HaloColors.Background.copy(alpha = 0.15f),
-                            0.55f to HaloColors.Background.copy(alpha = 0.7f),
-                            1f to HaloColors.Background.copy(alpha = 0.95f),
+                            0f to HaloPalette.Dark.background.copy(alpha = 0.15f),
+                            0.55f to HaloPalette.Dark.background.copy(alpha = 0.7f),
+                            1f to HaloPalette.Dark.background.copy(alpha = 0.95f),
                             center = Offset(size.width * 0.7f, size.height * 0.45f),
                             radius = size.width * 0.75f,
                         ),
                     )
                     drawRect(
                         Brush.horizontalGradient(
-                            0f to HaloColors.Background.copy(alpha = 0.85f),
-                            0.55f to HaloColors.Background.copy(alpha = 0.2f),
-                            1f to HaloColors.Background.copy(alpha = 0.5f),
+                            0f to HaloPalette.Dark.background.copy(alpha = 0.85f),
+                            0.55f to HaloPalette.Dark.background.copy(alpha = 0.2f),
+                            1f to HaloPalette.Dark.background.copy(alpha = 0.5f),
                         ),
                     )
                 },
@@ -295,9 +296,9 @@ private fun HaloRing(progress: Float, modifier: Modifier = Modifier) {
                 style = Stroke(width),
             )
         }
-        ring(HaloColors.AccentLight.copy(alpha = 0.06f), 16.dp.toPx())
-        ring(HaloColors.AccentLight.copy(alpha = 0.14f), 6.dp.toPx())
-        ring(HaloColors.AccentLight.copy(alpha = 0.55f), 2.dp.toPx())
+        ring(HaloPalette.Dark.accentLight.copy(alpha = 0.06f), 16.dp.toPx())
+        ring(HaloPalette.Dark.accentLight.copy(alpha = 0.14f), 6.dp.toPx())
+        ring(HaloPalette.Dark.accentLight.copy(alpha = 0.55f), 2.dp.toPx())
     }
 }
 

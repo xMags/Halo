@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.kit
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,7 @@ import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.monoStyle
 
-private val CardColors = TvSurfaceColors(rest = HaloColors.Surface, focused = HaloColors.SurfaceHigh)
+private val CardColors = TvSurfaceColors(rest = HaloPalette.Dark.surface, focused = HaloPalette.Dark.surfaceHigh)
 
 /** A thin watch-progress bar along the bottom of a card. */
 @Composable
