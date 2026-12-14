@@ -88,6 +88,22 @@ class SegmentedTransferTest {
     }
 
     @Test
+    fun aSourceWithNoValidatorReportsProgressAndFinishes() = realTime {
+        // No ETag or Last-Modified: no record can be kept, but the progress
+        // reports along the way must not ask for one.
+        val source = FakeSource(content(400 * 1024), etag = null)
+        val fileSystem = downloadsFileSystem()
+        val reports = mutableListOf<TransferProgress>()
+
+        source.transfer(fileSystem, progressIntervalMs = 0, onProgress = { reports += it })
+
+        assertTrue(reports.isNotEmpty(), "no progress was reported")
+        assertContentEquals(source.bytes, fileSystem.read(TargetFile) { readByteArray() })
+        assertFalse(fileSystem.exists(SidecarFile))
+        fileSystem.checkNoOpenFiles()
+    }
+
+    @Test
     fun aSourceThatIgnoresRangesIsFinishedOverTheOneConnection() = realTime {
         val source = FakeSource(content(400 * 1024), honoursRanges = false)
         val fileSystem = downloadsFileSystem()
@@ -256,7 +272,8 @@ private data class SeenRequest(val range: String?, val ifRange: String?)
  */
 private class FakeSource(
     val bytes: ByteArray,
-    private val etag: String = "\"v1\"",
+    /** Null sends no `ETag`, as some hosts do: the download cannot resume then. */
+    private val etag: String? = "\"v1\"",
     private val honoursRanges: Boolean = true,
     private val maxConcurrentBodies: Int = Int.MAX_VALUE,
     private val bodyFor: (start: Long) -> ByteArray = { bytes },
@@ -317,7 +334,7 @@ private class FakeSource(
                 }
                 val headers = buildList {
                     add(HttpHeaders.ContentLength to listOf((bytes.size - from).toString()))
-                    add(HttpHeaders.ETag to listOf(etag))
+                    etag?.let { add(HttpHeaders.ETag to listOf(it)) }
                     if (partial) add(HttpHeaders.ContentRange to listOf("bytes $from-${bytes.size - 1}/${bytes.size}"))
                 }
                 respond(
