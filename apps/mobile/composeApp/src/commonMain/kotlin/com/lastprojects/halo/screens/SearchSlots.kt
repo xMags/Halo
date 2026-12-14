@@ -322,7 +322,7 @@ internal fun PersonCard(person: PersonSummary, onOpen: () -> Unit, modifier: Mod
             )
             Text(
                 text = "PERSON",
-                style = monoStyle(9.sp, FontWeight.Bold, HaloColors.Text),
+                style = monoStyle(9.sp, FontWeight.Bold, HaloColors.OnOverlayPill),
                 letterSpacing = 1.sp,
                 modifier = Modifier
                     .align(Alignment.TopStart)
