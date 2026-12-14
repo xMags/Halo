@@ -40,6 +40,12 @@ data class SubtitleChoice(
     val trackName: String? = null,
     /** External: the addon's subtitle id, to re-find the exact result for this video. */
     val subId: String? = null,
+    /**
+     * External: the addon that gave [subId]. Each addon picks its own ids, so
+     * two can give the same id to different subtitles. Absent from choices
+     * remembered before it was kept.
+     */
+    val addonId: String? = null,
     /** External: the stored file name, so the same video restores offline from disk. */
     val fileName: String? = null,
     /** Stamped by the store on write; supplying it has no effect. */

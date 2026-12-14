@@ -183,6 +183,9 @@ internal class PlayerSession internal constructor(
     // even if nothing else it watches has changed by then.
     internal var selectionRound by mutableStateOf(0)
 
+    /** The subtitle saved with a download has been sent to the engine (or there is none). */
+    internal var savedSubtitleSent by mutableStateOf(false)
+
     /** True when the engine's state describes this item rather than whatever played before. */
     val ownState: Boolean get() = state.current == item
 
@@ -259,6 +262,7 @@ internal class PlayerSession internal constructor(
             context.localSubtitlePath?.let { path ->
                 playback.addSubtitle(path, title = DownloadedSubtitleTitle, lang = context.localSubtitleLang)
             }
+            savedSubtitleSent = true
             onOpened()
         }
     }
@@ -596,6 +600,7 @@ internal fun rememberPlayerSession(
     LaunchedEffect(
         item,
         session.selectionRound,
+        session.savedSubtitleSent,
         ownState,
         state.opened,
         state.tracks,
@@ -612,6 +617,7 @@ internal fun rememberPlayerSession(
             addonSubtitlesKnown = addonSubtitlesKnown,
             hasEmbeddedSubtitles = state.tracks.subtitles.isNotEmpty(),
             hasAddonSubtitles = addonSubtitles.isNotEmpty(),
+            savedSubtitlePending = context.localSubtitlePath != null && !session.savedSubtitleSent,
         )
         if (!mayRun) return@LaunchedEffect
 
@@ -622,6 +628,7 @@ internal fun rememberPlayerSession(
             addonSubtitles = addonSubtitles,
             preferredLang = languages.preferredSubtitleLang,
             secondaryLang = languages.secondarySubtitleLang,
+            savedSubtitle = context.localSubtitlePath != null,
         )
         // Claimed after the reads, not before them: reading settings suspends,
         // and the engine reporting its tracks again in that window cancels this
