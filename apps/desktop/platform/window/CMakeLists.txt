@@ -14,3 +14,7 @@ halo_add_library(halo_window
         ${_halo_window_sources}
 )
 qt_extract_metatypes(halo_window)
+if(WIN32)
+    # DwmSetWindowAttribute, for the window's border colour.
+    target_link_libraries(halo_window PRIVATE dwmapi)
+endif()

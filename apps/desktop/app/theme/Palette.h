@@ -30,6 +30,7 @@ class Palette final : public QObject {
     QML_UNCREATABLE("Read it from HaloTheme.palette")
 
     Q_PROPERTY(QColor window MEMBER window_ CONSTANT FINAL)
+    Q_PROPERTY(QColor windowBorder MEMBER windowBorder_ CONSTANT FINAL)
     Q_PROPERTY(QColor contentLayer MEMBER contentLayer_ CONSTANT FINAL)
     Q_PROPERTY(QColor navContentLayer MEMBER navContentLayer_ CONSTANT FINAL)
     Q_PROPERTY(QColor navContentStroke MEMBER navContentStroke_ CONSTANT FINAL)
@@ -113,6 +114,7 @@ public:
 
 private:
     QColor window_;                    // `--m`. The window ground.
+    QColor windowBorder_;              // The system-drawn outline around the window. Opaque.
     QColor contentLayer_;              // `--ly`. The content layer over the ground.
     QColor navContentLayer_;           // `--nvl`. Fill under the content host, beside the nav rail.
     QColor navContentStroke_;          // `--nvs`. Stroke of the content host.

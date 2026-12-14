@@ -95,6 +95,7 @@ constexpr std::array kTokens = {
 Palette::Palette(ColorScheme scheme, QObject* parent) : QObject(parent) {
     if (scheme == ColorScheme::Dark) {
         window_ = rgb(0x0a, 0x0c, 0x11);
+        windowBorder_ = rgb(0x2a, 0x2e, 0x3a);
         contentLayer_ = rgba(28, 32, 42, 0.35);
         navContentLayer_ = rgba(20, 22, 29, 0.35);
         navContentStroke_ = rgba(0, 0, 0, 0.2);
@@ -169,6 +170,7 @@ Palette::Palette(ColorScheme scheme, QObject* parent) : QObject(parent) {
         return;
     }
     window_ = rgb(0xf4, 0xf6, 0xfa);
+    windowBorder_ = rgb(0xc6, 0xca, 0xd3);
     contentLayer_ = rgba(255, 255, 255, 0.7);
     navContentLayer_ = rgba(255, 255, 255, 0.55);
     navContentStroke_ = rgba(16, 24, 40, 0.06);

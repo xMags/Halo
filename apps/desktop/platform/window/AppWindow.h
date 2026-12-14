@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QObject>
 #include <QRect>
 #include <QSize>
@@ -35,6 +36,10 @@ class AppWindow : public QObject {
     /// pixels for a 1438 px window at 125%), and the scene is stretched by
     /// that much to fill it; the app's root item undoes the stretch with it.
     Q_PROPERTY(QSize physicalSize READ physicalSize NOTIFY physicalSizeChanged)
+    /// The outline the system draws around the window, where it draws one
+    /// (Windows 11). Unset, the system picks it, and draws it black while the
+    /// window is being resized; the app sets its theme's colour.
+    Q_PROPERTY(QColor borderColor READ borderColor WRITE setBorderColor NOTIFY borderColorChanged)
 
 public:
     using QObject::QObject;
@@ -58,6 +63,15 @@ public:
     [[nodiscard]] virtual bool fullscreen() const = 0;
     [[nodiscard]] virtual bool drawsTitleBar() const = 0;
     [[nodiscard]] QSize physicalSize() const { return physicalSize_; }
+    [[nodiscard]] QColor borderColor() const { return borderColor_; }
+    void setBorderColor(const QColor& color) {
+        if (color == borderColor_) {
+            return;
+        }
+        borderColor_ = color;
+        applyBorderColor();
+        emit borderColorChanged();
+    }
     virtual void setMaximized(bool maximized) = 0;
     virtual void setFullscreen(bool fullscreen) = 0;
 
@@ -82,10 +96,14 @@ public:
 signals:
     void stateChanged();
     void physicalSizeChanged();
+    void borderColorChanged();
     /// The user asked to close the app (close button, Alt+F4, the taskbar).
     void closeRequested();
 
 protected:
+    /// Hands `borderColor` to the system; nothing where it draws no outline.
+    virtual void applyBorderColor() {}
+
     /// For the platform's implementation, whenever the client area changes.
     void setPhysicalSize(QSize size) {
         if (size == physicalSize_) {
@@ -97,6 +115,7 @@ protected:
 
 private:
     QSize physicalSize_;
+    QColor borderColor_;
 };
 
 /// The window for the current platform. Nothing is shown before `attach`.

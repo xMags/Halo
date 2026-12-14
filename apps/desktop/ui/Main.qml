@@ -93,6 +93,15 @@ Window {
     color: root.videoShown ? "black" : HaloTheme.palette.window
     title: "Halo"
 
+    // The outline Windows 11 draws around the window, in the theme's colour:
+    // left to the system, it is drawn black while the window is resized.
+    Binding {
+        target: root.windowFrame
+        property: "borderColor"
+        // Read through the window: a Binding has no theme context of its own.
+        value: root.HaloTheme.palette.windowBorder
+    }
+
     Component.onCompleted: {
         pageReady = true
         if (Qt.platform.os !== "windows")

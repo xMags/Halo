@@ -43,6 +43,9 @@ public:
     bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr* result) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
+protected:
+    void applyBorderColor() override;
+
 private:
     QString title_;
     QSize initialSize_;

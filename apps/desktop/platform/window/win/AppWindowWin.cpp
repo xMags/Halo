@@ -4,6 +4,8 @@
 #include <QEvent>
 #include <qt_windows.h>
 
+#include <dwmapi.h>
+
 namespace halo::platform {
 
 namespace {
@@ -69,6 +71,7 @@ void AppWindowWin::attach(QWindow& window) {
     window.resize(initialSize_);
     window.create();
     id_ = static_cast<quintptr>(window.winId());
+    applyBorderColor();
     window.installEventFilter(this);
 
     QCoreApplication::instance()->installNativeEventFilter(this);
@@ -289,6 +292,17 @@ bool AppWindowWin::nativeEventFilter(const QByteArray& /*eventType*/, void* mess
     default:
         return false;
     }
+}
+
+void AppWindowWin::applyBorderColor() {
+    if (id_ == 0) {
+        return;  // attach() applies it once the window exists.
+    }
+    // DWMWA_BORDER_COLOR is Windows 11's; earlier Windows refuse it and keep
+    // their own frame, which is fine. An invalid colour hands the choice back.
+    const QColor color = borderColor();
+    const COLORREF value = color.isValid() ? RGB(color.red(), color.green(), color.blue()) : DWMWA_COLOR_DEFAULT;
+    static_cast<void>(DwmSetWindowAttribute(asWindowHandle(id_), DWMWA_BORDER_COLOR, &value, sizeof(value)));
 }
 
 bool AppWindowWin::eventFilter(QObject* watched, QEvent* event) {
