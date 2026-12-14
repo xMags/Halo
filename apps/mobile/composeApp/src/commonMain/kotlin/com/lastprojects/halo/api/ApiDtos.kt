@@ -209,6 +209,18 @@ enum class VideoFitMode(val wire: String) {
     }
 }
 
+/** Subtitle text colour. Unknown wire values read as null, not a failure. */
+enum class SubtitleColor(val wire: String) {
+    White("white"),
+    Yellow("yellow"),
+    Grey("grey"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): SubtitleColor? = entries.firstOrNull { it.wire == value }
+    }
+}
+
 /** Subtitle outline weight. Unknown wire values read as null, not a failure. */
 enum class SubtitleOutline(val wire: String) {
     None("none"),
@@ -241,11 +253,29 @@ enum class SubtitleOutline(val wire: String) {
 data class UserSettings(val raw: JsonObject = EmptySettings) {
     val preferredAudioLang: String? get() = string("preferredAudioLang")
     val preferredSubtitleLang: String? get() = string("preferredSubtitleLang")
+
+    /** Audio language used when no track speaks [preferredAudioLang]. */
+    val secondaryAudioLang: String? get() = string("secondaryAudioLang")
+
+    /** Subtitle language used when none in [preferredSubtitleLang] is found. */
+    val secondarySubtitleLang: String? get() = string("secondarySubtitleLang")
+
+    /** List add-on subtitles in the preferred and secondary languages only; unset = off. */
+    val subtitlePreferredOnly: Boolean? get() = boolean("subtitlePreferredOnly")
     val videoFitMode: VideoFitMode? get() = VideoFitMode.fromWire(string("videoFitMode"))
     val subtitleScalePercent: Int? get() = int("subtitleScalePercent")
     val subtitleFontFamily: String? get() = string("subtitleFontFamily")
     val subtitleOutline: SubtitleOutline? get() = SubtitleOutline.fromWire(string("subtitleOutline"))
     val subtitleShadow: Boolean? get() = boolean("subtitleShadow")
+
+    /** Subtitle text colour; unset = white. */
+    val subtitleColor: SubtitleColor? get() = SubtitleColor.fromWire(string("subtitleColor"))
+
+    /** A dark box behind the subtitle text; unset = off. */
+    val subtitleBackground: Boolean? get() = boolean("subtitleBackground")
+
+    /** How far the subtitle line is raised, in percent of the picture's height (0 to 30); unset = 0. */
+    val subtitlePositionPercent: Int? get() = int("subtitlePositionPercent")
     val playbackRate: Double? get() = double("playbackRate")
     val autoplayNextEpisode: Boolean? get() = boolean("autoplayNextEpisode")
 
@@ -259,6 +289,12 @@ data class UserSettings(val raw: JsonObject = EmptySettings) {
 
     fun withPreferredSubtitleLang(value: String?) = put("preferredSubtitleLang", value?.let(::JsonPrimitive))
 
+    fun withSecondaryAudioLang(value: String?) = put("secondaryAudioLang", value?.let(::JsonPrimitive))
+
+    fun withSecondarySubtitleLang(value: String?) = put("secondarySubtitleLang", value?.let(::JsonPrimitive))
+
+    fun withSubtitlePreferredOnly(value: Boolean?) = put("subtitlePreferredOnly", value?.let(::JsonPrimitive))
+
     fun withVideoFitMode(value: VideoFitMode?) = put("videoFitMode", value?.let { JsonPrimitive(it.wire) })
 
     fun withSubtitleScalePercent(value: Int?) = put("subtitleScalePercent", value?.let(::JsonPrimitive))
@@ -268,6 +304,12 @@ data class UserSettings(val raw: JsonObject = EmptySettings) {
     fun withSubtitleOutline(value: SubtitleOutline?) = put("subtitleOutline", value?.let { JsonPrimitive(it.wire) })
 
     fun withSubtitleShadow(value: Boolean?) = put("subtitleShadow", value?.let(::JsonPrimitive))
+
+    fun withSubtitleColor(value: SubtitleColor?) = put("subtitleColor", value?.let { JsonPrimitive(it.wire) })
+
+    fun withSubtitleBackground(value: Boolean?) = put("subtitleBackground", value?.let(::JsonPrimitive))
+
+    fun withSubtitlePositionPercent(value: Int?) = put("subtitlePositionPercent", value?.let(::JsonPrimitive))
 
     fun withPlaybackRate(value: Double?) = put("playbackRate", value?.let(::JsonPrimitive))
 

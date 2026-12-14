@@ -97,6 +97,43 @@ class UserSettingsTest {
     }
 
     @Test
+    fun readsAndWritesTheSecondLanguageAndSubtitleLookSettings() {
+        val settings = HaloJson.decodeFromString<SettingsPayload>(
+            """{"value":{"secondaryAudioLang":"hin","secondarySubtitleLang":"ben",
+               "subtitlePreferredOnly":true,"subtitleColor":"yellow","subtitleBackground":true,
+               "subtitlePositionPercent":12},"updatedAt":1}""".trimIndent(),
+        ).value
+
+        assertEquals("hin", settings.secondaryAudioLang)
+        assertEquals("ben", settings.secondarySubtitleLang)
+        assertEquals(true, settings.subtitlePreferredOnly)
+        assertEquals(SubtitleColor.Yellow, settings.subtitleColor)
+        assertEquals(true, settings.subtitleBackground)
+        assertEquals(12, settings.subtitlePositionPercent)
+
+        val written = UserSettings.Empty
+            .withSecondaryAudioLang("hin")
+            .withSecondarySubtitleLang("ben")
+            .withSubtitlePreferredOnly(true)
+            .withSubtitleColor(SubtitleColor.Grey)
+            .withSubtitleBackground(false)
+            .withSubtitlePositionPercent(30)
+        val encoded = HaloJson.encodeToString(written)
+        assertContains(encoded, "\"secondaryAudioLang\":\"hin\"")
+        assertContains(encoded, "\"secondarySubtitleLang\":\"ben\"")
+        assertContains(encoded, "\"subtitlePreferredOnly\":true")
+        assertContains(encoded, "\"subtitleColor\":\"grey\"")
+        assertContains(encoded, "\"subtitleBackground\":false")
+        assertContains(encoded, "\"subtitlePositionPercent\":30")
+
+        val cleared = written.withSubtitleColor(null)
+        assertTrue("subtitleColor" !in cleared.raw)
+        assertNull(HaloJson.decodeFromString<SettingsPayload>(
+            """{"value":{"subtitleColor":"purple"},"updatedAt":1}""",
+        ).value.subtitleColor)
+    }
+
+    @Test
     fun missingSettingsBlobReadsAsEmpty() {
         // A user who has never saved settings gets {"value":{},"updatedAt":0}.
         val payload = HaloJson.decodeFromString<SettingsPayload>("""{"value":{},"updatedAt":0}""")

@@ -352,6 +352,40 @@ class DeviceBackendTest {
     }
 
     @Test
+    fun secondLanguageAndSubtitleLookSettingsAreCheckedAsTheServerRulesSay() = realTimeTest {
+        val backend = Fixture().backend
+        fun raw(key: String, value: JsonPrimitive) = UserSettings(JsonObject(mapOf(key to value)))
+
+        val accepted = UserSettings(
+            buildJsonObject {
+                put("secondaryAudioLang", "hin")
+                put("secondarySubtitleLang", "")
+                put("subtitlePreferredOnly", true)
+                put("subtitleColor", "yellow")
+                put("subtitleBackground", false)
+                put("subtitlePositionPercent", 30)
+            },
+        )
+        assertEquals(accepted, backend.putSettings(accepted, 10).value)
+
+        var at = 11L
+        val refused = listOf(
+            raw("secondaryAudioLang", JsonPrimitive("ninechars")),
+            raw("secondarySubtitleLang", JsonPrimitive(3)),
+            raw("subtitlePreferredOnly", JsonPrimitive("true")),
+            raw("subtitleColor", JsonPrimitive("purple")),
+            raw("subtitleBackground", JsonPrimitive(1)),
+            raw("subtitlePositionPercent", JsonPrimitive(31)),
+            raw("subtitlePositionPercent", JsonPrimitive(-1)),
+            raw("subtitlePositionPercent", JsonPrimitive(12.5)),
+        )
+        for (value in refused) {
+            assertStatus(400) { backend.putSettings(value, at++) }
+        }
+        assertEquals(accepted, backend.getSettings().value)
+    }
+
+    @Test
     fun anUnreadableStoredDocumentIsReportedNotReplaced() = realTimeTest {
         val fixture = Fixture()
         fixture.store.documents[DeviceCollection.Library] = "{ not json"
