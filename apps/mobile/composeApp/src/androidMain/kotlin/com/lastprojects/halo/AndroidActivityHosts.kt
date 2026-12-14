@@ -75,6 +75,7 @@ internal class AndroidActivityHosts(
         downloadStorage: DownloadStoragePort,
         videoFrameSource: VideoFrameSource,
         openDownloadsEvents: Flow<Unit> = emptyFlow(),
+        playDownloadEvents: Flow<String> = emptyFlow(),
         // The engine the session drives, its events and its surface: this
         // host's mpv unless the activity routes between engines (the TV).
         playerPort: PlayerPort = AndroidPlayerPort(playerHost),
@@ -113,6 +114,7 @@ internal class AndroidActivityHosts(
             browserSignIn = browserSignIn,
             authEvents = authHost.events,
             openDownloadsEvents = openDownloadsEvents,
+            playDownloadEvents = playDownloadEvents,
             nativePlayerSurface = nativePlayerSurface,
             nativeHostDiagnostics = AndroidNativeHostDiagnostics(authHost, playerHost),
             initialServerUrl = launch.serverUrl,

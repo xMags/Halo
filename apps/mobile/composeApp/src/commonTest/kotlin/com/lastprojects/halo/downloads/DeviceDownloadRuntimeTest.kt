@@ -49,6 +49,16 @@ class DeviceDownloadRuntimeTest {
     }
 
     @Test
+    fun theSealedRequestCarriesTheNameItsNotificationShows() = runTest {
+        val world = world()
+        testScheduler.advanceUntilIdle()
+        world.runtime.start(media())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("The Shawshank Redemption", world.vault.requests.getValue("job-1").title)
+    }
+
+    @Test
     fun anAnswerThatIsNoPictureIsNotKept() = runTest {
         val world = world(pictures = { "<html>".encodeToByteArray() })
         testScheduler.advanceUntilIdle()

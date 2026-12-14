@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.lastprojects.halo.auth.AndroidBrowserSignIn
 import com.lastprojects.halo.downloads.AndroidDownloadNotifications
+import com.lastprojects.halo.downloads.AndroidDownloadWorkContract
 import com.lastprojects.halo.player.AndroidVideoFrameSource
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var hosts: AndroidActivityHosts
     private lateinit var browserSignIn: AndroidBrowserSignIn
     private val openDownloads = Channel<Unit>(Channel.UNLIMITED)
+    private val playDownloads = Channel<String>(Channel.UNLIMITED)
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* A denied prompt does not block WorkManager. */ }
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
             downloadStorage = haloApplication.downloadStorage,
             videoFrameSource = AndroidVideoFrameSource(),
             openDownloadsEvents = openDownloads.receiveAsFlow(),
+            playDownloadEvents = playDownloads.receiveAsFlow(),
         )
 
         setContent {
@@ -108,9 +111,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleDownloadNavigation(intent: Intent?) {
-        if (intent?.action == AndroidDownloadNotifications.OpenDownloadsAction) {
-            openDownloads.trySend(Unit)
-            intent.action = null
+        when (intent?.action) {
+            AndroidDownloadNotifications.OpenDownloadsAction -> openDownloads.trySend(Unit)
+            AndroidDownloadNotifications.PlayDownloadAction -> {
+                val jobId = intent.getStringExtra(AndroidDownloadWorkContract.JobId)
+                if (jobId.isNullOrBlank()) {
+                    openDownloads.trySend(Unit)
+                } else {
+                    // A button, unlike the notification's body, does not dismiss it.
+                    AndroidDownloadNotifications(applicationContext).clearResult(jobId)
+                    playDownloads.trySend(jobId)
+                }
+            }
+            else -> return
         }
+        intent.action = null
     }
 }

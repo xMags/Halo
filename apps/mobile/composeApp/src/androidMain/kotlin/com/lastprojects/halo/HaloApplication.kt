@@ -1,6 +1,8 @@
 package com.lastprojects.halo
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,8 +27,31 @@ class HaloApplication : Application() {
     internal lateinit var downloadStorage: AndroidDownloadStorage
         private set
 
+    /** Activities started and not yet stopped: above zero, Halo is on screen. */
+    private var startedActivities = 0
+
+    /** True while one of Halo's screens is visible. Main thread only. */
+    internal val isOnScreen: Boolean get() = startedActivities > 0
+
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(
+            object : ActivityLifecycleCallbacks {
+                override fun onActivityStarted(activity: Activity) {
+                    startedActivities++
+                }
+
+                override fun onActivityStopped(activity: Activity) {
+                    startedActivities = (startedActivities - 1).coerceAtLeast(0)
+                }
+
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityResumed(activity: Activity) = Unit
+                override fun onActivityPaused(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            },
+        )
         val store = AndroidPreferencesStore(this)
         val vault = AndroidDownloadRequestVault(this)
         downloadStorage = AndroidDownloadStorage(this)

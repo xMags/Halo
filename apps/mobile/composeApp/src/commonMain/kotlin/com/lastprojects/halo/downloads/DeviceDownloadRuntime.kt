@@ -204,6 +204,7 @@ internal class DeviceDownloadRuntime(
             partFilePath = (root / "$fileName.part").toString(),
             targetFilePath = (root / fileName).toString(),
             resumeValidator = null,
+            title = downloadNotificationTitle(media),
         )
         if (!vault.write(request)) {
             return DownloadStartResult.Failed("The protected download request could not be saved.")

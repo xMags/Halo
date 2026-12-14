@@ -161,6 +161,7 @@ private fun HaloAppContent(dependencies: PlatformDependencies, themeChoice: Them
                         playerSystem = dependencies.playerSystemPort,
                         videoFrames = dependencies.videoFrameSource,
                         openDownloadsEvents = dependencies.openDownloadsEvents,
+                        playDownloadEvents = dependencies.playDownloadEvents,
                         onSignOut = { sessionController.signOut() },
                         onSignIn = { sessionController.startSignIn() },
                         // Null in a shipped build, which removes the row entirely

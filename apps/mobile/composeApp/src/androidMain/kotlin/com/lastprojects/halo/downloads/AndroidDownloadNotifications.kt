@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.lastprojects.halo.HaloApplication
 import com.lastprojects.halo.MainActivity
 import com.lastprojects.halo.R
@@ -84,17 +85,28 @@ internal class AndroidDownloadNotifications(private val context: Context) {
         runCatching { NotificationManagerCompat.from(context).notify(notificationId(jobId), notification) }
     }
 
-    fun complete(jobId: String) {
-        notifyResult(jobId, "Download complete", "Ready to watch offline")
+    /**
+     * "Ready to watch" with the video's name and a Play button. Only while
+     * Halo is off screen: on screen, its own Downloads already says so.
+     */
+    suspend fun complete(jobId: String, title: String) {
+        val onScreen = withContext(Dispatchers.Main) { (context.applicationContext as? HaloApplication)?.isOnScreen == true }
+        if (onScreen) return
+        notifyResult(
+            jobId = jobId,
+            title = "Ready to watch",
+            message = title.ifBlank { "A download has finished." },
+            play = playIntent(jobId),
+        )
     }
 
     fun failed(jobId: String, failure: DownloadFailure) {
         notifyResult(jobId, "Download stopped", failure.message)
     }
 
-    private fun notifyResult(jobId: String, title: String, message: String) {
+    private fun notifyResult(jobId: String, title: String, message: String, play: PendingIntent? = null) {
         if (!notificationsAllowed()) return
-        val notification = NotificationCompat.Builder(context, ResultChannel)
+        val builder = NotificationCompat.Builder(context, ResultChannel)
             .setSmallIcon(R.drawable.ic_stat_halo)
             .setContentTitle(title)
             .setContentText(message)
@@ -103,8 +115,30 @@ internal class AndroidDownloadNotifications(private val context: Context) {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(notificationId(jobId), notification) }
+        play?.let { builder.addAction(0, "Play", it) }
+        val notification = builder.build()
+        // Tagged: the result shares the job's id with its progress notification,
+        // which WorkManager cancels by that id (untagged) once the worker returns,
+        // and an untagged result posted just before would go with it.
+        runCatching { NotificationManagerCompat.from(context).notify(ResultTag, notificationId(jobId), notification) }
+    }
+
+    /** A job starting again takes back the result an earlier attempt left. */
+    fun clearResult(jobId: String) {
+        runCatching { NotificationManagerCompat.from(context).cancel(ResultTag, notificationId(jobId)) }
+    }
+
+    private fun playIntent(jobId: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction(PlayDownloadAction)
+            .putExtra(AndroidDownloadWorkContract.JobId, jobId)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(
+            context,
+            notificationId(jobId) + 3,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun notificationsAllowed(): Boolean {
@@ -152,8 +186,10 @@ internal class AndroidDownloadNotifications(private val context: Context) {
 
     companion object {
         const val OpenDownloadsAction = "com.lastprojects.halo.action.OPEN_DOWNLOADS"
+        const val PlayDownloadAction = "com.lastprojects.halo.action.PLAY_DOWNLOAD"
         private const val ProgressChannel = "halo-download-progress"
         private const val ResultChannel = "halo-download-results"
+        private const val ResultTag = "halo-download-result"
     }
 }
 

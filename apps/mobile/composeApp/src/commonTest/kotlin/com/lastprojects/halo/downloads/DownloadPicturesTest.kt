@@ -50,4 +50,13 @@ class DownloadPicturesTest {
         assertFalse(looksLikePicture("{\"error\":1}".encodeToByteArray()))
         assertFalse(looksLikePicture(ByteArray(0)))
     }
+
+    @Test
+    fun aNotificationNamesAFilmByItsTitleAndAnEpisodeByItsShowAndName() {
+        assertEquals("The Shawshank Redemption", downloadNotificationTitle(media()))
+        val episode = media(metaId = "tt0903747", showTitle = "Breaking Bad", episodeTag = "S01E01")
+        assertEquals("Breaking Bad · Pilot", downloadNotificationTitle(episode.copy(episodeName = "Pilot")))
+        // No name of its own: its tag says which one.
+        assertEquals("Breaking Bad · S01E01", downloadNotificationTitle(episode.copy(episodeName = " ")))
+    }
 }

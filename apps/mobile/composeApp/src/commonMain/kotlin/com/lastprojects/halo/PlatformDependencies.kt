@@ -89,6 +89,8 @@ internal data class PlatformDependencies(
     val authEvents: Flow<AuthEvent> = emptyFlow(),
     /** Notification taps and other host requests to reveal Downloads. */
     val openDownloadsEvents: Flow<Unit> = emptyFlow(),
+    /** A notification's Play button: the job id of a finished download to play. */
+    val playDownloadEvents: Flow<String> = emptyFlow(),
     val nativePlayerSurface: NativePlayerSurface,
     val nativeHostDiagnostics: NativeHostDiagnostics,
     /**

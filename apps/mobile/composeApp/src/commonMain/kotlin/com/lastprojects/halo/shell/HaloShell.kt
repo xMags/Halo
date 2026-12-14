@@ -69,7 +69,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.lastprojects.halo.downloads.DownloadStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import dev.chrisbanes.haze.rememberHazeState
 import com.lastprojects.halo.NativePlayerSurface
 import com.lastprojects.halo.PlaybackHost
@@ -131,6 +136,9 @@ import org.jetbrains.compose.resources.painterResource
 /** The shared element Home's search button and Search's field are drawn as. */
 private const val SearchFieldKey = "search-field"
 
+/** How long a notification's Play waits for the runtime to take in the finished download. */
+private const val PlayFromNotificationWaitMs = 5_000L
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun HaloShell(
@@ -147,6 +155,8 @@ internal fun HaloShell(
     /** Frames behind the player's scrub preview; see [VideoFrameSource]. */
     videoFrames: VideoFrameSource,
     openDownloadsEvents: Flow<Unit>,
+    /** Job ids of finished downloads to play, from a notification's Play button. */
+    playDownloadEvents: Flow<String>,
     onSignOut: () -> Unit,
     /** Opens the sign-in screen from Halo without an account. */
     onSignIn: () -> Unit,
@@ -164,6 +174,24 @@ internal fun HaloShell(
 
     LaunchedEffect(navController, openDownloadsEvents) {
         openDownloadsEvents.collect { navController.switchTab(DownloadsRoute) }
+    }
+    LaunchedEffect(navController, playDownloadEvents) {
+        playDownloadEvents.collect { jobId ->
+            // A Play tapped on a cold start can come before the runtime has
+            // taken in the completion, so wait a little for the entry.
+            val entry = withTimeoutOrNull(PlayFromNotificationWaitMs) {
+                graph.downloads.entries
+                    .map { entries -> entries.firstOrNull { it.jobId == jobId && it.status == DownloadStatus.Done } }
+                    .filterNotNull()
+                    .first()
+            }
+            val files = entry?.let(graph.downloads::playbackFiles)
+            if (entry == null || files == null) {
+                navController.switchTab(DownloadsRoute)
+            } else {
+                navController.navigate(entry.playerRoute(files))
+            }
+        }
     }
 
     val shelves = remember { ShelfSnapshots() }
