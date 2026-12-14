@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +49,7 @@ private const val ArtFadeFrom = 0.5f
  */
 private val TitleSlotHeight = 72.dp
 private val LogoMaxWidth = 280.dp
-private val ButtonHeight = 42.dp
+private val ButtonHeight = 44.dp
 private val ArtScrim: Brush @Composable @ReadOnlyComposable get() = Brush.verticalGradient(
     0.4f to Color.Transparent,
     1f to HaloColors.Background.copy(alpha = 0.72f),
@@ -129,8 +130,10 @@ internal fun PhoneFeaturedHero(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // The actions fill the row: Play and Details share it, the
+                    // library toggle stays a square at the end.
                     Row(
-                        Modifier.padding(top = HaloSpacing.Xs),
+                        Modifier.padding(top = HaloSpacing.Xs).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),
                     ) {
                         HeroButton(
@@ -139,8 +142,16 @@ internal fun PhoneFeaturedHero(
                             accent = true,
                             onClick = onPlay,
                             height = ButtonHeight,
+                            modifier = Modifier.weight(1f),
                         )
-                        HeroButton(label = "Details", icon = null, accent = false, onClick = onOpen, height = ButtonHeight)
+                        HeroButton(
+                            label = "Details",
+                            icon = null,
+                            accent = false,
+                            onClick = onOpen,
+                            height = ButtonHeight,
+                            modifier = Modifier.weight(1f),
+                        )
                         HeroButton(
                             label = null,
                             icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
@@ -149,6 +160,7 @@ internal fun PhoneFeaturedHero(
                             accent = false,
                             onClick = onToggleLibrary,
                             height = ButtonHeight,
+                            modifier = Modifier.width(ButtonHeight),
                         )
                     }
                 }
