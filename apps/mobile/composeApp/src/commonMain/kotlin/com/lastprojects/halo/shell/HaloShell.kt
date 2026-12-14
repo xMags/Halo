@@ -1,5 +1,6 @@
 package com.lastprojects.halo.shell
 
+import com.lastprojects.halo.ui.HaloMark
 import com.lastprojects.halo.storage.ThemeChoiceStore
 import com.lastprojects.halo.ui.AlwaysDark
 import androidx.compose.runtime.ReadOnlyComposable
@@ -15,7 +16,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -90,8 +89,6 @@ import com.lastprojects.halo.screens.LibraryView
 import com.lastprojects.halo.screens.MetaRef
 import com.lastprojects.halo.player.PlayerSystemPort
 import com.lastprojects.halo.player.VideoFrameSource
-import com.lastprojects.halo.resources.Res
-import com.lastprojects.halo.resources.halo_mark
 import com.lastprojects.halo.screens.player.EpisodeChoice
 import com.lastprojects.halo.screens.player.PlayerScreen
 import com.lastprojects.halo.screens.PersonScreen
@@ -115,7 +112,6 @@ import com.lastprojects.halo.screens.TitleNavigation
 import com.lastprojects.halo.screens.rememberTitleMenuHost
 import com.lastprojects.halo.ui.glassSurface
 import com.lastprojects.halo.ui.rememberResponsive
-import org.jetbrains.compose.resources.painterResource
 
 /**
  * The signed-in shell: four tabs over one navigation graph, as a frosted bar
@@ -726,12 +722,7 @@ private val RailTabShape = RoundedCornerShape(14.dp)
 /** The canonical Halo mark used by the main app. */
 @Composable
 private fun AppMark() {
-    Image(
-        painter = painterResource(Res.drawable.halo_mark),
-        contentDescription = null,
-        modifier = Modifier.size(RailMarkSize),
-        contentScale = ContentScale.Fit,
-    )
+    HaloMark(Modifier.size(RailMarkSize))
 }
 
 /** Selected tabs are tinted rather than filled: the rail is translucent too. */

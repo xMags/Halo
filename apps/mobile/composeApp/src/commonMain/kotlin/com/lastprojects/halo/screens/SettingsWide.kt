@@ -1,6 +1,6 @@
 package com.lastprojects.halo.screens
 
-import androidx.compose.foundation.Image
+import com.lastprojects.halo.ui.HaloMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,20 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import com.lastprojects.halo.resources.Res
-import com.lastprojects.halo.resources.halo_mark
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.ResponsiveInfo
 import com.lastprojects.halo.ui.monoStyle
 import com.lastprojects.halo.ui.rememberResponsive
-import org.jetbrains.compose.resources.painterResource
 
 /*
  * Settings as the desktop app lays it out, for a tablet held sideways: one
@@ -257,12 +253,7 @@ private fun AboutCard(modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Image(
-                painter = painterResource(Res.drawable.halo_mark),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(20.dp),
-            )
+            HaloMark(Modifier.size(20.dp))
             Text("Halo", color = HaloColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(HaloColors.GlassBorder))

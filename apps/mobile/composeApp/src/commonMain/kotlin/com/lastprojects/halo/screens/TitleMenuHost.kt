@@ -111,7 +111,7 @@ internal fun TitleMenuOverlays(host: TitleMenuHost, messageModifier: Modifier) {
         if (message != null) shown = message
         Text(
             text = shown,
-            color = HaloColors.Text,
+            color = HaloColors.OnOverlayPill,
             fontSize = 14.sp,
             modifier = Modifier
                 .padding(

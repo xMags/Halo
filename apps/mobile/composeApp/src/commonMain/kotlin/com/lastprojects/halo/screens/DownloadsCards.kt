@@ -382,7 +382,7 @@ internal fun DownloadReadyCard(
                     ArtBadge(
                         text = badge.label,
                         background = if (badge.gold) HaloColors.Gold else HaloColors.OverlayPill,
-                        color = if (badge.gold) HaloColors.Surface else HaloColors.Text,
+                        color = if (badge.gold) HaloColors.Surface else HaloColors.OnOverlayPill,
                         modifier = Modifier.align(Alignment.TopStart),
                     )
                 }
@@ -390,7 +390,7 @@ internal fun DownloadReadyCard(
                     ArtBadge(
                         text = tag,
                         background = HaloColors.OverlayPill,
-                        color = HaloColors.Text,
+                        color = HaloColors.OnOverlayPill,
                         // A poster is too narrow for both badges along its top.
                         modifier = Modifier.align(if (poster) Alignment.BottomStart else Alignment.TopEnd),
                     )

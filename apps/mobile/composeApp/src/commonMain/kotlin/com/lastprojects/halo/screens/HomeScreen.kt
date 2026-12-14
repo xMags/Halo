@@ -1,9 +1,6 @@
 package com.lastprojects.halo.screens
 
-import org.jetbrains.compose.resources.painterResource
-import com.lastprojects.halo.resources.halo_mark
-import com.lastprojects.halo.resources.Res
-import androidx.compose.ui.layout.ContentScale
+import com.lastprojects.halo.ui.HaloMark
 import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -813,12 +810,7 @@ private fun PlayButton(label: String, onClick: () -> Unit, modifier: Modifier = 
 /** The Halo mark beside Home's title, sized to the large title's cap height. */
 @Composable
 private fun HomeHaloMark() {
-    Image(
-        painter = painterResource(Res.drawable.halo_mark),
-        contentDescription = null,
-        modifier = Modifier.size(HomeMarkSize),
-        contentScale = ContentScale.Fit,
-    )
+    HaloMark(Modifier.size(HomeMarkSize))
 }
 
 private val HomeMarkSize = 40.dp

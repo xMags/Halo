@@ -39,6 +39,8 @@ class HaloPalette private constructor(
     val textFaint: Color,
     val accent: Color,
     val accentLight: Color,
+    /** The Halo mark's H: the brighter blue on dark, the deeper one on light. */
+    val accentFill: Color,
     val danger: Color,
     val success: Color,
     val primary: Color,
@@ -52,6 +54,8 @@ class HaloPalette private constructor(
     val tabBarTint: Color,
     val sheetTint: Color,
     val overlayPill: Color,
+    /** Text on [overlayPill]: light in both schemes, as the pill is dark in both. */
+    val onOverlayPill: Color,
     val gold: Color,
     val panelSunken: Color,
     val dangerFill: Color,
@@ -101,6 +105,7 @@ class HaloPalette private constructor(
             textFaint = Color(0xFF6F7789),
             accent = Color(0xFF0A84FF),
             accentLight = Color(0xFF4CC2FF),
+            accentFill = Color(0xFF4CC2FF),
             danger = Color(0xFFFF6B6B),
             success = Color(0xFF5DD39E),
             primary = Color.White,
@@ -114,6 +119,7 @@ class HaloPalette private constructor(
             tabBarTint = Color(red = 15f / 255f, green = 17f / 255f, blue = 23f / 255f, alpha = 0.72f),
             sheetTint = Color(red = 20f / 255f, green = 22f / 255f, blue = 30f / 255f, alpha = 0.72f),
             overlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f),
+            onOverlayPill = Color(0xFFF4F6FB),
             gold = Color(0xFFFFD479),
             panelSunken = Color(0xFF11131A),
             dangerFill = Color(0xFF24161A),
@@ -132,6 +138,7 @@ class HaloPalette private constructor(
             textFaint = Color(0xFF8A92A3),
             accent = Color(0xFF0070E0),
             accentLight = Color(0xFF3FA2FF),
+            accentFill = Color(0xFF0070E0),
             danger = Color(0xFFD1343B),
             success = Color(0xFF13875A),
             // The light scheme's strong button is ink on paper, the dark
@@ -148,6 +155,7 @@ class HaloPalette private constructor(
             sheetTint = Color(red = 250f / 255f, green = 251f / 255f, blue = 253f / 255f, alpha = 0.82f),
             // Sits on artwork, not on the page, so it stays smoked in both schemes.
             overlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f),
+            onOverlayPill = Color(0xFFF4F6FB),
             gold = Color(0xFFA45F00),
             panelSunken = Color(0xFFEEF1F6),
             dangerFill = Color(0xFFFDEAEA),
@@ -177,6 +185,7 @@ object HaloColors {
     val Text: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.text
     val TextDim: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.textDim
     val Accent: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.accent
+    val AccentFill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.accentFill
 
     /**
      * The light end of the accent. Only ever the far stop of a gradient that
@@ -214,6 +223,7 @@ object HaloColors {
 
     /** A smoked pill laid over artwork; the same in both schemes, as the art is. */
     val OverlayPill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.overlayPill
+    val OnOverlayPill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.onOverlayPill
     val Gold: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.gold
 
     /** Secondary line under a title: dot-separated metadata, chip values. */

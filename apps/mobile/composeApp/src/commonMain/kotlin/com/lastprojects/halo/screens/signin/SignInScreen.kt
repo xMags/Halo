@@ -1,8 +1,8 @@
 package com.lastprojects.halo.screens.signin
 
+import com.lastprojects.halo.ui.HaloMark
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,8 +84,6 @@ import com.lastprojects.halo.auth.LoginPresenter
 import com.lastprojects.halo.auth.LoginState
 import com.lastprojects.halo.auth.PasswordSignInOutcome
 import com.lastprojects.halo.auth.signInWithPassword
-import com.lastprojects.halo.resources.Res
-import com.lastprojects.halo.resources.halo_mark
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloPalette
 import com.lastprojects.halo.ui.HaloDimensions
@@ -93,7 +91,6 @@ import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.ResponsiveInfo
 import com.lastprojects.halo.ui.monoStyle
 import com.lastprojects.halo.ui.rememberResponsive
-import org.jetbrains.compose.resources.painterResource
 
 /** Where "Need help?" goes; the same page as the desktop app's. */
 private const val HelpUrl = "https://github.com/xMags/Halo/issues"
@@ -379,11 +376,7 @@ internal fun SignInScreen(
 @Composable
 private fun CardMeta() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(
-            painter = painterResource(Res.drawable.halo_mark),
-            contentDescription = null,
-            modifier = Modifier.size(15.dp),
-        )
+        HaloMark(Modifier.size(15.dp))
         Text(
             "HALO",
             modifier = Modifier.padding(start = 7.dp),
