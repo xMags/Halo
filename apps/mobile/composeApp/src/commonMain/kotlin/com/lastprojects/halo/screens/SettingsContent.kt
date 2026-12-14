@@ -31,6 +31,7 @@ import com.lastprojects.halo.api.Me
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.browse.homeLanguageChoices
 import com.lastprojects.halo.ui.HaloColors
+import com.lastprojects.halo.ui.HaloIcons
 import com.lastprojects.halo.ui.HaloSpacing
 import com.lastprojects.halo.ui.HaloType
 import com.lastprojects.halo.ui.languageLabel
@@ -228,6 +229,7 @@ private fun settingsBlocks(
                     label = "Add-ons",
                     value = addonCountsLine(state.addons),
                     onClick = onOpenAddons,
+                    icon = HaloIcons.ExtensionOutline,
                 )
             }
         }
@@ -245,6 +247,7 @@ private fun settingsBlocks(
                     value = preferences.catalogLanguage?.takeIf { it in languageChoices } ?: "Addon default",
                     enabled = state.settings != null && canMutate,
                     onClick = { onOpenCatalogLanguage(languageChoices) },
+                    icon = HaloIcons.Language,
                 )
             }
             Text(
@@ -287,6 +290,7 @@ private fun settingsBlocks(
                 value = preferences.preferredAudioLang?.let(::languageLabel) ?: "Auto",
                 enabled = ready,
                 onClick = { onOpenLanguage(SettingsLanguageKind.Audio) },
+                icon = HaloIcons.VolumeUpOutline,
             )
             SettingsDivider()
             SettingValueRow(
@@ -294,6 +298,7 @@ private fun settingsBlocks(
                 value = preferences.secondaryAudioLang?.takeIf { hasAudio }?.let(::languageLabel) ?: "None",
                 enabled = ready && hasAudio,
                 onClick = { onOpenLanguage(SettingsLanguageKind.SecondAudio) },
+                icon = HaloIcons.Translate,
             )
             SettingsDivider()
             SettingValueRow(
@@ -301,6 +306,7 @@ private fun settingsBlocks(
                 value = preferences.preferredSubtitleLang?.let(::languageLabel) ?: "Off",
                 enabled = ready,
                 onClick = { onOpenLanguage(SettingsLanguageKind.Subtitles) },
+                icon = HaloIcons.SubtitlesOutline,
             )
             SettingsDivider()
             SettingValueRow(
@@ -308,6 +314,7 @@ private fun settingsBlocks(
                 value = preferences.secondarySubtitleLang?.takeIf { hasSubtitles }?.let(::languageLabel) ?: "None",
                 enabled = ready && hasSubtitles,
                 onClick = { onOpenLanguage(SettingsLanguageKind.SecondSubtitles) },
+                icon = HaloIcons.Translate,
             )
             SettingsDivider()
             SettingSwitchRow(
@@ -317,6 +324,7 @@ private fun settingsBlocks(
                 interactive = ready && hasSubtitles,
                 busy = state.pendingAction == "preferred-only",
                 onChange = onPreferredOnlyChange,
+                icon = HaloIcons.Filter,
             )
             SettingsDivider()
             AutoplayRow(
@@ -333,6 +341,7 @@ private fun settingsBlocks(
                 interactive = true,
                 busy = false,
                 onChange = devicePlayback.onResumeChange,
+                icon = HaloIcons.History,
             )
             SettingsDivider()
             SettingValueRow(
@@ -340,6 +349,7 @@ private fun settingsBlocks(
                 value = "${devicePlayback.seekStepSeconds} seconds",
                 enabled = true,
                 onClick = devicePlayback.onOpenSeekStep,
+                icon = HaloIcons.ForwardStep,
             )
         }
     }
@@ -369,7 +379,7 @@ private fun settingsBlocks(
                     modifier = Modifier.padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
                 )
                 SettingsDivider()
-                ActionSettingRow(label = "Sign in", onClick = onSignIn)
+                ActionSettingRow(label = "Sign in", onClick = onSignIn, icon = HaloIcons.Login)
             }
         }
         tmdbKeyCard?.let { card ->
@@ -388,11 +398,11 @@ private fun settingsBlocks(
                 avatar = { accountAvatar(ProfileAvatarSize) },
             )
             SettingsDivider()
-            StaticSettingRow(label = "Signed in as", value = account?.username ?: "…")
+            StaticSettingRow(label = "Signed in as", value = account?.username ?: "…", icon = HaloIcons.PersonOutline)
             SettingsDivider()
-            StaticSettingRow(label = "Latency", value = state.latencyMillis?.let { "$it ms" } ?: "...")
+            StaticSettingRow(label = "Latency", value = state.latencyMillis?.let { "$it ms" } ?: "...", icon = HaloIcons.Speed)
             SettingsDivider()
-            StatusRow(connected = connected)
+            StatusRow(connected = connected, icon = HaloIcons.Dns)
         }
     }
 
@@ -416,7 +426,7 @@ private fun settingsBlocks(
         item(key = "developer-label", starts = SettingsSection.Developer) { SettingsGroupLabel("Developer") }
         item(key = "developer-card") {
             SettingsCard {
-                ActionSettingRow(label = "Debug gate", onClick = onOpenDebugGate)
+                ActionSettingRow(label = "Debug gate", onClick = onOpenDebugGate, icon = HaloIcons.BugReportOutline)
             }
         }
     }

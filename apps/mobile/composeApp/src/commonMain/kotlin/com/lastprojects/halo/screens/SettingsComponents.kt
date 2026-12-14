@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -123,7 +124,7 @@ internal fun EmptySettingsRow(message: String) {
 
 /** A row that opens a page of its own, with what that page holds in brief. */
 @Composable
-internal fun SettingLinkRow(label: String, value: String, onClick: () -> Unit) {
+internal fun SettingLinkRow(label: String, value: String, onClick: () -> Unit, icon: ImageVector? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -131,6 +132,7 @@ internal fun SettingLinkRow(label: String, value: String, onClick: () -> Unit) {
             .padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingRowIcon(icon, enabled = true)
         Text(label, color = HaloColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(value, color = HaloColors.TextDim, fontSize = 14.sp, maxLines = 1)
         Icon(
@@ -143,7 +145,13 @@ internal fun SettingLinkRow(label: String, value: String, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun SettingValueRow(label: String, value: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun SettingValueRow(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -151,6 +159,7 @@ internal fun SettingValueRow(label: String, value: String, enabled: Boolean, onC
             .padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingRowIcon(icon, enabled)
         Text(label, color = if (enabled) HaloColors.Text else HaloColors.TextDim, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(value, color = HaloColors.TextDim, fontSize = 14.sp, maxLines = 1)
         Icon(
@@ -166,6 +175,7 @@ internal fun SettingValueRow(label: String, value: String, enabled: Boolean, onC
 internal fun AutoplayRow(enabled: Boolean, interactive: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
     SettingSwitchRow(
         label = "Autoplay next episode",
+        icon = HaloIcons.PlayCircleOutline,
         checked = enabled,
         interactive = interactive,
         busy = busy,
@@ -182,11 +192,13 @@ internal fun SettingSwitchRow(
     busy: Boolean,
     onChange: (Boolean) -> Unit,
     detail: String? = null,
+    icon: ImageVector? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Md, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingRowIcon(icon, interactive)
         Column(Modifier.weight(1f).padding(end = HaloSpacing.Sm)) {
             Text(
                 label,
@@ -249,11 +261,12 @@ internal fun HaloSwitch(
 }
 
 @Composable
-internal fun StaticSettingRow(label: String, value: String) {
+internal fun StaticSettingRow(label: String, value: String, icon: ImageVector? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingRowIcon(icon, enabled = true)
         Text(label, color = HaloColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         // The value fills its half and aligns to the far edge, so it lands on the
         // same right margin as the status dot and the switches in the rows around
@@ -302,11 +315,12 @@ internal fun ProfileRow(name: String, caption: String, avatar: @Composable () ->
 }
 
 @Composable
-internal fun StatusRow(connected: Boolean) {
+internal fun StatusRow(connected: Boolean, icon: ImageVector? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingRowIcon(icon, enabled = true)
         Text("Status", color = HaloColors.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val color = if (connected) HaloColors.Success else HaloColors.Danger
@@ -317,7 +331,7 @@ internal fun StatusRow(connected: Boolean) {
 }
 
 @Composable
-internal fun ActionSettingRow(label: String, onClick: () -> Unit) {
+internal fun ActionSettingRow(label: String, onClick: () -> Unit, icon: ImageVector? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -325,6 +339,7 @@ internal fun ActionSettingRow(label: String, onClick: () -> Unit) {
             .padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingRowIcon(icon, enabled = true)
         Text(label, color = HaloColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Icon(
             imageVector = HaloIcons.ChevronDown,
@@ -333,6 +348,21 @@ internal fun ActionSettingRow(label: String, onClick: () -> Unit) {
             modifier = Modifier.size(15.dp).rotate(-90f),
         )
     }
+}
+
+/**
+ * A row's leading glyph, in the row's text colour, as the desktop's settings
+ * rows draw theirs. Nothing at all when the row has none.
+ */
+@Composable
+private fun SettingRowIcon(icon: ImageVector?, enabled: Boolean) {
+    if (icon == null) return
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = if (enabled) HaloColors.Text else HaloColors.TextDim,
+        modifier = Modifier.padding(end = 14.dp).size(20.dp),
+    )
 }
 
 @Composable
