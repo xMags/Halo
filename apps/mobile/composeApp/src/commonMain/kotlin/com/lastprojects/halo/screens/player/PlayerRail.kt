@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens.player
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +55,7 @@ private val RailScrim = Color(red = 4f / 255f, green = 5f / 255f, blue = 8f / 25
  * same reason: translucency with sharp content behind it does not read as glass,
  * it reads as a panel that failed to draw.
  */
-private val RailPanelFill = HaloPlayerColors.RailFill.compositeOver(HaloColors.Background)
+private val RailPanelFill = HaloPlayerColors.RailFill.compositeOver(HaloPalette.Dark.background)
 private val RailEdge = Color.White.copy(alpha = 0.11f)
 private val CloseButtonFill = Color.White.copy(alpha = 0.08f)
 private val RailCornerRadius = 22.dp

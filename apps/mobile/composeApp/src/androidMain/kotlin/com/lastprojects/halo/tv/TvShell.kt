@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -331,7 +332,7 @@ private fun TvRail(
     }
 }
 
-private val RailEntryColors = TvSurfaceColors(rest = Color.Transparent, focused = HaloColors.Primary)
+private val RailEntryColors = TvSurfaceColors(rest = Color.Transparent, focused = HaloPalette.Dark.primary)
 
 @Composable
 private fun RailEntry(

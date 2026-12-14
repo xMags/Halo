@@ -19,6 +19,9 @@ final class PlayerSystemHost: NSObject, HaloIosPlayerSystemHost {
     var landscapeLocked: Bool { landscapeHolders > 0 }
     var systemBarsHidden: Bool { systemBarHolders > 0 }
 
+    /// Light status bar text, for a dark screen; the app starts dark.
+    private(set) var statusBarLightContent = true
+
     var diagnosticSummary: String {
         let landscape = landscapeLocked ? "locked" : "released"
         let screen = screenOnHolders > 0 ? "claimed" : "released"
@@ -118,6 +121,12 @@ final class PlayerSystemHost: NSObject, HaloIosPlayerSystemHost {
         guard systemBarHolders == 0 else { return }
         presentationController?.presentationClaimsDidChange()
     }
+
+    func setStatusBarLightContent(lightContent: Bool) {
+        guard statusBarLightContent != lightContent else { return }
+        statusBarLightContent = lightContent
+        presentationController?.setNeedsStatusBarAppearanceUpdate()
+    }
 }
 
 /// Root wrapper required for dynamic orientation and system-bar decisions.
@@ -173,6 +182,10 @@ final class PlayerRootViewController: UIViewController {
 
     override var prefersStatusBarHidden: Bool {
         systemHost.systemBarsHidden
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        systemHost.statusBarLightContent ? .lightContent : .darkContent
     }
 
     override var prefersHomeIndicatorAutoHidden: Bool {

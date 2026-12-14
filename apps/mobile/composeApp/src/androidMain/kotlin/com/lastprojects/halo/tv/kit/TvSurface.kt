@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.kit
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -188,7 +189,7 @@ internal fun TvSurface(
                     style = Stroke(width = gap),
                 )
                 drawRoundRect(
-                    color = HaloColors.Accent,
+                    color = HaloPalette.Dark.accent,
                     topLeft = Offset(-outset, -outset),
                     size = Size(size.width + outset * 2f, size.height + outset * 2f),
                     cornerRadius = CornerRadius(radius),

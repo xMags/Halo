@@ -109,6 +109,7 @@ private class RailEntry(val section: SettingsSection, val label: String, val hin
 private fun railEntry(section: SettingsSection, signedIn: Boolean): RailEntry = when (section) {
     SettingsSection.Addons -> RailEntry(section, "Addons", "Catalogs, streams, subtitles")
     SettingsSection.Home -> RailEntry(section, "Home", "Language rows")
+    SettingsSection.Appearance -> RailEntry(section, "Appearance", "Light, dark or system")
     SettingsSection.Playback -> RailEntry(section, "Playback", "Languages, autoplay")
     SettingsSection.Account -> if (signedIn) {
         RailEntry(section, "Server & account", "Sync, identity, latency")

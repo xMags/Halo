@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens
 
+import com.lastprojects.halo.storage.ThemeChoice
 import com.lastprojects.halo.ui.monoStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,6 +80,9 @@ internal fun SettingsContent(
     /** Opens the language picker for Home's language rows, with the languages they offer. */
     onOpenCatalogLanguage: (List<String>) -> Unit,
     onAutoplayChange: (Boolean) -> Unit,
+    /** This device's theme choice, which never syncs. */
+    theme: ThemeChoice,
+    onThemeChange: (ThemeChoice) -> Unit,
     onSignOut: () -> Unit,
     onSignIn: () -> Unit,
     onOpenDebugGate: (() -> Unit)?,
@@ -104,6 +108,8 @@ internal fun SettingsContent(
         onOpenLanguage = onOpenLanguage,
         onOpenCatalogLanguage = onOpenCatalogLanguage,
         onAutoplayChange = onAutoplayChange,
+        theme = theme,
+        onThemeChange = onThemeChange,
         onSignOut = onSignOut,
         onSignIn = onSignIn,
         onOpenDebugGate = onOpenDebugGate,
@@ -141,6 +147,7 @@ internal fun SettingsContent(
 internal enum class SettingsSection {
     Addons,
     Home,
+    Appearance,
     Playback,
     Account,
     Developer,
@@ -169,6 +176,8 @@ private fun settingsBlocks(
     onOpenLanguage: (SettingsLanguageKind) -> Unit,
     onOpenCatalogLanguage: (List<String>) -> Unit,
     onAutoplayChange: (Boolean) -> Unit,
+    theme: ThemeChoice,
+    onThemeChange: (ThemeChoice) -> Unit,
     onSignOut: () -> Unit,
     onSignIn: () -> Unit,
     onOpenDebugGate: (() -> Unit)?,
@@ -304,6 +313,11 @@ private fun settingsBlocks(
                 modifier = Modifier.padding(top = HaloSpacing.Sm, start = HaloSpacing.Xs),
             )
         }
+    }
+
+    item(key = "appearance-label", starts = SettingsSection.Appearance) { SettingsGroupLabel("Appearance") }
+    item(key = "appearance-card") {
+        SettingsCard { ThemeSettingRow(choice = theme, onChoose = onThemeChange) }
     }
 
     item(key = "playback-label", starts = SettingsSection.Playback) { SettingsGroupLabel("Playback") }

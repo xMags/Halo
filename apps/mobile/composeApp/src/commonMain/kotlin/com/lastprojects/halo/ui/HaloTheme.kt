@@ -2,68 +2,214 @@ package com.lastprojects.halo.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Which of the two palettes a part of the app is drawn in. */
+enum class HaloScheme { Dark, Light }
+
+/**
+ * One complete set of the app's colours. There are exactly two, [Dark] and
+ * [Light]; screens never build their own. Read through [HaloColors], which
+ * answers from the palette of the nearest [HaloTheme].
+ *
+ * The light values follow the desktop app's light palette
+ * (`apps/desktop/app/theme/Palette.cpp`), mapped onto these token names, so
+ * the two apps read as one product in either scheme.
+ */
+@Immutable
+class HaloPalette private constructor(
+    val scheme: HaloScheme,
+    val background: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val border: Color,
+    val text: Color,
+    val textDim: Color,
+    val textMeta: Color,
+    val textFaint: Color,
+    val accent: Color,
+    val accentLight: Color,
+    val danger: Color,
+    val success: Color,
+    val primary: Color,
+    val primaryShade: Color,
+    val onPrimary: Color,
+    val onAccent: Color,
+    val glass: Color,
+    val glassBorder: Color,
+    val hairline: Color,
+    val fieldFill: Color,
+    val tabBarTint: Color,
+    val sheetTint: Color,
+    val overlayPill: Color,
+    val gold: Color,
+    val panelSunken: Color,
+    val dangerFill: Color,
+    val dangerBorder: Color,
+) {
+    val isDark: Boolean get() = scheme == HaloScheme.Dark
+
+    /** The title page's hero wash: from a light veil at the top into the page's own ground. */
+    val heroScrim: List<Color> = listOf(
+        background.copy(alpha = 0.25f),
+        background.copy(alpha = 0f),
+        background.copy(alpha = 0.85f),
+        background,
+    )
+
+    internal val type = HaloTypeStyles(text = text, textDim = textDim)
+
+    companion object {
+        val Dark = HaloPalette(
+            scheme = HaloScheme.Dark,
+            background = Color(0xFF0A0C11),
+            surface = Color(0xFF14161D),
+            surfaceHigh = Color(0xFF1C202A),
+            border = Color(0xFF252A35),
+            text = Color(0xFFF4F6FB),
+            textDim = Color(0xFF8B93A5),
+            textMeta = Color(0xFFC7CDD9),
+            textFaint = Color(0xFF6F7789),
+            accent = Color(0xFF0A84FF),
+            accentLight = Color(0xFF4CC2FF),
+            danger = Color(0xFFFF6B6B),
+            success = Color(0xFF5DD39E),
+            primary = Color.White,
+            primaryShade = Color(0xFFDDE2EC),
+            onPrimary = Color.Black,
+            onAccent = Color.White,
+            glass = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.07f),
+            glassBorder = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.11f),
+            hairline = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.11f),
+            fieldFill = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.09f),
+            tabBarTint = Color(red = 15f / 255f, green = 17f / 255f, blue = 23f / 255f, alpha = 0.72f),
+            sheetTint = Color(red = 20f / 255f, green = 22f / 255f, blue = 30f / 255f, alpha = 0.72f),
+            overlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f),
+            gold = Color(0xFFFFD479),
+            panelSunken = Color(0xFF11131A),
+            dangerFill = Color(0xFF24161A),
+            dangerBorder = Color(0xFF5A2A2E),
+        )
+
+        val Light = HaloPalette(
+            scheme = HaloScheme.Light,
+            background = Color(0xFFF4F6FA),
+            surface = Color.White,
+            surfaceHigh = Color(0xFFEBEEF4),
+            border = Color(0xFFDCE0E8),
+            text = Color(0xFF0E1220),
+            textDim = Color(0xFF5D6577),
+            textMeta = Color(0xFF3B4354),
+            textFaint = Color(0xFF8A92A3),
+            accent = Color(0xFF0070E0),
+            accentLight = Color(0xFF3FA2FF),
+            danger = Color(0xFFD1343B),
+            success = Color(0xFF13875A),
+            // The light scheme's strong button is ink on paper, the dark
+            // scheme's white button turned over.
+            primary = Color(0xFF0E1220),
+            primaryShade = Color(0xFF2A3040),
+            onPrimary = Color.White,
+            onAccent = Color.White,
+            glass = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.72f),
+            glassBorder = Color(red = 16f / 255f, green = 24f / 255f, blue = 40f / 255f, alpha = 0.08f),
+            hairline = Color(red = 16f / 255f, green = 24f / 255f, blue = 40f / 255f, alpha = 0.08f),
+            fieldFill = Color(red = 16f / 255f, green = 24f / 255f, blue = 40f / 255f, alpha = 0.05f),
+            tabBarTint = Color(red = 244f / 255f, green = 246f / 255f, blue = 250f / 255f, alpha = 0.78f),
+            sheetTint = Color(red = 250f / 255f, green = 251f / 255f, blue = 253f / 255f, alpha = 0.82f),
+            // Sits on artwork, not on the page, so it stays smoked in both schemes.
+            overlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f),
+            gold = Color(0xFFA45F00),
+            panelSunken = Color(0xFFEEF1F6),
+            dangerFill = Color(0xFFFDEAEA),
+            dangerBorder = Color(0xFFEDB3B5),
+        )
+
+        fun of(scheme: HaloScheme): HaloPalette = when (scheme) {
+            HaloScheme.Dark -> Dark
+            HaloScheme.Light -> Light
+        }
+    }
+}
+
+/** The palette in force. Dark unless a [HaloTheme] says otherwise, so the TV and previews stay as they were. */
+val LocalHaloPalette = staticCompositionLocalOf { HaloPalette.Dark }
+
+/**
+ * The app's colour tokens, answered from the palette of the nearest
+ * [HaloTheme]. Read them during composition; code that runs outside it (a draw
+ * lambda, a value kept in `remember`) reads the colour first and passes it in.
+ */
 object HaloColors {
-    val Background = Color(0xFF0A0C11)
-    val Surface = Color(0xFF14161D)
-    val SurfaceHigh = Color(0xFF1C202A)
-    val Border = Color(0xFF252A35)
-    val Text = Color(0xFFF4F6FB)
-    val TextDim = Color(0xFF8B93A5)
-    val Accent = Color(0xFF0A84FF)
+    val Background: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.background
+    val Surface: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.surface
+    val SurfaceHigh: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.surfaceHigh
+    val Border: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.border
+    val Text: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.text
+    val TextDim: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.textDim
+    val Accent: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.accent
 
     /**
      * The light end of the accent. Only ever the far stop of a gradient that
-     * starts at [Accent] — a progress fill, a throughput bar — so that a moving
+     * starts at [Accent] (a progress fill, a throughput bar) so that a moving
      * figure reads as lit rather than flat. Never a text or icon colour.
      */
-    val AccentLight = Color(0xFF4CC2FF)
-    val Danger = Color(0xFFFF6B6B)
-    val Success = Color(0xFF5DD39E)
-    val Primary = Color.White
+    val AccentLight: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.accentLight
+    val Danger: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.danger
+    val Success: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.success
+
+    /** The strong button's fill: white in the dark scheme, ink in the light one. */
+    val Primary: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.primary
 
     /**
-     * The bottom stop of a white button's fill. Paired with [Primary] it gives
-     * the button a lit top edge; a flat white one reads as a disabled surface at
+     * The bottom stop of a strong button's fill. Paired with [Primary] it gives
+     * the button a lit top edge; a flat one reads as a disabled surface at
      * this size.
      */
-    val PrimaryShade = Color(0xFFDDE2EC)
-    val OnPrimary = Color.Black
-    val OnAccent = Color.White
-    val Glass = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.07f)
-    val GlassBorder = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.11f)
-    val Hairline = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.11f)
-    val FieldFill = Color(red = 1f, green = 1f, blue = 1f, alpha = 0.09f)
-    val TabBarTint = Color(red = 15f / 255f, green = 17f / 255f, blue = 23f / 255f, alpha = 0.72f)
-    val SheetTint = Color(red = 20f / 255f, green = 22f / 255f, blue = 30f / 255f, alpha = 0.72f)
-    val OverlayPill = Color(red = 5f / 255f, green = 7f / 255f, blue = 12f / 255f, alpha = 0.82f)
-    val Gold = Color(0xFFFFD479)
+    val PrimaryShade: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.primaryShade
+    val OnPrimary: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.onPrimary
+    val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.onAccent
+    val Glass: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.glass
+    val GlassBorder: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.glassBorder
+    val Hairline: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.hairline
+    val FieldFill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.fieldFill
+    val TabBarTint: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.tabBarTint
+    val SheetTint: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.sheetTint
+
+    /** A smoked pill laid over artwork; the same in both schemes, as the art is. */
+    val OverlayPill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.overlayPill
+    val Gold: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.gold
 
     /** Secondary line under a title: dot-separated metadata, chip values. */
-    val TextMeta = Color(0xFFC7CDD9)
+    val TextMeta: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.textMeta
 
     /** A step under [TextDim], for captions that only label a scale or a count. */
-    val TextFaint = Color(0xFF6F7789)
+    val TextFaint: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.textFaint
 
     /** A panel sunk a shade below [Surface], such as the Downloads queue. */
-    val PanelSunken = Color(0xFF11131A)
+    val PanelSunken: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.panelSunken
 
     /** The fill and edge of a destructive button that is not the only thing on its surface. */
-    val DangerFill = Color(0xFF24161A)
-    val DangerBorder = Color(0xFF5A2A2E)
+    val DangerFill: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.dangerFill
+    val DangerBorder: Color @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.dangerBorder
 }
 
 /**
  * Colours that exist only inside the player. They are darker and more opaque
  * than the app's glass system on purpose: the player's chrome sits over moving
  * video rather than over the app canvas, so it has to stay legible against an
- * arbitrary frame instead of blending with a known background.
+ * arbitrary frame instead of blending with a known background. The player is
+ * dark in both schemes, so these never change with the theme.
  *
  * Kept apart from [HaloColors] so nothing outside the player reaches for them.
  */
@@ -131,34 +277,47 @@ object HaloRadius {
     val Pill = 999.dp
 }
 
-object HaloType {
-    val LargeTitle = TextStyle(
-        color = HaloColors.Text,
+/** The text styles of one palette, built once per palette rather than on every read. */
+@Immutable
+internal class HaloTypeStyles(text: Color, textDim: Color) {
+    val largeTitle = TextStyle(
+        color = text,
         fontSize = 30.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.6).sp,
     )
-    val Title = TextStyle(
-        color = HaloColors.Text,
+    val title = TextStyle(
+        color = text,
         fontSize = 24.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = 0.2.sp,
     )
-    val Heading = TextStyle(
-        color = HaloColors.Text,
+    val heading = TextStyle(
+        color = text,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.3).sp,
     )
-    val Body = TextStyle(color = HaloColors.Text, fontSize = 14.sp, lineHeight = 20.sp)
-    val Callout = TextStyle(color = HaloColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    val Caption = TextStyle(color = HaloColors.TextDim, fontSize = 12.5.sp)
-    val Overline = TextStyle(
-        color = HaloColors.TextDim,
+    val body = TextStyle(color = text, fontSize = 14.sp, lineHeight = 20.sp)
+    val callout = TextStyle(color = text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    val caption = TextStyle(color = textDim, fontSize = 12.5.sp)
+    val overline = TextStyle(
+        color = textDim,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.5.sp,
     )
+}
+
+/** The app's text styles, coloured for the palette of the nearest [HaloTheme]. */
+object HaloType {
+    val LargeTitle: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.largeTitle
+    val Title: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.title
+    val Heading: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.heading
+    val Body: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.body
+    val Callout: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.callout
+    val Caption: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.caption
+    val Overline: TextStyle @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.type.overline
     const val OverlineUppercase = true
 }
 
@@ -170,27 +329,45 @@ object HaloDimensions {
     val LoginMaxWidth = 480.dp
 }
 
-val HaloHeroScrim = listOf(
-    Color(red = 10f / 255f, green = 12f / 255f, blue = 17f / 255f, alpha = 0.25f),
-    Color(red = 10f / 255f, green = 12f / 255f, blue = 17f / 255f, alpha = 0f),
-    Color(red = 10f / 255f, green = 12f / 255f, blue = 17f / 255f, alpha = 0.85f),
-    HaloColors.Background,
-)
+/** The title page's hero wash in the palette of the nearest [HaloTheme]; stops at [HaloHeroScrimLocations]. */
+val HaloHeroScrim: List<Color> @Composable @ReadOnlyComposable get() = LocalHaloPalette.current.heroScrim
 val HaloHeroScrimLocations = listOf(0f, 0.4f, 0.82f, 1f)
 
-private val HaloColorScheme = darkColorScheme(
-    primary = HaloColors.Accent,
-    onPrimary = HaloColors.OnAccent,
-    background = HaloColors.Background,
-    onBackground = HaloColors.Text,
-    surface = HaloColors.Surface,
-    onSurface = HaloColors.Text,
-    surfaceVariant = HaloColors.SurfaceHigh,
-    outline = HaloColors.Border,
-    error = HaloColors.Danger,
+private val DarkColorScheme = darkColorScheme(
+    primary = HaloPalette.Dark.accent,
+    onPrimary = HaloPalette.Dark.onAccent,
+    background = HaloPalette.Dark.background,
+    onBackground = HaloPalette.Dark.text,
+    surface = HaloPalette.Dark.surface,
+    onSurface = HaloPalette.Dark.text,
+    surfaceVariant = HaloPalette.Dark.surfaceHigh,
+    outline = HaloPalette.Dark.border,
+    error = HaloPalette.Dark.danger,
 )
 
+private val LightColorScheme = lightColorScheme(
+    primary = HaloPalette.Light.accent,
+    onPrimary = HaloPalette.Light.onAccent,
+    background = HaloPalette.Light.background,
+    onBackground = HaloPalette.Light.text,
+    surface = HaloPalette.Light.surface,
+    onSurface = HaloPalette.Light.text,
+    surfaceVariant = HaloPalette.Light.surfaceHigh,
+    outline = HaloPalette.Light.border,
+    error = HaloPalette.Light.danger,
+)
+
+/**
+ * Draws [content] in [scheme]. Nest a second one to hold a part of the app in
+ * one scheme whatever the rest uses, as the player does with [HaloScheme.Dark].
+ */
 @Composable
-fun HaloTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = HaloColorScheme, content = content)
+fun HaloTheme(scheme: HaloScheme = HaloScheme.Dark, content: @Composable () -> Unit) {
+    val palette = HaloPalette.of(scheme)
+    CompositionLocalProvider(LocalHaloPalette provides palette) {
+        MaterialTheme(
+            colorScheme = if (palette.isDark) DarkColorScheme else LightColorScheme,
+            content = content,
+        )
+    }
 }

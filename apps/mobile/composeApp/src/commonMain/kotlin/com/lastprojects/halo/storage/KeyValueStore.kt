@@ -39,6 +39,9 @@ object StorageKeys {
     /** Player framing on this device. It is intentionally not synced. */
     const val VideoFitMode = "halo.videoFitMode.v1"
 
+    /** Light, dark or the device's own setting. Not synced: see [ThemeChoiceStore]. */
+    const val ThemeChoice = "halo.theme.v1"
+
     /**
      * This device's measured line speed in megabits per second, for ranking
      * sources. Not synced: each device has its own line. See [LineSpeedStore].

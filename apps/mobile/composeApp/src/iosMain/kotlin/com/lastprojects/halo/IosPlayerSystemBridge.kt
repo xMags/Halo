@@ -1,6 +1,8 @@
 package com.lastprojects.halo
 
 import com.lastprojects.halo.player.PlayerSystemPort
+import com.lastprojects.halo.ui.HaloScheme
+import com.lastprojects.halo.ui.SystemBarsPort
 
 /**
  * Swift-owned access to UIKit and the system audio volume.
@@ -25,6 +27,22 @@ interface HaloIosPlayerSystemHost {
     fun releaseScreenOn()
     fun hideSystemBars()
     fun releaseSystemBars()
+
+    /**
+     * Light status bar text over a dark screen, dark text over a light one.
+     * Here rather than on a bridge of its own because the root view controller
+     * this host drives is the one UIKit asks for the status bar's style.
+     */
+    fun setStatusBarLightContent(lightContent: Boolean)
+}
+
+/** The status bar's text colour, through the host that owns the root view controller. */
+internal class IosSystemBarsPort(
+    private val host: HaloIosPlayerSystemHost,
+) : SystemBarsPort {
+    override fun showOver(scheme: HaloScheme) {
+        host.setStatusBarLightContent(scheme == HaloScheme.Dark)
+    }
 }
 
 internal class IosPlayerSystemPort(

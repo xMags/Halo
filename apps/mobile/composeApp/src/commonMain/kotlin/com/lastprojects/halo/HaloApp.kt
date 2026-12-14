@@ -1,5 +1,12 @@
 package com.lastprojects.halo
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import com.lastprojects.halo.storage.ThemeChoiceStore
+import com.lastprojects.halo.ui.LocalSystemBarSchemes
+import com.lastprojects.halo.ui.SystemBarSchemes
+import com.lastprojects.halo.ui.SystemBarScheme
+import com.lastprojects.halo.ui.AlwaysDark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
@@ -94,7 +101,22 @@ internal fun HaloApp(dependencies: PlatformDependencies) {
     setSingletonImageLoaderFactory { context ->
         haloImageLoader(context, dependencies.imageCacheDirectory)
     }
-    HaloTheme {
+    val themeChoice = remember(dependencies.keyValueStore) { ThemeChoiceStore(dependencies.keyValueStore) }
+    val barSchemes = remember(dependencies.systemBarsPort) { SystemBarSchemes(dependencies.systemBarsPort) }
+    val chosen by themeChoice.choice.collectAsState()
+    val appScheme = chosen.resolve(systemIsDark = isSystemInDarkTheme())
+    CompositionLocalProvider(LocalSystemBarSchemes provides barSchemes) {
+        HaloTheme(appScheme) {
+            // First, so every screen held dark stacks its own request above it.
+            SystemBarScheme(appScheme)
+            HaloAppContent(dependencies, themeChoice)
+        }
+    }
+}
+
+@Composable
+private fun HaloAppContent(dependencies: PlatformDependencies, themeChoice: ThemeChoiceStore) {
+    run {
         var screen by remember { mutableStateOf(ShellScreen.Login) }
         var hostSnapshot by remember { mutableStateOf(dependencies.nativeHostDiagnostics.snapshot()) }
         val refreshHostSnapshot = { hostSnapshot = dependencies.nativeHostDiagnostics.snapshot() }
@@ -119,6 +141,9 @@ internal fun HaloApp(dependencies: PlatformDependencies) {
         val loginNotice = session.loginNotice
         val graph = session.graph
 
+        // Only the signed-in app follows the theme. Sign-in is a dark stage by
+        // design, and the diagnostics screens are tools that stay as built.
+        HeldDarkUnless(screen == ShellScreen.Shell) {
         Box(Modifier.fillMaxSize().background(HaloColors.Background)) {
             if (!session.restored) return@Box
             when (screen) {
@@ -129,6 +154,7 @@ internal fun HaloApp(dependencies: PlatformDependencies) {
                 ShellScreen.Shell -> graph?.let { sessionGraph ->
                     HaloShell(
                         graph = sessionGraph,
+                        themeChoice = themeChoice,
                         playback = playback,
                         playerSurface = dependencies.nativePlayerSurface,
                         bundledSubtitleFonts = dependencies.bundledSubtitleFonts,
@@ -227,7 +253,14 @@ internal fun HaloApp(dependencies: PlatformDependencies) {
                 )
             }
         }
+        }
     }
+}
+
+/** [content] in the app's scheme when [followTheme], otherwise held dark. */
+@Composable
+private fun HeldDarkUnless(followTheme: Boolean, content: @Composable () -> Unit) {
+    if (followTheme) content() else AlwaysDark(content)
 }
 
 @Composable

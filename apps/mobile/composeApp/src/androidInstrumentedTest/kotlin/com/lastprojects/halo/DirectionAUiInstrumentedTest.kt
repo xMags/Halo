@@ -1,5 +1,6 @@
 package com.lastprojects.halo
 
+import com.lastprojects.halo.storage.ThemeChoice
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -101,6 +102,8 @@ class DirectionAUiInstrumentedTest {
                             },
                             onOpenCatalogLanguage = {},
                             onAutoplayChange = { autoplay = it },
+                            theme = ThemeChoice.System,
+                            onThemeChange = {},
                             onSignOut = { signedOut = true },
                             onSignIn = {},
                             onOpenDebugGate = null,

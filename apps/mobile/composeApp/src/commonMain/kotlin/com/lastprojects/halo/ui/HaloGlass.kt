@@ -48,10 +48,11 @@ fun Modifier.glassSource(state: HazeState): Modifier = hazeSource(state)
  */
 @Composable
 fun Modifier.glassSurface(tint: Color, blurRadius: androidx.compose.ui.unit.Dp = 24.dp): Modifier {
-    val state = LocalHazeState.current ?: return background(tint.compositeOver(HaloColors.Background))
+    val ground = HaloColors.Background
+    val state = LocalHazeState.current ?: return background(tint.compositeOver(ground))
     return hazeEffect(state) {
         this.blurRadius = blurRadius
-        backgroundColor = HaloColors.Background
+        backgroundColor = ground
         tints = listOf(HazeTint(tint))
     }
 }

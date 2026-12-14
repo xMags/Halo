@@ -52,6 +52,7 @@ internal class AndroidActivityHosts(
         lineSpeed = LineSpeedStore(AndroidPreferencesStore(activity.applicationContext)),
     )
     val playerSystemPort = AndroidPlayerSystemPort(activity)
+    private val systemBarsPort = AndroidSystemBarsPort(activity)
     private val application = activity.application as HaloApplication
     private val applicationContext = activity.applicationContext
 
@@ -104,6 +105,7 @@ internal class AndroidActivityHosts(
             diagnosticsEnabled = diagnosticsEnabled,
             playerPort = playerPort,
             playerSystemPort = playerSystemPort,
+            systemBarsPort = systemBarsPort,
             videoFrameSource = videoFrameSource,
             bundledSubtitleFonts = SubtitleFontLibrary.bundledFamilies(),
             playerEvents = playerEvents,

@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens.player
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -74,7 +75,7 @@ private val ErrorRule = Color.White.copy(alpha = 0.07f)
  * of a line and stretch the primary action into a banner.
  */
 private val ErrorCardMaxWidth = 392.dp
-private val UpNextCardFill = HaloPlayerColors.DrawerFill.compositeOver(HaloColors.Background)
+private val UpNextCardFill = HaloPlayerColors.DrawerFill.compositeOver(HaloPalette.Dark.background)
 private val UpNextCardBorder = Color.White.copy(alpha = 0.12f)
 private val CountdownTrack = Color.White.copy(alpha = 0.14f)
 
@@ -110,6 +111,7 @@ internal fun BufferingOverlay(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val accent = HaloColors.Accent
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(64.dp)) {
                 val stroke = 3.dp.toPx()
@@ -125,7 +127,7 @@ internal fun BufferingOverlay(
                     style = Stroke(width = stroke),
                 )
                 drawArc(
-                    color = HaloColors.Accent,
+                    color = accent,
                     startAngle = angle,
                     sweepAngle = 90f,
                     useCenter = false,

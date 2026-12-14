@@ -88,6 +88,7 @@ fun MainViewController(
         browserSignIn = IosBrowserSignIn(authHost),
         playerPort = IosPlayerHostAdapter(playerHost),
         playerSystemPort = IosPlayerSystemPort(playerSystemHost),
+        systemBarsPort = IosSystemBarsPort(playerSystemHost),
         videoFrameSource = IosVideoFrameSource,
         playerEvents = playerEventBridge.events,
         authEvents = authEventBridge.events,

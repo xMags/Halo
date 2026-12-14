@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -87,7 +88,7 @@ private val StorageBarHeight = HaloSpacing.Sm
 private val StorageBarHeightCompact = 6.dp
 private val LegendSwatch = 8.dp
 private val StorageColumnWidth = 220.dp
-private val OtherAppsFill = HaloColors.Primary.copy(alpha = 0.34f)
+private val OtherAppsFill: Color @Composable @ReadOnlyComposable get() = HaloColors.Primary.copy(alpha = 0.34f)
 
 private val PanelShape = RoundedCornerShape(HaloRadius.Lg)
 private val PanelPadding = HaloSpacing.Md + HaloSpacing.Xs
@@ -481,6 +482,7 @@ private fun StorageColumn(meter: StorageMeter, modifier: Modifier = Modifier) {
 private fun StorageBar(meter: StorageMeter, height: Dp) {
     val downloadsFill = Brush.horizontalGradient(listOf(HaloColors.Accent, HaloColors.AccentLight))
     val track = HaloColors.Primary.copy(alpha = 0.08f)
+    val otherFill = OtherAppsFill
     Canvas(Modifier.fillMaxWidth().height(height)) {
         val radius = CornerRadius(size.height / 2f)
         val clip = Path().apply {
@@ -494,7 +496,7 @@ private fun StorageBar(meter: StorageMeter, height: Dp) {
             val other = size.width * meter.otherFraction
             if (downloads > 0f) drawRect(brush = downloadsFill, size = Size(downloads, size.height))
             if (other > 0f) {
-                drawRect(color = OtherAppsFill, topLeft = Offset(downloads, 0f), size = Size(other, size.height))
+                drawRect(color = otherFill, topLeft = Offset(downloads, 0f), size = Size(other, size.height))
             }
         }
     }
@@ -527,7 +529,7 @@ private fun StorageStrip(meter: StorageMeter) {
 }
 
 @Composable
-private fun StripLegend(label: String, value: String, swatch: () -> Modifier) {
+private fun StripLegend(label: String, value: String, swatch: @Composable () -> Modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
@@ -541,7 +543,7 @@ private fun StripLegend(label: String, value: String, swatch: () -> Modifier) {
 }
 
 @Composable
-private fun LegendRow(label: String, value: String, color: Color, swatch: () -> Modifier) {
+private fun LegendRow(label: String, value: String, color: Color, swatch: @Composable () -> Modifier) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),

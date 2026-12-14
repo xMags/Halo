@@ -521,5 +521,9 @@ class IosHostBridgeTest {
         override fun releaseSystemBars() {
             claimCalls += "releaseSystemBars"
         }
+
+        override fun setStatusBarLightContent(lightContent: Boolean) {
+            claimCalls += "statusBarLightContent=$lightContent"
+        }
     }
 }

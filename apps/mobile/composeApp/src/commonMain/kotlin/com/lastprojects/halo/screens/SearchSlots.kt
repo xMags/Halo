@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens
 
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,7 +67,7 @@ private val ButtonShape = RoundedCornerShape(HaloRadius.Md)
  * The page colour over the title's art, held nearly solid behind the text and
  * thinning toward the far edge, where the picture shows.
  */
-private val ArtHaze = Brush.horizontalGradient(
+private val ArtHaze: Brush @Composable @ReadOnlyComposable get() = Brush.horizontalGradient(
     0f to HaloColors.Background.copy(alpha = 0.95f),
     0.55f to HaloColors.Background.copy(alpha = 0.84f),
     1f to HaloColors.Background.copy(alpha = 0.52f),
@@ -236,6 +237,8 @@ internal fun TopMatchCard(meta: MetaPreview, inLibrary: Boolean, onOpen: () -> U
     )
 }
 
+@Composable
+@ReadOnlyComposable
 private fun toneColor(tone: ActionTone): Color = when (tone) {
     ActionTone.Accent -> HaloColors.AccentLight
     ActionTone.Warn -> HaloColors.Gold

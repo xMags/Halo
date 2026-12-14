@@ -1,5 +1,7 @@
 package com.lastprojects.halo.screens
 
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -180,4 +182,4 @@ private fun SheetSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-private val MixFill = HaloColors.AccentLight.copy(alpha = 0.55f)
+private val MixFill: Color @Composable @ReadOnlyComposable get() = HaloColors.AccentLight.copy(alpha = 0.55f)

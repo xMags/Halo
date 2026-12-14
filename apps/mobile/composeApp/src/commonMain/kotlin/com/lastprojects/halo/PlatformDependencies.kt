@@ -1,5 +1,7 @@
 package com.lastprojects.halo
 
+import com.lastprojects.halo.ui.NoSystemBars
+import com.lastprojects.halo.ui.SystemBarsPort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.lastprojects.halo.auth.AuthConfigSource
@@ -64,6 +66,8 @@ internal data class PlatformDependencies(
      * without an implementation should do rather than pretend.
      */
     val playerSystemPort: PlayerSystemPort = NoPlayerSystemPort,
+    /** The status and navigation bar icons, light or dark to suit the screen under them; see [SystemBarsPort]. */
+    val systemBarsPort: SystemBarsPort = NoSystemBars,
     /**
      * Frames for the scrub preview, read out of band from playback; see
      * [VideoFrameSource]. Separate from [playerPort] for the same reason

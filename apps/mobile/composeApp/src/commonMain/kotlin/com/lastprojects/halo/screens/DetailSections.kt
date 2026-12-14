@@ -23,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,8 +70,8 @@ private val DividerColor = Color.White.copy(alpha = 0.06f)
 private val ProgressTrack = Color.White.copy(alpha = 0.25f)
 
 /** A picker that narrows the list (a long season's episode range) is marked in the accent. */
-private val PillActiveFill = HaloColors.Accent.copy(alpha = 0.16f)
-private val PillActiveBorder = HaloColors.Accent.copy(alpha = 0.55f)
+private val PillActiveFill: Color @Composable @ReadOnlyComposable get() = HaloColors.Accent.copy(alpha = 0.16f)
+private val PillActiveBorder: Color @Composable @ReadOnlyComposable get() = HaloColors.Accent.copy(alpha = 0.55f)
 private val PillActiveLabel = Color(0xFF7EC0FF)
 
 /** An episode's length and date: quieter than its synopsis. */
@@ -84,7 +85,7 @@ private const val HeroArtShare = 0.75f
 private const val HeroArtFadeFrom = 0.55f
 
 /** Keeps the status bar and back button readable, and darkens the art under the title. */
-private val HeroArtScrim = Brush.verticalGradient(
+private val HeroArtScrim: Brush @Composable @ReadOnlyComposable get() = Brush.verticalGradient(
     0f to HaloColors.Background.copy(alpha = 0.45f),
     0.22f to Color.Transparent,
     0.5f to Color.Transparent,

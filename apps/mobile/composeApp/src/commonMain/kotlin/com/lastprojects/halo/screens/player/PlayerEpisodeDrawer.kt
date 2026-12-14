@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens.player
 
+import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +40,7 @@ import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.monoStyle
 
 /** Opaque for the same reason the rail is: there is no blur to be had over video. */
-private val DrawerFill = HaloPlayerColors.DrawerFill.compositeOver(HaloColors.Background)
+private val DrawerFill = HaloPlayerColors.DrawerFill.compositeOver(HaloPalette.Dark.background)
 private val DrawerEdge = Color.White.copy(alpha = 0.11f)
 private val CloseButtonFill = Color.White.copy(alpha = 0.08f)
 private val CardBorder = Color.White.copy(alpha = 0.10f)
