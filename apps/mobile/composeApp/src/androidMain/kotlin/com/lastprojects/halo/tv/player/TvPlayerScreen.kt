@@ -314,7 +314,7 @@ internal fun TvPlayerScreen(
     fun nudge(forward: Boolean, repeatCount: Int) {
         pendingSeek?.cancel()
         val step = TvSeekSteps.stepFor(repeatCount)
-        seekShown = seek.nudge(state.positionSeconds, if (forward) step else -step, state.durationSeconds)
+        seekShown = seek.nudge(state.intendedPositionSeconds, if (forward) step else -step, state.durationSeconds)
     }
 
     BackHandler(enabled = true) {

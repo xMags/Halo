@@ -47,13 +47,33 @@ data class PlayerState(
     val subtitleFont: String? = null,
     /** True while a styled script keeps its own fonts and positions. */
     val subtitleTrackStyling: Boolean = true,
-)
+    /**
+     * Where the last seek is going, until it has landed: a seek on a stream
+     * can take seconds, and the engine reports the old place meanwhile.
+     */
+    val seekTargetSeconds: Double? = null,
+) {
+    /**
+     * Where playback is headed: a pending seek's point, else [positionSeconds].
+     * What a further skip counts from and what is saved as the viewer's place,
+     * so two quick skips add up and leaving right after one keeps its point.
+     */
+    val intendedPositionSeconds: Double get() = seekTargetSeconds ?: positionSeconds
+}
 
 class PlayerPresenter(
     private val player: PlayerPort,
 ) {
     var state: PlayerState = PlayerState()
         private set
+
+    // How far the pending seek ([PlayerState.seekTargetSeconds]) has got: the
+    // engine has it ([seekHandedOver]), or it has said it landed
+    // ([seekLanded]); either way the next position lets the point go.
+    // [seekGeneration] keeps an older seek's return from speaking for a newer one.
+    private var seekGeneration = 0L
+    private var seekHandedOver = false
+    private var seekLanded = false
 
     /**
      * [onLoading] runs once the new item's Loading state is set and before the
@@ -66,6 +86,7 @@ class PlayerPresenter(
 
     suspend fun start(item: MediaItem, startPositionSeconds: Double? = null, onLoading: () -> Unit = {}) {
         if (state.status == PlaybackStatus.Released) return
+        forgetSeek()
         state = PlayerState(
             current = item,
             status = PlaybackStatus.Loading,
@@ -92,14 +113,47 @@ class PlayerPresenter(
         player.setPaused(paused)
     }
 
-    suspend fun seekTo(positionSeconds: Double) {
+    /**
+     * [onTargetSet] runs once the seek's point is in [state] and before the
+     * engine is awaited, so a second skip right after this one counts from it.
+     */
+    suspend fun seekTo(positionSeconds: Double, onTargetSet: () -> Unit = {}) {
         if (state.status == PlaybackStatus.Released || !positionSeconds.isFinite()) return
-        player.seekTo(positionSeconds.coerceAtLeast(0.0))
+        val target = holdSeekTarget(positionSeconds)
+        onTargetSet()
+        val generation = seekGeneration
+        player.seekTo(target)
+        seekHandedOverIfCurrent(generation)
     }
 
-    suspend fun seekNearKeyframe(positionSeconds: Double, forward: Boolean) {
+    suspend fun seekNearKeyframe(positionSeconds: Double, forward: Boolean, onTargetSet: () -> Unit = {}) {
         if (state.status == PlaybackStatus.Released || !positionSeconds.isFinite()) return
-        player.seekNearKeyframe(positionSeconds.coerceAtLeast(0.0), forward)
+        val target = holdSeekTarget(positionSeconds)
+        onTargetSet()
+        val generation = seekGeneration
+        player.seekNearKeyframe(target, forward)
+        seekHandedOverIfCurrent(generation)
+    }
+
+    /** Keeps [positionSeconds], within the file, as the point playback is headed for. */
+    private fun holdSeekTarget(positionSeconds: Double): Double {
+        val end = state.durationSeconds?.takeIf { it > 0.0 }
+        val target = positionSeconds.coerceAtLeast(0.0).let { if (end != null) it.coerceAtMost(end) else it }
+        seekGeneration += 1
+        seekHandedOver = false
+        seekLanded = false
+        state = state.copy(seekTargetSeconds = target)
+        return target
+    }
+
+    private fun seekHandedOverIfCurrent(generation: Long) {
+        if (generation == seekGeneration && state.seekTargetSeconds != null) seekHandedOver = true
+    }
+
+    private fun forgetSeek() {
+        seekGeneration += 1
+        seekHandedOver = false
+        seekLanded = false
     }
 
     suspend fun selectAudioTrack(id: String?) {
@@ -221,10 +275,24 @@ class PlayerPresenter(
                 error = null,
                 failure = null,
             )
-            is PlayerEvent.PositionChanged -> state.copy(
-                positionSeconds = event.positionSeconds.takeIf { it.isFinite() }?.coerceAtLeast(0.0)
-                    ?: state.positionSeconds,
-            )
+            is PlayerEvent.PositionChanged -> {
+                // The first position after the seek landed is where it went.
+                val landed = state.seekTargetSeconds != null &&
+                    (seekLanded || (!player.reportsSeekSettled && seekHandedOver))
+                if (landed) forgetSeek()
+                state.copy(
+                    positionSeconds = event.positionSeconds.takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+                        ?: state.positionSeconds,
+                    seekTargetSeconds = if (landed) null else state.seekTargetSeconds,
+                )
+            }
+            // An earlier seek's landing can arrive after a newer seek was
+            // asked for; it then lets the newer point go a little early,
+            // which is no worse than not holding it at all.
+            PlayerEvent.SeekSettled -> {
+                if (state.seekTargetSeconds != null) seekLanded = true
+                state
+            }
             is PlayerEvent.PauseChanged -> state.copy(
                 status = if (event.paused) PlaybackStatus.Paused else PlaybackStatus.Playing,
             )

@@ -178,7 +178,8 @@ internal suspend fun reportProgress(
     graph.watchStates.report(
         videoId = context.videoId,
         itemId = context.itemId,
-        positionSec = state.positionSeconds,
+        // A seek still on its way counts: leaving right after one keeps its point.
+        positionSec = state.intendedPositionSeconds,
         durationSec = duration,
         name = context.showTitle,
         poster = meta?.poster ?: context.poster,

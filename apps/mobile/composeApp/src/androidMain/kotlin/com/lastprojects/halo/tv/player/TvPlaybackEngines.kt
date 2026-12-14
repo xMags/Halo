@@ -111,6 +111,9 @@ internal class TvPlaybackEngines(
     // `start`, the second engine by the media item's start position.
     override val opensAtStartPosition: Boolean get() = true
 
+    // Both engines say when a seek has landed.
+    override val reportsSeekSettled: Boolean get() = true
+
     override suspend fun load(item: MediaItem) = load(item, startPositionSeconds = null)
 
     override suspend fun load(item: MediaItem, startPositionSeconds: Double?) = loads.withLock {

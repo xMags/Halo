@@ -140,6 +140,12 @@ sealed interface PlayerEvent {
      * file stays loaded and paused there, so playback carries on from here.
      */
     data object EndCleared : PlayerEvent
+
+    /**
+     * The engine finished a seek: the next position it reports is where the
+     * seek went. Only hosts that say [PlayerPort.reportsSeekSettled] send it.
+     */
+    data object SeekSettled : PlayerEvent
     data class Error(val message: String, val failure: PlaybackFailure = PlaybackFailure.Source) : PlayerEvent
     data object Teardown : PlayerEvent
 }
@@ -186,6 +192,14 @@ interface PlayerPort {
     suspend fun setPreferredAudioLanguages(codes: List<String>) = Unit
     suspend fun setPaused(paused: Boolean)
     suspend fun seekTo(positionSeconds: Double)
+
+    /**
+     * True when the host sends [PlayerEvent.SeekSettled] after each seek, so
+     * a seek's point is held until it has landed. False lets the point go at
+     * the first position after the seek was handed over, for a host whose
+     * engine already reports the point it is seeking to.
+     */
+    val reportsSeekSettled: Boolean get() = false
 
     /**
      * A quick seek for remote presses: to the nearest keyframe at or past

@@ -245,10 +245,10 @@ internal fun PlayerScreen(
                 .playerGestures(
                     onTap = controller::toggleChrome,
                     onDoubleTapLeft = {
-                        scope.launch { playback.seekTo(state.positionSeconds - seekStepSeconds) }
+                        scope.launch { playback.skipBy(-seekStepSeconds) }
                     },
                     onDoubleTapRight = {
-                        scope.launch { playback.seekTo(state.positionSeconds + seekStepSeconds) }
+                        scope.launch { playback.skipBy(seekStepSeconds) }
                     },
                     onDragStart = { target, heightPx ->
                         val baseline = when (target) {
@@ -351,7 +351,7 @@ internal fun PlayerScreen(
                 paused = paused,
                 onSeekBack = {
                     controller.onTransportUsed()
-                    scope.launch { playback.seekTo(state.positionSeconds - seekStepSeconds) }
+                    scope.launch { playback.skipBy(-seekStepSeconds) }
                 },
                 onTogglePlay = {
                     controller.onTransportUsed()
@@ -359,7 +359,7 @@ internal fun PlayerScreen(
                 },
                 onSeekForward = {
                     controller.onTransportUsed()
-                    scope.launch { playback.seekTo(state.positionSeconds + seekStepSeconds) }
+                    scope.launch { playback.skipBy(seekStepSeconds) }
                 },
                 stepSeconds = seekStep,
             )

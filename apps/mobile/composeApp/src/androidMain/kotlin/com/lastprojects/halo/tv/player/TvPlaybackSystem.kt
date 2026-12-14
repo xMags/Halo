@@ -74,8 +74,7 @@ internal fun TvPlaybackSystem(
                 }
 
                 override fun skipBy(seconds: Double) {
-                    val target = playback.state.value.positionSeconds + seconds
-                    scope.launch { playback.seekTo(target.coerceAtLeast(0.0)) }
+                    scope.launch { playback.skipBy(seconds) }
                 }
 
                 override fun next() {
