@@ -10,6 +10,7 @@ import com.lastprojects.halo.browse.MedalFinish
 import com.lastprojects.halo.browse.medalFor
 import com.lastprojects.halo.browse.parseSourceInfo
 import com.lastprojects.halo.downloads.DownloadEntry
+import com.lastprojects.halo.downloads.DownloadPicture
 import com.lastprojects.halo.downloads.DownloadStatus
 import com.lastprojects.halo.downloads.StorageSpace
 import com.lastprojects.halo.screens.player.streamBadges
@@ -75,16 +76,27 @@ internal fun downloadSections(entries: List<DownloadEntry>): DownloadSections {
 private fun finishedAt(entry: DownloadEntry): Long = entry.completedAt ?: entry.updatedAt
 
 /** The art for one row: the video's own poster, else the title's. */
-internal fun downloadPoster(entry: DownloadEntry, sections: DownloadSections): String? =
-    entry.media.poster ?: sections.posters[entry.itemId]
+internal fun downloadPoster(
+    entry: DownloadEntry,
+    sections: DownloadSections,
+    saved: SavedPicture = NoSavedPictures,
+): String? = saved(entry, DownloadPicture.Poster) ?: entry.media.poster ?: sections.posters[entry.itemId]
+
+/** A picture saved beside a finished video, as a file path; null when it has none (see [DownloadPicture]). */
+internal typealias SavedPicture = (DownloadEntry, DownloadPicture) -> String?
+
+internal val NoSavedPictures: SavedPicture = { _, _ -> null }
 
 /**
  * The landscape art the queue rows and grid cards are drawn with: the episode's
  * own still where the addon gave one, else the poster, which a 16:9 crop still
  * shows as this title rather than as a grey tile.
  */
-internal fun downloadArt(entry: DownloadEntry, sections: DownloadSections): String? =
-    entry.media.episodeThumbnail ?: downloadPoster(entry, sections)
+internal fun downloadArt(
+    entry: DownloadEntry,
+    sections: DownloadSections,
+    saved: SavedPicture = NoSavedPictures,
+): String? = saved(entry, DownloadPicture.Art) ?: entry.media.episodeThumbnail ?: downloadPoster(entry, sections, saved)
 
 /**
  * The line under the header: how many of each state there are, with the
