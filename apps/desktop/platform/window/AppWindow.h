@@ -5,6 +5,7 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 
 #include <memory>
 
@@ -18,7 +19,10 @@ namespace halo::platform {
 ///
 /// On Windows the window keeps its native frame (shadow, snapping, resize
 /// borders) but hands the caption area to the app, which draws its own title
-/// bar; elsewhere the system's title bar stays. The video is an item inside
+/// bar. Elsewhere the window has no system frame at all (Wayland leaves it to
+/// the app, and the frame Qt draws in its place matches nothing): the app
+/// draws the title bar, the rounded corners, the outline and the resize
+/// borders. The video is an item inside
 /// the window's scene (`VideoSurface`), so nothing here knows about it.
 ///
 /// Made before the QML that names it, then given the window QML made
@@ -30,6 +34,14 @@ class AppWindow : public QObject {
     /// True where the app draws its own title bar and window buttons; false
     /// where the system's title bar is kept.
     Q_PROPERTY(bool drawsTitleBar READ drawsTitleBar CONSTANT)
+    /// True where the app also draws the rest of the frame: rounded corners,
+    /// the outline and the resize borders.
+    Q_PROPERTY(bool drawsFrame READ drawsFrame CONSTANT)
+    /// The window buttons the app draws, in order: `minimize`, `maximize`,
+    /// `close`, as the desktop places them (some may be left out).
+    Q_PROPERTY(QStringList captionButtons READ captionButtons CONSTANT)
+    /// The buttons go at the title bar's start (left) instead of its end.
+    Q_PROPERTY(bool captionButtonsLeading READ captionButtonsLeading CONSTANT)
     /// The client area in physical pixels, as the platform has it. Qt keeps a
     /// window's size in whole logical pixels, so at a fractional scale this
     /// can be half a pixel off the logical size times the scale (1798 device
@@ -62,6 +74,11 @@ public:
     [[nodiscard]] virtual bool maximized() const = 0;
     [[nodiscard]] virtual bool fullscreen() const = 0;
     [[nodiscard]] virtual bool drawsTitleBar() const = 0;
+    [[nodiscard]] virtual bool drawsFrame() const { return false; }
+    [[nodiscard]] virtual QStringList captionButtons() const {
+        return {QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
+    }
+    [[nodiscard]] virtual bool captionButtonsLeading() const { return false; }
     [[nodiscard]] QSize physicalSize() const { return physicalSize_; }
     [[nodiscard]] QColor borderColor() const { return borderColor_; }
     void setBorderColor(const QColor& color) {

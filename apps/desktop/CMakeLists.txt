@@ -11,10 +11,15 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick QuickControl
 # the swapchain's HDR format, both Qt private API (GuiPrivate). Used knowingly,
 # pinned to the Qt version this is built with, and kept inside player/render.
 # Linux's OpenGL path needs only public API. ShaderTools compiles the HDR
-# compositor, which only Windows uses.
+# compositor and the pictures drawn straight from their pixels (Windows) and
+# the window's corners (Linux). DBus reads the desktop's window-button layout
+# (Linux).
+find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
 if(WIN32)
     set(QT_NO_PRIVATE_MODULE_WARNING ON)
-    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate ShaderTools)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+elseif(LINUX)
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
 endif()
 qt_standard_project_setup(REQUIRES 6.8)
 

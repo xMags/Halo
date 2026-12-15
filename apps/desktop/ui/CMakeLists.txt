@@ -140,6 +140,8 @@ qt_add_qml_module(halo_ui
         shell/Shell.qml
         shell/TitleBar.qml
         shell/WindowButtons.qml
+        shell/WindowCorners.qml
+        shell/ResizeBorders.qml
     RESOURCES
         ${_halo_icon_files}
         assets/card-shadow.png
@@ -159,4 +161,9 @@ if(WIN32)
         FILES shaders/hdr_compositor.frag shaders/rounded_picture.frag shaders/backdrop.frag
               shaders/inked_picture.frag shaders/card_progress.frag shaders/glass_tint.frag
               shaders/glass_frost.frag)
+elseif(LINUX)
+    # The rounded corners of the window the app draws the frame of.
+    qt_add_shaders(halo_ui "halo_ui_shaders"
+        PREFIX "/qt/qml/Halo/Ui"
+        FILES shaders/window_corner.frag)
 endif()

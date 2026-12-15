@@ -3,6 +3,7 @@
 #include <QEvent>
 #include <QRect>
 #include <QScreen>
+#include <QSurfaceFormat>
 #include <QVariant>
 
 namespace halo::platform {
@@ -14,11 +15,17 @@ constexpr QSize kMinimumSize{640, 400};
 }  // namespace
 
 AppWindowGeneric::AppWindowGeneric(const QString& title, const QSize& initialSize)
-    : title_(title), initialSize_(initialSize) {}
+    : title_(title), initialSize_(initialSize), captionLayout_(readCaptionLayout()) {}
 
 void AppWindowGeneric::attach(QWindow& window) {
     window_ = &window;
     window.setTitle(title_);
+    // The app draws the frame. An alpha channel lets its rounded corners show
+    // the desktop; set before the window is first shown, which creates it.
+    window.setFlag(Qt::FramelessWindowHint);
+    QSurfaceFormat format = window.format();
+    format.setAlphaBufferSize(8);
+    window.setFormat(format);
     window.setMinimumSize(kMinimumSize);
     window.resize(initialSize_);
     window.installEventFilter(this);

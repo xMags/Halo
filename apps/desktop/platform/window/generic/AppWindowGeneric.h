@@ -1,13 +1,15 @@
 #pragma once
 
 #include "window/AppWindow.h"
+#include "window/generic/CaptionLayout.h"
 
 #include <QPointer>
 #include <QWindow>
 
 namespace halo::platform {
 
-/// Everywhere but Windows: an ordinary window with the system's title bar.
+/// Everywhere but Windows: a frameless window whose whole frame the app draws
+/// (see `AppWindow`), moved and resized by the system on the app's request.
 class AppWindowGeneric final : public AppWindow {
     Q_OBJECT
 
@@ -20,7 +22,10 @@ public:
     void bringForward() override;
     [[nodiscard]] bool maximized() const override;
     [[nodiscard]] bool fullscreen() const override;
-    [[nodiscard]] bool drawsTitleBar() const override { return false; }
+    [[nodiscard]] bool drawsTitleBar() const override { return true; }
+    [[nodiscard]] bool drawsFrame() const override { return true; }
+    [[nodiscard]] QStringList captionButtons() const override { return captionLayout_.buttons; }
+    [[nodiscard]] bool captionButtonsLeading() const override { return captionLayout_.leading; }
     void setMaximized(bool maximized) override;
     void setFullscreen(bool fullscreen) override;
     void setFrame(const QRect& frame) override;
@@ -40,6 +45,7 @@ private:
 
     QString title_;
     QSize initialSize_;
+    CaptionLayout captionLayout_;
     QPointer<QWindow> window_;
 };
 

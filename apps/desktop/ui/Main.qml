@@ -86,8 +86,11 @@ Window {
 
     // Shown and placed by the app window (AppWindow), never by itself.
     visible: false
-    // Opaque under the pages, black behind video.
-    color: root.videoShown ? "black" : HaloTheme.palette.window
+    // Opaque under the pages, black behind video. Where the app draws the
+    // frame the window is clear, for the rounded corners, and the scene
+    // paints this ground itself (`hdrScene`).
+    readonly property color ground: root.videoShown ? "black" : HaloTheme.palette.window
+    color: windowFrame.drawsFrame ? "transparent" : ground
     title: "Halo"
 
     // The outline Windows 11 draws around the window, in the theme's colour:
@@ -224,6 +227,24 @@ Window {
         }
     }
 
+    // The frame the app draws where the system draws none (Linux): rounded
+    // corners, outline and resize borders while the window floats. Above
+    // every popup (Qt's overlay stands at z 1000001), so none reaches past it.
+    readonly property bool framed: windowFrame.drawsFrame && !windowFrame.maximized && !windowFrame.fullscreen
+
+    WindowCorners {
+        anchors.fill: parent
+        z: 2000000
+        visible: root.framed
+    }
+
+    ResizeBorders {
+        anchors.fill: parent
+        z: 2000000
+        visible: root.framed
+        windowFrame: root.windowFrame
+    }
+
     // The Downloads page, for the check action that asks it.
     property DownloadsPage checkDownloads: null
     property HistoryPage checkHistory: null
@@ -254,6 +275,13 @@ Window {
         }
         layer.enabled: root.hdrComposite
         layer.effect: hdrCompositor
+
+        // The window's ground, where the window itself is clear.
+        Rectangle {
+            anchors.fill: parent
+            visible: root.windowFrame.drawsFrame
+            color: root.ground
+        }
 
         Rectangle {
             anchors.fill: parent

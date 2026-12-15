@@ -121,22 +121,37 @@ Row {
         }
     }
 
-    CaptionButton {
-        glyph: "minimize"
-        Accessible.name: qsTr("Minimise")
-        onClicked: root.windowFrame.minimize()
-    }
+    // The buttons the desktop asks for, in its order.
+    Repeater {
+        model: root.windowFrame.captionButtons
 
-    CaptionButton {
-        glyph: root.windowFrame.maximized ? "restore" : "maximize"
-        Accessible.name: root.windowFrame.maximized ? qsTr("Restore") : qsTr("Maximise")
-        onClicked: root.windowFrame.toggleMaximized()
-    }
+        delegate: CaptionButton {
+            required property string modelData
 
-    CaptionButton {
-        glyph: "close"
-        closes: true
-        Accessible.name: qsTr("Close")
-        onClicked: root.windowFrame.requestClose()
+            glyph: modelData === "maximize" && root.windowFrame.maximized ? "restore" : modelData
+            closes: modelData === "close"
+            Accessible.name: {
+                switch (modelData) {
+                case "minimize":
+                    return qsTr("Minimise")
+                case "maximize":
+                    return root.windowFrame.maximized ? qsTr("Restore") : qsTr("Maximise")
+                default:
+                    return qsTr("Close")
+                }
+            }
+            onClicked: {
+                switch (modelData) {
+                case "minimize":
+                    root.windowFrame.minimize()
+                    break
+                case "maximize":
+                    root.windowFrame.toggleMaximized()
+                    break
+                default:
+                    root.windowFrame.requestClose()
+                }
+            }
+        }
     }
 }
