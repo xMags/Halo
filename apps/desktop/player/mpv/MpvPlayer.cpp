@@ -599,6 +599,27 @@ void MpvPlayer::setPaused(bool paused) {
     static_cast<void>(setPropertyString("pause", paused ? "yes" : "no"));
 }
 
+std::optional<MpvPlayer::OutputLevel> MpvPlayer::outputLevel() const {
+    bool known = false;
+    const double percent = propertyString("ao-volume").toDouble(&known);
+    if (!known) {
+        return std::nullopt;
+    }
+    return OutputLevel{percent, propertyString("ao-mute") == QStringLiteral("yes"),
+                       propertyString("current-ao")};
+}
+
+bool MpvPlayer::setOutputLevel(double percent, bool unmute) {
+    if (!setPropertyString("ao-volume",
+                           QByteArray::number(qBound(0.0, percent, 100.0), 'f', 3))) {
+        return false;
+    }
+    if (unmute) {
+        static_cast<void>(setPropertyString("ao-mute", "no"));
+    }
+    return true;
+}
+
 void MpvPlayer::setVolume(double percent) {
     static_cast<void>(
         setPropertyString("volume", QByteArray::number(qBound(0.0, percent, 130.0), 'f', 1)));

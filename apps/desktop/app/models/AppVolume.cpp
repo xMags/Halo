@@ -2,10 +2,60 @@
 
 #include "process/AudioSession.h"
 
+#include <QString>
+
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace halo::app {
+
+namespace {
+
+#ifdef Q_OS_LINUX
+
+// Halo's own stream in the desktop's mixer is mpv's audio output: its level
+// is the per-app volume GNOME and KDE show. PipeWire's output takes a linear
+// gain and those sliders show its cube root (PulseAudio's own scale), which
+// its PulseAudio output already speaks; the slider here matches theirs.
+bool takesLinearGain(const QString& output) {
+    return output == QStringLiteral("pipewire");
+}
+
+std::optional<platform::SessionVolume> readSession(const mpv::MpvPlayer& player) {
+    const std::optional<mpv::MpvPlayer::OutputLevel> level = player.outputLevel();
+    if (!level.has_value()) {
+        return std::nullopt;
+    }
+    const double share = std::clamp(level->percent / 100.0, 0.0, 1.0);
+    const double shown = takesLinearGain(level->output) ? std::cbrt(share) : share;
+    return platform::SessionVolume{static_cast<float>(shown), level->muted};
+}
+
+bool setSession(mpv::MpvPlayer& player, float volume, bool unmute) {
+    const std::optional<mpv::MpvPlayer::OutputLevel> level = player.outputLevel();
+    if (!level.has_value()) {
+        return false;
+    }
+    const double shown = std::clamp(static_cast<double>(volume), 0.0, 1.0);
+    const double share = takesLinearGain(level->output) ? shown * shown * shown : shown;
+    return player.setOutputLevel(share * 100.0, unmute);
+}
+
+#else
+
+// Halo's session in the Windows Volume Mixer; none elsewhere.
+std::optional<platform::SessionVolume> readSession(const mpv::MpvPlayer& /*player*/) {
+    return platform::readAudioSession();
+}
+
+bool setSession(mpv::MpvPlayer& /*player*/, float volume, bool unmute) {
+    return platform::setAudioSessionVolume(volume, unmute);
+}
+
+#endif
+
+}  // namespace
 
 AppVolume::AppVolume(mpv::MpvPlayer& player, QObject* parent) : QObject(parent), player_(player) {
     volume_ = static_cast<int>(std::lround(player_.volume()));
@@ -35,7 +85,7 @@ void AppVolume::setFollowing(bool following) {
 }
 
 void AppVolume::follow() {
-    const std::optional<platform::SessionVolume> session = platform::readAudioSession();
+    const std::optional<platform::SessionVolume> session = readSession(player_);
     if (!session.has_value()) {
         return;
     }
@@ -62,7 +112,7 @@ void AppVolume::setVolume(int volume) {
         player_.setMuted(false);
     }
     if (usesMixer_ &&
-        platform::setAudioSessionVolume(static_cast<float>(level) / 100.0F, level > 0)) {
+        setSession(player_, static_cast<float>(level) / 100.0F, level > 0)) {
         volume_ = level;
         emit changed();
         return;

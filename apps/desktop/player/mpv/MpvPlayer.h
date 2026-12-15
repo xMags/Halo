@@ -95,6 +95,22 @@ public:
     [[nodiscard]] bool firstFrameReady() const noexcept { return firstFrameReady_; }
     [[nodiscard]] bool seekPending() const noexcept { return seekPending_; }
 
+    /// The audio output's own level for this player's stream (`ao-volume`,
+    /// `ao-mute`): the desktop's per-app volume where the output has one
+    /// (PipeWire, PulseAudio). Empty while no audio output is open.
+    struct OutputLevel {
+        /// As the output takes it: a linear gain for PipeWire, the
+        /// desktop's slider scale for PulseAudio; 100 is full.
+        double percent = 100.0;
+        bool muted = false;
+        /// mpv's name for the output (`current-ao`), such as `pipewire`.
+        QString output;
+    };
+    [[nodiscard]] std::optional<OutputLevel> outputLevel() const;
+    /// Sets the output's level, and with `unmute` lifts its mute. False when
+    /// no output is open or it has no level of its own.
+    [[nodiscard]] bool setOutputLevel(double percent, bool unmute);
+
     void setPaused(bool paused);
     void setVolume(double percent);
     void setMuted(bool muted);

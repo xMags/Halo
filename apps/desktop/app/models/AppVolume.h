@@ -8,14 +8,15 @@
 
 namespace halo::app {
 
-/// The player's volume. Once mpv has opened audio, Halo's own session in the
-/// Windows Volume Mixer carries it (mpv's own gain then stays at 100, and the
-/// mixer's Halo slider and the player's slider are one control that Windows
-/// remembers between launches); before that, or where there is no mixer, it is
-/// mpv's gain. The session only exists once audio is flowing, so it is looked
+/// The player's volume. Once mpv has opened audio, Halo's own entry in the
+/// system's mixer carries it: its session in the Windows Volume Mixer, or its
+/// stream in the desktop's sound settings on Linux (PipeWire, PulseAudio).
+/// mpv's own gain then stays at 100, and the mixer's Halo slider and the
+/// player's slider are one control that the system remembers between
+/// launches. Before that, or where there is no mixer, it is mpv's gain. The session only exists once audio is flowing, so it is looked
 /// for while playing, and followed afterwards so a change in the mixer shows.
 /// It is followed only while the player is on screen (`following`): asking
-/// Windows for the session is not free, and nothing else shows the level.
+/// the system for the level is not free, and nothing else shows it.
 /// GUI thread only.
 class AppVolume : public QObject {
     Q_OBJECT
