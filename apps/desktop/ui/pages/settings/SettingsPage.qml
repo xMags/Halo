@@ -935,7 +935,7 @@ Item {
                 Row2 {
                     label: qsTr("Hardware decoding")
                     iconName: "decoding"
-                    hint: qsTr("Uses the graphics card; turn off if video looks wrong. Applies to the next video.")
+                    hint: qsTr("Uses the graphics card and switches to software if it fails. Turn off if the picture looks wrong.")
 
                     Toggle {
                         checked: root.model.hardwareDecoding
