@@ -11,6 +11,15 @@ class InitialWindowSizeTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void theDefaultShowsFourContinueCards() {
+        // Home's shelf maths: the cards that fit in the content column.
+        const int strip = kDefaultWindowSize.width() - halo::app::kHomeNavWidth -
+                          halo::app::kHomeHostInset - 2 * halo::app::kHomeGutter;
+        const int gap = halo::app::kHomeCardGap;
+        QCOMPARE((strip + gap) / (halo::app::kHomeContinueCardWidth + gap), 4);
+        QCOMPARE(kDefaultWindowSize, QSize(1402, 876));
+    }
+
     void opensAtTheDefaultUntilResized() {
         QCOMPARE(initialWindowSize({}, {2560, 1400}), kDefaultWindowSize);
     }
