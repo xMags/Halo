@@ -104,7 +104,7 @@ sudo apt install build-essential cmake ninja-build git pkg-config \
   qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
   qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml \
   qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
-  libsecret-1-dev libmpv2
+  qt6-image-formats-plugins libsecret-1-dev libmpv2
 scripts/check.sh             # or: scripts/check.sh --debug
 ./build/linux-gcc-release/halo
 ```
