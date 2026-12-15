@@ -5,9 +5,9 @@
 namespace halo::platform {
 
 /// Keeps the display (and the machine) awake while a video is playing.
-/// Windows holds it with `SetThreadExecutionState`; where there is no
-/// implementation (Linux has no one here yet) holding does nothing and the
-/// system's own screen saver rules apply. `hold(true)` and `hold(false)`
+/// Windows holds it with `SetThreadExecutionState`, Linux through the
+/// desktop's screen saver service; where there is neither, holding does
+/// nothing and the system's own screen saver rules apply. `hold(true)` and `hold(false)`
 /// may be repeated freely; the program ending releases it as well.
 class SleepInhibitor {
 public:

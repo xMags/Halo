@@ -14,6 +14,10 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick QuickControl
 # compositor and the pictures drawn straight from their pixels (Windows) and
 # the window's corners (Linux).
 find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
+if(LINUX)
+    # The desktop's services: screen saver, notifications, file manager.
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
+endif()
 if(WIN32)
     set(QT_NO_PRIVATE_MODULE_WARNING ON)
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
