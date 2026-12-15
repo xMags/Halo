@@ -495,12 +495,18 @@ private slots:
     void monoTextRendering() {
         QFETCH(QByteArray, font);
         QFETCH(int, renderType);
-        constexpr int raised = 2;  // Text.Raised
+        // Raised, in a clear colour, for grayscale in place of ClearType on
+        // Windows; elsewhere the desktop's own antialiasing.
+#if defined(Q_OS_WIN)
+        constexpr int style = 2;  // Text.Raised
+#else
+        constexpr int style = 0;  // Text.Normal
+#endif
         const auto text =
             create("AppText { text: 'Halo'; font.family: 'JetBrains Mono'; " + font + " }");
         QVERIFY(text);
         QCOMPARE(text->property("renderType").toInt(), renderType);
-        QCOMPARE(text->property("style").toInt(), raised);
+        QCOMPARE(text->property("style").toInt(), style);
         QCOMPARE(text->property("styleColor").value<QColor>().alpha(), 0);
     }
 

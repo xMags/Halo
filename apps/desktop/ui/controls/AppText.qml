@@ -37,8 +37,12 @@ Text {
         return font.weight >= Font.DemiBold && isWindowsVariableSegoe(font.family)
                ? Text.NativeRendering : Text.CurveRendering
     }
-    // A non-normal style selects grayscale antialiasing in Qt's native renderer.
-    style: Text.Raised
+    // A non-normal style selects grayscale antialiasing in Qt's native
+    // renderer, in place of ClearType's coloured edges (Windows). Elsewhere
+    // the text keeps the desktop's own antialiasing, as text fields do: on a
+    // desktop set to subpixel the style would leave this text softer than
+    // theirs.
+    style: Qt.platform.os === "windows" ? Text.Raised : Text.Normal
     styleColor: "transparent"
     font.hintingPreference: Font.PreferVerticalHinting
 }
