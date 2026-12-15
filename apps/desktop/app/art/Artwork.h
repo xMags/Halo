@@ -18,10 +18,11 @@ class Artwork : public QObject {
 public:
     using QObject::QObject;
 
-    /// Whether artwork is drawn by the UI's picture shaders, straight from
-    /// its own pixels, rather than through a layer that samples it a second
-    /// time and softens it at a fractional scale. True where `ui/CMakeLists.txt`
-    /// builds those shaders; keep the two in step.
+    /// Whether the UI's shaders are built here, so artwork is drawn by them
+    /// straight from its own pixels rather than through a layer that samples
+    /// it a second time and softens it at a fractional scale; the glass and
+    /// the progress strip use them too. True where `ui/CMakeLists.txt` builds
+    /// the shaders; keep the two in step.
     [[nodiscard]] static constexpr bool exact() noexcept {
 #if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
         return true;

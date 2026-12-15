@@ -149,11 +149,11 @@ Window {
             const QQuickItem* const glass = window->findChild<QQuickItem*>(QString::fromLatin1(name));
             return glass != nullptr ? glass->property("sharedFrost").toBool() : false;
         };
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
         QVERIFY(shared("shared"));
 #else
-        // The shader is built on Windows only; elsewhere every glass frosts
-        // for itself.
+        // The shader is built on Windows and Linux only; elsewhere every
+        // glass frosts for itself.
         QVERIFY(!shared("shared"));
 #endif
         QVERIFY(!shared("tinted"));

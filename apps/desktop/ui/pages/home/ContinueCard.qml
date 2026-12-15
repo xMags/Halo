@@ -21,8 +21,8 @@ T.AbstractButton {
     /// The title's logo, laid over the picture; empty for none.
     readonly property string logoSource: item.logo || ""
     /// The progress strip is drawn by `shaders/card_progress.frag` where
-    /// shaders are built (Windows).
-    readonly property bool exactStrip: Qt.platform.os === "windows"
+    /// shaders are built (`Artwork.exact`).
+    readonly property bool exactStrip: Artwork.exact
     /// The still fades in as it arrives (`ArtImage.fadeIn`).
     property bool artFadeIn: true
 

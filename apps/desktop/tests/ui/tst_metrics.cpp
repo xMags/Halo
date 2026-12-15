@@ -478,7 +478,8 @@ private slots:
         if (!exact) {
             QSKIP("Artwork is drawn through layers on this platform.");
         }
-        for (const auto* name : {"rounded_picture", "backdrop", "inked_picture"}) {
+        for (const auto* name : {"rounded_picture", "backdrop", "inked_picture", "card_progress",
+                                 "glass_tint", "glass_frost"}) {
             const auto path = u":/qt/qml/Halo/Ui/shaders/"_s + QLatin1StringView(name) + u".frag.qsb"_s;
             QVERIFY2(QFile::exists(path), qPrintable(path));
         }

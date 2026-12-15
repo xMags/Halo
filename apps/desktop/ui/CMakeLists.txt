@@ -151,26 +151,15 @@ qt_add_qml_module(halo_ui
 )
 target_link_libraries(halo_ui PRIVATE halo_appplugin)
 
-# Artwork drawn straight from its pixels (ArtImage, FadeArt, TitleLogo,
-# FeaturedHero, DetailBackdrop) on Windows and Linux, where Qt's shader
-# compiler is a build requirement; `Artwork.exact` says so to QML, and
-# elsewhere that artwork is drawn through a layer instead. Windows adds the
-# HDR compositor (Main.qml), the progress strip and the glass; Linux the
-# rounded corners of the window the app draws the frame of.
-set(_halo_shaders)
+# Every shader is built on Windows and Linux, where Qt's shader compiler is a
+# build requirement; `Artwork.exact` says so to QML. Elsewhere artwork, the
+# glass and the progress strip are drawn through layers and plain shapes
+# instead. The HDR compositor (Main.qml) runs on Windows only, and the window
+# corners only where the app draws its own frame (Linux).
 if(WIN32 OR LINUX)
-    list(APPEND _halo_shaders
-        shaders/rounded_picture.frag shaders/backdrop.frag shaders/inked_picture.frag)
-endif()
-if(WIN32)
-    list(APPEND _halo_shaders
-        shaders/hdr_compositor.frag shaders/card_progress.frag shaders/glass_tint.frag
-        shaders/glass_frost.frag)
-elseif(LINUX)
-    list(APPEND _halo_shaders shaders/window_corner.frag)
-endif()
-if(_halo_shaders)
     qt_add_shaders(halo_ui "halo_ui_shaders"
         PREFIX "/qt/qml/Halo/Ui"
-        FILES ${_halo_shaders})
+        FILES shaders/hdr_compositor.frag shaders/rounded_picture.frag shaders/backdrop.frag
+              shaders/inked_picture.frag shaders/card_progress.frag shaders/glass_tint.frag
+              shaders/glass_frost.frag shaders/window_corner.frag)
 endif()

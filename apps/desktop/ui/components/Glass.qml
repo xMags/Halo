@@ -29,7 +29,8 @@ Item {
     property Item backdrop: null
     /// A FrostLayer of `backdrop`, made with this glass's `blurRadius` and
     /// `saturate`: the glass draws its part of that, blurred once, rather
-    /// than copying and blurring its own (where shaders are built: Windows).
+    /// than copying and blurring its own (where shaders are built:
+    /// `Artwork.exact`).
     /// Not for a `tinted` glass, nor one on a `ground`, which keep their own.
     property FrostLayer frost: null
     /// Any value that changes when a transform moves the glass over the
@@ -61,7 +62,7 @@ Item {
     /// Drawn from the shared `frost`, not from a copy of its own.
     readonly property bool sharedFrost: root.frost !== null && root.frost.backdrop === root.backdrop
                                         && root.frost.ready && !root.tinted && root.ground.a === 0
-                                        && Qt.platform.os === "windows"
+                                        && Artwork.exact
     /// Drawing from a copy of its own.
     readonly property bool ownFrost: root.frosted && !root.sharedFrost
 
@@ -216,8 +217,8 @@ Item {
     }
 
     // The fill, tinted by the backdrop's colour where the shader is built
-    // (Windows); else plain.
-    readonly property bool exactTint: root.tinted && root.frosted && Qt.platform.os === "windows"
+    // (`Artwork.exact`); else plain.
+    readonly property bool exactTint: root.tinted && root.frosted && Artwork.exact
 
     ShaderEffect {
         anchors.fill: parent
