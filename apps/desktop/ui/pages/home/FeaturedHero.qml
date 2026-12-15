@@ -44,9 +44,9 @@ Item {
     signal playRequested(var title)
     signal menuRequested(var title, real x, real y)
 
-    /// The backdrop is drawn by its shader (Windows, where shaders are
-    /// built); elsewhere through a layer.
-    readonly property bool exact: Qt.platform.os === "windows"
+    /// The backdrop is drawn by its shader where shaders are built
+    /// (`Artwork.exact`); elsewhere through a layer.
+    readonly property bool exact: Artwork.exact
     readonly property real pixelRatio: PixelAlign.grid.ratio
     /// The frame in device pixels, which each backdrop is cut and scaled to.
     readonly property int deviceWidth: Math.max(1, Math.round(frame.width * pixelRatio))

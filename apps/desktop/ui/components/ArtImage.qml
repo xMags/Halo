@@ -36,7 +36,7 @@ Item {
     /// The picture is drawn by `shaders/rounded_picture.frag`, straight from
     /// its own pixels; elsewhere (no shader compiler in the build) it is
     /// rounded through `RoundedClip`'s layer, which samples it a second time.
-    readonly property bool exactCorners: Qt.platform.os === "windows"
+    readonly property bool exactCorners: Artwork.exact
     /// Whether the picture has arrived. It stays true while a resized copy
     /// decodes, since the last one is still shown.
     readonly property bool loaded: picture.shown

@@ -42,9 +42,9 @@ Item {
                 && (picture.status === Image.Ready || picture.status === Image.Error)
     }
 
-    /// Drawn by `shaders/inked_picture.frag` where shaders are built (Windows);
-    /// elsewhere the ink is masked through a layer.
-    readonly property bool exactInk: Qt.platform.os === "windows"
+    /// Drawn by `shaders/inked_picture.frag` where shaders are built
+    /// (`Artwork.exact`); elsewhere the ink is masked through a layer.
+    readonly property bool exactInk: Artwork.exact
     readonly property real pixelRatio: PixelAlign.grid.ratio
     readonly property real fit: Math.min(maxWidth / Math.max(1, probe.implicitWidth),
                                          maxHeight / Math.max(1, probe.implicitHeight))

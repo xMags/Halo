@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QFile>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFontInfo>
@@ -463,6 +464,24 @@ private slots:
         QCOMPARE(art->property("current").toString(), medium);
         art->setProperty("failures", 2);
         QCOMPARE(art->property("current").toString(), QString());
+    }
+
+    // Where artwork is said to be drawn by the picture shaders, they are in
+    // the build: a missing one would leave every picture blank, not soft.
+    void exactArtworkHasItsShaders() {
+        const auto object = create("QtObject { readonly property bool exact: Artwork.exact }");
+        QVERIFY(object);
+        const bool exact = object->property("exact").toBool();
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+        QVERIFY(exact);
+#endif
+        if (!exact) {
+            QSKIP("Artwork is drawn through layers on this platform.");
+        }
+        for (const auto* name : {"rounded_picture", "backdrop", "inked_picture"}) {
+            const auto path = u":/qt/qml/Halo/Ui/shaders/"_s + QLatin1StringView(name) + u".frag.qsb"_s;
+            QVERIFY2(QFile::exists(path), qPrintable(path));
+        }
     }
 
     void monoTextRendering_data() {

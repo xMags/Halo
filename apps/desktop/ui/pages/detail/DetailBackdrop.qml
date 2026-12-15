@@ -13,9 +13,9 @@ Item {
     property string source: ""
     /// The sharp art's height: the hero's (74% of the page, 480 to 780).
     property real artHeight: 480
-    /// The sharp art is drawn by its shader (Windows, where shaders are
-    /// built); elsewhere through a layer.
-    readonly property bool exact: Qt.platform.os === "windows"
+    /// The sharp art is drawn by its shader where shaders are built
+    /// (`Artwork.exact`); elsewhere through a layer.
+    readonly property bool exact: Artwork.exact
     readonly property real pixelRatio: PixelAlign.grid.ratio
     readonly property int deviceWidth: Math.max(1, Math.round(width * pixelRatio))
     readonly property int deviceHeight: Math.max(1, Math.round(artHeight * pixelRatio))

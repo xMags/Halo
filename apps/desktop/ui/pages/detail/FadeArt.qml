@@ -18,7 +18,7 @@ Item {
     readonly property bool failed: source.length === 0 || picture.status === Image.Error
     /// The picture is drawn by `shaders/rounded_picture.frag`, straight from
     /// its own pixels; elsewhere it is rounded through `RoundedClip`'s layer.
-    readonly property bool exactCorners: Qt.platform.os === "windows"
+    readonly property bool exactCorners: Artwork.exact
     readonly property real pixelRatio: PixelAlign.grid.ratio
     /// The frame in device pixels, which the picture is cut and averaged to
     /// (`image://art`), so it lands on the screen one to one.
