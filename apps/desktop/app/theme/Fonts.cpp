@@ -63,8 +63,16 @@ FontFamilies loadFontFamilies() {
 
     if (families.sans.isEmpty()) {
         const QString inter = addBundledFont(QStringLiteral(":/halo/fonts/Inter-Regular.otf"));
-        // The bold face joins the same family; its own name is not needed.
-        static_cast<void>(addBundledFont(QStringLiteral(":/halo/fonts/Inter-Bold.otf")));
+        // Every weight the interface asks for, as a real face (Inter 4.1's
+        // static fonts), so Medium and SemiBold are neither drawn Regular or
+        // Bold nor synthesized. They join the Regular face's family; their
+        // own names are not needed.
+        for (const QLatin1StringView weight :
+             {QLatin1StringView("Medium"), QLatin1StringView("SemiBold"),
+              QLatin1StringView("Bold"), QLatin1StringView("ExtraBold")}) {
+            static_cast<void>(
+                addBundledFont(QStringLiteral(":/halo/fonts/Inter-%1.otf").arg(weight)));
+        }
         families.sans = inter.isEmpty()
                             ? QFontDatabase::systemFont(QFontDatabase::GeneralFont).family()
                             : inter;

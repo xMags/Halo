@@ -120,8 +120,11 @@ qt_add_resources(halo_app "halo_fonts"
     PREFIX "/halo/fonts"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
     FILES
-        ../assets/fonts/Inter-Bold.otf
         ../assets/fonts/Inter-Regular.otf
+        ../assets/fonts/Inter-Medium.otf
+        ../assets/fonts/Inter-SemiBold.otf
+        ../assets/fonts/Inter-Bold.otf
+        ../assets/fonts/Inter-ExtraBold.otf
         ../assets/fonts/JetBrainsMono-Regular.ttf
         ../assets/fonts/JetBrainsMono-Medium.ttf
         ../assets/fonts/JetBrainsMono-SemiBold.ttf
