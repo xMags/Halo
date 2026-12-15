@@ -5,7 +5,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
-#include <QLoggingCategory>
 #include <QRegularExpression>
 #include <QTimer>
 #include <QUrl>
@@ -19,8 +18,6 @@
 namespace halo::core::people {
 
 namespace {
-
-Q_LOGGING_CATEGORY(lcTmdb, "halo.tmdb")
 
 using Qt::Literals::StringLiterals::operator""_s;
 

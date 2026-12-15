@@ -92,7 +92,7 @@ struct Fixture {
         open();
         backend = std::make_unique<DeviceBackend>(DeviceBackend::Options{
             store.get(), transport, timeoutMs, [this] { return ++clock; },
-            [this] { return u"id-%1"_s.arg(++ids); }});
+            [this] { return u"id-%1"_s.arg(++ids); }, {}, {}});
     }
 
     void open() {
@@ -564,7 +564,7 @@ private slots:
 
         f.open();
         f.backend = std::make_unique<DeviceBackend>(
-            DeviceBackend::Options{f.store.get(), f.transport, 2000, {}, {}});
+            DeviceBackend::Options{f.store.get(), f.transport, 2000, {}, {}, {}, {}});
         const auto listed =
             run<AddonsResponse>([&](auto reply) { static_cast<void>(f.backend->getAddons(reply)); });
         QCOMPARE(listed->user.at(0).transportUrl.value_or(QString()), kStreamA);
@@ -588,7 +588,7 @@ private slots:
         MarkerProtector protector;
         DeviceStore store(dir.path(), &protector);
         QVERIFY(run<std::monostate>([&](auto reply) { store.open(reply); }).has_value());
-        DeviceBackend backend({&store, std::make_shared<RouteTransport>(), 2000, {}, {}});
+        DeviceBackend backend({&store, std::make_shared<RouteTransport>(), 2000, {}, {}, {}, {}});
         const auto read = run<QList<LibraryItem>>(
             [&](auto reply) { static_cast<void>(backend.getLibrary(reply)); });
         QCOMPARE(read.error().kind, ErrorKind::Storage);
