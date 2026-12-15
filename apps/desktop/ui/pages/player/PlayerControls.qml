@@ -129,6 +129,29 @@ Item {
         }
     }
 
+    // The video plays on after the switch: the note goes by itself, unless
+    // another notice has taken its place.
+    Connections {
+        target: root.player
+
+        function onFellBackToSoftware() {
+            root.notice = decoderNoticeTimer.text
+            decoderNoticeTimer.restart()
+        }
+    }
+
+    Timer {
+        id: decoderNoticeTimer
+
+        readonly property string text: qsTr("Switched to software decoding for this video")
+
+        interval: 6000
+        onTriggered: {
+            if (root.notice === text)
+                root.notice = ""
+        }
+    }
+
     Connections {
         target: root.nextEpisode
 

@@ -227,6 +227,10 @@ halo_add_test(tst_playback_end
     SOURCES core/tst_playback_end.cpp
     DEPENDS halo_player)
 
+halo_add_test(tst_decoder_watch
+    SOURCES core/tst_decoder_watch.cpp
+    DEPENDS halo_player)
+
 if(HALO_MPV_LIBRARY)
     halo_add_test(tst_mpv_player
         SOURCES video/tst_mpv_player.cpp

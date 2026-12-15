@@ -1,11 +1,14 @@
 #pragma once
 
+#include "mpv/DecoderWatch.h"
 #include "mpv/MpvHandle.h"
 
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 
 #include <atomic>
 #include <functional>
@@ -55,7 +58,9 @@ class MpvPlayer : public QObject {
 public:
     /// mpv draws through its render API (`vo=libmpv`): the picture appears
     /// once a `VideoSurface` is given this player.
-    /// Reads the device's decoding preference on each open, never mid-file.
+    /// Reads the device's decoding preference on each open. With it on, a
+    /// file whose hardware decoder fails moves to software decoding mid-file
+    /// (see `fellBackToSoftware`); the next file tries the hardware again.
     explicit MpvPlayer(std::function<bool()> hardwareDecoding, QObject* parent = nullptr);
     ~MpvPlayer() override;
 
@@ -152,6 +157,9 @@ signals:
     /// Playback moved back from the end `endReached` reported (the viewer
     /// sought back): the video plays on.
     void endLeft();
+    /// The hardware decoder failed on this file and software decoding took
+    /// over, where it played. Once per file.
+    void fellBackToSoftware();
     /// `status` is mpv's error code: 0 or more on success, negative on failure.
     void commandFinished(quint64 id, int status);
 
@@ -166,6 +174,12 @@ private:
     void forgetSeek();
     /// Sets the seek point, announcing a change of where playback is headed.
     void setSeekTarget(std::optional<double> target);
+    /// Feeds the decoder watch one sample, and falls back when it says so.
+    void checkDecoder();
+    /// Moves this file to software decoding, keeping its place.
+    void fallBackToSoftware();
+    /// mpv's `hwdec-current` changed to `next`.
+    void noteDecoder(const QString& next);
 
     std::function<bool()> hardwareDecoding_;
     std::shared_ptr<MpvHandle> handle_;
@@ -205,6 +219,13 @@ private:
     bool dolbyVision_ = false;
     bool firstFrameReady_ = false;
     bool seekPending_ = false;
+    /// Watches a hardware decoder for failures mpv does not catch, from the
+    /// first sample after a file opens with hardware decoding allowed.
+    DecoderWatch decoderWatch_;
+    QTimer decoderTimer_;
+    QElapsedTimer decoderClock_;
+    /// This file moved to software decoding (`fellBackToSoftware`).
+    bool fellBack_ = false;
 };
 
 }  // namespace halo::mpv
