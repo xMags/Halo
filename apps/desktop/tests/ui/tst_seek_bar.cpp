@@ -11,6 +11,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <clocale>
 #include <cstdint>
 #include <memory>
 
@@ -75,6 +76,9 @@ private:
 
 private slots:
     void initTestCase() {
+        // As the app does at its start: libmpv refuses to start unless
+        // numbers are read the C way, and Qt set the system's locale.
+        std::setlocale(LC_NUMERIC, "C");
         QStandardPaths::setTestModeEnabled(true);
         QVERIFY(dir_.isValid());
     }

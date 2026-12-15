@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <clocale>
 #include <cstdint>
 
 namespace {
@@ -50,7 +51,12 @@ class MpvPlayerTest final : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        // As the app does at its start: libmpv refuses to start unless
+        // numbers are read the C way, and Qt set the system's locale.
+        std::setlocale(LC_NUMERIC, "C");
+    }
 
     void decoderChoiceAppliesAtTheNextOpen() {
         bool enabled = false;

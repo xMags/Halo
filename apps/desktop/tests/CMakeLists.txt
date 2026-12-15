@@ -231,19 +231,21 @@ halo_add_test(tst_decoder_watch
     SOURCES core/tst_decoder_watch.cpp
     DEPENDS halo_player)
 
-if(HALO_MPV_LIBRARY)
+# Over a real libmpv: the one configured, or on Linux the system's, which
+# the app loads from the library search path.
+if(HALO_MPV_LIBRARY OR LINUX)
     halo_add_test(tst_mpv_player
         SOURCES video/tst_mpv_player.cpp
         DEPENDS halo_player)
-    set_property(TEST tst_mpv_player APPEND PROPERTY
-        ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
 
     # The seek bar under a real pointer, over a real player.
     halo_add_test(tst_ui_seek_bar GUI
         SOURCES ui/tst_seek_bar.cpp
         DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin halo_player)
-    set_property(TEST tst_ui_seek_bar APPEND PROPERTY
-        ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
+    if(HALO_MPV_LIBRARY)
+        set_property(TEST tst_mpv_player tst_ui_seek_bar APPEND PROPERTY
+            ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
+    endif()
 endif()
 
 halo_add_test(tst_sleep_inhibitor
