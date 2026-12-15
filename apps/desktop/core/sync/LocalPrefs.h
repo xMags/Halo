@@ -24,6 +24,8 @@ enum class ThemeChoice { System, Light, Dark };
 ///                          it (empty until they do); this screen's choice
 ///   seekStepSeconds        how far the player's arrow keys skip; a keyboard
 ///                          habit of this machine
+///   interfaceScale         the whole interface's size, in percent of the
+///                          display's scale; applied at start-up (Linux)
 ///
 /// One object read and written by the settings page and the player alike, so
 /// they never disagree about what is selected. A value that is missing or
@@ -48,6 +50,7 @@ public:
     /// Empty until the person resizes the window.
     [[nodiscard]] QSize windowSize() const noexcept { return windowSize_; }
     [[nodiscard]] int seekStepSeconds() const noexcept { return seekStepSeconds_; }
+    [[nodiscard]] int interfaceScale() const noexcept { return interfaceScale_; }
 
     void setTheme(ThemeChoice theme);
     void setHardwareDecoding(bool value);
@@ -63,9 +66,14 @@ public:
     void setWindowSize(QSize value);
     /// One of `kSeekSteps`; anything else is the default, 10.
     void setSeekStepSeconds(int value);
+    /// One of `kInterfaceScales`; anything else is the default, 100.
+    void setInterfaceScale(int percent);
 
     static constexpr int kSeekSteps[] = {5, 10, 15, 30};
     static constexpr int kDefaultSeekStep = 10;
+
+    static constexpr int kInterfaceScales[] = {100, 110, 125, 150, 175, 200};
+    static constexpr int kDefaultInterfaceScale = 100;
 
     static constexpr int kMinWindowSide = 320;
     static constexpr int kMaxWindowSide = 8192;
@@ -88,6 +96,7 @@ private:
     bool fillPicture_ = false;
     QSize windowSize_;
     int seekStepSeconds_ = kDefaultSeekStep;
+    int interfaceScale_ = kDefaultInterfaceScale;
 };
 
 }  // namespace halo::core

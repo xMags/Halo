@@ -64,6 +64,14 @@ class SettingsModel : public QObject {
     /// and the steps offered.
     Q_PROPERTY(int seekStep READ seekStep NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList seekSteps READ seekSteps CONSTANT FINAL)
+    /// The interface's size can be chosen here (Linux: elsewhere the system's
+    /// display scale is the one to use).
+    Q_PROPERTY(bool interfaceScaleOffered READ interfaceScaleOffered CONSTANT FINAL)
+    /// The chosen size, in percent; it takes effect at the next start.
+    Q_PROPERTY(int interfaceScale READ interfaceScale NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList interfaceScales READ interfaceScales CONSTANT FINAL)
+    /// The chosen size is not the one this run started with.
+    Q_PROPERTY(bool interfaceScalePending READ interfaceScalePending NOTIFY changed FINAL)
     Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
     /// A styled subtitle track keeps its own fonts and positions (this machine only).
     Q_PROPERTY(bool subtitleTrackStyling READ subtitleTrackStyling NOTIFY changed FINAL)
@@ -121,6 +129,15 @@ public:
     [[nodiscard]] int subtitleMaxRaise() const;
     [[nodiscard]] int seekStep() const { return prefs_.seekStepSeconds(); }
     [[nodiscard]] QVariantList seekSteps() const;
+    [[nodiscard]] bool interfaceScaleOffered() const;
+    [[nodiscard]] int interfaceScale() const { return prefs_.interfaceScale(); }
+    [[nodiscard]] QVariantList interfaceScales() const;
+    [[nodiscard]] bool interfaceScalePending() const {
+        return prefs_.interfaceScale() != appliedInterfaceScale_;
+    }
+    /// The size this run started with, in percent; until it is set, the
+    /// chosen one (nothing pending).
+    void setAppliedInterfaceScale(int percent);
     [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
     [[nodiscard]] bool subtitleTrackStyling() const { return prefs_.subtitleTrackStyling(); }
     [[nodiscard]] bool discordPresence() const { return prefs_.discordPresence(); }
@@ -160,6 +177,10 @@ public:
     Q_INVOKABLE void setSubtitleBackground(bool on);
     Q_INVOKABLE void setSubtitleRaise(int percent);
     Q_INVOKABLE void setSeekStep(int seconds);
+    /// One of `interfaceScales`.
+    Q_INVOKABLE void setInterfaceScale(int percent);
+    /// Asks to start Halo again, to apply what only applies at start-up.
+    Q_INVOKABLE void requestRestart();
     Q_INVOKABLE void setHardwareDecoding(bool on);
     Q_INVOKABLE void setSubtitleTrackStyling(bool on);
     Q_INVOKABLE void setResumePlayback(bool on);
@@ -202,6 +223,8 @@ signals:
     void addonsChanged();
     void serverStateChanged();
     void downloadFolderChanged();
+    /// `requestRestart`: the app's owner relaunches it.
+    void restartRequested();
     /// A change was refused or failed; the message says why. Empty on success.
     void actionFinished(const QString& what, const QString& error);
     /// `previewAddon`'s answer: `{url, name, version, logo, description,
@@ -228,6 +251,7 @@ private:
     AppData& data_;
     AppSession& session_;
     core::LocalPrefs& prefs_;
+    int appliedInterfaceScale_;
     core::downloads::DownloadService& engine_;
     QSettings& settings_;
     QString serverState_;

@@ -114,6 +114,7 @@ SettingsModel::SettingsModel(AppData& data, AppSession& session, core::LocalPref
       data_(data),
       session_(session),
       prefs_(prefs),
+      appliedInterfaceScale_(prefs.interfaceScale()),
       engine_(engine),
       settings_(settings),
       resolver_(core::addons::AddonResolver::Options{
@@ -368,6 +369,36 @@ void SettingsModel::setSubtitleRaise(int percent) {
 void SettingsModel::setSeekStep(int seconds) {
     prefs_.setSeekStepSeconds(seconds);
     emit changed();
+}
+
+bool SettingsModel::interfaceScaleOffered() const {
+#if defined(Q_OS_LINUX)
+    return true;
+#else
+    return false;
+#endif
+}
+
+QVariantList SettingsModel::interfaceScales() const {
+    QVariantList list;
+    for (const int scale : core::LocalPrefs::kInterfaceScales) {
+        list.append(scale);
+    }
+    return list;
+}
+
+void SettingsModel::setAppliedInterfaceScale(int percent) {
+    appliedInterfaceScale_ = percent;
+    emit changed();
+}
+
+void SettingsModel::setInterfaceScale(int percent) {
+    prefs_.setInterfaceScale(percent);
+    emit changed();
+}
+
+void SettingsModel::requestRestart() {
+    emit restartRequested();
 }
 
 void SettingsModel::setAutoplayNextEpisode(bool on) {

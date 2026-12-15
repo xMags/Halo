@@ -337,6 +337,25 @@ private slots:
         QCOMPARE(LocalPrefs(reopened).seekStepSeconds(), 10);
     }
 
+    void prefsKeepOneOfTheInterfaceScales() {
+        QSettings settings = makeSettings(u"scale.ini"_s);
+        {
+            LocalPrefs prefs(settings);
+            QCOMPARE(prefs.interfaceScale(), 100);
+            prefs.setInterfaceScale(125);
+            QCOMPARE(prefs.interfaceScale(), 125);
+            // Not a size offered (a hand-edited store, a smaller one): the default.
+            prefs.setInterfaceScale(90);
+            QCOMPARE(prefs.interfaceScale(), 100);
+            prefs.setInterfaceScale(200);
+        }
+        settings.sync();
+        QSettings reopened = makeSettings(u"scale.ini"_s);
+        QCOMPARE(LocalPrefs(reopened).interfaceScale(), 200);
+        reopened.setValue(u"prefs/interfaceScale"_s, u"1000"_s);
+        QCOMPARE(LocalPrefs(reopened).interfaceScale(), 100);
+    }
+
     void aLineReadingIsKeptWithinBounds() {
         QSettings settings = makeSettings(u"prefs2.ini"_s);
         LocalPrefs prefs(settings);

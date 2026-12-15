@@ -827,6 +827,33 @@ Item {
                         }
                     }
                 }
+
+                // Linux only: elsewhere the system's display scale is the one to use.
+                Row2 {
+                    visible: root.model.interfaceScaleOffered
+                    label: qsTr("Interface size")
+                    iconName: "textSize"
+                    hint: root.model.interfaceScalePending ? qsTr("Restart Halo to apply")
+                                                           : qsTr("Makes text and controls larger")
+
+                    Row {
+                        spacing: 8
+
+                        Button {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.model.interfaceScalePending
+                            text: qsTr("Restart")
+                            onClicked: root.model.requestRestart()
+                        }
+
+                        ComboBox {
+                            anchors.verticalCenter: parent.verticalCenter
+                            labels: root.model.interfaceScales.map(percent => qsTr("%1%").arg(percent))
+                            currentIndex: Math.max(0, root.model.interfaceScales.indexOf(root.model.interfaceScale))
+                            onActivated: index => root.model.setInterfaceScale(root.model.interfaceScales[index])
+                        }
+                    }
+                }
             }
 
             Group {

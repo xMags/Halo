@@ -60,6 +60,16 @@ int usableSeekStep(int seconds) {
     return LocalPrefs::kDefaultSeekStep;
 }
 
+/// `percent` when it is one of the sizes offered, else the default.
+int usableInterfaceScale(int percent) {
+    for (const int scale : LocalPrefs::kInterfaceScales) {
+        if (scale == percent) {
+            return percent;
+        }
+    }
+    return LocalPrefs::kDefaultInterfaceScale;
+}
+
 /// "WxH", as the store keeps it.
 QSize windowSizeFrom(const QString& text) {
     const QStringList parts = text.split(u'x');
@@ -101,6 +111,7 @@ LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
     fillPicture_ = flag(u"fillPicture"_s, false);
     windowSize_ = windowSizeFrom(settings_.value(u"windowSize"_s).toString());
     seekStepSeconds_ = usableSeekStep(settings_.value(u"seekStepSeconds"_s).toInt());
+    interfaceScale_ = usableInterfaceScale(settings_.value(u"interfaceScale"_s).toInt());
     settings_.endGroup();
 }
 
@@ -150,6 +161,9 @@ void LocalPrefs::setFillPicture(bool value) {
 }
 void LocalPrefs::setSeekStepSeconds(int value) {
     assign(seekStepSeconds_, usableSeekStep(value), "seekStepSeconds");
+}
+void LocalPrefs::setInterfaceScale(int percent) {
+    assign(interfaceScale_, usableInterfaceScale(percent), "interfaceScale");
 }
 void LocalPrefs::setWindowSize(QSize value) {
     assign(windowSize_, usableWindowSize(value), "windowSize");

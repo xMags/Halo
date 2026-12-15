@@ -67,11 +67,15 @@
 #include "window/InitialWindowSize.h"
 #include "window/TextFocusRelease.h"
 
+#include <QByteArray>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
@@ -79,6 +83,7 @@
 #include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QStyleHints>
 #include <QTimer>
 
@@ -202,11 +207,6 @@ int main(int argc, char* argv[]) {
     // also turns ClearType's coloured edges into grayscale. Before any window
     // or text item exists.
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
-    const QGuiApplication app(argc, argv);
-    // libmpv refuses to start unless numbers are read and written the C way,
-    // and Qt just set the C library's locale from the system (on Linux). Set
-    // it back here, after Qt and before any mpv instance or other thread exists.
-    std::setlocale(LC_NUMERIC, "C");
     // The publisher's folder holds the app's data (`%APPDATA%\Last Projects\Halo`,
     // `%LOCALAPPDATA%\Last Projects\Halo`): a bare `Halo` folder in the local
     // app data is where the installer puts the program, which an uninstall
@@ -291,13 +291,24 @@ int main(int argc, char* argv[]) {
         QStringLiteral("size"),
         QStringLiteral("Open the window with a client area of <WxH> (for checks)."),
         QStringLiteral("WxH"));
+    const QCommandLineOption restarted(
+        QStringLiteral("restarted"),
+        QStringLiteral("Wait for the Halo this one replaces to end (Halo restarting itself)."));
     const QCommandLineOption autoplay(
         QStringLiteral("autoplay"),
         QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
     parser.addOptions({checkAction, windowSize, autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
                        pacing, subtitle, gallery, themeChoice, playerMode, snapshot,
-                       snapshotAfter});
-    parser.process(app);
+                       snapshotAfter, restarted});
+    // Read once before the application exists, for what must be settled by
+    // then (which profile, and so which settings); `process` below reads them
+    // again and answers --help and mistakes. Only the flags matter here, so
+    // the local encoding of the arguments is good enough.
+    QStringList earlyArguments;
+    for (int index = 0; index < argc; ++index) {
+        earlyArguments.append(QString::fromLocal8Bit(argv[index]));
+    }
+    static_cast<void>(parser.parse(earlyArguments));
 
     // Check runs (scripted flags) never touch the person's own profile: their
     // settings, saved session and app data go under a separate name, so a
@@ -309,6 +320,29 @@ int main(int argc, char* argv[]) {
                           parser.isSet(openTitle) || parser.isSet(checkAction);
     const QString profileName = profileNameFor(qEnvironmentVariable("HALO_PROFILE"), scripted);
     QGuiApplication::setApplicationName(profileName);
+
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                       QGuiApplication::organizationName(), profileName);
+    halo::core::LocalPrefs prefs(settings);
+
+    // The interface size chosen in Settings, as Qt's scale factor over the
+    // display's: Qt fixes it when the application is made, so it is set now
+    // and a change applies at the next start. A QT_SCALE_FACTOR given by
+    // hand is left as it is.
+    int appliedInterfaceScale = prefs.interfaceScale();
+#if defined(Q_OS_LINUX)
+    if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR") &&
+        appliedInterfaceScale != halo::core::LocalPrefs::kDefaultInterfaceScale) {
+        qputenv("QT_SCALE_FACTOR", QByteArray::number(appliedInterfaceScale / 100.0, 'f', 2));
+    }
+#endif
+
+    const QGuiApplication app(argc, argv);
+    // libmpv refuses to start unless numbers are read and written the C way,
+    // and Qt just set the C library's locale from the system (on Linux). Set
+    // it back here, after Qt and before any mpv instance or other thread exists.
+    std::setlocale(LC_NUMERIC, "C");
+    parser.process(app);
 
     // What fails leaves a line in crash.log, in the app's log folder.
     static halo::core::CrashLog* crashLog = nullptr;
@@ -344,7 +378,10 @@ int main(int argc, char* argv[]) {
     halo::platform::InstanceGuard instanceGuard(instanceName);
     std::optional<halo::platform::ActivationServer> activation;
     if (!scripted) {
-        const auto claim = instanceGuard.claim();
+        // A restart's new Halo waits for the old one to let go.
+        const auto claim = instanceGuard.claim(parser.isSet(restarted)
+                                                   ? halo::platform::InstanceGuard::kRestartWait
+                                                   : std::chrono::milliseconds{0});
         if (claim == halo::platform::InstanceGuard::Claim::HeldElsewhere) {
             static_cast<void>(halo::platform::ActivationServer::notify(instanceName));
             return 0;
@@ -354,10 +391,6 @@ int main(int argc, char* argv[]) {
             static_cast<void>(activation->listen());
         }
     }
-
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope,
-                       QGuiApplication::organizationName(), profileName);
-    halo::core::LocalPrefs prefs(settings);
 
     // Check runs open at the size they name, or the fixed check size; the
     // person's own runs at the size they last resized the window to, or the
@@ -527,6 +560,22 @@ int main(int argc, char* argv[]) {
     halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings,
                                            transport);
+    settingsModel.setAppliedInterfaceScale(appliedInterfaceScale);
+    // Starts a new Halo, which waits for this one (`--restarted`), and closes
+    // this one the usual way, so what is playing is saved first.
+    QObject::connect(&settingsModel, &halo::app::SettingsModel::restartRequested, appWindow.get(),
+                     [&appWindow] {
+                         QStringList arguments = QCoreApplication::arguments().mid(1);
+                         if (!arguments.contains(QStringLiteral("--restarted"))) {
+                             arguments.append(QStringLiteral("--restarted"));
+                         }
+                         if (!QProcess::startDetached(QCoreApplication::applicationFilePath(),
+                                                      arguments)) {
+                             qWarning() << "Could not start Halo again";
+                             return;
+                         }
+                         appWindow->requestClose();
+                     });
     halo::app::TmdbKeyModel tmdbKeyModel(tmdbKey, opener);
     // The account's profile picture, kept on this PC between launches.
     const QString accountPictureDirectory =
