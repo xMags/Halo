@@ -31,6 +31,22 @@ void* procAddress(void* /*context*/, const char* name) {
     return current != nullptr ? reinterpret_cast<void*>(current->getProcAddress(name)) : nullptr;
 }
 
+/// mpv's render API expects OpenGL's default state (`render_gl.h`, "OpenGL
+/// state"), naming GL_BLEND and GL_SCISSOR_TEST, but Qt Quick hands over its
+/// context as it last drew the scene, blending on. Hardware-decoded frames
+/// then came out black or garbled (seen with NVDEC on NVIDIA). Sets what the
+/// scene graph's renderer changes back to the defaults; Qt restores its own
+/// state after `endExternalCommands`.
+void setDefaultStateForMpv(QOpenGLFunctions& gl) {
+    gl.glDisable(GL_BLEND);
+    gl.glDisable(GL_SCISSOR_TEST);
+    gl.glDisable(GL_DEPTH_TEST);
+    gl.glDisable(GL_STENCIL_TEST);
+    gl.glDisable(GL_CULL_FACE);
+    gl.glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    gl.glDepthMask(GL_TRUE);
+}
+
 }  // namespace
 
 std::unique_ptr<GlVideoRenderer> GlVideoRenderer::create(QQuickWindow& window,
@@ -149,6 +165,7 @@ void GlVideoRenderer::render() {
     }
     pending_ = false;
     window_.beginExternalCommands();
+    setDefaultStateForMpv(*context_->functions());
     mpv_opengl_fbo target{static_cast<int>(framebuffer_), size_.width(), size_.height(), 0};
     // Not flipped: a texture wrapped with QSGOpenGLTexture is sampled with
     // GL's own orientation, the one mpv draws an FBO in (flipping it showed
