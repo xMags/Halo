@@ -5,8 +5,9 @@
 namespace halo::app {
 
 /// The window's client size on a first start, in device-independent pixels:
-/// the owner's own window, measured at 125% scaling (1704 x 1158 physical).
-inline constexpr QSize kDefaultWindowSize{1363, 926};
+/// wide enough for Home's wide layout with four Continue watching cards in
+/// view (the content column past `HaloTheme.breakpointWide`).
+inline constexpr QSize kDefaultWindowSize{1769, 1111};
 
 /// The smallest window the app allows (as `AppWindow` enforces).
 inline constexpr QSize kMinimumWindowSize{640, 400};
