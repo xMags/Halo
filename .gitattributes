@@ -1,2 +1,5 @@
 # GitHub language stats: the Qt app's headers are C++, not C.
 apps/desktop/**/*.h linguist-language=C++
+
+# Shell scripts run on Linux, so they keep LF endings in every checkout.
+*.sh text eol=lf
