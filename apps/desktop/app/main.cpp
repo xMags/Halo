@@ -83,6 +83,7 @@
 #include <QTimer>
 
 #include <chrono>
+#include <clocale>
 #include <cstdio>
 #include <memory>
 #include <optional>
@@ -202,6 +203,10 @@ int main(int argc, char* argv[]) {
     // or text item exists.
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     const QGuiApplication app(argc, argv);
+    // libmpv refuses to start unless numbers are read and written the C way,
+    // and Qt just set the C library's locale from the system (on Linux). Set
+    // it back here, after Qt and before any mpv instance or other thread exists.
+    std::setlocale(LC_NUMERIC, "C");
     // The publisher's folder holds the app's data (`%APPDATA%\Last Projects\Halo`,
     // `%LOCALAPPDATA%\Last Projects\Halo`): a bare `Halo` folder in the local
     // app data is where the installer puts the program, which an uninstall
