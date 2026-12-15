@@ -249,6 +249,10 @@ endif()
 halo_add_test(tst_sleep_inhibitor
     SOURCES instance/tst_sleep_inhibitor.cpp
     DEPENDS halo_platform_process)
+if(LINUX)
+    # A stand-in screen saver service on the session bus.
+    target_link_libraries(tst_sleep_inhibitor PRIVATE Qt6::DBus)
+endif()
 
 # A separate process that the crash recorder test lets fault.
 add_executable(crash_probe process/crash_probe.cpp)

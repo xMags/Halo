@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QString>
+#include <QtGlobal>
+
 #include <memory>
 
 namespace halo::platform {
@@ -17,5 +20,12 @@ public:
 
 /// The platform's inhibitor.
 [[nodiscard]] std::unique_ptr<SleepInhibitor> createSleepInhibitor();
+
+#ifdef Q_OS_LINUX
+/// The Linux inhibitor, asking `service` (a bus name serving the screen
+/// saver's interface at its usual path) rather than the desktop's own, so a
+/// test can stand in for it.
+[[nodiscard]] std::unique_ptr<SleepInhibitor> createScreenSaverInhibitor(const QString& service);
+#endif
 
 }  // namespace halo::platform
