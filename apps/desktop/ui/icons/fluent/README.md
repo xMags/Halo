@@ -21,6 +21,7 @@ theme's colour.
 | `chevronLeft` | `ic_fluent_chevron_left_20_regular` |
 | `chevronRight` | `ic_fluent_chevron_right_20_regular` |
 | `chevronUp` | `ic_fluent_chevron_up_20_regular` |
+| `clear` | `ic_fluent_dismiss_12_filled` (12 px: drawn at 10) |
 | `clock` | `ic_fluent_clock_20_regular` |
 | `close` | `ic_fluent_dismiss_20_regular` |
 | `cloudDownload` | `ic_fluent_cloud_arrow_down_20_regular` |
