@@ -213,6 +213,10 @@ int main(int argc, char* argv[]) {
     // removes.
     QGuiApplication::setOrganizationName(QStringLiteral("Last Projects"));
     QGuiApplication::setApplicationName(QStringLiteral("Halo"));
+    // The launcher the desktop matches the window to, for its name and icon
+    // in the dock (Linux: `LastProjects.Halo.desktop`); the same id Windows
+    // files the app's notifications under.
+    QGuiApplication::setDesktopFileName(QStringLiteral("LastProjects.Halo"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Halo"));
     QGuiApplication::setApplicationVersion(QStringLiteral(HALO_APP_VERSION));
     // Closing is decided by the app window's close path (which saves the

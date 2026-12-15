@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Halo
+GenericName=Media Center
+Comment=Watch films and series
+Exec=halo
+Icon=LastProjects.Halo
+Terminal=false
+Categories=AudioVideo;Video;Player;
+StartupNotify=true

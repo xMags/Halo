@@ -211,4 +211,13 @@ else()
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
             DESTINATION ${CMAKE_INSTALL_BINDIR}
             FILES_MATCHING PATTERN "*.otf" PATTERN "*.ttf" PATTERN "OFL-*.txt" PATTERN "OFL-*.md")
+    # The launcher and its icon, which the desktop shows for the window
+    # (matched by the id `main.cpp` gives the app).
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../assets/linux/LastProjects.Halo.desktop"
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    foreach(_halo_icon_size 16 24 32 48 64 128 256)
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../assets/linux/icons/${_halo_icon_size}.png"
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${_halo_icon_size}x${_halo_icon_size}/apps
+                RENAME LastProjects.Halo.png)
+    endforeach()
 endif()
