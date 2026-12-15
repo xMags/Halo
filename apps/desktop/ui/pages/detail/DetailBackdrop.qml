@@ -38,10 +38,10 @@ Item {
         Image {
             id: picture
 
-            readonly property real scale: Math.max(cover.width / Math.max(1, implicitWidth),
-                                                   cover.height / Math.max(1, implicitHeight))
-            width: implicitWidth * scale
-            height: implicitHeight * scale
+            readonly property real coverScale: Math.max(cover.width / Math.max(1, implicitWidth),
+                                                        cover.height / Math.max(1, implicitHeight))
+            width: implicitWidth * coverScale
+            height: implicitHeight * coverScale
             x: (cover.width - width) / 2
             y: (cover.height - height) * cover.alignY
             source: cover.source
