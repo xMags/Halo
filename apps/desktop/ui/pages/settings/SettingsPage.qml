@@ -677,7 +677,9 @@ Item {
                                 }
 
                                 Label {
-                                    text: qsTr("System follows your Windows setting")
+                                    text: Qt.platform.os === "windows"
+                                          ? qsTr("System follows your Windows setting")
+                                          : qsTr("System follows your desktop's light or dark style")
                                     font.pixelSize: 12
                                     color: HaloTheme.palette.textSecondary
                                 }
