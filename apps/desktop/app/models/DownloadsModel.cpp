@@ -20,6 +20,13 @@
 #include <QProcess>
 #include <QUrl>
 
+#ifdef Q_OS_LINUX
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QStringList>
+#endif
+
 #include <algorithm>
 #include <cmath>
 
@@ -709,6 +716,26 @@ void DownloadsModel::showInFolder(const QString& jobId) const {
         if (explorer.startDetached()) {
             return;
         }
+    }
+#elif defined(Q_OS_LINUX)
+    if (exists) {
+        // The file manager's own service opens the folder with the file
+        // selected (GNOME Files, Dolphin and others; started on demand).
+        // Without one, the folder opens as below.
+        auto message = QDBusMessage::createMethodCall(
+            u"org.freedesktop.FileManager1"_s, u"/org/freedesktop/FileManager1"_s,
+            u"org.freedesktop.FileManager1"_s, u"ShowItems"_s);
+        message << QStringList{QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded)} << QString();
+        auto* call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message));
+        const QUrl folder = QUrl::fromLocalFile(QFileInfo(file).absolutePath());
+        QObject::connect(call, &QDBusPendingCallWatcher::finished, call,
+                         [folder](QDBusPendingCallWatcher* finished) {
+                             if (finished->isError()) {
+                                 QDesktopServices::openUrl(folder);
+                             }
+                             finished->deleteLater();
+                         });
+        return;
     }
 #endif
     QDesktopServices::openUrl(
