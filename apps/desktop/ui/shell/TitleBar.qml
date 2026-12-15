@@ -3,8 +3,7 @@ import Halo.App
 import Halo.Ui
 
 // The app-drawn title bar, 32 px: the brand at the left, the window buttons
-// inside the 138 px the design keeps for them at the right (or at the left,
-// before the brand, where the desktop puts them there), and everything
+// inside the 138 px the design keeps for them at the right, and everything
 // between a handle to move the window by. Shown only where the platform
 // leaves the title bar to the app.
 //
@@ -51,7 +50,7 @@ Item {
     }
 
     Row {
-        x: (root.windowFrame.captionButtonsLeading ? windowButtons.width : 0) + 12
+        x: 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
         visible: root.showBrand
@@ -71,7 +70,7 @@ Item {
 
     Button {
         objectName: "restartToUpdate"
-        anchors.right: root.windowFrame.captionButtonsLeading ? parent.right : windowButtons.left
+        anchors.right: windowButtons.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         visible: root.updates !== null
@@ -87,7 +86,7 @@ Item {
     WindowButtons {
         id: windowButtons
 
-        x: root.windowFrame.captionButtonsLeading ? 0 : parent.width - width
+        anchors.right: parent.right
         height: parent.height
         windowFrame: root.windowFrame
     }

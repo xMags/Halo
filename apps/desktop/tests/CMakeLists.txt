@@ -278,13 +278,6 @@ halo_add_test(tst_app_window GUI
     SOURCES window/tst_app_window.cpp
     DEPENDS halo_window)
 
-if(NOT WIN32)
-    # Where the desktop puts the window buttons the app draws.
-    halo_add_test(tst_caption_layout
-        SOURCES window/tst_caption_layout.cpp
-        DEPENDS halo_window)
-endif()
-
 halo_add_test(tst_app_theme GUI
     SOURCES app/tst_theme.cpp
     DEPENDS halo_app halo_appplugin)

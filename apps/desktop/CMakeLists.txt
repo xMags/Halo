@@ -12,14 +12,11 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Gui Qml Quick QuickControl
 # pinned to the Qt version this is built with, and kept inside player/render.
 # Linux's OpenGL path needs only public API. ShaderTools compiles the HDR
 # compositor and the pictures drawn straight from their pixels (Windows) and
-# the window's corners (Linux). DBus reads the desktop's window-button layout
-# (Linux).
+# the window's corners (Linux).
 find_package(Qt6 REQUIRED COMPONENTS ShaderTools)
 if(WIN32)
     set(QT_NO_PRIVATE_MODULE_WARNING ON)
     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
-elseif(LINUX)
-    find_package(Qt6 REQUIRED COMPONENTS DBus)
 endif()
 qt_standard_project_setup(REQUIRES 6.8)
 

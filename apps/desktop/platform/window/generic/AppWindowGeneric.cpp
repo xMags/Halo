@@ -15,7 +15,7 @@ constexpr QSize kMinimumSize{640, 400};
 }  // namespace
 
 AppWindowGeneric::AppWindowGeneric(const QString& title, const QSize& initialSize)
-    : title_(title), initialSize_(initialSize), captionLayout_(readCaptionLayout()) {}
+    : title_(title), initialSize_(initialSize) {}
 
 void AppWindowGeneric::attach(QWindow& window) {
     window_ = &window;

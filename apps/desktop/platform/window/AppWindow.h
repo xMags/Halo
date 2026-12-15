@@ -5,7 +5,6 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
-#include <QStringList>
 
 #include <memory>
 
@@ -37,11 +36,6 @@ class AppWindow : public QObject {
     /// True where the app also draws the rest of the frame: rounded corners,
     /// the outline and the resize borders.
     Q_PROPERTY(bool drawsFrame READ drawsFrame CONSTANT)
-    /// The window buttons the app draws, in order: `minimize`, `maximize`,
-    /// `close`, as the desktop places them (some may be left out).
-    Q_PROPERTY(QStringList captionButtons READ captionButtons CONSTANT)
-    /// The buttons go at the title bar's start (left) instead of its end.
-    Q_PROPERTY(bool captionButtonsLeading READ captionButtonsLeading CONSTANT)
     /// The client area in physical pixels, as the platform has it. Qt keeps a
     /// window's size in whole logical pixels, so at a fractional scale this
     /// can be half a pixel off the logical size times the scale (1798 device
@@ -75,10 +69,6 @@ public:
     [[nodiscard]] virtual bool fullscreen() const = 0;
     [[nodiscard]] virtual bool drawsTitleBar() const = 0;
     [[nodiscard]] virtual bool drawsFrame() const { return false; }
-    [[nodiscard]] virtual QStringList captionButtons() const {
-        return {QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
-    }
-    [[nodiscard]] virtual bool captionButtonsLeading() const { return false; }
     [[nodiscard]] QSize physicalSize() const { return physicalSize_; }
     [[nodiscard]] QColor borderColor() const { return borderColor_; }
     void setBorderColor(const QColor& color) {
