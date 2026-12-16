@@ -1,6 +1,7 @@
 #include "secrets/SecretStore.h"
 
 #include <QEventLoop>
+#include <QLoggingCategory>
 #include <QTimer>
 
 #include <keychain.h>
@@ -9,6 +10,8 @@
 namespace halo::core {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lcSecrets, "halo.secrets")
 
 /// Delivers `result` from the event loop, as every callback is.
 template <typename T>
@@ -73,6 +76,17 @@ QString KeychainSecretStore::entryKey(const QString& key) const {
     return service_ + u'/' + key;
 }
 
+void KeychainSecretStore::fallBack(const QKeychain::Job& job) {
+    if (std::exchange(fellBack_, true)) {
+        return;
+    }
+    // Sign-ins then last until the app quits: worth one line in the log,
+    // which is otherwise the only sign of a keyring that cannot be reached.
+    qCWarning(lcSecrets).noquote()
+        << "the system's credential store is unavailable (" + job.errorString() +
+               "); sign-ins are kept until Halo quits";
+}
+
 void KeychainSecretStore::started(QKeychain::Job& job) {
     ++pending_;
     QObject::connect(&job, &QKeychain::Job::finished, &job, [this] { --pending_; });
@@ -120,7 +134,7 @@ void KeychainSecretStore::read(const QString& key, Reply<std::optional<QByteArra
                              return;
                          }
                          if (serviceUnavailable(read->error())) {
-                             fellBack_ = true;
+                             fallBack(*finished);
                              memory_.read(key, std::move(reply));
                              return;
                          }
@@ -149,7 +163,7 @@ void KeychainSecretStore::write(const QString& key, const QByteArray& value,
                 return;
             }
             if (serviceUnavailable(finished->error())) {
-                fellBack_ = true;
+                fallBack(*finished);
                 memory_.write(key, value, std::move(reply));
                 return;
             }
@@ -176,7 +190,7 @@ void KeychainSecretStore::remove(const QString& key, Reply<std::monostate> reply
                          }
                          // Without a service there is nothing kept there to forget.
                          if (serviceUnavailable(finished->error())) {
-                             fellBack_ = true;
+                             fallBack(*finished);
                              reply(std::monostate{});
                              return;
                          }

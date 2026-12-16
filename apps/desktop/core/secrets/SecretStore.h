@@ -81,6 +81,9 @@ private:
     void started(QKeychain::Job& job);
     /// The name `key` is filed under: `<service>/<key>`.
     [[nodiscard]] QString entryKey(const QString& key) const;
+    /// The credential service is unavailable (`job` says why): secrets stay in
+    /// memory for the rest of the run, which the log says once.
+    void fallBack(const QKeychain::Job& job);
 
     int pending_ = 0;
     QString service_;
