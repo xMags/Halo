@@ -58,6 +58,7 @@
 #include "sync/LocalPrefs.h"
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
+#include "update/AppImageEntry.h"
 #include "update/OldAppData.h"
 #include "update/OldAppNotice.h"
 #include "update/OldInstall.h"
@@ -644,6 +645,12 @@ int main(int argc, char* argv[]) {
                                    : QStringLiteral(HALO_UPDATE_FEED);
     halo::app::UpdateController updates(
         scripted ? nullptr : halo::platform::makeUpdater(updateFeed), {});
+    // Started from an AppImage (Linux), the app puts itself in the desktop's
+    // menu, as an installer would: a few small files, written only when they
+    // changed (the AppImage moved, or brought new icons).
+    if (const auto appImage = halo::platform::runningAppImage(); appImage && !scripted) {
+        static_cast<void>(halo::platform::writeAppImageEntry(*appImage));
+    }
     halo::app::OldAppNotice::Platform oldAppPlatform;
     if (!scripted) {
         oldAppPlatform.find = &halo::platform::findOldInstall;

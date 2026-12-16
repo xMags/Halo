@@ -332,6 +332,11 @@ halo_add_test(tst_old_app_data
     SOURCES update/tst_old_app_data.cpp
     DEPENDS halo_platform_update)
 
+# The menu entry a Linux AppImage writes for itself, on real folders.
+halo_add_test(tst_appimage_entry
+    SOURCES update/tst_appimage_entry.cpp
+    DEPENDS halo_platform_update)
+
 if(WIN32)
     # The steps the real window takes into and out of fullscreen. Not GUI:
     # it needs the real Windows platform, so it skips itself unless

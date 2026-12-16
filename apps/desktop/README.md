@@ -331,6 +331,17 @@ libmpv plays through PulseAudio (which PipeWire also serves) or ALSA. It is
 built without mpv's own windows (X11, Wayland, DRM): Halo hands mpv no
 display, so only FFmpeg's copy-back hardware decoders can apply.
 
+The AppImage updates itself from the same feed as Windows, on Velopack's
+`linux` channel (`platform/update/velopack`, shared with Windows): a release
+downloads in the background and replaces the file in place at the next start
+or on "Restart to update"; a file in a folder the person cannot write asks for
+an administrator's password (`pkexec`). Velopack adds no menu entry on Linux,
+so a start from the AppImage writes its own (`platform/update/AppImageEntry`):
+`~/.local/share/applications/LastProjects.Halo.desktop` and its hicolor
+icons, rewritten when the file moves, hidden once it is deleted (`TryExec`),
+and left out when another tool's entry already starts it. Run outside an
+AppImage (a build folder, the `.deb`), Halo neither updates nor writes one.
+
 `scripts/package.sh` builds a `.deb` against the distribution's own Qt 6 and
 `libmpv2` with `cpack` (`dpkg -i` installs it), for local use; releases are
 the AppImage. Under WSL set `HALO_MPV_SOFTWARE_GL=1` when there is no GPU.

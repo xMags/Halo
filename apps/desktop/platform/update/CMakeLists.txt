@@ -18,6 +18,8 @@ halo_add_library(halo_platform_update
     INCLUDE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.."
     SOURCES
         Updater.h
+        AppImageEntry.h
+        AppImageEntry.cpp
         OldInstall.h
         OldInstall.cpp
         OldAppData.h
