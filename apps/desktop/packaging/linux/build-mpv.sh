@@ -22,6 +22,23 @@ fetch() {
         echo "$name $tag is at $actual, not the pinned $commit" >&2
         exit 1
     fi
+    collect_licenses "$work/$name" "$prefix/share/licenses/$name"
+}
+
+# Keeps a source tree's licence and notice files under <dest>, in their own
+# folders, for the AppImage to carry (the sources are deleted after the
+# build). Generous on purpose: a third-party folder that is not compiled in
+# costs a few kilobytes.
+collect_licenses() {
+    local src="$1" dest="$2"
+    mkdir -p "$dest"
+    (cd "$src" && find . \( -name .git -o -name tests -o -name examples \) -prune -o -type f \
+        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \
+        -o -name Copyright -o -name qt_attribution.json -o -path './LICENSES/*' \) -print0) |
+        while IFS= read -r -d '' file; do
+            mkdir -p "$dest/$(dirname "$file")"
+            cp "$src/$file" "$dest/$file"
+        done
 }
 
 meson_build() {
@@ -40,9 +57,11 @@ meson_build dav1d -Denable_tools=false -Denable_tests=false
 fetch ffmpeg https://github.com/FFmpeg/FFmpeg.git n9.0.3 76c070aa057b590b75343e848f8b98b03c496572
 (
     cd "$work/ffmpeg"
-    # OpenSSL (for https streams) is linked from the system, not shipped,
-    # so its security fixes come from the distribution; its Apache licence
-    # needs GPL version 3.
+    # OpenSSL (for https streams) is 22.04's OpenSSL 3, which the AppImage
+    # carries: newer distributions ship only OpenSSL 4 (libssl.so.4, Fedora
+    # 45 and Arch), so the system's cannot stand in. Its fixes arrive with a
+    # rebuilt image, which takes 22.04's latest. Its Apache licence needs GPL
+    # version 3.
     # Of the devices only lavfi, the generated sources the player's tests
     # play (av://lavfi:anullsrc); capture devices are not wanted.
     ./configure --prefix="$prefix" --enable-shared --disable-static \

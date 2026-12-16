@@ -111,6 +111,16 @@ for library in "${system_libraries[@]}"; do
     fi
 done
 
+# The licences of what the AppImage carries: Halo's own, and those of the
+# libraries built from source in the image (Qt, libmpv and its libraries).
+# linuxdeploy has already put each bundled system library's copyright file
+# in usr/share/doc.
+licenses="$appdir/usr/share/licenses"
+mkdir -p "$licenses/halo" "$licenses/qt"
+cp /src/LICENSE "$licenses/halo/LICENSE"
+cp -r /opt/qt/licenses/. "$licenses/qt/"
+cp -r /opt/mpv/share/licenses/. "$licenses/"
+
 # The app loads libmpv from beside its executable (player/mpv/MpvApi.cpp);
 # its own libraries stay in usr/lib, found through its run path.
 rm -f "$appdir/usr/bin/libmpv.so.2"
@@ -134,6 +144,11 @@ mkdir -p "$releases"
 vpk pack --packId Halo --packVersion "$version" --packTitle Halo --packAuthors "Last Projects" \
     --runtime linux-x64 --packDir "$appdir" --mainExe halo \
     --outputDir "$releases"
+
+# The AppImage again under the name the product site links, which carries
+# the version (the feed's own copy keeps Velopack's fixed name).
+rm -f "$out"/Halo_*_x86_64.AppImage
+cp "$releases/Halo.AppImage" "$out/Halo_${version}_x86_64.AppImage"
 
 # The container runs as root: on a Linux host the files go back to the person
 # who started the build.

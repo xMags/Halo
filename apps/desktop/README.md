@@ -311,6 +311,15 @@ Publishing a release uploads `build\package\releases` to a GitHub release
 the app finds its updates in the ten newest releases that carry the feed, so
 a release with only the Android app does not hide them.
 
+A release carries both channels under one tag: upload Windows first, as
+above (a draft unless `--publish`), then add Linux to the same release with
+`vpk upload github --repoUrl https://github.com/xMags/Halo --outputDir build/package-linux/releases --channel linux --token <token> --tag v<version> --merge`
+(from the build image, or any machine with vpk at the library's version),
+and attach the two versioned files for the product site
+(`Halo_<version>_x64-setup.exe`, `Halo_<version>_x86_64.AppImage`). Merging
+into a draft has not been tried yet: if vpk does not find the draft, publish
+the Windows upload first.
+
 **Linux releases** are an AppImage packed with Velopack, built in Docker on
 Ubuntu 22.04 (glibc 2.35), so it runs on distributions from about 2022 on:
 `scripts\package-appimage.ps1` on Windows (Docker Desktop) or
@@ -324,7 +333,11 @@ reuse it and keep the build tree in the `halo-linux-build` volume.
 libraries, Qt plugins and QML modules with linuxdeploy, refuses anything that
 needs a glibc newer than 2.35, and packs it with `vpk`.
 `build/package-linux/releases` then holds `Halo.AppImage`, the full package
-and the feed `releases.linux.json`. What a desktop always has comes from the
+and the feed `releases.linux.json`; `build/package-linux/Halo_<version>_x86_64.AppImage`
+is the same file under the name the product site links. The AppImage carries
+the licences of what it bundles in `usr/share/licenses` (Halo's, Qt's, and
+libmpv's and its libraries', kept by the build image) and `usr/share/doc`
+(each system library's, added by linuxdeploy). What a desktop always has comes from the
 system, not the AppImage: glibc, GL, X11 and Wayland, fontconfig and
 FreeType, HarfBuzz and FriBidi, GLib, OpenSSL and the keyring's libsecret.
 libmpv plays through PulseAudio (which PipeWire also serves) or ALSA. It is

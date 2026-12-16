@@ -21,6 +21,22 @@ modules=(
     "qtwayland e07f1168b2d65ee191c5220ad14a524f6fa1f64c"
 )
 
+# Keeps a source tree's licence and notice files under <dest>, in their own
+# folders, for the AppImage to carry (the sources are deleted after the
+# build). Generous on purpose: a third-party folder that is not compiled in
+# costs a few kilobytes.
+collect_licenses() {
+    local src="$1" dest="$2"
+    mkdir -p "$dest"
+    (cd "$src" && find . \( -name .git -o -name tests -o -name examples \) -prune -o -type f \
+        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \
+        -o -name Copyright -o -name qt_attribution.json -o -path './LICENSES/*' \) -print0) |
+        while IFS= read -r -d '' file; do
+            mkdir -p "$dest/$(dirname "$file")"
+            cp "$src/$file" "$dest/$file"
+        done
+}
+
 mkdir -p "$work"
 for entry in "${modules[@]}"; do
     read -r module commit <<<"$entry"
@@ -37,8 +53,9 @@ for entry in "${modules[@]}"; do
     if [[ "$module" == qtbase ]]; then
         # ICU is left out (Qt's own text boundaries are enough, and ICU would
         # add 30 MB). FreeType and fontconfig are the system's, so text
-        # follows the desktop's font settings. OpenSSL is loaded at run time,
-        # so TLS fixes come from the system. Vulkan is not used: Qt Quick and
+        # follows the desktop's font settings. OpenSSL is loaded at run time:
+        # the AppImage carries libmpv's OpenSSL 3 (build-mpv.sh), which Qt
+        # finds there. Vulkan is not used: Qt Quick and
         # mpv both draw with OpenGL on Linux.
         "$src/configure" -prefix "$prefix" -release -shared -opensource -confirm-license \
             -nomake examples -nomake tests \
@@ -50,5 +67,6 @@ for entry in "${modules[@]}"; do
     fi
     cmake --build . --parallel
     cmake --install .
+    collect_licenses "$src" "$prefix/licenses/$module"
 done
 echo "Qt $version is installed in $prefix"
