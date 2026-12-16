@@ -311,6 +311,26 @@ Publishing a release uploads `build\package\releases` to a GitHub release
 the app finds its updates in the ten newest releases that carry the feed, so
 a release with only the Android app does not hide them.
 
-`scripts/package.sh` builds the `.deb` with
-`cpack` (`dpkg -i` installs it; it depends on the distribution's Qt 6 and
-`libmpv2`). Under WSL set `HALO_MPV_SOFTWARE_GL=1` when there is no GPU.
+**Linux releases** are an AppImage packed with Velopack, built in Docker on
+Ubuntu 22.04 (glibc 2.35), so it runs on distributions from about 2022 on:
+`scripts\package-appimage.ps1` on Windows (Docker Desktop) or
+`scripts/package-appimage.sh` on Linux. The build image
+(`packaging/linux/Dockerfile`) builds Qt 6.10.3 (shared, without the Windows
+kit's patches) and libmpv with FFmpeg, libass, libplacebo and dav1d from
+source at pinned commits; the first run takes most of an hour, later ones
+reuse it and keep the build tree in the `halo-linux-build` volume.
+`packaging/linux/package.sh` then runs the checks under a virtual display
+(`-NoCheck`/`--no-check` skips them), installs into an AppDir, collects the
+libraries, Qt plugins and QML modules with linuxdeploy, refuses anything that
+needs a glibc newer than 2.35, and packs it with `vpk`.
+`build/package-linux/releases` then holds `Halo.AppImage`, the full package
+and the feed `releases.linux.json`. What a desktop always has comes from the
+system, not the AppImage: glibc, GL, X11 and Wayland, fontconfig and
+FreeType, HarfBuzz and FriBidi, GLib, OpenSSL and the keyring's libsecret.
+libmpv plays through PulseAudio (which PipeWire also serves) or ALSA. It is
+built without mpv's own windows (X11, Wayland, DRM): Halo hands mpv no
+display, so only FFmpeg's copy-back hardware decoders can apply.
+
+`scripts/package.sh` builds a `.deb` against the distribution's own Qt 6 and
+`libmpv2` with `cpack` (`dpkg -i` installs it), for local use; releases are
+the AppImage. Under WSL set `HALO_MPV_SOFTWARE_GL=1` when there is no GPU.
