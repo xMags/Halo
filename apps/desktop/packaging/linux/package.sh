@@ -56,10 +56,21 @@ export LD_LIBRARY_PATH=/opt/qt/lib:/opt/mpv/lib
 export QMAKE=/opt/qt/bin/qmake
 export QML_SOURCES_PATHS="$app/ui:$app/app/qml"
 export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
-# GLib stays the system's, as on every desktop: the keyring library Halo
-# loads at run time (libsecret, through QtKeychain) links the system's newer
-# GLib, which an older bundled copy, loaded first by Qt, would break.
-exclude=(--exclude-library 'libglib-2.0.so*')
+# The system's own core libraries stay the system's: GLib and what systemd
+# is built on. Every desktop has them, under these names, and the keyring
+# library Halo loads at run time (libsecret, through QtKeychain) links the
+# system's newer copies, through GLib and libmount; an older bundled one,
+# loaded first, keeps it from loading (newer libmount needs a newer
+# libsystemd). They come in as dependencies of PulseAudio's client and of
+# each other.
+system_libraries=(
+    'libglib-2.0.so*' 'libsystemd.so*' 'libgcrypt.so*' 'libcap.so*'
+    'liblzma.so*' 'libzstd.so*' 'liblz4.so*' 'libffi.so*'
+)
+exclude=()
+for library in "${system_libraries[@]}"; do
+    exclude+=(--exclude-library "$library")
+done
 linuxdeploy --appdir "$appdir" "${exclude[@]}" \
     --executable "$appdir/usr/bin/halo" \
     --library /opt/mpv/lib/libmpv.so.2 \
@@ -84,6 +95,21 @@ for plugin in "${wayland_plugins[@]}"; do
     deploy_args+=(--deploy-deps-only "$appdir/usr/plugins/$plugin")
 done
 linuxdeploy --appdir "$appdir" "${exclude[@]}" "${deploy_args[@]}"
+
+# The Qt plugin deploys Qt's own dependencies without the exclude list, so
+# some come back with it: they are taken out again, and the build stops if
+# any copy is left. With 22.04's copies loaded first, a newer system's
+# libsecret cannot load, and the session is kept in memory only (signed out
+# at every start).
+for library in "${system_libraries[@]}"; do
+    rm -f "$appdir"/usr/lib/$library
+done
+for library in "${system_libraries[@]}"; do
+    if compgen -G "$appdir/usr/lib/$library" >/dev/null; then
+        echo "A system library is still in the AppDir: $appdir/usr/lib/$library" >&2
+        exit 1
+    fi
+done
 
 # The app loads libmpv from beside its executable (player/mpv/MpvApi.cpp);
 # its own libraries stay in usr/lib, found through its run path.
