@@ -1,9 +1,15 @@
 # The installed app's updates, through the installer that installed it
-# (Velopack on Windows), and the retired Halo app it replaces.
-if(WIN32)
-    set(_halo_update_sources win/VelopackUpdater.cpp win/OldInstallWin.cpp)
+# (Velopack: the Windows installer and the Linux AppImage), and the retired
+# Halo app it replaces (Windows only).
+if(TARGET halo_velopack)
+    set(_halo_update_sources velopack/VelopackUpdater.cpp)
 else()
-    set(_halo_update_sources generic/NoUpdater.cpp generic/OldInstallGeneric.cpp)
+    set(_halo_update_sources generic/NoUpdater.cpp)
+endif()
+if(WIN32)
+    list(APPEND _halo_update_sources win/OldInstallWin.cpp)
+else()
+    list(APPEND _halo_update_sources generic/OldInstallGeneric.cpp)
 endif()
 
 halo_add_library(halo_platform_update
@@ -19,6 +25,9 @@ halo_add_library(halo_platform_update
         ${_halo_update_sources}
     DEPENDS halo_core
 )
+if(TARGET halo_velopack)
+    target_link_libraries(halo_platform_update PRIVATE halo_velopack)
+endif()
 if(WIN32)
-    target_link_libraries(halo_platform_update PRIVATE halo_velopack ole32 shell32)
+    target_link_libraries(halo_platform_update PRIVATE ole32 shell32)
 endif()

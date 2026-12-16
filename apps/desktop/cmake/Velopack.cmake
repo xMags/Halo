@@ -1,13 +1,17 @@
 # Velopack's C/C++ library: the installer's start-up hooks and the app's
 # updates (MIT licence). The release archive is fetched at a pinned version
-# and checked against its SHA-256. Windows x64 only; other systems build
-# without it (`platform/update/generic`).
+# and checked against its SHA-256. Windows x64 (the installer) and Linux x64
+# (the AppImage); other systems build without it (`platform/update/generic`).
 #
 # The archive's `vpk` packaging tool must be the same version: see
 # scripts\package.ps1.
 set(HALO_VELOPACK_VERSION "1.2.161")
 
-if(NOT (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8))
+set(_halo_velopack_linux FALSE)
+if(LINUX AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    set(_halo_velopack_linux TRUE)
+endif()
+if(NOT ((WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8) OR _halo_velopack_linux))
     return()
 endif()
 
@@ -21,8 +25,17 @@ FetchContent_MakeAvailable(velopack)
 
 add_library(halo_velopack STATIC IMPORTED GLOBAL)
 set_target_properties(halo_velopack PROPERTIES
-    IMPORTED_LOCATION "${velopack_SOURCE_DIR}/lib-static/velopack_libc_win_x64_msvc.lib"
     INTERFACE_INCLUDE_DIRECTORIES "${velopack_SOURCE_DIR}/include")
+if(_halo_velopack_linux)
+    # Rust's standard library on glibc: threads, dynamic loading and maths.
+    find_package(Threads REQUIRED)
+    set_target_properties(halo_velopack PROPERTIES
+        IMPORTED_LOCATION "${velopack_SOURCE_DIR}/lib-static/velopack_libc_linux_x64_gnu.a")
+    target_link_libraries(halo_velopack INTERFACE Threads::Threads ${CMAKE_DL_LIBS} m)
+    return()
+endif()
+set_target_properties(halo_velopack PROPERTIES
+    IMPORTED_LOCATION "${velopack_SOURCE_DIR}/lib-static/velopack_libc_win_x64_msvc.lib")
 # The library is Rust built against the static C runtime (it names LIBCMT);
 # Halo uses the DLL runtime, which provides the same functions. What Rust's
 # standard library calls in Windows comes from these system libraries.

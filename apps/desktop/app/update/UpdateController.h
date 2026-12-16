@@ -43,7 +43,8 @@ class UpdateController : public QObject {
 
 public:
     enum class State {
-        /// This copy is not updated (a build folder, a check run, Linux).
+        /// This copy is not updated (a build folder, a check run, a Linux build
+        /// outside its AppImage).
         Unavailable,
         /// Not checked yet.
         Idle,
