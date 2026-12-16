@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
 #include <QSettings>
 #include <QSize>
@@ -13,6 +14,8 @@ enum class ThemeChoice { System, Light, Dark };
 ///
 ///   theme                  which palette this install paints in
 ///   hardwareDecoding       mpv `hwdec`; depends on the GPU in this machine
+///   decoderMemory          the codecs this machine's hardware decoders failed
+///                          on, as the player keeps them (opaque here)
 ///   resumePlayback         whether a video opens at its saved position
 ///   subtitleTrackStyling   mpv `sub-ass-override`; a rendering choice only
 ///                          this client makes
@@ -42,6 +45,7 @@ public:
 
     [[nodiscard]] ThemeChoice theme() const noexcept { return theme_; }
     [[nodiscard]] bool hardwareDecoding() const noexcept { return hardwareDecoding_; }
+    [[nodiscard]] QByteArray decoderMemory() const { return decoderMemory_; }
     [[nodiscard]] bool resumePlayback() const noexcept { return resumePlayback_; }
     [[nodiscard]] bool subtitleTrackStyling() const noexcept { return subtitleTrackStyling_; }
     [[nodiscard]] double measuredLineMbps() const noexcept { return measuredLineMbps_; }
@@ -54,6 +58,9 @@ public:
 
     void setTheme(ThemeChoice theme);
     void setHardwareDecoding(bool value);
+    /// Written to disk before it returns: the player marks a hardware decoder
+    /// it is about to start, in case the decoder takes the process down.
+    void setDecoderMemory(const QByteArray& value);
     void setResumePlayback(bool value);
     void setSubtitleTrackStyling(bool value);
     /// Clamped to 0 .. `kMaxLineMbps`; anything that is not a finite
@@ -89,6 +96,7 @@ private:
     QSettings& settings_;
     ThemeChoice theme_ = ThemeChoice::Dark;
     bool hardwareDecoding_ = true;
+    QByteArray decoderMemory_;
     bool resumePlayback_ = true;
     bool subtitleTrackStyling_ = true;
     double measuredLineMbps_ = 0.0;

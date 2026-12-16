@@ -45,6 +45,7 @@
 #include "models/SettingsModel.h"
 #include "models/TmdbKeyModel.h"
 #include "models/SourcesModel.h"
+#include "mpv/DecoderMemory.h"
 #include "mpv/MpvPlayer.h"
 #include "navigation/Navigator.h"
 #include "net/NetworkTransport.h"
@@ -68,6 +69,7 @@
 #include "window/TextFocusRelease.h"
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -407,7 +409,14 @@ int main(int argc, char* argv[]) {
     // the video item's mpv render context) goes before mpv itself.
     const std::unique_ptr<halo::platform::AppWindow> appWindow = halo::platform::createAppWindow(
         QGuiApplication::applicationDisplayName(), startSize);
-    halo::mpv::MpvPlayer player([&prefs] { return prefs.hardwareDecoding(); });
+    // The codecs this machine's hardware decoders failed on. A decoding
+    // attempt the last run left open is read before anything plays: that run
+    // ended while a hardware decoder was starting or running.
+    halo::mpv::DecoderMemory decoderMemory(
+        QStringLiteral(HALO_APP_VERSION), prefs.decoderMemory(),
+        [&prefs](const QByteArray& stored) { prefs.setDecoderMemory(stored); });
+    decoderMemory.recoverInterrupted(QDateTime::currentMSecsSinceEpoch());
+    halo::mpv::MpvPlayer player([&prefs] { return prefs.hardwareDecoding(); }, &decoderMemory);
     // Check runs play test pictures and tones: they start muted, so running
     // them never makes a sound. A normal launch keeps its own volume.
     if (scripted || parser.isSet(autoplay)) {
@@ -561,6 +570,7 @@ int main(int argc, char* argv[]) {
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings,
                                            transport);
     settingsModel.setAppliedInterfaceScale(appliedInterfaceScale);
+    settingsModel.setDecoderMemory(&decoderMemory);
     // Starts a new Halo, which waits for this one (`--restarted`), and closes
     // this one the usual way, so what is playing is saved first.
     QObject::connect(&settingsModel, &halo::app::SettingsModel::restartRequested, appWindow.get(),

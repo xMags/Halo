@@ -143,7 +143,7 @@ Item {
     Timer {
         id: decoderNoticeTimer
 
-        readonly property string text: qsTr("Switched to software decoding for this video")
+        readonly property string text: qsTr("Switched to software decoding")
 
         interval: 6000
         onTriggered: {

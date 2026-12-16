@@ -52,6 +52,8 @@ public:
     decltype(&mpv_free) free = nullptr;
     decltype(&mpv_error_string) errorString = nullptr;
     decltype(&mpv_set_property_async) setPropertyAsync = nullptr;
+    decltype(&mpv_hook_add) hookAdd = nullptr;
+    decltype(&mpv_hook_continue) hookContinue = nullptr;
     // The render API: mpv draws into a texture the app owns.
     decltype(&mpv_render_context_create) renderContextCreate = nullptr;
     decltype(&mpv_render_context_set_update_callback) renderContextSetUpdateCallback = nullptr;

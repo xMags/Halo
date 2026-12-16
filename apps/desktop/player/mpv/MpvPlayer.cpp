@@ -2,6 +2,7 @@
 #include "mpv/PlaybackEnd.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QMetaObject>
@@ -70,6 +71,21 @@ enum ObservedProperty : std::uint64_t {
 /// How often a hardware decoder is checked on (`DecoderWatch`).
 constexpr std::chrono::milliseconds kDecoderCheckInterval{500};
 
+/// Playing this long on a hardware decoder clears its codec of earlier
+/// unexplained ends (`DecoderMemory::attemptSucceeded`).
+constexpr double kTrustedHardwareSeconds = 10.0;
+
+/// The codecs mpv decodes in hardware when its own list is "all", which a
+/// remembered failure cannot be taken out of: mpv's default list.
+constexpr auto kDefaultHardwareCodecs = "h264,vc1,hevc,vp8,vp9,av1,prores,ffv1";
+
+qint64 nowMs() {
+    return QDateTime::currentMSecsSinceEpoch();
+}
+
+/// The `on_preloaded` hook's reply id.
+constexpr std::uint64_t kPreloadedHook = 1;
+
 /// Whether `hwdec-current` names a hardware decoder: empty while no video
 /// decoder runs, `no` for software.
 bool isHardwareDecoder(const QString& hwdec) {
@@ -103,7 +119,11 @@ QByteArray subtitleFontsDir() {
 }  // namespace
 
 MpvPlayer::MpvPlayer(std::function<bool()> hardwareDecoding, QObject* parent)
-    : QObject(parent), hardwareDecoding_(std::move(hardwareDecoding)) {
+    : MpvPlayer(std::move(hardwareDecoding), nullptr, parent) {}
+
+MpvPlayer::MpvPlayer(std::function<bool()> hardwareDecoding, DecoderMemory* memory,
+                     QObject* parent)
+    : QObject(parent), hardwareDecoding_(std::move(hardwareDecoding)), memory_(memory) {
     decoderTimer_.setInterval(kDecoderCheckInterval);
     connect(&decoderTimer_, &QTimer::timeout, this, &MpvPlayer::checkDecoder);
     const auto api = MpvApi::shared();
@@ -173,6 +193,17 @@ MpvPlayer::MpvPlayer(std::function<bool()> hardwareDecoding, QObject* parent)
     // shows it.
     lib.observeProperty(raw, ChapterList, "chapter-list", MPV_FORMAT_NONE);
     lib.setWakeupCallback(raw, &MpvPlayer::onWakeup, this);
+    // After a file opens and before its decoders start: where a hardware
+    // decoding attempt is marked (`beginDecoderAttempt`).
+    if (lib.hookAdd(raw, kPreloadedHook, "on_preloaded", 0) < 0) {
+        qWarning() << "Could not watch mpv's decoder start";
+    }
+
+    const QString codecs = propertyString("hwdec-codecs");
+    hardwareCodecs_ = (codecs.isEmpty() || codecs == QStringLiteral("all")
+                           ? QString::fromLatin1(kDefaultHardwareCodecs)
+                           : codecs)
+                          .split(u',', Qt::SkipEmptyParts);
 }
 
 MpvPlayer::~MpvPlayer() {
@@ -191,6 +222,8 @@ void MpvPlayer::shutdown() {
     // callbacks. Freeing a live render context forces the video track off.
     shuttingDown_ = true;
     decoderTimer_.stop();
+    // A quit is a clean end; the events that would say so are not read now.
+    endDecoderAttempt();
     if (commandAsync({QStringLiteral("quit")}) == 0) {
         qWarning() << "Could not request mpv shutdown";
         emit shutdownFinished();
@@ -218,6 +251,15 @@ void MpvPlayer::drainEvents() {
         if (event->event_id == MPV_EVENT_NONE) {
             return;
         }
+        // mpv waits on a hook until it is let go, shutting down or not.
+        if (event->event_id == MPV_EVENT_HOOK) {
+            const auto* hook = static_cast<const mpv_event_hook*>(event->data);
+            if (!shuttingDown_ && event->reply_userdata == kPreloadedHook) {
+                beginDecoderAttempt();
+            }
+            lib.hookContinue(handle_->get(), hook->id);
+            continue;
+        }
         if (shuttingDown_) {
             // In particular, do not dispatch a late file-loaded or end-of-file
             // event that might resume playback or start the next episode.
@@ -233,6 +275,7 @@ void MpvPlayer::drainEvents() {
             break;
         case MPV_EVENT_FILE_LOADED:
             stoppedShort_ = false;
+            noteLoadedCodec();
             if (!playbackError_.isEmpty()) {
                 playbackError_.clear();
                 emit playbackErrorChanged();
@@ -243,6 +286,8 @@ void MpvPlayer::drainEvents() {
             // Only a file that failed says why; a stop, a replace or the end
             // of the file are not errors.
             const auto* end = static_cast<const mpv_event_end_file*>(event->data);
+            // The process survived the file, however it ended.
+            endDecoderAttempt();
             if (end != nullptr && end->reason == MPV_END_FILE_REASON_ERROR) {
                 playbackError_ = QString::fromUtf8(lib.errorString(end->error));
                 if (playbackError_.isEmpty()) {
@@ -458,8 +503,13 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
     setSeekPending(false);
     // Changing hwdec reinitializes an active decoder. Apply the choice only
     // at the next open, before loadfile can select a decoder.
-    const bool hardware = hardwareDecoding_();
+    // Codecs whose hardware decoder failed on this machine start in software;
+    // when every codec did, so does every file.
+    const QStringList blocked = memory_ != nullptr ? memory_->blockedCodecs(nowMs()) : QStringList();
+    const bool hardware =
+        hardwareDecoding_() && !blocked.contains(QLatin1StringView(DecoderMemory::kAnyCodec));
     const QByteArray decoder = hardware ? QByteArrayLiteral("auto-safe") : QByteArrayLiteral("no");
+    hardwareAllowed_ = hardware;
     fellBack_ = false;
     decoderWatch_.reset();
     decoderTimer_.stop();
@@ -467,6 +517,19 @@ void MpvPlayer::loadFile(const QString& target, const QStringList& headerLines) 
         playbackError_ = tr("Could not apply the hardware decoding setting.");
         emit playbackErrorChanged();
         return;
+    }
+    if (hardware) {
+        QStringList allowed = hardwareCodecs_;
+        allowed.removeIf([&blocked](const QString& codec) { return blocked.contains(codec); });
+        // An empty list would mean mpv's default; a lone unknown name allows nothing.
+        const QByteArray list = allowed.isEmpty() ? QByteArrayLiteral("none")
+                                                  : allowed.join(u',').toUtf8();
+        if (!setPropertyString("hwdec-codecs", list)) {
+            qWarning().noquote() << "mpv refused hwdec-codecs" << list;
+        }
+        allowedCodecs_ = allowed;
+    } else {
+        allowedCodecs_.clear();
     }
     static_cast<void>(setPropertyString("http-header-fields", ""));
     for (const QString& line : headerLines) {
@@ -493,7 +556,92 @@ void MpvPlayer::checkDecoder() {
     sample.avsyncSeconds = toNumber(propertyString("avsync"));
     if (decoderWatch_.shouldFallBack(sample)) {
         fallBackToSoftware();
+        return;
     }
+    // A file showing pictures from software decoding (its decoder could not
+    // start on the card, which costs nothing) has no hardware to guard.
+    if (attemptOpen_ && sample.firstFrame && !sample.hardware) {
+        endDecoderAttempt();
+        return;
+    }
+    // Time actually played on the hardware decoder, which a seek or a resume
+    // jump does not add to.
+    if (attemptOpen_ && sample.hardware && sample.firstFrame && sample.playing) {
+        hardwareSeconds_ += std::chrono::duration<double>(kDecoderCheckInterval).count();
+        if (hardwareSeconds_ >= kTrustedHardwareSeconds) {
+            attemptOpen_ = false;
+            memory_->attemptSucceeded();
+        }
+    }
+}
+
+QString MpvPlayer::videoCodec() const {
+    return propertyString("current-tracks/video/codec");
+}
+
+QStringList MpvPlayer::videoTrackCodecs() const {
+    QStringList codecs;
+    const int count = propertyString("track-list/count").toInt();
+    for (int index = 0; index < count; ++index) {
+        const QByteArray track = "track-list/" + QByteArray::number(index);
+        if (propertyString(track + "/type") != QStringLiteral("video")) {
+            continue;
+        }
+        const QString codec = propertyString(track + "/codec");
+        if (!codecs.contains(codec)) {
+            codecs.append(codec);
+        }
+    }
+    return codecs;
+}
+
+void MpvPlayer::beginDecoderAttempt() {
+    if (memory_ == nullptr || !hardwareAllowed_) {
+        return;
+    }
+    // Only codecs mpv may decode in hardware here can start a hardware
+    // decoder: cover art and blocked codecs decode in software.
+    QStringList candidates = videoTrackCodecs();
+    candidates.removeIf([this](const QString& codec) { return !allowedCodecs_.contains(codec); });
+    if (candidates.isEmpty()) {
+        return;
+    }
+    // Tracks are chosen after this hook: with several candidates, which one
+    // plays is not known yet, and an attempt that ends here counts for all.
+    memory_->beginAttempt(candidates.size() == 1 ? candidates.front() : QString());
+    attemptOpen_ = true;
+    hardwareSeconds_ = 0.0;
+}
+
+void MpvPlayer::noteLoadedCodec() {
+    if (!attemptOpen_) {
+        return;
+    }
+    const QString codec = videoCodec();
+    if (!allowedCodecs_.contains(codec)) {
+        endDecoderAttempt();
+        return;
+    }
+    memory_->noteAttemptCodec(codec);
+}
+
+void MpvPlayer::endDecoderAttempt() {
+    if (!std::exchange(attemptOpen_, false)) {
+        return;
+    }
+    memory_->endAttempt();
+}
+
+bool MpvPlayer::hardwareDecoding() const {
+    return isHardwareDecoder(hwdec_);
+}
+
+void MpvPlayer::useSoftwareDecoding() {
+    if (!hardwareDecoding() || shuttingDown_) {
+        return;
+    }
+    qWarning().noquote() << "Software decoding chosen over hardware decoder" << hwdec_;
+    fallBackToSoftware();
 }
 
 void MpvPlayer::fallBackToSoftware() {
@@ -502,9 +650,14 @@ void MpvPlayer::fallBackToSoftware() {
                          << "failed; switching this file to software decoding";
     // Set mid-file, hwdec reinitializes the video decoder where it plays: the
     // file is not reopened, so its place, tracks and stream stay as they are.
+    const QString codec = videoCodec();
     if (!setPropertyString("hwdec", "no")) {
         qWarning() << "Could not switch to software decoding";
         return;
+    }
+    if (memory_ != nullptr) {
+        attemptOpen_ = false;
+        memory_->recordFailure(codec, nowMs());
     }
     if (!std::exchange(fellBack_, true)) {
         emit fellBackToSoftware();
@@ -521,6 +674,10 @@ void MpvPlayer::noteDecoder(const QString& next) {
     }
     decoderTimer_.stop();
     qWarning().noquote() << "mpv left hardware decoder" << hwdec_ << "for software decoding";
+    if (memory_ != nullptr) {
+        attemptOpen_ = false;
+        memory_->recordFailure(videoCodec(), nowMs());
+    }
     fellBack_ = true;
     emit fellBackToSoftware();
 }

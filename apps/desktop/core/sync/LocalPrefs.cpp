@@ -1,5 +1,6 @@
 #include "sync/LocalPrefs.h"
 
+#include <QDebug>
 #include <QString>
 #include <QStringList>
 
@@ -102,6 +103,8 @@ LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
     };
     theme_ = themeFrom(settings_.value(u"theme"_s).toString());
     hardwareDecoding_ = flag(u"hardwareDecoding"_s, true);
+    // Kept as text, which an .ini store holds as it is.
+    decoderMemory_ = settings_.value(u"decoderMemory"_s).toString().toUtf8();
     resumePlayback_ = flag(u"resumePlayback"_s, true);
     subtitleTrackStyling_ = flag(u"subtitleTrackStyling"_s, true);
     bool ok = false;
@@ -143,6 +146,22 @@ void LocalPrefs::setTheme(ThemeChoice theme) {
 }
 void LocalPrefs::setHardwareDecoding(bool value) {
     assign(hardwareDecoding_, value, "hardwareDecoding");
+}
+void LocalPrefs::setDecoderMemory(const QByteArray& value) {
+    if (decoderMemory_ == value) {
+        return;
+    }
+    decoderMemory_ = value;
+    settings_.beginGroup(QString::fromLatin1(kGroup));
+    settings_.setValue(u"decoderMemory"_s, QString::fromUtf8(value));
+    settings_.endGroup();
+    // On disk now, not at the store's next idle moment: this is read after a
+    // crash. Not announced through `changed`: the player writes it on every
+    // file, and its owner says when what it means changes.
+    settings_.sync();
+    if (settings_.status() != QSettings::NoError) {
+        qWarning() << "Could not save the hardware decoding record:" << settings_.status();
+    }
 }
 void LocalPrefs::setResumePlayback(bool value) {
     assign(resumePlayback_, value, "resumePlayback");

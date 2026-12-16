@@ -113,6 +113,8 @@ LoadResult loadLibrary() {
             bindSymbol(*library, "mpv_free", api->free, missing) &&
             bindSymbol(*library, "mpv_error_string", api->errorString, missing) &&
             bindSymbol(*library, "mpv_set_property_async", api->setPropertyAsync, missing) &&
+            bindSymbol(*library, "mpv_hook_add", api->hookAdd, missing) &&
+            bindSymbol(*library, "mpv_hook_continue", api->hookContinue, missing) &&
             bindSymbol(*library, "mpv_render_context_create", api->renderContextCreate, missing) &&
             bindSymbol(*library, "mpv_render_context_set_update_callback",
                        api->renderContextSetUpdateCallback, missing) &&

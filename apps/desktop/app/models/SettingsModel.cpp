@@ -13,6 +13,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
@@ -34,6 +35,17 @@ const QString kSubtitleKey = u"preferredSubtitleLang"_s;
 const QString kAutoplayKey = u"autoplayNextEpisode"_s;
 const QString kSecondaryAudioKey = u"secondaryAudioLang"_s;
 const QString kSecondarySubtitleKey = u"secondarySubtitleLang"_s;
+
+/// An FFmpeg codec name as people know it ("hevc" is "HEVC").
+QString codecDisplayName(const QString& codec) {
+    static const QHash<QString, QString> names{
+        {u"h264"_s, u"H.264"_s},   {u"hevc"_s, u"HEVC"_s},     {u"av1"_s, u"AV1"_s},
+        {u"vp9"_s, u"VP9"_s},      {u"vp8"_s, u"VP8"_s},       {u"vc1"_s, u"VC-1"_s},
+        {u"mpeg2video"_s, u"MPEG-2"_s}, {u"mpeg4"_s, u"MPEG-4"_s}, {u"prores"_s, u"ProRes"_s},
+        {u"ffv1"_s, u"FFV1"_s},    {u"wmv3"_s, u"WMV"_s},
+    };
+    return names.value(codec, codec.toUpper());
+}
 
 /// A language code to save: null clears it.
 QJsonValue codeValue(const QString& code) {
@@ -408,6 +420,42 @@ void SettingsModel::setAutoplayNextEpisode(bool on) {
 void SettingsModel::setHardwareDecoding(bool on) {
     prefs_.setHardwareDecoding(on);
     emit changed();
+}
+
+QStringList SettingsModel::hardwareDecodingOff() const {
+    if (decoderMemory_ == nullptr || hardwareDecodingOffForAll()) {
+        return {};
+    }
+    QStringList names;
+    for (const QString& codec : decoderMemory_->blockedCodecs(QDateTime::currentMSecsSinceEpoch())) {
+        names.append(codecDisplayName(codec));
+    }
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+bool SettingsModel::hardwareDecodingOffForAll() const {
+    return decoderMemory_ != nullptr &&
+           decoderMemory_->blockedCodecs(QDateTime::currentMSecsSinceEpoch())
+               .contains(QLatin1StringView(mpv::DecoderMemory::kAnyCodec));
+}
+
+void SettingsModel::setDecoderMemory(mpv::DecoderMemory* memory) {
+    if (decoderMemory_ != nullptr) {
+        disconnect(decoderMemory_, nullptr, this, nullptr);
+    }
+    decoderMemory_ = memory;
+    if (decoderMemory_ != nullptr) {
+        connect(decoderMemory_, &mpv::DecoderMemory::changed, this,
+                &SettingsModel::decoderMemoryChanged);
+    }
+    emit decoderMemoryChanged();
+}
+
+void SettingsModel::retryHardwareDecoding() {
+    if (decoderMemory_ != nullptr) {
+        decoderMemory_->forget();
+    }
 }
 
 void SettingsModel::setSubtitleTrackStyling(bool on) {

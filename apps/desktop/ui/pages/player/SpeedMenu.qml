@@ -47,5 +47,16 @@ PlayerMenu {
             wrapMode: Text.WordWrap
             text: qsTr("Voices keep their natural pitch.")
         }
+
+        // A graphics card that draws the picture wrong is something only the
+        // viewer sees; the player catches a stall or a crash by itself.
+        MenuRow {
+            objectName: "useSoftwareDecoding"
+            width: parent.width
+            visible: root.player.hardwareDecoding
+            title: qsTr("Use software decoding")
+            note: qsTr("If the picture looks wrong")
+            onClicked: root.player.useSoftwareDecoding()
+        }
     }
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mpv/DecoderMemory.h"
 #include "mpv/DecoderWatch.h"
 #include "mpv/MpvHandle.h"
 
@@ -43,6 +44,8 @@ class MpvPlayer : public QObject {
     Q_PROPERTY(QString playbackError READ playbackError NOTIFY playbackErrorChanged)
     Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
+    /// The video is decoding on the graphics card now.
+    Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY hwdecChanged)
     /// The decoded picture as displayed (`video-params/dw`, `dh`), 0 until known.
     Q_PROPERTY(int videoWidth READ videoWidth NOTIFY videoFormatChanged)
     Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoFormatChanged)
@@ -60,7 +63,13 @@ public:
     /// once a `VideoSurface` is given this player.
     /// Reads the device's decoding preference on each open. With it on, a
     /// file whose hardware decoder fails moves to software decoding mid-file
-    /// (see `fellBackToSoftware`); the next file tries the hardware again.
+    /// (see `fellBackToSoftware`). With a `memory`, the failure is kept and
+    /// later files in that codec start in software, and a hardware decoder
+    /// that takes the process down is found at the next start (see
+    /// `DecoderMemory`); without one, the next file tries the hardware again.
+    /// `memory` is not owned and outlives the player.
+    MpvPlayer(std::function<bool()> hardwareDecoding, DecoderMemory* memory,
+              QObject* parent = nullptr);
     explicit MpvPlayer(std::function<bool()> hardwareDecoding, QObject* parent = nullptr);
     ~MpvPlayer() override;
 
@@ -88,6 +97,7 @@ public:
     [[nodiscard]] QString playbackError() const { return playbackError_; }
     [[nodiscard]] double speed() const noexcept { return speed_; }
     [[nodiscard]] QString hwdec() const { return hwdec_; }
+    [[nodiscard]] bool hardwareDecoding() const;
     [[nodiscard]] int videoWidth() const noexcept { return videoWidth_; }
     [[nodiscard]] int videoHeight() const noexcept { return videoHeight_; }
     [[nodiscard]] QString videoGamma() const { return videoGamma_; }
@@ -125,6 +135,11 @@ public:
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void seekRelative(double seconds);
     Q_INVOKABLE void seekAbsolute(double seconds);
+    /// The viewer's way out of a hardware decoder that draws a wrong picture,
+    /// which nothing here can see: software decoding takes over where the
+    /// video plays, and (with a `DecoderMemory`) later files in its codec
+    /// start in software. Does nothing unless `hardwareDecoding`.
+    Q_INVOKABLE void useSoftwareDecoding();
     /// Seeks to where the viewer left off. The point may lie past this
     /// file's end (it was saved from another copy, or the length is not known
     /// yet): if the file ends before playback moves on from it, it starts
@@ -196,8 +211,33 @@ private:
     void fallBackToSoftware();
     /// mpv's `hwdec-current` changed to `next`.
     void noteDecoder(const QString& next);
+    /// The playing video's codec as FFmpeg names it (`hevc`); empty when none.
+    [[nodiscard]] QString videoCodec() const;
+    /// The codecs of the file's video tracks, cover art included.
+    [[nodiscard]] QStringList videoTrackCodecs() const;
+    /// mpv's `on_preloaded` hook: the file's decoders are about to start.
+    /// Marks a hardware decoding attempt in `memory_` when one may start.
+    void beginDecoderAttempt();
+    /// The file opened: the attempt learns its codec, or ends when its video
+    /// cannot decode in hardware.
+    void noteLoadedCodec();
+    /// Ends the open decoding attempt, if any, as a clean one.
+    void endDecoderAttempt();
 
     std::function<bool()> hardwareDecoding_;
+    DecoderMemory* memory_ = nullptr;
+    /// mpv's own `hwdec-codecs`, which remembered failures are taken out of.
+    QStringList hardwareCodecs_;
+    /// What the open file may decode in hardware: `hardwareCodecs_` less the
+    /// remembered failures; empty when it decodes in software.
+    QStringList allowedCodecs_;
+    /// The last `loadFile` allowed a hardware decoder.
+    bool hardwareAllowed_ = false;
+    /// A file that may decode in hardware is open, and `memory_` holds its
+    /// attempt (see `DecoderMemory::beginAttempt`).
+    bool attemptOpen_ = false;
+    /// How long this file has played on its hardware decoder, in seconds.
+    double hardwareSeconds_ = 0.0;
     std::shared_ptr<MpvHandle> handle_;
     bool shuttingDown_ = false;
     QString errorText_;

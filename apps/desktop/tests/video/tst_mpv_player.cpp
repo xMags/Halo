@@ -1,10 +1,13 @@
+#include "mpv/DecoderMemory.h"
 #include "mpv/MpvPlayer.h"
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QString>
+#include <QStringList>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -90,6 +93,50 @@ private slots:
         player.loadFile(source);
         QTRY_COMPARE(finished.count(), 1);
         QCOMPARE(loaded.count(), 3);
+    }
+
+    // Codecs whose hardware decoder failed here are taken out of what mpv may
+    // decode in hardware; when every codec failed, files open in software.
+    void rememberedFailuresNarrowTheHardwareDecoders() {
+        QByteArray stored;
+        halo::mpv::DecoderMemory memory(QStringLiteral("test"), {},
+                                        [&stored](const QByteArray& next) { stored = next; });
+        halo::mpv::MpvPlayer player([] { return true; }, &memory);
+        QVERIFY2(player.available(), qPrintable(player.errorText()));
+        QVERIFY(player.setPropertyString("ao", "null"));
+        const QStringList all = player.propertyString("hwdec-codecs").split(u',');
+        QSignalSpy loaded(&player, &halo::mpv::MpvPlayer::fileLoaded);
+        const QString source = QStringLiteral("av://lavfi:anullsrc");
+
+        memory.recordFailure(QStringLiteral("hevc"), QDateTime::currentMSecsSinceEpoch());
+        player.loadFile(source);
+        QTRY_COMPARE(loaded.count(), 1);
+        QCOMPARE(player.propertyString("hwdec"), QStringLiteral("auto-safe"));
+        const QStringList allowed = player.propertyString("hwdec-codecs").split(u',');
+        QVERIFY(!allowed.contains(QStringLiteral("hevc")));
+        QVERIFY(allowed.contains(QStringLiteral("h264")));
+        QCOMPARE(allowed.size(), all.size() - 1);
+        // Sound alone starts no video decoder: nothing is marked.
+        QVERIFY(!stored.contains("attempt"));
+
+        memory.recordFailure(QString(), QDateTime::currentMSecsSinceEpoch());
+        player.loadFile(source);
+        QTRY_COMPARE(loaded.count(), 2);
+        QCOMPARE(player.propertyString("hwdec"), QStringLiteral("no"));
+
+        memory.forget();
+        player.loadFile(source);
+        QTRY_COMPARE(loaded.count(), 3);
+        QCOMPARE(player.propertyString("hwdec"), QStringLiteral("auto-safe"));
+        QVERIFY(player.propertyString("hwdec-codecs").split(u',').contains(QStringLiteral("hevc")));
+        QVERIFY(!player.hardwareDecoding());
+        // Nothing to leave: the request does nothing.
+        player.useSoftwareDecoding();
+        QVERIFY(memory.blockedCodecs(QDateTime::currentMSecsSinceEpoch()).isEmpty());
+
+        QSignalSpy finished(&player, &halo::mpv::MpvPlayer::shutdownFinished);
+        player.shutdown();
+        QTRY_COMPARE(finished.count(), 1);
     }
 
     void theNextFileStartsPlayingWhateverTheLastWasLeftAt() {

@@ -962,13 +962,40 @@ Item {
                 }
 
                 Row2 {
+                    id: decodingRow
+
                     label: qsTr("Hardware decoding")
                     iconName: "decoding"
-                    hint: qsTr("Uses the graphics card and switches to software if it fails. Turn off if the picture looks wrong.")
+                    // Once the graphics card failed here, the line says where
+                    // software took over for good, with a way to try again
+                    // (a new driver, say).
+                    readonly property bool remembered: root.model.hardwareDecoding
+                                                      && (root.model.hardwareDecodingOffForAll
+                                                          || root.model.hardwareDecodingOff.length > 0)
 
-                    Toggle {
-                        checked: root.model.hardwareDecoding
-                        onToggled: root.model.setHardwareDecoding(checked)
+                    hint: !remembered
+                          ? qsTr("Uses the graphics card and switches to software if it fails. Turn off if the picture looks wrong.")
+                          : root.model.hardwareDecodingOffForAll
+                            ? qsTr("Software on this PC after the graphics card failed.")
+                            : qsTr("Software for %1 on this PC after the graphics card failed.")
+                                  .arg(root.model.hardwareDecodingOff.join(", "))
+
+                    Row {
+                        spacing: 12
+
+                        Button {
+                            objectName: "retryHardwareDecoding"
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: decodingRow.remembered
+                            text: qsTr("Try again")
+                            onClicked: root.model.retryHardwareDecoding()
+                        }
+
+                        Toggle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            checked: root.model.hardwareDecoding
+                            onToggled: root.model.setHardwareDecoding(checked)
+                        }
                     }
                 }
             }

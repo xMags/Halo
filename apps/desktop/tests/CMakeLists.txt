@@ -231,6 +231,10 @@ halo_add_test(tst_decoder_watch
     SOURCES core/tst_decoder_watch.cpp
     DEPENDS halo_player)
 
+halo_add_test(tst_decoder_memory
+    SOURCES core/tst_decoder_memory.cpp
+    DEPENDS halo_player)
+
 # Over a real libmpv: the one configured, or on Linux the system's, which
 # the app loads from the library search path.
 if(HALO_MPV_LIBRARY OR LINUX)

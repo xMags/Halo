@@ -7,6 +7,7 @@
 #include "auth/AppSession.h"
 #include "downloads/DownloadService.h"
 #include "models/AppData.h"
+#include "mpv/DecoderMemory.h"
 #include "sync/LocalPrefs.h"
 
 #include <QObject>
@@ -73,6 +74,11 @@ class SettingsModel : public QObject {
     /// The chosen size is not the one this run started with.
     Q_PROPERTY(bool interfaceScalePending READ interfaceScalePending NOTIFY changed FINAL)
     Q_PROPERTY(bool hardwareDecoding READ hardwareDecoding NOTIFY changed FINAL)
+    /// The codecs whose hardware decoder failed on this machine and now decode
+    /// in software, by their usual names ("HEVC"), sorted; empty when none.
+    Q_PROPERTY(QStringList hardwareDecodingOff READ hardwareDecodingOff NOTIFY decoderMemoryChanged FINAL)
+    /// Every codec does (the decoder failed before its codec was known).
+    Q_PROPERTY(bool hardwareDecodingOffForAll READ hardwareDecodingOffForAll NOTIFY decoderMemoryChanged FINAL)
     /// A styled subtitle track keeps its own fonts and positions (this machine only).
     Q_PROPERTY(bool subtitleTrackStyling READ subtitleTrackStyling NOTIFY changed FINAL)
     Q_PROPERTY(bool discordPresence READ discordPresence NOTIFY changed FINAL)
@@ -139,6 +145,11 @@ public:
     /// chosen one (nothing pending).
     void setAppliedInterfaceScale(int percent);
     [[nodiscard]] bool hardwareDecoding() const { return prefs_.hardwareDecoding(); }
+    [[nodiscard]] QStringList hardwareDecodingOff() const;
+    [[nodiscard]] bool hardwareDecodingOffForAll() const;
+    /// The player's record of failed hardware decoders, which `memory`
+    /// outlives; until it is set, nothing is reported as off.
+    void setDecoderMemory(mpv::DecoderMemory* memory);
     [[nodiscard]] bool subtitleTrackStyling() const { return prefs_.subtitleTrackStyling(); }
     [[nodiscard]] bool discordPresence() const { return prefs_.discordPresence(); }
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
@@ -182,6 +193,8 @@ public:
     /// Asks to start Halo again, to apply what only applies at start-up.
     Q_INVOKABLE void requestRestart();
     Q_INVOKABLE void setHardwareDecoding(bool on);
+    /// Lets every codec try its hardware decoder again from the next video.
+    Q_INVOKABLE void retryHardwareDecoding();
     Q_INVOKABLE void setSubtitleTrackStyling(bool on);
     Q_INVOKABLE void setResumePlayback(bool on);
     Q_INVOKABLE void setDiscordPresence(bool on);
@@ -223,6 +236,7 @@ signals:
     void addonsChanged();
     void serverStateChanged();
     void downloadFolderChanged();
+    void decoderMemoryChanged();
     /// `requestRestart`: the app's owner relaunches it.
     void restartRequested();
     /// A change was refused or failed; the message says why. Empty on success.
@@ -251,6 +265,7 @@ private:
     AppData& data_;
     AppSession& session_;
     core::LocalPrefs& prefs_;
+    mpv::DecoderMemory* decoderMemory_ = nullptr;
     int appliedInterfaceScale_;
     core::downloads::DownloadService& engine_;
     QSettings& settings_;
