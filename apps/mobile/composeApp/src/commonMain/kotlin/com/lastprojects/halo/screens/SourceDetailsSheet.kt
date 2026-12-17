@@ -59,7 +59,7 @@ internal class SourceDetailsRequest(val entry: SourceEntry, val details: SourceD
 /**
  * Everything known about one source, as a bottom sheet over the list: picture,
  * sound, bandwidth, subtitles and provenance as tiles, the file name with a
- * copy button, then Play and Save. The desktop shows the same tiles expanded
+ * copy button, a way to copy the stream's link, then Play and Save. The desktop shows the same tiles expanded
  * under a card; a phone has no room to open a card that far in place.
  *
  * Sits where every sheet sits (see [SheetScaffold]): the last child of the
@@ -159,6 +159,10 @@ private fun ColumnScope.DetailsBody(
         }
 
         FileName(entry.info.filename, modifier = Modifier.padding(top = 12.dp))
+
+        entry.stream.url?.takeIf { it.isNotBlank() }?.let { url ->
+            CopyLinkButton(url, modifier = Modifier.padding(top = 10.dp))
+        }
 
         PlaySaveButtons(save = save, onPlay = onPlay, onSave = onSave, modifier = Modifier.padding(top = HaloSpacing.Md))
     }
@@ -280,6 +284,48 @@ private fun FileName(name: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+/**
+ * Puts the address the player would open on the clipboard, for another player
+ * or a download manager. The link itself is not shown: debrid links often
+ * carry the account's key.
+ */
+@Composable
+private fun CopyLinkButton(url: String, modifier: Modifier = Modifier) {
+    // See FileName for why this is still the deprecated clipboard.
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(CopiedMillis)
+            copied = false
+        }
+    }
+    val ink = if (copied) SourcesPalette.StatusGreen else HaloColors.Text
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(SourcesPalette.ControlShape)
+            .background(SourcesPalette.ButtonFill)
+            .border(1.dp, SourcesPalette.CardEdge, SourcesPalette.ControlShape)
+            .clickable(role = Role.Button, onClickLabel = "Copy link") {
+                clipboard.setText(AnnotatedString(url))
+                copied = true
+            }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = if (copied) HaloIcons.Check else HaloIcons.Link,
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(if (copied) "Link copied" else "Copy link", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
