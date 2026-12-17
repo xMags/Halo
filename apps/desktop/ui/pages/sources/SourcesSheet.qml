@@ -645,6 +645,37 @@ Item {
                 ListView {
                     id: scroller
 
+                    /// How far below the top of the content the view sits, as
+                    /// last scrolled; a header that changes height leaves it.
+                    property real topOffset: 0
+                    /// The header's height as the view last laid it out.
+                    property real headerSeen: 0
+
+                    /// A ListView keeps its rows in place when its header
+                    /// changes height, so the header grows upward: the pick
+                    /// opening would push its own top out of view. While the
+                    /// view shows any of the header, it stays the same
+                    /// distance from the top instead, so the header opens
+                    /// downward. Done as the origin moves, before the frame is
+                    /// drawn, so the jump is never seen.
+                    function keepHeaderTop() {
+                        if (headerSeen <= 0 || topOffset >= headerSeen)
+                            return
+                        const furthest = Math.max(originY, originY + contentHeight - height)
+                        contentY = Math.min(furthest, originY + topOffset)
+                        // The content's new height may land after the origin.
+                        Qt.callLater(stayInBounds)
+                    }
+
+                    function stayInBounds() {
+                        const furthest = Math.max(originY, originY + contentHeight - height)
+                        if (contentY > furthest)
+                            contentY = furthest
+                    }
+
+                    onContentYChanged: topOffset = contentY - originY
+                    onOriginYChanged: keepHeaderTop()
+
                     anchors.top: head.bottom
                     anchors.bottom: footer.top
                     width: parent.width
@@ -778,6 +809,9 @@ Item {
                     header: Item {
                         width: scroller.width
                         height: list.y + list.height
+
+                        // After the view has moved its origin for the new height.
+                        onHeightChanged: scroller.headerSeen = height
 
                         Column {
                             id: list
