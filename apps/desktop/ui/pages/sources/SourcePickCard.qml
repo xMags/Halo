@@ -13,12 +13,13 @@ Item {
     required property var saveState
     property bool expanded: false
     property bool selected: false
-    property bool copied: false
+    /// What was just copied from this card: "link", "file" or nothing.
+    property string copied: ""
 
     signal play
     signal toggleDetails
     signal save
-    signal copy
+    signal copy(string what)
 
     implicitHeight: content.height
 
@@ -255,7 +256,7 @@ Item {
                 source: root.pick
                 showSave: false
                 copied: root.copied
-                onCopyClicked: root.copy()
+                onCopyClicked: what => root.copy(what)
             }
         }
     }

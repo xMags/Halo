@@ -48,8 +48,9 @@ Item {
     /// The outlined card: a source's url, or empty for the pick (none when
     /// there is no pick).
     property string selectedKey: ""
-    /// The source whose file name was just copied.
+    /// The source something was just copied from, and what: "link" or "file".
     property string copiedKey: ""
+    property string copiedWhat: ""
     /// What had the keyboard before the sheet took it, to hand it back.
     property Item focusBefore: null
 
@@ -305,11 +306,19 @@ Item {
         root.sourceChosen(source, root.subject)
     }
 
-    function copyFileName(source) {
-        if ((source.file || "").length === 0)
+    /// Puts the source's stream address ("link") or file name ("file") on
+    /// the clipboard.
+    function copyFrom(source, what) {
+        const text = what === "link" ? (source.url || "") : (source.file || "")
+        if (text.length === 0)
             return
-        root.copyRequested(source.file)
+        root.copyRequested(text)
         copiedKey = source.url || ""
+        copiedWhat = what
+    }
+
+    function copiedFrom(key) {
+        return copiedKey.length > 0 && copiedKey === key ? copiedWhat : ""
     }
 
     function saveStateFor(source) {
@@ -756,11 +765,11 @@ Item {
                                 saveState: root.saveStateFor(item.modelData)
                                 expanded: root.expandedKey.length > 0 && root.expandedKey === key
                                 selected: root.selectedKey.length > 0 && root.selectedKey === key
-                                copied: root.copiedKey.length > 0 && root.copiedKey === key
+                                copied: root.copiedFrom(key)
                                 onPlay: root.play(item.modelData)
                                 onToggleDetails: root.toggleRow(key)
                                 onSave: root.saveRequested(item.modelData, root.subject)
-                                onCopy: root.copyFileName(item.modelData)
+                                onCopy: what => root.copyFrom(item.modelData, what)
                                 onFocused: root.selectedKey = key
                             }
                         }
@@ -1266,14 +1275,14 @@ Item {
                                         saveState: root.saveStateFor(root.pick)
                                         expanded: root.pickExpanded
                                         selected: root.selectedKey === ""
-                                        copied: root.copiedKey.length > 0 && root.copiedKey === (root.pick.url || "")
+                                        copied: root.copiedFrom(root.pick.url || "")
                                         onPlay: {
                                             root.selectedKey = ""
                                             root.play(root.pick)
                                         }
                                         onToggleDetails: root.togglePick()
                                         onSave: root.saveRequested(root.pick, root.subject)
-                                        onCopy: root.copyFileName(root.pick)
+                                        onCopy: what => root.copyFrom(root.pick, what)
                                     }
                                 }
                             }

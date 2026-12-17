@@ -15,12 +15,13 @@ Item {
     property bool expanded: false
     /// The keyboard's current row, outlined in the accent.
     property bool selected: false
-    property bool copied: false
+    /// What was just copied from this card: "link", "file" or nothing.
+    property string copied: ""
 
     signal play
     signal toggleDetails
     signal save
-    signal copy
+    signal copy(string what)
     /// The row or its chevron took the keyboard focus.
     signal focused
 
@@ -194,7 +195,7 @@ Item {
                         saveState: root.saveState
                         copied: root.copied
                         onSaveClicked: root.save()
-                        onCopyClicked: root.copy()
+                        onCopyClicked: what => root.copy(what)
                     }
                 }
             }

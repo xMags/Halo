@@ -17,11 +17,12 @@ Column {
     /// The pick has its own Save on the card, so its details carry none.
     property bool showSave: true
     property var saveState: ({})
-    /// The file name was just copied from here.
-    property bool copied: false
+    /// What was just copied from here: "link", "file" or nothing.
+    property string copied: ""
 
     signal saveClicked
-    signal copyClicked
+    /// `what` is "link" (the stream's address) or "file" (its file name).
+    signal copyClicked(string what)
 
     readonly property var facts: source.details || ({})
     readonly property bool hasBandwidth: (facts.bandwidth || "").length > 0
@@ -334,54 +335,71 @@ Column {
             onClicked: root.saveClicked()
         }
 
-        // Copying is the quiet action: no fill until the pointer is over it.
-        T.AbstractButton {
-            id: copyButton
+        // The address the player opens, for another player or a download manager.
+        CopyButton {
+            visible: (root.source.url || "").length > 0
+            label: qsTr("Copy link")
+            done: root.copied === "link"
+            onClicked: root.copyClicked("link")
+        }
 
-            height: 34
-            width: copyRow.implicitWidth + 24
-            focusPolicy: Qt.TabFocus
-            hoverEnabled: true
-            text: root.copied ? qsTr("Copied") : qsTr("Copy file name")
-            Accessible.name: text
-            onClicked: root.copyClicked()
+        CopyButton {
+            visible: (root.source.file || "").length > 0
+            label: qsTr("Copy file name")
+            done: root.copied === "file"
+            onClicked: root.copyClicked("file")
+        }
+    }
 
-            background: Rectangle {
-                radius: 4
-                color: copyButton.hovered || copyButton.down ? HaloTheme.palette.controlFill : "transparent"
+    // Copying is the quiet action: no fill until the pointer is over it.
+    component CopyButton: T.AbstractButton {
+        id: copyButton
 
-                FocusRing {
-                    visible: copyButton.visualFocus
-                }
+        required property string label
+        property bool done: false
+
+        height: 34
+        width: copyRow.implicitWidth + 24
+        focusPolicy: Qt.TabFocus
+        hoverEnabled: true
+        text: done ? qsTr("Copied") : label
+        Accessible.name: text
+
+        background: Rectangle {
+            radius: 4
+            color: copyButton.hovered || copyButton.down ? HaloTheme.palette.controlFill : "transparent"
+
+            FocusRing {
+                visible: copyButton.visualFocus
             }
+        }
 
-            contentItem: Item {
-                opacity: copyButton.down ? 0.7 : 1
+        contentItem: Item {
+            opacity: copyButton.down ? 0.7 : 1
 
-                Row {
-                    id: copyRow
+            Row {
+                id: copyRow
 
-                    readonly property color ink: copyButton.hovered || copyButton.down ? HaloTheme.palette.textPrimary
-                                                                                       : HaloTheme.palette.textSecondary
+                readonly property color ink: copyButton.hovered || copyButton.down ? HaloTheme.palette.textPrimary
+                                                                                   : HaloTheme.palette.textSecondary
 
-                    anchors.centerIn: parent
-                    spacing: 8
+                anchors.centerIn: parent
+                spacing: 8
 
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: root.copied ? "check" : "copy"
-                        size: 12
-                        color: copyRow.ink
-                    }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: copyButton.done ? "check" : "copy"
+                    size: 12
+                    color: copyRow.ink
+                }
 
-                    AppText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: copyButton.text
-                        color: copyRow.ink
-                        font.family: HaloTheme.sansFamily
-                        font.pixelSize: 14
-                        textFormat: Text.PlainText
-                    }
+                AppText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: copyButton.text
+                    color: copyRow.ink
+                    font.family: HaloTheme.sansFamily
+                    font.pixelSize: 14
+                    textFormat: Text.PlainText
                 }
             }
         }
