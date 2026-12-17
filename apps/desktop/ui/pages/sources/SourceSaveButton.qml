@@ -65,7 +65,9 @@ T.AbstractButton {
 
                     ShapePath {
                         strokeWidth: -1
-                        fillColor: HaloTheme.palette.textPrimary
+                        // Read on the button: a path is no item, so it
+                        // would see the app's theme, not this subtree's.
+                        fillColor: root.HaloTheme.palette.textPrimary
                         PathSvg {
                             path: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"
                         }
