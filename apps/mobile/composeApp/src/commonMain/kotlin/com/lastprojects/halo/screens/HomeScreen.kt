@@ -237,7 +237,9 @@ internal fun HomeScreen(
                 // than its tab's name, as the desktop's title bar does.
                 title = "Halo",
                 modifier = Modifier.padding(horizontal = gutter),
-                onOpenSearch = onOpenSearch,
+                // The navigation rail has Search of its own, so Home carries no
+                // second way in beside it; with the tab bar, this field is the way.
+                onOpenSearch = if (responsive.usesNavigationRail) null else onOpenSearch,
                 searchModifier = searchFieldModifier,
                 leading = { HomeHaloMark() },
                 // Where there is a navigation rail the account sits at its
