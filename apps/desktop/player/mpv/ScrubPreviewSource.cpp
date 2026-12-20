@@ -2,6 +2,8 @@
 
 #include "mpv/MpvHandle.h"
 
+#include <QElapsedTimer>
+#include <QLoggingCategory>
 #include <QMetaObject>
 #include <QPointer>
 
@@ -14,6 +16,10 @@
 namespace halo::mpv {
 
 namespace {
+
+/// Why a preview came back without a picture; off unless asked for
+/// (`halo.scrub.debug=true`).
+Q_LOGGING_CATEGORY(lcScrub, "halo.scrub", QtWarningMsg)
 
 constexpr std::chrono::milliseconds kPoll{100};
 constexpr std::chrono::seconds kOpenTimeout{20};
@@ -228,6 +234,7 @@ quint64 ScrubPreviewSource::request(double seconds) {
     std::unique_lock lock(mutex_);
     const quint64 id = ++state_.latestId;
     const auto refuse = [this, id] {
+        qCDebug(lcScrub) << "request" << id << "refused: no source, or it failed to open";
         QMetaObject::invokeMethod(this, [this, id] { emit frameFailed(id); }, Qt::QueuedConnection);
         return id;
     };
@@ -315,24 +322,38 @@ void ScrubPreviewSource::runWorker(quint64 generation, QString source, QStringLi
             instance->run({"change-list", "http-header-fields", "append", bytes.constData()});
         }
         const QByteArray target = source.toUtf8();
+        QElapsedTimer opening;
+        opening.start();
         opened = instance->run({"loadfile", target.constData()}) &&
                  instance->await(MPV_EVENT_FILE_LOADED, kOpenTimeout, isRetired);
+        qCDebug(lcScrub) << "open" << (opened ? "done" : "failed") << "in" << opening.elapsed()
+                         << "ms";
         while (opened) {
             const std::optional<Pending> request = nextRequest(generation);
             if (!request.has_value()) {
                 break;
             }
             ScrubFrame frame;
+            QElapsedTimer seeking;
+            seeking.start();
+            const char* outcome = "events lost";
             if (instance->drainEvents()) {
                 // Keyframe seeks: a preview needs no frame accuracy, and an exact
                 // seek decodes a whole group of pictures for one thumbnail.
                 const QByteArray when = QByteArray::number(request->seconds, 'f', 3);
-                if (instance->run({"seek", when.constData(), "absolute+keyframes"}) &&
-                    instance->await(MPV_EVENT_PLAYBACK_RESTART, kSeekTimeout, isRetired) &&
-                    isLatest(generation, request->id)) {
+                if (!instance->run({"seek", when.constData(), "absolute+keyframes"})) {
+                    outcome = "seek refused";
+                } else if (!instance->await(MPV_EVENT_PLAYBACK_RESTART, kSeekTimeout, isRetired)) {
+                    outcome = "seek never finished";
+                } else if (!isLatest(generation, request->id)) {
+                    outcome = "superseded";
+                } else {
                     frame = instance->grab();
+                    outcome = frame.valid() ? "picture" : "no picture";
                 }
             }
+            qCDebug(lcScrub) << "request" << request->id << "at" << request->seconds << ":"
+                             << outcome << "in" << seeking.elapsed() << "ms";
             deliver(request->id,
                     isLatest(generation, request->id) ? std::move(frame) : ScrubFrame{});
         }
