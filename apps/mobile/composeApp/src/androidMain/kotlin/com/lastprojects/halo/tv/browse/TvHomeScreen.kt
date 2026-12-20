@@ -26,7 +26,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
@@ -62,12 +60,10 @@ import com.lastprojects.halo.browse.ContinueEntry
 import com.lastprojects.halo.browse.homeShelves
 import com.lastprojects.halo.browse.HomeShelves
 import com.lastprojects.halo.browse.isStandInPosterLink
-import com.lastprojects.halo.browse.matchesTypeFilter
 import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.screens.episodeTagOf
 import com.lastprojects.halo.screens.lookup
 import com.lastprojects.halo.screens.LookUpNextEpisodes
-import com.lastprojects.halo.screens.MediaTypeFilter
 import com.lastprojects.halo.screens.MetaRef
 import com.lastprojects.halo.screens.rememberNextEpisodeAnswers
 import com.lastprojects.halo.screens.resumeRoute
@@ -145,18 +141,16 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
     val settingsReady = settings.value != null || settings.error != null
     val catalogLanguage = settings.value?.catalogLanguage
 
-    // All, Movies or Series: narrows the catalog rows, Recently watched and My
-    // library, as on the phone. Continue watching ignores it there too.
-    var filter by rememberSaveable { mutableStateOf(MediaTypeFilter.All) }
-    val allRows = remember(addons.value) { catalogRows(addons.value.orEmpty()) }
-    val rows = remember(allRows, filter) { allRows.filter { matchesTypeFilter(filter.type, it.type) } }
+    // Every kind together, as on the desktop's Home: Search and Library are
+    // where a list narrows to movies or series.
+    val rows = remember(addons.value) { catalogRows(addons.value.orEmpty()) }
     val personalReady = (watchStates.value != null || watchStates.error != null) &&
         (library.value != null || library.error != null)
     // A finished series moves on to its next episode once that is looked up.
     val nextEpisodes = rememberNextEpisodeAnswers(graph)
     val known = nextEpisodes.toMap()
-    val shelves = remember(watchStates.value, library.value, filter, known) {
-        homeShelves(watchStates.value, library.value, filter.type, nextEpisodes::lookup)
+    val shelves = remember(watchStates.value, library.value, known) {
+        homeShelves(watchStates.value, library.value, null, nextEpisodes::lookup)
     }
     LookUpNextEpisodes(graph, nextEpisodes, shelves.nextEpisodeRequests)
 
@@ -245,32 +239,6 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                         navigation = navigation,
                     )
                 }
-                // Above the hero's buttons, Up from them, rather than a stop
-                // between the buttons and the first row. Named in full: inside
-                // the Column the ColumnScope overload would be picked.
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = expanded && allRows.isNotEmpty(),
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = TvMetrics.VerticalMargin, end = TvMetrics.SideMargin),
-                ) {
-                    // On a dark backing: the hero's art behind can be bright.
-                    Row(
-                        Modifier
-                            .background(HaloColors.Background.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-                            .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        MediaTypeFilter.entries.forEach { option ->
-                            TvFilterPill(
-                                option.label,
-                                selected = option == filter,
-                                onClick = { filter = option },
-                                modifier = Modifier.rememberFocus(memory, "home-filter/${option.name}"),
-                            )
-                        }
-                    }
-                }
             }
             when {
                 addons.value == null && (addons.error != null || addonsFailed) -> TvBodyMessage(
@@ -282,13 +250,6 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                 // for history and library: a list that showed the catalogs
                 // first would keep its place on them when the rows above arrive.
                 addons.value == null || !personalReady -> TvSkeletonRow(6, HomePosterWidth, HomePosterWidth * 1.5f)
-                // A filter that leaves nothing: said, with the way back to All.
-                allRows.isNotEmpty() && rows.isEmpty() && shelves.continueWatching.isEmpty() -> TvBodyMessage(
-                    "None of your catalogs list ${filter.label.lowercase()}.",
-                    retryModifier = Modifier.defaultFocus(memory, "filter-all"),
-                    onRetry = { filter = MediaTypeFilter.All },
-                    actionLabel = "Show all",
-                )
                 rows.isEmpty() && shelves.continueWatching.isEmpty() -> TvBodyMessage(
                     "No catalogs to show. Add an addon that publishes them, such as Cinemeta, in Settings.",
                     retryModifier = Modifier.defaultFocus(memory, "settings"),

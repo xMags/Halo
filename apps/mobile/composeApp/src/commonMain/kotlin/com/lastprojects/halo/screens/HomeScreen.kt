@@ -72,7 +72,6 @@ import com.lastprojects.halo.browse.historyVideoTag
 import com.lastprojects.halo.browse.catalogExtra
 import com.lastprojects.halo.browse.catalogRows
 import com.lastprojects.halo.browse.homeShelves
-import com.lastprojects.halo.browse.matchesTypeFilter
 import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.sync.LibraryRepository
 import com.lastprojects.halo.ui.CatalogRow
@@ -118,9 +117,6 @@ internal fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val responsive = rememberResponsive()
-    // Continue Watching deliberately ignores this — see homeShelves — while
-    // every other shelf and every catalog row honours it.
-    var filter by remember { mutableStateOf(MediaTypeFilter.All) }
 
     val addons by remember(graph) { graph.addons.observeEffective() }.collectAsState(QueryState())
     val watchStates by remember(graph) { graph.watchStates.observe() }.collectAsState(QueryState())
@@ -133,15 +129,14 @@ internal fun HomeScreen(
     val settingsReady = settings.value != null || settings.error != null
     val catalogLanguage = settings.value?.catalogLanguage
 
-    val allRows = remember(addons.value) { catalogRows(addons.value.orEmpty()) }
-    val rows = remember(allRows, filter) {
-        allRows.filter { matchesTypeFilter(filter.type, it.type) }
-    }
+    // Every kind together, as on the desktop's Home: Search and Library are
+    // where a list narrows to movies or series.
+    val rows = remember(addons.value) { catalogRows(addons.value.orEmpty()) }
     // A finished series moves on to its next episode once that is looked up.
     val nextEpisodes = rememberNextEpisodeAnswers(graph)
     val knownNextEpisodes = nextEpisodes.toMap()
-    val shelves = remember(watchStates.value, library.value, filter, knownNextEpisodes) {
-        homeShelves(watchStates.value, library.value, filter.type, nextEpisodes::lookup)
+    val shelves = remember(watchStates.value, library.value, knownNextEpisodes) {
+        homeShelves(watchStates.value, library.value, null, nextEpisodes::lookup)
     }
     LookUpNextEpisodes(graph, nextEpisodes, shelves.nextEpisodeRequests)
 
@@ -244,8 +239,6 @@ internal fun HomeScreen(
                 modifier = Modifier.padding(horizontal = gutter),
                 onOpenSearch = onOpenSearch,
                 searchModifier = searchFieldModifier,
-                filter = filter,
-                onFilterChange = { filter = it },
                 leading = { HomeHaloMark() },
                 // Where there is a navigation rail the account sits at its
                 // foot, as on the desktop, rather than here.
@@ -267,7 +260,7 @@ internal fun HomeScreen(
             }
             return@LazyColumn
         }
-        if (allRows.isEmpty()) {
+        if (rows.isEmpty()) {
             item(key = "body-state") {
                 Box(Modifier.fillMaxWidth().height(BodyStateHeight), contentAlignment = Alignment.Center) {
                     CenterMessage("No browsable catalogs. Add an addon that publishes them (Cinemeta) in Settings.")
@@ -408,8 +401,7 @@ internal fun HomeScreen(
             item(key = "shelf-library") {
                 CatalogRow(
                     title = "My library",
-                    // Counts the whole library; the filter only narrows the
-                    // posters. Without an account it is kept on this phone.
+                    // Without an account the library is kept on this phone.
                     source = "${if (graph.signedIn) "SYNCED" else "ON THIS PHONE"} · " +
                         library.value.orEmpty().count { !it.isRemoved },
                     items = shelves.library.map { it.posterItem() },
