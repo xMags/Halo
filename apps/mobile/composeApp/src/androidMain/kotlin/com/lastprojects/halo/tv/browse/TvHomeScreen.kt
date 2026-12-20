@@ -754,12 +754,6 @@ private val ContinueLabel = TextStyle(
     shadow = Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1f), blurRadius = 2f),
 )
 
-/** "S03E05" as "S3 E5". */
-private fun episodeLabel(tag: String): String {
-    val match = Regex("""S(\d+)E(\d+)""").matchEntire(tag) ?: return tag
-    return "S${match.groupValues[1].toInt()} E${match.groupValues[2].toInt()}"
-}
-
 private const val HeroFollowMs = 350L
 private const val HeroResizeMs = 250
 private const val FeaturedCount = 5

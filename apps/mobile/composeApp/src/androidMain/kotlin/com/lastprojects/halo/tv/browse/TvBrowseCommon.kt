@@ -179,3 +179,9 @@ internal fun TvBodyLoading(modifier: Modifier = Modifier) {
         HaloSkeleton(Modifier.padding(start = TvMetrics.ContentStart).height(18.dp).width(240.dp))
     }
 }
+
+/** "S03E05" as "S3 E5", the way the TV writes an episode everywhere. */
+internal fun episodeLabel(tag: String): String {
+    val match = Regex("""S(\d+)E(\d+)""").matchEntire(tag) ?: return tag
+    return "S${match.groupValues[1].toInt()} E${match.groupValues[2].toInt()}"
+}

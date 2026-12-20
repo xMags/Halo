@@ -1,5 +1,12 @@
 package com.lastprojects.halo.tv.browse
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,10 +102,22 @@ internal fun TvLibraryScreen(
     // History only: what was left partway, whatever its type.
     var inProgress by rememberSaveable { mutableStateOf(false) }
 
+    // Kept here, so going up to the header can bring either view back to its top.
+    val historyState = rememberLazyListState()
+    val savedState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(top = TvMetrics.VerticalMargin)) {
             Row(
-                Modifier.padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, bottom = 12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, bottom = 12.dp)
+                    // The first group's label and the first row of posters come back into view.
+                    .onFocusChanged { state ->
+                        if (!state.hasFocus) return@onFocusChanged
+                        scope.launch { if (history) historyState.animateScrollToItem(0) else savedState.animateScrollToItem(0) }
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -129,14 +148,14 @@ internal fun TvLibraryScreen(
                     )
                     Box(Modifier.weight(1f))
                     // An icon beside the four filters, where the words no longer fit;
-                // it asks before clearing anything.
-                TvIconButton(
-                    icon = HaloIcons.Trash,
-                    contentDescription = "Clear history",
-                    onClick = menus::clearHistory,
-                    style = TvButtonStyle.Danger,
-                    modifier = Modifier.rememberFocus(memory, "clear"),
-                )
+                    // it asks before clearing anything. As tall as the pills beside it.
+                    TvIconButton(
+                        icon = HaloIcons.Trash,
+                        contentDescription = "Clear history",
+                        onClick = menus::clearHistory,
+                        style = TvButtonStyle.Danger,
+                        modifier = Modifier.size(HeaderControlHeight).rememberFocus(memory, "clear"),
+                    )
                 } else {
                     Box(Modifier.weight(1f))
                     TvButton(
@@ -145,14 +164,14 @@ internal fun TvLibraryScreen(
                         sort.label,
                         icon = HaloIcons.Sort,
                         onClick = { sortOpen = true },
-                        modifier = Modifier.rememberFocus(memory, "sort"),
+                        modifier = Modifier.height(HeaderControlHeight).rememberFocus(memory, "sort"),
                     )
                 }
             }
             if (history) {
-                HistoryList(graph, filter, inProgress, memory, navigation, menus)
+                HistoryList(graph, filter, inProgress, historyState, memory, navigation, menus)
             } else {
-                SavedGrid(graph, filter, sort, memory, navigation, menus)
+                SavedGrid(graph, filter, sort, savedState, memory, navigation, menus)
             }
         }
         if (sortOpen) {
@@ -182,6 +201,7 @@ private fun SavedGrid(
     graph: SessionGraph,
     filter: MediaTypeFilter,
     sort: LibrarySort,
+    state: LazyGridState,
     memory: TvFocusMemory,
     navigation: TvBrowseNavigation,
     menus: TitleMenus,
@@ -198,7 +218,10 @@ private fun SavedGrid(
             if (filter == MediaTypeFilter.All) "Nothing saved yet. Add titles to your library from their page or with Menu on a poster."
             else "No ${filter.label.lowercase()} saved yet.",
         )
-        else -> TvGrid(columns = 6) {
+        // The posters fill their columns, so the grid ends where the header does.
+        else -> BoxWithConstraints {
+            val posterWidth = (maxWidth - TvMetrics.ContentStart - TvMetrics.SideMargin - TvMetrics.CardGap * (GridColumns - 1)) / GridColumns
+            TvGrid(columns = GridColumns, state = state) {
             items(items, key = { it.id }) { item ->
                 val preview = remember(item) { item.metaPreview() }
                 TvPosterCard(
@@ -206,11 +229,12 @@ private fun SavedGrid(
                     type = item.type,
                     posterUrl = item.poster,
                     fallbackUrl = metahubPosterUrl(preview.id),
-                    width = GridPosterWidth,
+                    width = posterWidth,
                     onClick = { navigation.openDetail(MetaRef(item.type, preview.id)) },
                     onMenu = { menus.openPoster(preview) },
                     modifier = Modifier.rememberFocus(memory, "saved/${item.id}"),
                 )
+            }
             }
         }
     }
@@ -221,6 +245,7 @@ private fun HistoryList(
     graph: SessionGraph,
     filter: MediaTypeFilter,
     inProgress: Boolean,
+    state: LazyListState,
     memory: TvFocusMemory,
     navigation: TvBrowseNavigation,
     menus: TitleMenus,
@@ -243,8 +268,8 @@ private fun HistoryList(
         groups.isEmpty() -> TvBodyMessage("Nothing watched yet. What you play shows up here.")
         else -> ProvideVerticalPivot(pivot = 40.dp) {
             LazyColumn(
-                state = rememberLazyListState(),
-                contentPadding = PaddingValues(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin + 200.dp, bottom = TvMetrics.VerticalMargin + 40.dp, top = 4.dp),
+                state = state,
+                contentPadding = PaddingValues(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, bottom = TvMetrics.VerticalMargin + 40.dp, top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 groups.forEach { group ->
@@ -274,7 +299,11 @@ private fun HistoryList(
 
 @Composable
 private fun HistoryRow(entry: HistoryEntry, time: String, onClick: () -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier) {
-    val tag = historyVideoTag(entry.videoId, entry.metaId)
+    val tag = when (val raw = historyVideoTag(entry.videoId, entry.metaId)) {
+        "MOVIE" -> "Movie"
+        "SERIES" -> "Episode"
+        else -> episodeLabel(raw)
+    }
     TvSurface(
         onClick = onClick,
         onMenu = onMenu,
@@ -299,7 +328,7 @@ private fun HistoryRow(entry: HistoryEntry, time: String, onClick: () -> Unit, o
                     style = TvType.Caption.copy(color = if (entry.finished) HaloColors.Success else HaloColors.TextDim),
                 )
                 if (!entry.finished && entry.durationSec > 0) {
-                    TvProgressBar((entry.positionSec / entry.durationSec).toFloat(), Modifier.width(220.dp))
+                    TvProgressBar((entry.positionSec / entry.durationSec).toFloat(), Modifier.fillMaxWidth().padding(end = 24.dp))
                 }
             }
             Text(time, style = TvType.Caption)
@@ -307,4 +336,7 @@ private fun HistoryRow(entry: HistoryEntry, time: String, onClick: () -> Unit, o
     }
 }
 
-private val GridPosterWidth = 116.dp
+private const val GridColumns = 6
+
+/** The header's tabs, filters and buttons share one height. */
+private val HeaderControlHeight = 36.dp
