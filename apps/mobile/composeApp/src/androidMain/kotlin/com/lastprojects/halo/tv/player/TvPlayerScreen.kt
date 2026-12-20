@@ -1,6 +1,7 @@
 package com.lastprojects.halo.tv.player
 
 import androidx.activity.compose.BackHandler
+import com.lastprojects.halo.tv.browse.withEpisodeLabels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -461,7 +462,7 @@ internal fun TvPlayerScreen(
         controller.upNextSecondsRemaining?.let { remaining ->
             val next = session.upNext ?: return@let
             UpNextCard(
-                tag = next.episodeTag.orEmpty(),
+                tag = next.episodeTag?.let(::withEpisodeLabels).orEmpty(),
                 name = next.episodeName ?: next.showTitle,
                 thumbnail = next.episodeThumbnail,
                 secondsRemaining = remaining,
@@ -663,7 +664,7 @@ private fun TopBar(session: PlayerSession, leaveRoomForMedal: Boolean) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(context.showTitle, color = HaloColors.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            listOfNotNull(context.episodeTag, context.episodeName).takeIf { it.isNotEmpty() }?.let {
+            listOfNotNull(context.episodeTag?.let(::withEpisodeLabels), context.episodeName).takeIf { it.isNotEmpty() }?.let {
                 Text(it.joinToString(" · "), style = TvType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

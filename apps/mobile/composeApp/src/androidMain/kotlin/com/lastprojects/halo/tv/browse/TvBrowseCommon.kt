@@ -183,6 +183,13 @@ internal fun TvBodyLoading(modifier: Modifier = Modifier) {
 
 /** "S03E05" as "S3 E5", the way the TV writes an episode everywhere. */
 internal fun episodeLabel(tag: String): String {
-    val match = Regex("""S(\d+)E(\d+)""").matchEntire(tag) ?: return tag
+    val match = EpisodeTag.matchEntire(tag) ?: return tag
     return "S${match.groupValues[1].toInt()} E${match.groupValues[2].toInt()}"
 }
+
+/** Every "S03E05" in text shared with the phone ("Resume S03E05") written the TV's way. */
+internal fun withEpisodeLabels(text: String): String =
+    EpisodeTagInText.replace(text) { "S${it.groupValues[1].toInt()} E${it.groupValues[2].toInt()}" }
+
+private val EpisodeTag = Regex("""S(\d+)E(\d+)""")
+private val EpisodeTagInText = Regex("""\bS(\d+)E(\d+)\b""")

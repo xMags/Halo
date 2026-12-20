@@ -39,7 +39,7 @@ internal fun episodeShowsProgress(episode: PlayerEpisode): Boolean =
 internal fun episodeTagLabel(episode: PlayerEpisode): String? {
     val season = episode.season
     val number = episode.episode
-    if (season != null && number != null) return "S${twoDigits(season)} · E${twoDigits(number)}"
+    if (season != null && number != null) return "S$season E$number"
     return episode.tag.takeIf { it.isNotBlank() && it != episode.name }
 }
 
@@ -59,4 +59,3 @@ internal fun episodesPanelSubtitle(episodes: List<PlayerEpisode>, currentVideoId
     return "${seasonLabel(season)} · $count"
 }
 
-private fun twoDigits(value: Int): String = value.toString().padStart(2, '0')

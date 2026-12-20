@@ -307,7 +307,7 @@ private fun DetailBody(
                         playTarget.left?.let { left -> ResumeProgress(left, playTarget.progress) }
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             TvButton(
-                                playTarget.label,
+                                withEpisodeLabels(playTarget.label),
                                 onClick = { openSources(targetVideo) },
                                 icon = HaloIcons.Play,
                                 style = TvButtonStyle.Primary,

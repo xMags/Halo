@@ -204,7 +204,7 @@ internal fun TvSourcesScreen(
                 .padding(start = 32.dp, end = TvMetrics.SideMargin, top = TvMetrics.VerticalMargin + 8.dp, bottom = TvMetrics.VerticalMargin),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            route.sourcesKicker?.let { Text(it, style = TvType.Overline) }
+            route.sourcesKicker?.let { Text(withEpisodeLabels(it), style = TvType.Overline) }
             Text(route.sourcesTitle, style = TvType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // The order sits at the end of the count line, so the quality
             // pills below keep one line to themselves.

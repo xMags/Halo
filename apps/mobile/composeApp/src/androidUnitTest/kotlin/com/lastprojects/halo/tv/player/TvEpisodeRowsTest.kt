@@ -37,8 +37,8 @@ class TvEpisodeRowsTest {
 
     @Test
     fun theTagComesFromTheNumbersOrFromATagTheNameDoesNotRepeat() {
-        assertEquals("S01 · E03", episodeTagLabel(episode("a")))
-        assertEquals("S12 · E104", episodeTagLabel(episode("a", season = 12, number = 104)))
+        assertEquals("S1 E3", episodeTagLabel(episode("a")))
+        assertEquals("S12 E104", episodeTagLabel(episode("a", season = 12, number = 104)))
         assertEquals("Pilot cut", episodeTagLabel(episode("a", season = null, number = null, tag = "Pilot cut")))
         assertNull(episodeTagLabel(episode("a", season = null, number = null, tag = "The Long Night")))
     }
