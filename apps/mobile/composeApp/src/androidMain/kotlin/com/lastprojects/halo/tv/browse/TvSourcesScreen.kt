@@ -4,6 +4,8 @@ import com.lastprojects.halo.screens.TitleArt
 import com.lastprojects.halo.ui.HaloPalette
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.lastprojects.halo.browse.DetailChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -555,9 +557,11 @@ private fun SourceDetailsPanel(entry: SourceEntry, facts: SourceDetails, onPlay:
     TvSidePanel(title = "File details", subtitle = entry.status.label, onDismiss = onDismiss, width = 480.dp) {
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { QualityMedal(medalFor(entry.info), size = MedalSize.Large) }
-            item { Fact("Picture", listOf(facts.resolution) + facts.pictureChips.map { it.label }) }
-            item { Fact("Sound", listOf(facts.sound) + facts.audioLanguages.map { it.label }) }
-            if (facts.subtitles.isNotEmpty()) item { Fact("Subtitles", facts.subtitles.map { it.label }) }
+            item { Fact("Picture", listOf(facts.resolution), facts.pictureChips) }
+            // With neither the format nor the languages listed, one "Not listed" says it.
+            val languages = facts.audioLanguages.takeUnless { chips -> facts.sound == "Not listed" && chips.all { it.muted } }.orEmpty()
+            item { Fact("Sound", listOf(facts.sound), languages) }
+            if (facts.subtitles.isNotEmpty()) item { Fact("Subtitles", emptyList(), facts.subtitles) }
             item { Fact("From", listOf(facts.provider, facts.cacheLabel)) }
             item { Fact("Needs", listOf(facts.mbpsLabel, facts.bandwidthNote).filter { it.isNotBlank() }) }
             entry.info.filename.takeIf { it.isNotBlank() }?.let { name ->
@@ -569,10 +573,32 @@ private fun SourceDetailsPanel(entry: SourceEntry, facts: SourceDetails, onPlay:
 }
 
 @Composable
-private fun Fact(label: String, values: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Fact(label: String, values: List<String>, chips: List<DetailChip> = emptyList()) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label.uppercase(), style = TvType.Overline)
-        Text(values.filter { it.isNotBlank() }.joinToString(" · "), style = TvType.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val text = values.filter { it.isNotBlank() }.joinToString(" · ")
+        if (text.isNotEmpty()) Text(text, style = TvType.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Formats and languages are tags, drawn as chips as on the phone's sheet,
+        // not run into the sentence-case line beside them.
+        if (chips.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                chips.forEach { chip ->
+                    Text(
+                        chip.label,
+                        style = monoStyle(
+                            12.sp,
+                            FontWeight.SemiBold,
+                            color = if (chip.muted) HaloColors.Text.copy(alpha = 0.45f) else HaloColors.Text,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(HaloColors.wash(if (chip.muted) 0.06f else 0.08f))
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
