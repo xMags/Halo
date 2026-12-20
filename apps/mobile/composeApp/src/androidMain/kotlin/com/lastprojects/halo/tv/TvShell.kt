@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
@@ -227,8 +226,8 @@ internal fun TvShellFrame(
 }
 
 /**
- * The left rail: icons only until it has focus, then wider with labels over a
- * shade. Focus entering it lands on the current destination, not on whichever
+ * The left rail, a solid strip against the screen's left edge as on the
+ * desktop: icons only until it has focus, then wider with labels. Focus entering it lands on the current destination, not on whichever
  * icon happens to be level with where it came from.
  */
 @Composable
@@ -263,20 +262,21 @@ private fun TvRail(
         Modifier
             .fillMaxHeight()
             .width(width)
-            .background(
-                if (expanded) {
-                    Brush.horizontalGradient(0f to HaloColors.Background, 0.7f to HaloColors.Background.copy(alpha = 0.96f), 1f to Color.Transparent)
-                } else {
-                    // Solid behind the icons: rows scroll under the rail, and a
-                    // poster must not show through the account button.
-                    Brush.horizontalGradient(0f to HaloColors.Background, 0.72f to HaloColors.Background.copy(alpha = 0.94f), 1f to Color.Transparent)
-                },
-            ),
+            // Solid: rows scroll under the rail, and a poster must not show
+            // through it.
+            .background(HaloColors.Background),
     ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(1.dp)
+                .background(HaloColors.Hairline),
+        )
         Column(
             Modifier
                 .fillMaxHeight()
-                .padding(start = TvMetrics.SideMargin - 8.dp, top = TvMetrics.VerticalMargin + 4.dp, bottom = TvMetrics.VerticalMargin)
+                .padding(start = RailInset, top = TvMetrics.VerticalMargin + 4.dp, bottom = TvMetrics.VerticalMargin)
                 .onFocusChanged {
                     expanded = it.hasFocus
                     onFocusChange(it.hasFocus)
@@ -332,6 +332,9 @@ private fun TvRail(
     }
 }
 
+/** Centres the 56 dp entries, the mark and the account in the collapsed rail. */
+private val RailInset = (TvMetrics.RailCollapsed - 56.dp) / 2
+
 private val RailEntryColors = TvSurfaceColors(rest = Color.Transparent, focused = HaloPalette.Dark.primary)
 
 @Composable
@@ -346,36 +349,36 @@ private fun RailEntry(
         onClick = onClick,
         modifier = modifier
             .height(48.dp)
-            .width(if (expanded) TvMetrics.RailExpanded - TvMetrics.SideMargin - 16.dp else 56.dp)
+            .width(if (expanded) TvMetrics.RailExpanded - RailInset * 2 else 56.dp)
             .semantics {
                 contentDescription = item.label
                 this.selected = selected
             },
         cornerRadius = 14.dp,
-        colors = if (selected) TvSurfaceColors(HaloColors.FieldFill, HaloColors.Primary) else RailEntryColors,
+        colors = if (selected) TvSurfaceColors(Color.Transparent, HaloColors.Primary) else RailEntryColors,
         focusScale = 1.04f,
     ) { focused ->
         val tint = when {
             focused -> HaloColors.OnPrimary
-            selected -> HaloColors.Text
+            selected -> HaloColors.Accent
             else -> HaloColors.TextDim
         }
         Row(
-            Modifier.fillMaxSize().padding(start = 16.dp),
+            Modifier.fillMaxSize().padding(start = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-            if (expanded) Text(item.label, color = tint, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        if (selected && !focused) {
+            // The current page as on the desktop rail: its outline in the
+            // accent on a tinted circle.
             Box(
                 Modifier
-                    .align(Alignment.CenterStart)
-                    .width(3.dp)
-                    .height(18.dp)
-                    .background(HaloColors.Accent, RoundedCornerShape(2.dp)),
-            )
+                    .size(44.dp)
+                    .background(if (selected && !focused) HaloColors.Accent.copy(alpha = 0.16f) else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            }
+            if (expanded) Text(item.label, color = tint, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

@@ -20,14 +20,17 @@ internal object TvMetrics {
     /** Top and bottom overscan margin. */
     val VerticalMargin = 27.dp
 
-    /** Width of the icon-only navigation rail. */
-    val RailCollapsed = 104.dp
+    /**
+     * Width of the icon-only navigation rail, which sits against the screen's
+     * left edge as the desktop's does: its icons are inside the overscan band.
+     */
+    val RailCollapsed = 80.dp
 
     /** Width of the rail while it has focus and shows its labels. */
     val RailExpanded = 248.dp
 
     /** Where screen content starts, just right of the collapsed rail. */
-    val ContentStart = 128.dp
+    val ContentStart = 104.dp
 
     val RowGap = 24.dp
     val CardGap = 16.dp
