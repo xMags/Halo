@@ -244,7 +244,7 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `playstatus` | Offers a small video link (`HALO_SMOKE_URL`) and checks it is held back as a "not ready" status clip |
 | `notready` | Needs `--media` under 8 MiB, so every source is a status clip: clicks Try again and Choose another source with the pointer, then checks a menu left open is gone in the next video |
 | `scrub` | Plays and checks a hover-preview frame arrives from the second mpv instance |
-| `addons` | Takes an add-on for everyone off your own Home and puts it back, checking Home's add-on list loses its catalogs and the synced setting holds it |
+| `addons` | Takes an add-on for everyone off your own Home and puts it back, then turns it off for you and on again, checking Home's add-on list and the synced settings each time |
 | `addonchange` | Changes your own configurable add-on to a configured address and back, checking it keeps its place and its hidden catalogs |
 | `settings` | Turns a synced setting off, reads it back from the server, restores it |
 | `device` | From a signed-out check profile: continues without an account, adds the fixture catalogs as its own add-on and keeps a library entry on this PC |

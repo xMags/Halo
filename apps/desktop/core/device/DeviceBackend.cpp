@@ -1,5 +1,6 @@
 #include "device/DeviceBackend.h"
 
+#include "addons/TurnedOffAddons.h"
 #include "api/Codec.h"
 #include "async/CallGroup.h"
 #include "device/DeviceRecords.h"
@@ -150,9 +151,14 @@ Result<QList<addons::ResolvableAddon>> DeviceBackend::resolvable() const {
     if (!stored) {
         return std::unexpected(std::move(stored.error()));
     }
+    // Without the add-ons the viewer turned off; settings that cannot be read turn none off.
+    const Result<SettingsPayload> settings = storedSettings();
+    const QSet<QString> off = settings ? addons::disabledAddonIds(settings->value) : QSet<QString>();
     QList<addons::ResolvableAddon> list;
     for (const StoredAddon& addon : *stored) {
-        list.append({addon.id, addon.transportUrl, addon.manifest});
+        if (!addons::isTurnedOff(addon.id, addon.manifest, off)) {
+            list.append({addon.id, addon.transportUrl, addon.manifest});
+        }
     }
     return list;
 }

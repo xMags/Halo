@@ -1,5 +1,6 @@
 #include "diagnostics/AuthSmoke.h"
 
+#include "addons/TurnedOffAddons.h"
 #include "auth/AppSession.h"
 #include "auth/SignInController.h"
 #include "models/AppData.h"
@@ -31,6 +32,7 @@
 #include <QQuickWindow>
 #include <QTextStream>
 
+#include <algorithm>
 #include <optional>
 
 namespace halo::diagnostics {
@@ -832,6 +834,14 @@ void AuthSmoke::poll() {
         const auto saved = [this] {
             return core::hiddenGlobalCatalogs(pages_.data->settings.value()).contains(globalAddonId_);
         };
+        const auto turnedOff = [this] {
+            return core::addons::disabledAddonIds(pages_.data->settings.value()).contains(globalAddonId_);
+        };
+        const auto inEffective = [&addons, this] {
+            const QList<core::AddonEntry> effective = addons.effective();
+            return std::any_of(effective.cbegin(), effective.cend(),
+                               [this](const core::AddonEntry& entry) { return entry.id == globalAddonId_; });
+        };
         if (browseStep_ == 0) {
             for (const QVariant& value : settings.addons()) {
                 const QVariantMap entry = value.toMap();
@@ -851,7 +861,14 @@ void AuthSmoke::poll() {
             browseStep_ = 2;
             settings.setCatalogsHidden(globalAddonId_, false, true);
         } else if (browseStep_ == 2 && !saved() && catalogsInUse()) {
-            finish(true, u"an add-on for everyone left this viewer's Home and came back"_s);
+            // Then off altogether for this viewer, and back on.
+            browseStep_ = 3;
+            settings.setAddonOn(globalAddonId_, false);
+        } else if (browseStep_ == 3 && turnedOff() && !inEffective()) {
+            browseStep_ = 4;
+            settings.setAddonOn(globalAddonId_, true);
+        } else if (browseStep_ == 4 && !turnedOff() && catalogsInUse()) {
+            finish(true, u"an add-on for everyone left this viewer's Home and came back, then was turned off for them and on again"_s);
         }
         return;
     }

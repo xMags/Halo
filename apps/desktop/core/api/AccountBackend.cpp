@@ -1,6 +1,7 @@
 #include "api/AccountBackend.h"
 
 #include "addons/AddonProtocol.h"
+#include "addons/TurnedOffAddons.h"
 #include "async/CallGroup.h"
 #include "rules/Ranking.h"
 
@@ -98,11 +99,22 @@ QList<addons::ResolvableAddon> AccountBackend::askedHere(const AddonsResponse& a
     return list;
 }
 
+void AccountBackend::setTurnedOffAddons(QSet<QString> ids) {
+    turnedOff_ = std::move(ids);
+}
+
 AccountBackend::Plan AccountBackend::currentPlan() const {
     if (serverSplits_ != true || !own_.has_value()) {
         return {};
     }
-    return {true, *own_};
+    QList<addons::ResolvableAddon> own;
+    own.reserve(own_->size());
+    for (const addons::ResolvableAddon& addon : *own_) {
+        if (!addons::isTurnedOff(addon.id, addon.manifest, turnedOff_)) {
+            own.append(addon);
+        }
+    }
+    return {true, std::move(own)};
 }
 
 void AccountBackend::withPlan(PlanReady ready) {

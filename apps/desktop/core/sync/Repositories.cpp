@@ -1,5 +1,6 @@
 #include "sync/Repositories.h"
 
+#include "addons/TurnedOffAddons.h"
 #include "browse/HomeRows.h"
 
 #include <QDateTime>
@@ -267,6 +268,14 @@ QJsonValue hiddenGlobalCatalogsWith(const QJsonObject& settings, const QString& 
 AddonRepository::AddonRepository(BackendSource client, QObject* parent)
     : QObject(parent), client_(std::move(client)) {}
 
+void AddonRepository::setTurnedOff(QSet<QString> ids) {
+    if (ids == turnedOff_) {
+        return;
+    }
+    turnedOff_ = std::move(ids);
+    emit changed();
+}
+
 void AddonRepository::setHiddenGlobalCatalogs(QSet<QString> ids) {
     if (ids == hiddenGlobal_) {
         return;
@@ -279,6 +288,9 @@ QList<AddonEntry> AddonRepository::effective() const {
     QList<AddonEntry> addons;
     addons.reserve(addons_.global.size() + addons_.user.size());
     for (const AddonEntry& addon : addons_.global) {
+        if (addons::isTurnedOff(addon.id, addon.manifest, turnedOff_)) {
+            continue;
+        }
         if (!hiddenGlobal_.contains(addon.id)) {
             addons.append(addon);
             continue;
@@ -289,7 +301,7 @@ QList<AddonEntry> AddonRepository::effective() const {
         addons.append(std::move(hidden));
     }
     for (const AddonEntry& addon : addons_.user) {
-        if (!addon.providedGlobally) {
+        if (!addon.providedGlobally && !addons::isTurnedOff(addon.id, addon.manifest, turnedOff_)) {
             addons.append(addon);
         }
     }
@@ -367,6 +379,7 @@ void AddonRepository::reset() {
     ++generation_;
     addons_ = {};
     hiddenGlobal_.clear();
+    turnedOff_.clear();
     loaded_ = false;
     emit changed();
 }

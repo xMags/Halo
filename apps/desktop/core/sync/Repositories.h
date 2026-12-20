@@ -145,8 +145,9 @@ public:
     [[nodiscard]] bool loaded() const noexcept { return loaded_; }
 
     /// The effective resolution order: the add-ons for everyone first, then
-    /// the account's own, minus the ones also installed for everyone, and
-    /// without the catalogs of those for everyone the viewer took off Home.
+    /// the account's own, minus the ones also installed for everyone and the
+    /// ones the viewer turned off, and without the catalogs of those for
+    /// everyone the viewer took off Home.
     [[nodiscard]] QList<AddonEntry> effective() const;
 
     /// The add-ons for everyone the viewer has taken off Home, by id, from
@@ -155,6 +156,12 @@ public:
     [[nodiscard]] const QSet<QString>& hiddenGlobalCatalogs() const noexcept {
         return hiddenGlobal_;
     }
+
+    /// The add-ons the viewer turned off, by entry id, from their synced
+    /// settings (see addons/TurnedOffAddons.h). Announces a change of the
+    /// effective list.
+    void setTurnedOff(QSet<QString> ids);
+    [[nodiscard]] const QSet<QString>& turnedOff() const noexcept { return turnedOff_; }
 
     void refresh(Reply<std::monostate> reply = nullptr);
     /// Declares the account's own list; the server's answer replaces ours.
@@ -168,6 +175,7 @@ private:
     BackendSource client_;
     AddonsResponse addons_;
     QSet<QString> hiddenGlobal_;
+    QSet<QString> turnedOff_;
     bool loaded_ = false;
     quint64 generation_ = 0;
 };

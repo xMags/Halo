@@ -3,6 +3,7 @@
 #include "addons/AddonList.h"
 #include "addons/AddonProtocol.h"
 #include "addons/AddonSummary.h"
+#include "addons/TurnedOffAddons.h"
 #include "auth/DefaultAddons.h"
 #include "browse/CatalogPaging.h"
 #include "subtitles/Languages.h"
@@ -78,7 +79,8 @@ void insertSummary(QVariantMap& into, const QJsonObject& manifest) {
 
 /// One entry of SettingsModel.addons. `hiddenByViewer`: one for everyone
 /// that the viewer has taken off their own Home.
-QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByViewer) {
+/// `turnedOff`: the viewer turned it off, so Halo does not use it for them.
+QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByViewer, bool turnedOff) {
     const QString url = entry.transportUrl.value_or(QString());
     // The admin installs this same add-on for everyone, so the server skips
     // this copy; it comes back into use if the global one is removed.
@@ -105,6 +107,10 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByVie
             // Its Home switch moves: always on your own; on one for everyone it
             // is only your Home, unless the server hides it for everyone.
             {u"homeSwitchable"_s, !global || !entry.hideCatalogs},
+            {u"turnedOff"_s, turnedOff},
+            // Cinemeta and OpenSubtitles stay on, and a copy the server's stands
+            // in for is not in use either way.
+            {u"canTurnOff"_s, !core::addons::isAlwaysOn(entry.manifest) && !shadowed},
             {u"logo"_s, webLogoOf(entry.manifest)},
             {u"global"_s, global},
             {u"shadowed"_s, shadowed},
@@ -186,12 +192,15 @@ QVariantList SettingsModel::addons() const {
     QVariantList list;
     const core::AddonsResponse& all = data_.addons.addons();
     for (const core::AddonEntry& entry : all.global) {
-        list.append(addonOf(entry, true, data_.addons.hiddenGlobalCatalogs().contains(entry.id)));
+        list.append(addonOf(entry, true, data_.addons.hiddenGlobalCatalogs().contains(entry.id),
+                            core::addons::isTurnedOff(entry.id, entry.manifest, data_.addons.turnedOff())));
     }
     // Your own, shadowed ones too: they are listed greyed, since they come
     // back into use if the global copy goes.
     for (const core::AddonEntry& entry : all.user) {
-        list.append(addonOf(entry, false, false));
+        list.append(addonOf(entry, false, false,
+                            !entry.providedGlobally &&
+                                core::addons::isTurnedOff(entry.id, entry.manifest, data_.addons.turnedOff())));
     }
     return list;
 }
@@ -743,6 +752,21 @@ void SettingsModel::removeAddon(const QString& url) {
         return next;
     };
     editOwnList(remove);
+}
+
+void SettingsModel::setAddonOn(const QString& addonId, bool on) {
+    const core::AddonsResponse& all = data_.addons.addons();
+    for (const QList<core::AddonEntry>* list : {&all.global, &all.user}) {
+        for (const core::AddonEntry& entry : *list) {
+            if (entry.id == addonId && core::addons::isAlwaysOn(entry.manifest)) {
+                emit actionFinished(u"addons"_s, tr("Halo needs this add-on, so it stays on."));
+                return;
+            }
+        }
+    }
+    // Only this viewer, in their synced settings: the add-on itself is untouched.
+    saveSynced({{core::addons::kDisabledAddonsKey,
+                 core::addons::disabledAddonsWith(data_.settings.value(), addonId, !on)}});
 }
 
 void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool global) {

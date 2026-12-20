@@ -8,11 +8,10 @@ import Halo.Ui
 // one line about it, the chips for what it adds, and its controls along the
 // bottom. The card opens the add-on's page.
 //
-// Your own add-on has the switch that shows its catalogs on Home (when it
-// has catalogs), Configure (when it has a settings page) and Uninstall
-// (unless it is built in). One installed for everyone is set up on the
-// server: its switch takes it off your own Home only, and nothing else is
-// offered.
+// Every add-on but Cinemeta and OpenSubtitles has the switch that turns it
+// off for you (Show on Home is on its page). Your own also has Configure
+// (when it has a settings page) and Uninstall (unless it is built in). One
+// installed for everyone is set up on the server: nothing else is offered.
 T.AbstractButton {
     id: control
 
@@ -23,15 +22,15 @@ T.AbstractButton {
 
     signal configureRequested()
     signal uninstallRequested()
-    signal homeToggled(bool shown)
+    signal useToggled(bool on)
 
     implicitHeight: 148
     hoverEnabled: true
     ScrollHover.inside: hovered
     focusPolicy: Qt.StrongFocus
     Accessible.name: control.entry.name
-    // Not in use while the copy for everyone is: greyed.
-    opacity: control.entry.shadowed ? 0.55 : 1
+    // Not in use, as the copy for everyone is or as you turned it off: greyed.
+    opacity: control.entry.shadowed || control.entry.turnedOff ? 0.55 : 1
 
     background: Item {
         transform: Translate {
@@ -163,6 +162,8 @@ T.AbstractButton {
                     const entry = control.entry
                     if (entry.shadowed)
                         return qsTr("Not in use: also installed for everyone")
+                    if (entry.turnedOff)
+                        return qsTr("Turned off")
                     if (entry.builtIn)
                         return qsTr("Built in")
                     if (entry.catalogCount > 0)
@@ -193,21 +194,20 @@ T.AbstractButton {
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
-                    visible: control.entry.hasCatalogs
+                    visible: control.entry.canTurnOff
 
                     Toggle {
-                        id: home
+                        id: use
 
                         anchors.verticalCenter: parent.verticalCenter
-                        checked: !control.entry.hidden
-                        enabled: control.entry.homeSwitchable
-                        Accessible.name: qsTr("Show %1 on Home").arg(control.entry.name)
-                        onToggled: control.homeToggled(checked)
+                        checked: !control.entry.turnedOff
+                        Accessible.name: qsTr("Use %1").arg(control.entry.name)
+                        onToggled: control.useToggled(checked)
                     }
 
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("On Home")
+                        text: qsTr("In use")
                         font.pixelSize: 12
                         color: HaloTheme.palette.textSecondary
                     }

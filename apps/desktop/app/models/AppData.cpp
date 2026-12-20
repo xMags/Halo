@@ -1,6 +1,10 @@
 #include "models/AppData.h"
 
+#include "addons/TurnedOffAddons.h"
+
+#include <QJsonObject>
 #include <QLoggingCategory>
+#include <QSet>
 
 #include <utility>
 
@@ -27,7 +31,12 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
     // The add-ons for everyone the viewer took off Home are one of their
     // synced settings; every list of add-ons leaves out those catalogs.
     connect(&this->settings, &core::SyncedSettings::changed, this, [this] {
-        addons.setHiddenGlobalCatalogs(core::hiddenGlobalCatalogs(this->settings.value()));
+        const QJsonObject value = this->settings.value();
+        addons.setHiddenGlobalCatalogs(core::hiddenGlobalCatalogs(value));
+        // Also the account's backend, which asks the viewer's own add-ons itself.
+        QSet<QString> off = core::addons::disabledAddonIds(value);
+        addons.setTurnedOff(off);
+        manager_.setTurnedOffAddons(std::move(off));
     });
     // Announced while the client still works, so playback's last report
     // reaches the account instead of being cleared unsent.

@@ -6,6 +6,7 @@
 #include "net/HttpTransport.h"
 
 #include <QList>
+#include <QSet>
 #include <QString>
 
 #include <functional>
@@ -53,6 +54,11 @@ public:
 
     explicit AccountBackend(Options options);
     ~AccountBackend() override;
+
+    /// The add-ons the viewer turned off (see addons/TurnedOffAddons.h): their
+    /// own among them are no longer asked here. The server leaves out the
+    /// ones for everyone itself.
+    void setTurnedOffAddons(QSet<QString> ids);
     AccountBackend(const AccountBackend&) = delete;
     AccountBackend& operator=(const AccountBackend&) = delete;
 
@@ -114,6 +120,7 @@ private:
     std::optional<bool> serverSplits_;
     /// The own add-ons asked here; unknown until the server lists them.
     std::optional<QList<addons::ResolvableAddon>> own_;
+    QSet<QString> turnedOff_;
     /// Bumped when a saved list makes the known one stale, so an answer to
     /// an older request cannot bring it back.
     quint64 listGeneration_ = 0;

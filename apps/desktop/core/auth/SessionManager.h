@@ -12,6 +12,7 @@
 #include "secrets/SecretStore.h"
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include <memory>
@@ -81,6 +82,12 @@ public:
     /// What answers the app's pages: the account's client, or the device
     /// backend without an account; null while neither is in use.
     [[nodiscard]] Backend* backend() noexcept;
+
+    /// The add-ons the viewer turned off, from their synced settings: the
+    /// account's backend stops asking their own among them. Kept across a new
+    /// sign-in until the settings say otherwise. Without an account the
+    /// device's backend reads the same setting itself.
+    void setTurnedOffAddons(QSet<QString> ids);
     /// Halo without an account, when this build has it.
     [[nodiscard]] device::DeviceMode* device() noexcept { return device_; }
 
@@ -170,6 +177,7 @@ private:
     /// add-ons asked from this device. Declared after the client it points
     /// to, so it goes first.
     std::unique_ptr<AccountBackend> account_;
+    QSet<QString> turnedOffAddons_;
     device::DeviceMode* device_ = nullptr;
 };
 

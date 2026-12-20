@@ -1,4 +1,5 @@
 #include "FakeTransport.h"
+#include "addons/TurnedOffAddons.h"
 #include "sync/LocalPrefs.h"
 #include "sync/Repositories.h"
 #include "sync/SyncedSettings.h"
@@ -838,6 +839,59 @@ private slots:
         // The last one back clears the key.
         settings.insert(kHiddenGlobalCatalogsKey, QJsonArray{u"g1"_s});
         QVERIFY(hiddenGlobalCatalogsWith(settings, u"g1"_s, false).isNull());
+    }
+
+    void theViewerTurnsAddonsOffButNotTheOnesHaloNeeds() {
+        Account account;
+        AddonRepository addons(account.source);
+        const auto entry = [](const QString& id, const QString& manifestId) {
+            return QJsonObject{{u"id"_s, id},
+                               {u"manifest"_s, QJsonObject{{u"id"_s, manifestId}, {u"name"_s, id}}},
+                               {u"position"_s, 0}};
+        };
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"global"_s, QJsonArray{entry(u"g1"_s, u"m.g1"_s), entry(u"meta"_s, u"com.linvo.cinemeta"_s)}},
+                  {u"user"_s, QJsonArray{entry(u"u1"_s, u"m.u1"_s),
+                                         entry(u"subs"_s, u"org.stremio.opensubtitlesv3"_s)}}}));
+        QVERIFY(run<std::monostate>([&](auto reply) { addons.refresh(reply); }).has_value());
+
+        QSignalSpy changed(&addons, &AddonRepository::changed);
+        addons.setTurnedOff({u"g1"_s, u"u1"_s, u"meta"_s, u"subs"_s});
+        QCOMPARE(changed.size(), 1);
+        QStringList ids;
+        for (const AddonEntry& addon : addons.effective()) {
+            ids.append(addon.id);
+        }
+        QCOMPARE(ids, (QStringList{u"meta"_s, u"subs"_s}));
+        // Still listed for the switch to turn them back on.
+        QCOMPARE(addons.addons().global.size(), 2);
+        addons.reset();
+        QVERIFY(addons.turnedOff().isEmpty());
+    }
+
+    void theTurnedOffAddonsAreOneSyncedSetting() {
+        using halo::core::addons::disabledAddonIds;
+        using halo::core::addons::disabledAddonsWith;
+        using halo::core::addons::isTurnedOff;
+        using halo::core::addons::kDisabledAddonsKey;
+        const QJsonObject none;
+        QCOMPARE(disabledAddonsWith(none, u"a"_s, true), QJsonValue(QJsonArray{u"a"_s}));
+        QJsonObject settings{{QString(kDisabledAddonsKey), QJsonArray{u"a"_s, 3, u"b"_s}}};
+        QCOMPARE(disabledAddonIds(settings), (QSet<QString>{u"a"_s, u"b"_s}));
+        QCOMPARE(disabledAddonsWith(settings, u"a"_s, true), QJsonValue(QJsonArray{u"b"_s, u"a"_s}));
+        settings.insert(kDisabledAddonsKey, QJsonArray{u"a"_s});
+        QVERIFY(disabledAddonsWith(settings, u"a"_s, false).isNull());
+        // At most as many as the server accepts, the newest kept.
+        QJsonObject many;
+        for (int i = 0; i < 205; ++i) {
+            many.insert(kDisabledAddonsKey, disabledAddonsWith(many, u"a%1"_s.arg(i), true));
+        }
+        const QSet<QString> kept = disabledAddonIds(many);
+        QCOMPARE(kept.size(), 200);
+        QVERIFY(kept.contains(u"a204"_s) && !kept.contains(u"a0"_s));
+        const QJsonObject cinemeta{{u"id"_s, u"com.linvo.cinemeta"_s}};
+        QVERIFY(!isTurnedOff(u"x"_s, cinemeta, {u"x"_s}));
+        QVERIFY(isTurnedOff(u"x"_s, QJsonObject{{u"id"_s, u"other"_s}}, {u"x"_s}));
     }
 
     void aReportedListFromBeforeAChangeOfAccountIsNotAdopted() {

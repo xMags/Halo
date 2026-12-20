@@ -86,8 +86,11 @@ class SettingsModel : public QObject {
     /// `{code, label}` for the language pickers, with "none" first.
     Q_PROPERTY(QVariantList languages READ languages CONSTANT FINAL)
     /// The account's add-ons, those for everyone first: `{id, name, url,
-    /// version, description, hidden, homeSwitchable, logo, global, shadowed,
-    /// builtIn, hasCatalogs}`; `logo` is a web address or empty. `hidden`:
+    /// version, description, hidden, homeSwitchable, turnedOff, canTurnOff,
+    /// logo, global, shadowed, builtIn, hasCatalogs}`; `logo` is a web
+    /// address or empty. `turnedOff`: the viewer turned it off, so Halo does
+    /// not use it for them; `canTurnOff`: it has that switch (not Cinemeta or
+    /// OpenSubtitles, which Halo needs). `hidden`:
     /// its catalogs are off Home, by its entry or, on one for everyone, by
     /// the viewer. `homeSwitchable`: the viewer can move that switch.
     /// `shadowed`: one of your own the server skips, as it is also installed
@@ -229,6 +232,10 @@ public:
     /// setting; on one for everyone (`global`), only your Home, kept in your
     /// synced settings.
     Q_INVOKABLE void setCatalogsHidden(const QString& addonId, bool hidden, bool global);
+    /// Turns an add-on off for this viewer, or back on, on every device and
+    /// for them only, kept in their synced settings. Cinemeta and
+    /// OpenSubtitles stay on.
+    Q_INVOKABLE void setAddonOn(const QString& addonId, bool on);
     Q_INVOKABLE void openDownloadFolder() const;
     /// New downloads go to this folder; the ones already saved stay where
     /// they are. The answer comes through `actionFinished("downloads", ...)`.

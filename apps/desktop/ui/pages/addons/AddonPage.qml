@@ -157,23 +157,78 @@ Item {
                 }
             }
 
-            // Home, and what it is for.
+            // On or off, Home, and what it is for.
             Rectangle {
                 width: parent.width
                 height: facts.y + facts.height
-                visible: homeRow.visible || facts.rows.length > 0
+                visible: useRow.visible || homeRow.visible || facts.rows.length > 0
                 radius: 14
                 color: HaloTheme.palette.cardFill
                 border.width: PixelAlign.grid.pixels(1)
                 border.color: HaloTheme.palette.cardStroke
                 PixelAlign.enabled: true
 
+                // For this viewer only, on any add-on but the two Halo needs.
                 Item {
-                    id: homeRow
+                    id: useRow
 
                     width: parent.width
                     height: visible ? 68 : 0
-                    visible: root.entry !== null && root.entry.hasCatalogs
+                    visible: root.entry !== null && root.entry.canTurnOff
+
+                    Column {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 22
+                        anchors.right: useToggle.left
+                        anchors.rightMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        Label {
+                            text: qsTr("Use this add-on")
+                            font.pixelSize: 14
+                            font.weight: Font.Medium
+                        }
+
+                        Label {
+                            width: parent.width
+                            text: root.entry !== null && root.entry.turnedOff
+                                  ? qsTr("Off: Halo does not use it for you.")
+                                  : qsTr("Turn it off to stop its rows, sources and subtitles, for you only.")
+                            font.pixelSize: 12
+                            color: HaloTheme.palette.textSecondary
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Toggle {
+                        id: useToggle
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: 22
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: root.entry !== null && !root.entry.turnedOff
+                        Accessible.name: qsTr("Use this add-on")
+                        onToggled: root.model.setAddonOn(root.entry.id, checked)
+                    }
+
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: PixelAlign.hairline
+                        visible: homeRow.visible || facts.rows.length > 0
+                        color: HaloTheme.palette.divider
+                        PixelAlign.enabled: true
+                    }
+                }
+
+                Item {
+                    id: homeRow
+
+                    y: useRow.height
+                    width: parent.width
+                    height: visible ? 68 : 0
+                    visible: root.entry !== null && root.entry.hasCatalogs && !root.entry.turnedOff
 
                     Column {
                         anchors.left: parent.left
@@ -226,7 +281,7 @@ Item {
                 AddonFacts {
                     id: facts
 
-                    y: homeRow.height
+                    y: useRow.height + homeRow.height
                     width: parent.width
                     border.width: 0
                     horizontalPadding: 22

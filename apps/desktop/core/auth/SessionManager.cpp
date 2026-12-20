@@ -274,6 +274,14 @@ void SessionManager::bindClient() {
     account.client = client_.get();
     account.transport = transport_;
     account_ = std::make_unique<AccountBackend>(std::move(account));
+    account_->setTurnedOffAddons(turnedOffAddons_);
+}
+
+void SessionManager::setTurnedOffAddons(QSet<QString> ids) {
+    turnedOffAddons_ = std::move(ids);
+    if (account_ != nullptr) {
+        account_->setTurnedOffAddons(turnedOffAddons_);
+    }
 }
 
 void SessionManager::endSession() {
