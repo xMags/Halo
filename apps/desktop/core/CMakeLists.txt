@@ -13,6 +13,8 @@ halo_add_library(halo_core
         addons/AddonResolver.h
         addons/AddonSummary.cpp
         addons/AddonSummary.h
+        addons/ProvidedAddons.cpp
+        addons/ProvidedAddons.h
         addons/TurnedOffAddons.cpp
         addons/TurnedOffAddons.h
         async/CallGroup.h

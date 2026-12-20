@@ -92,8 +92,23 @@ internal class DeviceBackend(
 
     /* ── Addons ─────────────────────────────────────────────────────────── */
 
-    override suspend fun getAddons(): AddonsResponse =
-        AddonsResponse(global = emptyList(), user = readAddons().mapIndexed { index, addon -> addon.toEntry(index) })
+    /**
+     * A copy another installed add-on provides is marked as the server marks a
+     * personal copy of an add-on for everyone, so screens treat both alike.
+     */
+    override suspend fun getAddons(): AddonsResponse {
+        val addons = readAddons()
+        val provided = providedIn(addons, turnedOffIds())
+        val names = addons.associate { it.id to it.manifest.name }
+        return AddonsResponse(
+            global = emptyList(),
+            user = addons.mapIndexed { index, addon ->
+                val entry = addon.toEntry(index)
+                val by = provided[addon.id]
+                if (by == null) entry else entry.copy(providedGlobally = true, providedBy = names[by].orEmpty())
+            },
+        )
+    }
 
     /**
      * The server's diff contract: kept URLs keep their id and manifest, new
@@ -157,7 +172,12 @@ internal class DeviceBackend(
     ): CatalogResponse {
         if (addonId.isEmpty() || type.isEmpty() || id.isEmpty()) throw apiError(400, "addon, type and id are required")
         catalogExtraProblem(extra)?.let { throw apiError(400, it) }
-        val entry = inUseAddons().firstOrNull { it.id == addonId } ?: throw apiError(403, "addon not installed")
+        // A copy another add-on provides still answers by id, as the server
+        // answers a personal copy of a global add-on: its catalogs are no
+        // longer listed, but a screen holding an older list may still ask.
+        val off = turnedOffIds()
+        val entry = readAddons().firstOrNull { it.id == addonId && !isTurnedOff(it.id, it.manifest, off) }
+            ?: throw apiError(403, "addon not installed")
         return try {
             resolver.catalog(entry.resolvable(), type, id, extra)
         } catch (cancellation: CancellationException) {
@@ -331,11 +351,21 @@ internal class DeviceBackend(
 
     private fun readAddons(): List<StoredAddon> = readList(DeviceCollection.Addons, StoredAddon.serializer())
 
-    /** The installed add-ons without those the viewer turned off (UserSettings.disabledAddons). */
+    /**
+     * The installed add-ons without those the viewer turned off
+     * (UserSettings.disabledAddons) and those another one in use provides.
+     */
     private fun inUseAddons(): List<StoredAddon> {
-        val off = readSettings()?.value?.disabledAddons.orEmpty()
-        return readAddons().filterNot { isTurnedOff(it.id, it.manifest, off) }
+        val off = turnedOffIds()
+        val addons = readAddons()
+        val provided = providedIn(addons, off)
+        return addons.filterNot { isTurnedOff(it.id, it.manifest, off) || it.id in provided }
     }
+
+    private fun turnedOffIds(): Set<String> = readSettings()?.value?.disabledAddons.orEmpty()
+
+    private fun providedIn(addons: List<StoredAddon>, off: Set<String>): Map<String, String> =
+        providedAddons(addons.map { ProvidingCandidate(it.id, it.transportUrl, it.manifest, isTurnedOff(it.id, it.manifest, off)) })
 
     private fun resolvableAddons(): List<ResolvableAddon> = inUseAddons().map { it.resolvable() }
 

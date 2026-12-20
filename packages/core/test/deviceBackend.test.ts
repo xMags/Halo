@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { HaloApiError, type LibraryItem, type Manifest, type WatchState } from '../src/index'
 import { DeviceBackend, DeviceDataError, type DeviceCollection, type DeviceStore } from '../src/device/deviceBackend'
@@ -215,6 +216,37 @@ test('streams: every capable addon is asked; unplayable streams are dropped and 
       ['invalid', 'invalid_response', undefined],
     ],
   )
+})
+
+test('an addon another installed one provides is marked and never asked, until the provider goes', async () => {
+  const home = 'http://192.168.1.20:4810/addon/key/manifest.json'
+  const digest = createHash('sha256').update(STREAM_B).digest('hex')
+  const { backend, calls } = makeBackend({
+    [home]: manifest('lms', { name: 'Home server', resources: ['stream'], idPrefixes: ['tt'], providedAddons: [{ id: 'stream-b', transportUrlSha256: digest }] } as Partial<Manifest>),
+    'https://stream-a.test/stream/movie/tt1.json': { streams: [] },
+    'https://stream-b.test/stream/movie/tt1.json': { streams: [] },
+    'http://192.168.1.20:4810/addon/key/stream/movie/tt1.json': { streams: [] },
+  })
+  await backend.putAddons([STREAM_A, STREAM_B, home])
+  const listed = (await backend.getAddons()).user
+  assert.deepEqual(
+    listed.map((a) => [a.manifest.id, a.providedGlobally ?? false, a.providedBy]),
+    [
+      ['stream-a', false, undefined],
+      ['stream-b', true, 'Home server'],
+      ['lms', false, undefined],
+    ],
+  )
+  await backend.getStreams('movie', 'tt1')
+  assert.ok(!calls.includes('https://stream-b.test/stream/movie/tt1.json'), 'the provided copy is not asked')
+  assert.ok(calls.includes('http://192.168.1.20:4810/addon/key/stream/movie/tt1.json'))
+
+  // Without the provider, the copy is back in use.
+  await backend.putAddons([STREAM_A, STREAM_B])
+  assert.equal((await backend.getAddons()).user[1]?.providedGlobally, undefined)
+  calls.length = 0
+  await backend.getStreams('movie', 'tt1')
+  assert.ok(calls.includes('https://stream-b.test/stream/movie/tt1.json'))
 })
 
 test('subtitles: the hash is validated, empty values are left out, and hash matching is reported', async () => {

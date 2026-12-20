@@ -1,5 +1,6 @@
 #include "device/DeviceBackend.h"
 
+#include "addons/ProvidedAddons.h"
 #include "addons/TurnedOffAddons.h"
 #include "api/Codec.h"
 #include "async/CallGroup.h"
@@ -151,16 +152,31 @@ Result<QList<addons::ResolvableAddon>> DeviceBackend::resolvable() const {
     if (!stored) {
         return std::unexpected(std::move(stored.error()));
     }
-    // Without the add-ons the viewer turned off; settings that cannot be read turn none off.
-    const Result<SettingsPayload> settings = storedSettings();
-    const QSet<QString> off = settings ? addons::disabledAddonIds(settings->value) : QSet<QString>();
+    const QSet<QString> off = turnedOffIds();
+    const QHash<QString, QString> provided = providedIn(*stored, off);
     QList<addons::ResolvableAddon> list;
     for (const StoredAddon& addon : *stored) {
-        if (!addons::isTurnedOff(addon.id, addon.manifest, off)) {
+        if (!addons::isTurnedOff(addon.id, addon.manifest, off) && !provided.contains(addon.id)) {
             list.append({addon.id, addon.transportUrl, addon.manifest});
         }
     }
     return list;
+}
+
+QSet<QString> DeviceBackend::turnedOffIds() const {
+    const Result<SettingsPayload> settings = storedSettings();
+    return settings ? addons::disabledAddonIds(settings->value) : QSet<QString>();
+}
+
+QHash<QString, QString> DeviceBackend::providedIn(const QList<StoredAddon>& stored,
+                                                  const QSet<QString>& off) {
+    QList<addons::ProvidingCandidate> candidates;
+    candidates.reserve(stored.size());
+    for (const StoredAddon& addon : stored) {
+        candidates.append({addon.id, addon.transportUrl, addon.manifest,
+                           addons::isTurnedOff(addon.id, addon.manifest, off)});
+    }
+    return addons::providedAddons(candidates);
 }
 
 AddonEntry DeviceBackend::toEntry(const StoredAddon& addon, int position) {
@@ -235,9 +251,21 @@ Call DeviceBackend::getAddons(Reply<AddonsResponse> reply) {
     if (!stored) {
         return failLater(std::move(reply), std::move(stored.error()));
     }
+    // A copy another installed add-on provides is marked as the server marks
+    // a personal copy of an add-on for everyone, so pages treat both alike.
+    const QHash<QString, QString> provided = providedIn(*stored, turnedOffIds());
+    QHash<QString, QString> names;
+    for (const StoredAddon& addon : *stored) {
+        names.insert(addon.id, addon.manifest.value(u"name"_s).toString());
+    }
     AddonsResponse response;
     for (const StoredAddon& addon : *stored) {
-        response.user.append(toEntry(addon, static_cast<int>(response.user.size())));
+        AddonEntry entry = toEntry(addon, static_cast<int>(response.user.size()));
+        if (const auto by = provided.constFind(addon.id); by != provided.cend()) {
+            entry.providedGlobally = true;
+            entry.providedBy = names.value(*by);
+        }
+        response.user.append(std::move(entry));
     }
     return answerLater<AddonsResponse>(std::move(reply), std::move(response));
 }

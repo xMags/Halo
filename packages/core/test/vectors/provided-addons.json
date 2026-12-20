@@ -1,0 +1,840 @@
+{
+  "about": "Add-ons another installed add-on provides (packages/core, src/addon/provided.ts), for Halo without an account. An add-on may list in its manifest `providedAddons: [{ id, transportUrlSha256 }]`, the lowercase hex SHA-256 of the UTF-8 manifest address of each add-on it already asks for the viewer. Another installed add-on whose `transportUrl` digest is listed by an add-on in use is left out of resolution, catalogs and Home, stays installed, and is marked provided by the first such add-on in installed order (`provided` maps its id to that provider id). Rules: an add-on the viewer turned off (`turnedOff`) provides nothing, but a provided one is marked whether turned off or not; only object entries whose `transportUrlSha256` is a string of 64 hex characters count, compared case-insensitively; only the first 100 entries are read; an add-on whose own list has a counted entry is never left out; addresses are compared exactly as stored. `digests` gives the digest of each address used here, so a port can check its hashing on its own.",
+  "digests": {
+    "https://v3-cinemeta.strem.io/manifest.json": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e",
+    "https://opensubtitles-v3.strem.io/manifest.json": "b1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba",
+    "https://tmdb.elfhosted.com/manifest.json": "fc3535e562a082144e5a97ce343f43f24b8c9592bf3e63c90d94806b42f336da",
+    "http://192.168.1.20:4810/addon/key-one/manifest.json": "c3714612123709c480b224695e272f75442b21ebc49fd3db9e07429399a2530b",
+    "http://192.168.1.30:4810/addon/key-two/manifest.json": "e0058a22a35d282e307e130da021dd27a907d967c422afd1777299405e3ead5a"
+  },
+  "cases": [
+    {
+      "name": "nothing is left out when no add-on lists provided add-ons",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "subs",
+          "transportUrl": "https://opensubtitles-v3.strem.io/manifest.json",
+          "manifest": {
+            "name": "subs name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name"
+          }
+        }
+      ],
+      "provided": {}
+    },
+    {
+      "name": "the add-ons a home server lists are left out, others stay in use",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "subs",
+          "transportUrl": "https://opensubtitles-v3.strem.io/manifest.json",
+          "manifest": {
+            "name": "subs name"
+          }
+        },
+        {
+          "id": "tmdb",
+          "transportUrl": "https://tmdb.elfhosted.com/manifest.json",
+          "manifest": {
+            "name": "tmdb name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              },
+              {
+                "id": "whatever",
+                "transportUrlSha256": "b1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {
+        "cinemeta": "home",
+        "subs": "home"
+      }
+    },
+    {
+      "name": "a digest in capitals still matches",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "x",
+                "transportUrlSha256": "D29EE8B9D34BFB933B8B8187764D24D3AB4BAD47F4BB2EF7A3380FD14B50D52E"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {
+        "cinemeta": "home"
+      }
+    },
+    {
+      "name": "malformed entries are skipped and the well-formed one still counts",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "subs",
+          "transportUrl": "https://opensubtitles-v3.strem.io/manifest.json",
+          "manifest": {
+            "name": "subs name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              "not an object",
+              null,
+              [
+                "b1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba"
+              ],
+              {
+                "transportUrlSha256": 42
+              },
+              {
+                "transportUrlSha256": "1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba"
+              },
+              {
+                "transportUrlSha256": "b1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba0"
+              },
+              {
+                "id": "no digest"
+              },
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {
+        "cinemeta": "home"
+      }
+    },
+    {
+      "name": "a list that is not an array provides nothing",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": {
+              "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+            }
+          }
+        }
+      ],
+      "provided": {}
+    },
+    {
+      "name": "an add-on the viewer turned off provides nothing",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              }
+            ]
+          },
+          "turnedOff": true
+        }
+      ],
+      "provided": {}
+    },
+    {
+      "name": "a provided add-on the viewer turned off is still marked as provided",
+      "addons": [
+        {
+          "id": "tmdb",
+          "transportUrl": "https://tmdb.elfhosted.com/manifest.json",
+          "manifest": {
+            "name": "tmdb name"
+          },
+          "turnedOff": true
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "fc3535e562a082144e5a97ce343f43f24b8c9592bf3e63c90d94806b42f336da"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {
+        "tmdb": "home"
+      }
+    },
+    {
+      "name": "two add-ons that list each other both stay in use",
+      "addons": [
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "e0058a22a35d282e307e130da021dd27a907d967c422afd1777299405e3ead5a"
+              }
+            ]
+          }
+        },
+        {
+          "id": "other",
+          "transportUrl": "http://192.168.1.30:4810/addon/key-two/manifest.json",
+          "manifest": {
+            "name": "other name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "c3714612123709c480b224695e272f75442b21ebc49fd3db9e07429399a2530b"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {}
+    },
+    {
+      "name": "an add-on never leaves itself out",
+      "addons": [
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "c3714612123709c480b224695e272f75442b21ebc49fd3db9e07429399a2530b"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {}
+    },
+    {
+      "name": "the first provider in installed order is named",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "other",
+          "transportUrl": "http://192.168.1.30:4810/addon/key-two/manifest.json",
+          "manifest": {
+            "name": "other name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              }
+            ]
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {
+        "cinemeta": "other"
+      }
+    },
+    {
+      "name": "a provider listed before the add-on it provides still provides it",
+      "addons": [
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "b1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba"
+              }
+            ]
+          }
+        },
+        {
+          "id": "subs",
+          "transportUrl": "https://opensubtitles-v3.strem.io/manifest.json",
+          "manifest": {
+            "name": "subs name"
+          }
+        }
+      ],
+      "provided": {
+        "subs": "home"
+      }
+    },
+    {
+      "name": "the address is matched exactly, never normalised",
+      "addons": [
+        {
+          "id": "query",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json?lang=en",
+          "manifest": {
+            "name": "query name"
+          }
+        },
+        {
+          "id": "slash",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json/",
+          "manifest": {
+            "name": "slash name"
+          }
+        },
+        {
+          "id": "case",
+          "transportUrl": "https://V3-Cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "case name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {}
+    },
+    {
+      "name": "entries after the first hundred are not read",
+      "addons": [
+        {
+          "id": "cinemeta",
+          "transportUrl": "https://v3-cinemeta.strem.io/manifest.json",
+          "manifest": {
+            "name": "cinemeta name"
+          }
+        },
+        {
+          "id": "subs",
+          "transportUrl": "https://opensubtitles-v3.strem.io/manifest.json",
+          "manifest": {
+            "name": "subs name"
+          }
+        },
+        {
+          "id": "home",
+          "transportUrl": "http://192.168.1.20:4810/addon/key-one/manifest.json",
+          "manifest": {
+            "name": "home name",
+            "providedAddons": [
+              {
+                "id": "f0",
+                "transportUrlSha256": "0f984941ee9880f5925208b15a230aa4a8cc21989140cb245e24f439795bde30"
+              },
+              {
+                "id": "f1",
+                "transportUrlSha256": "b1f19c15ae9af128c6398111695d3596f69734554bdebebca0d30b30cf1887ff"
+              },
+              {
+                "id": "f2",
+                "transportUrlSha256": "86d6cf92e054e278cdf2bd4af7e1632ffa6b85c6df30d126ee8eb3f327ce9d64"
+              },
+              {
+                "id": "f3",
+                "transportUrlSha256": "659e78e48e5b705aaaa8d715d328b43897cf9928b8135dc2e5f2ecbed112055a"
+              },
+              {
+                "id": "f4",
+                "transportUrlSha256": "518f94f928eb1dac885e06ae9b0a07c77cdc60815fd42d7d003f32a898c6d28b"
+              },
+              {
+                "id": "f5",
+                "transportUrlSha256": "eb593d70353871833f4e29698dc161d01fcf2002be8e346b3641df29221e2b7f"
+              },
+              {
+                "id": "f6",
+                "transportUrlSha256": "47eba6dc04cb419a067a400e27cf295cb4bf34e27237c72919c3aaacd861ba28"
+              },
+              {
+                "id": "f7",
+                "transportUrlSha256": "d4ec0fc836ef901d10993dd141d33840cd7b236a9dcfa83287da76bfd92fc07f"
+              },
+              {
+                "id": "f8",
+                "transportUrlSha256": "d3ecfd3fc030f5f9aecbd6389ae5fab4ad655d2bd55b3c640364c89beb9ed2f3"
+              },
+              {
+                "id": "f9",
+                "transportUrlSha256": "b887bc790100df3bc740ddcbf0ca23090cd61ef990db931616d65053280152db"
+              },
+              {
+                "id": "f10",
+                "transportUrlSha256": "343c28d84e1a9f66fcdf3dca6f147f71a057068da5be0ea9ddb5d39771177c9f"
+              },
+              {
+                "id": "f11",
+                "transportUrlSha256": "a5f87363fd8c2adc6648179d8b0eade16afafa3ffc8bed68ba4f578eb9fb0ba2"
+              },
+              {
+                "id": "f12",
+                "transportUrlSha256": "2cd07c258108a41d8d3c42e5cd98ad94ad1b2622e318073f011fce6bddf5a5bf"
+              },
+              {
+                "id": "f13",
+                "transportUrlSha256": "610b40aafef6e0985346e2d08b4d1b80d5c35a9b94b674b4574de7bd352fa0e0"
+              },
+              {
+                "id": "f14",
+                "transportUrlSha256": "3a6d6c30412bb70ba6e2852d308d7c43c3cc74b64a372f47093d5d2020d60022"
+              },
+              {
+                "id": "f15",
+                "transportUrlSha256": "129e813bae306690d6019e286ba99b1012fbf51b8e2e0b5d118a0b444ade9983"
+              },
+              {
+                "id": "f16",
+                "transportUrlSha256": "898017f1d8db9f49ab1c8fa83aa85c875b090f01b60ff0c06b611873375596ab"
+              },
+              {
+                "id": "f17",
+                "transportUrlSha256": "1044f09aa0736f5450cfa147b4b5360c9977660cb7050b0d950d08d974764979"
+              },
+              {
+                "id": "f18",
+                "transportUrlSha256": "c1e9e5d3fa6572a2ed3765bce70b055b67c97e12bf6f94192103d78636ed8ec7"
+              },
+              {
+                "id": "f19",
+                "transportUrlSha256": "cb02b939fdd5f934f897579fc1fde8226a4994d871b55649ae9b8aa1dc415a6d"
+              },
+              {
+                "id": "f20",
+                "transportUrlSha256": "1623198bd0134f3dd531f24f39cf994b7ccc2d74dd8bbf590512461270d4a012"
+              },
+              {
+                "id": "f21",
+                "transportUrlSha256": "579b2a98208771e0d34ed6d5418962a57f9d27f28b41ff0146edeab11bf10e44"
+              },
+              {
+                "id": "f22",
+                "transportUrlSha256": "ee0a9dcd6297be09c4622067dd169b46dc3b9c0349cef8a612decff56284eb6f"
+              },
+              {
+                "id": "f23",
+                "transportUrlSha256": "e878e131fd9d48e8b207ecb37650650bd33ce18419fa98e1c78d07d8fdbd8560"
+              },
+              {
+                "id": "f24",
+                "transportUrlSha256": "a4b471a5c62121bb561b25bab9285e8f4c6dc46e33c3e597531c6c1cd73c5688"
+              },
+              {
+                "id": "f25",
+                "transportUrlSha256": "b59c8c388ce61543025ec5725285fe3ba9d8ec64eaa4cf43315d1fa48fb110f9"
+              },
+              {
+                "id": "f26",
+                "transportUrlSha256": "9eca0145adb0481a7efcd4f6462ccb8341df07d2094cc701fb0cd3535d921ab7"
+              },
+              {
+                "id": "f27",
+                "transportUrlSha256": "795937bceccb119cc9ef8bdff3afd4a3530ac82923cdbab1233a55a8511397c7"
+              },
+              {
+                "id": "f28",
+                "transportUrlSha256": "a4589c90244f41d1d4f84d6e06523e0af9db7c8c9cd61ccc35d260d1bfcb9dd8"
+              },
+              {
+                "id": "f29",
+                "transportUrlSha256": "ed14aa53eee0a7488af7f89185e03d8a3e22a4358ece714a13dd1324393cf0a8"
+              },
+              {
+                "id": "f30",
+                "transportUrlSha256": "ff2d5292339618f7d26f17ae00b2ced18c6455f5740af1f36b3a2621a67684b1"
+              },
+              {
+                "id": "f31",
+                "transportUrlSha256": "9ac23ab4da8bb8b97c68d49dbc45c74629a577961dc130c2aabb5d801dc0747f"
+              },
+              {
+                "id": "f32",
+                "transportUrlSha256": "a59c3a756a16d88f649b6f307fd8e36fb9a5db001a752303829b0ee6fc141840"
+              },
+              {
+                "id": "f33",
+                "transportUrlSha256": "55c393756b15b8fe8c368b14ed139f4febf51af3134b55564cfaff6fa4c4e81f"
+              },
+              {
+                "id": "f34",
+                "transportUrlSha256": "ecdc46a3e2b9ad29fd04636d07920f2b0e6948636bb0ab7c3e17cd20e1efe008"
+              },
+              {
+                "id": "f35",
+                "transportUrlSha256": "9cf88c97c7e40409291a3603c96f90ccbb80043e7c8a87a8b96095f92e445e46"
+              },
+              {
+                "id": "f36",
+                "transportUrlSha256": "a915322629d185956c478c463b20dffd2b8586aa117e94b38ec744513ae4ca7b"
+              },
+              {
+                "id": "f37",
+                "transportUrlSha256": "889907005b6b97adcacf9ec4e0435ce51c714497472a4c2434ae2372e81085af"
+              },
+              {
+                "id": "f38",
+                "transportUrlSha256": "e70f15942d5720ed9d0cc43c73b97de5380dc168a8842b870c54acd8e5521220"
+              },
+              {
+                "id": "f39",
+                "transportUrlSha256": "f37bc9341c88761e2534dda8a866f8399a9a3191a405e6213f1d4b085b6a0826"
+              },
+              {
+                "id": "f40",
+                "transportUrlSha256": "1e8fa8073771b3ce8412ce54efcb2b76c98f6a540e08af5f27e103c8f5687b78"
+              },
+              {
+                "id": "f41",
+                "transportUrlSha256": "e25b515b0121fa0770e535bf044a8212a9c2f9fc9f667076dc26cc041ef28cd3"
+              },
+              {
+                "id": "f42",
+                "transportUrlSha256": "f0e7baa0aa17f26ab46ccdddb87a0a5bf0985021d8eaf0921b6e58f4ba527e83"
+              },
+              {
+                "id": "f43",
+                "transportUrlSha256": "0b7b71c53060571fc09588ea1174be3688108fe0d7413ca162b971ae640e9ac0"
+              },
+              {
+                "id": "f44",
+                "transportUrlSha256": "6825dd3caedeb6c2b40bdf5f429dfcdeb26ce7b5546fb9cc784ffa5e9ecef3e8"
+              },
+              {
+                "id": "f45",
+                "transportUrlSha256": "25fbc1f1756b1b29e72cb1d315504c7e651b16263c44b50ba786d5290cfd7ee1"
+              },
+              {
+                "id": "f46",
+                "transportUrlSha256": "4f3dbb49b51bced5520e1c8e3569c54f0a8ddaa15e710501fc6784013d138661"
+              },
+              {
+                "id": "f47",
+                "transportUrlSha256": "aa76674250cf653b999161c1372622638845c19ff24596610c00c0b4fbbfb64f"
+              },
+              {
+                "id": "f48",
+                "transportUrlSha256": "54e2d4a1926419aa39327bd1091ff2041fb3e4cef3da1e86b06e52240425c03c"
+              },
+              {
+                "id": "f49",
+                "transportUrlSha256": "c62b06b49286c401dc9f1919bc895b44bd096a2c5efc5293490a3549319bd386"
+              },
+              {
+                "id": "f50",
+                "transportUrlSha256": "da6ae4b2a94a6e1be477874f56b1d22f1d9f014cfa7c444fdc03d3b0c7afe6f9"
+              },
+              {
+                "id": "f51",
+                "transportUrlSha256": "abc31727abce18cd0d125992714383a9a2012532e8922db3fbf4bd7ae8f1c4cf"
+              },
+              {
+                "id": "f52",
+                "transportUrlSha256": "67524bcd93531758adb4fd842571c64d55819ee74e007d8e334017da16cb26bd"
+              },
+              {
+                "id": "f53",
+                "transportUrlSha256": "8a6121d61f414397e4b76ae10bb2bc3e8467caa1764078abe8ece9a329c0d63e"
+              },
+              {
+                "id": "f54",
+                "transportUrlSha256": "a9e55e538655851ffbe84501421be64ebe6381686ec464489e135854e71052f3"
+              },
+              {
+                "id": "f55",
+                "transportUrlSha256": "5f9920dd60cdfbdb43bb1d05105e548a41cac0847287f7fd452620fad211e3a9"
+              },
+              {
+                "id": "f56",
+                "transportUrlSha256": "0879cc19cace287e045ab5c09a84ffda3bc88e976bcfa7e77fd59a1406005bfc"
+              },
+              {
+                "id": "f57",
+                "transportUrlSha256": "da4a2da585cb19caed53d3b80e4255f2997d25d03169fb35557bf7e1a926cc7d"
+              },
+              {
+                "id": "f58",
+                "transportUrlSha256": "35fc05022dd5fba86a8ca627f8646ba52d1dd11c242a90d5ee4c4cb0408be403"
+              },
+              {
+                "id": "f59",
+                "transportUrlSha256": "8cc497be8b786677765494d50214d957b671e05f296fbf3aa72c68eca8fc31ec"
+              },
+              {
+                "id": "f60",
+                "transportUrlSha256": "6ffa7919e8ce51c4c426e98866ad8a68fc3cc5e38c1094585020f77726a07976"
+              },
+              {
+                "id": "f61",
+                "transportUrlSha256": "3c006f7605345126366e688eaf8ec75c8474a1cbf92121d74f9ff54c30c3673f"
+              },
+              {
+                "id": "f62",
+                "transportUrlSha256": "169e7ede4417003e46818df0b4864bb8dc96b528b219f56e5219b1e70ba71012"
+              },
+              {
+                "id": "f63",
+                "transportUrlSha256": "6a5dd524824b1dd4f5e5fb7d9fa0bdff10b6b4d54548c3c75594b2b4469eca8b"
+              },
+              {
+                "id": "f64",
+                "transportUrlSha256": "c80dc996791335122998fade7ea2d9bf287b0caf40ea23d9034d7bc5797092a5"
+              },
+              {
+                "id": "f65",
+                "transportUrlSha256": "976d9f9ee4bb478b8b155a28fa59f541e8ad5f0add3e8d39abe071f2e0f38cf0"
+              },
+              {
+                "id": "f66",
+                "transportUrlSha256": "61a685bca3bb5316f2707d76efd0ff059fbd2332a8bcf8a3f764bb482f84c341"
+              },
+              {
+                "id": "f67",
+                "transportUrlSha256": "1867707c9b353103f200cedbd957ec6636eec56c98c986dcc3b1e2991c465198"
+              },
+              {
+                "id": "f68",
+                "transportUrlSha256": "206aba3e421afd289d16f1bcc1279b5711ce9b0bfcaafdf0258efcb8d4b39ddf"
+              },
+              {
+                "id": "f69",
+                "transportUrlSha256": "982869864ca5c3b5366cbc7313c2acf1da28c2f8f852184f55f35212cde92f49"
+              },
+              {
+                "id": "f70",
+                "transportUrlSha256": "e672a255c1424d556d2db8a422f9346bfdca3de19fe3da0f50213f5c7490f9f7"
+              },
+              {
+                "id": "f71",
+                "transportUrlSha256": "a870c257ca959f62607828d520b769b67330d8dfa7620f5a538515ef36ce4a11"
+              },
+              {
+                "id": "f72",
+                "transportUrlSha256": "3d089216c559977b1f8ae615cbda695bac3ed386338da581acbf43071cfed1db"
+              },
+              {
+                "id": "f73",
+                "transportUrlSha256": "90712bc6e2bac1e5f063721fc7aca03f094ffc06757b97db8eafd0ef1c6e5294"
+              },
+              {
+                "id": "f74",
+                "transportUrlSha256": "1f462cb2d1d7643fd0e3ef7ddfad1dd2f27d77857b39f04804685bbf777085ad"
+              },
+              {
+                "id": "f75",
+                "transportUrlSha256": "e2e69e60010b1725c92b2f8f84af6d92adf65082cbbd48d72bfd96d70e78b8f8"
+              },
+              {
+                "id": "f76",
+                "transportUrlSha256": "eb540e1b9d491cc4398b683a53709c31751a45d86699b477d140f21ccdb3102f"
+              },
+              {
+                "id": "f77",
+                "transportUrlSha256": "2cd354a845f2058083a583c672338e59183fc27de7f41dff9634dac13e11db8d"
+              },
+              {
+                "id": "f78",
+                "transportUrlSha256": "78c44c62c97e75e80c6d427bdd33144cfc22096a0012f9aad453dcbf792baed7"
+              },
+              {
+                "id": "f79",
+                "transportUrlSha256": "5971b05738f53251de8dd1e047376775d56a105a1c0f793ea4af537bb0d5cd5e"
+              },
+              {
+                "id": "f80",
+                "transportUrlSha256": "798a37ee7628f2fc49ebbaa31fa04c2d39a06a494812177b96e044aa24b12af2"
+              },
+              {
+                "id": "f81",
+                "transportUrlSha256": "bf14a52a6de9e51acde9050b6a104457c35305517cffc66ad428dc2baf143c7c"
+              },
+              {
+                "id": "f82",
+                "transportUrlSha256": "81ed78227fd853006e1c180fa571ed0c18f0830ee46e5aa12d83da0e1bf305f8"
+              },
+              {
+                "id": "f83",
+                "transportUrlSha256": "7930003bdbabd2f6d2a9912b59f3183fd40913a28582aeb5a99cd49e2f2ebb98"
+              },
+              {
+                "id": "f84",
+                "transportUrlSha256": "80e356c7c8a48b21a618e44a85b7e9cf8f7714a37c02aaee659f916f24c5a8f5"
+              },
+              {
+                "id": "f85",
+                "transportUrlSha256": "876904883456fa07344ad42eb56137c57a483eb44829c6aea830ca9ff63a7d50"
+              },
+              {
+                "id": "f86",
+                "transportUrlSha256": "78db953bac3c517b737c82d2a6327054a7ec880241d12c6e7db7e5bfc0386e3b"
+              },
+              {
+                "id": "f87",
+                "transportUrlSha256": "018d43845f496f6bb8bc39daeaf213223ce9671827a9843fe2f7fb3e15862d67"
+              },
+              {
+                "id": "f88",
+                "transportUrlSha256": "3c10963a7ba8d072ecf97f029b996acc80a3b305429bcf7dc0feac443dbc0e40"
+              },
+              {
+                "id": "f89",
+                "transportUrlSha256": "e12559ebe9b136fd0bce315ea68cd2d0e23d65800aa9ea4aa3a9afc84544d71d"
+              },
+              {
+                "id": "f90",
+                "transportUrlSha256": "1b5bedd8a8d35ba71d1db735593a6c68054e086d9c1c4be374d757114e41dee4"
+              },
+              {
+                "id": "f91",
+                "transportUrlSha256": "db16aa153a986a7cbc40851754d389dafbafe6fd5a861f476045e3df946f7738"
+              },
+              {
+                "id": "f92",
+                "transportUrlSha256": "c99bd4479fc25d2c2b7ad4751f8939cb47eeefddc89703015a7c41ce77142257"
+              },
+              {
+                "id": "f93",
+                "transportUrlSha256": "13e09044e7c5089e8af9cdc13b5664ea7eb66db1d2cd3979d5a347c13d56873a"
+              },
+              {
+                "id": "f94",
+                "transportUrlSha256": "3fce637004974b8e5a0e808aa00fae83bc990fe34616557904346005aabc4c4c"
+              },
+              {
+                "id": "f95",
+                "transportUrlSha256": "eed8ec9362d085651e042fd8cbb8fbb43b20659712ca6a9dca3210bbd4fc8bfc"
+              },
+              {
+                "id": "f96",
+                "transportUrlSha256": "f7e2dc980a4f9f03b101557dd7c9917004a49d06fa516a39fb6b6b5cc054a50b"
+              },
+              {
+                "id": "f97",
+                "transportUrlSha256": "54e3194b912f9c1298558ec4484220b9ae1de97674dd769d717afc36f7df3134"
+              },
+              {
+                "id": "f98",
+                "transportUrlSha256": "19087740ef95eb1600af8cf801ff7eed89422f5ea3e0da4505a3acad08505a76"
+              },
+              {
+                "id": "whatever",
+                "transportUrlSha256": "b1b0a2852f3e5be0a27783f3390b56512f368ed734bd6e22573f0eeed373d7ba"
+              },
+              {
+                "id": "whatever",
+                "transportUrlSha256": "d29ee8b9d34bfb933b8b8187764d24d3ab4bad47f4bb2ef7a3380fd14b50d52e"
+              }
+            ]
+          }
+        }
+      ],
+      "provided": {
+        "subs": "home"
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -56,6 +57,41 @@ class DeviceBackendTest {
         assertEquals(listOf(StreamB, CatalogAddon), next.map { it.transportUrl })
         assertEquals(installed[0].id, next[1].id)
         assertEquals(listOf(StreamB), fixture.calls)
+    }
+
+    @Test
+    fun anAddonAnotherProvidesIsMarkedAndNeverAskedUntilTheProviderGoes() = realTimeTest {
+        val home = "http://192.168.1.20:4810/addon/key/manifest.json"
+        val homeStreams = "http://192.168.1.20:4810/addon/key/stream/movie/tt1.json"
+        val streamB = "https://stream-b.test/stream/movie/tt1.json"
+        val homeManifest = """{"id":"lms","version":"1.0.0","name":"Home server","resources":["stream"],"types":["movie"],""" +
+            """"catalogs":[],"idPrefixes":["tt"],"providedAddons":[{"id":"stream-b","transportUrlSha256":"${transportUrlDigest(StreamB)}"}]}"""
+        val none = json("""{"streams":[]}""")
+        val fixture = Fixture(
+            mapOf(
+                home to json(homeManifest),
+                "https://stream-a.test/stream/movie/tt1.json" to none,
+                streamB to none,
+                homeStreams to none,
+            ),
+        )
+        fixture.backend.putAddons(listOf(StreamA, StreamB, home))
+        val listed = fixture.backend.getAddons().user
+        assertEquals(listOf(false, true, false), listed.map { it.providedGlobally })
+        assertEquals(listOf(null, "Home server", null), listed.map { it.providedBy })
+
+        fixture.calls.clear()
+        fixture.backend.getStreams("movie", "tt1")
+        assertTrue(streamB !in fixture.calls)
+        assertTrue(homeStreams in fixture.calls)
+
+        // Turned off, the provider provides nothing, and the copy is back.
+        val off = UserSettings(JsonObject(mapOf("disabledAddons" to JsonArray(listOf(JsonPrimitive(listed[2].id))))))
+        fixture.backend.putSettings(off, 5)
+        fixture.calls.clear()
+        fixture.backend.getStreams("movie", "tt1")
+        assertTrue(streamB in fixture.calls)
+        assertTrue(homeStreams !in fixture.calls)
     }
 
     @Test

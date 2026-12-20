@@ -133,7 +133,7 @@ Item {
                                 return [entry.version.length > 0 ? qsTr("Version %1").arg(entry.version) : "",
                                         entry.builtIn ? qsTr("Built in") : "",
                                         entry.global ? qsTr("Set up on the server for everyone") : "",
-                                        entry.shadowed ? qsTr("Not in use: also installed for everyone") : ""]
+                                        entry.shadowed ? entry.shadowedNote : ""]
                                        .filter(part => part.length > 0).join(" · ")
                             }
                             font.pixelSize: 13

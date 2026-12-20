@@ -176,7 +176,7 @@ internal fun AddonPage(
                             when {
                                 view.global -> NoteRow("Add-ons for everyone are set up on the server.")
                                 view.builtIn -> NoteRow("Built-in add-ons stay as they are.")
-                                view.shadowed -> NoteRow("Not in use: also installed for everyone.")
+                                view.shadowed -> NoteRow("${view.shadowedNote}.")
                                 else -> {
                                     if (view.configureUrl != null) {
                                         ActionRow("Configure", enabled = canMutate) {

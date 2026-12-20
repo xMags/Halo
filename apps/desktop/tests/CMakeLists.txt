@@ -21,6 +21,7 @@ halo_add_test(tst_core_addons
 halo_add_test(tst_core_device_backend
     SOURCES core/tst_device_backend.cpp core/RouteTransport.h
     DEPENDS halo_core)
+target_compile_definitions(tst_core_device_backend PRIVATE HALO_VECTORS_DIR="${HALO_VECTORS_DIR}")
 
 halo_add_test(tst_core_account_backend
     SOURCES core/tst_account_backend.cpp core/RouteTransport.h

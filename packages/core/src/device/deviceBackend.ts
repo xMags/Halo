@@ -13,6 +13,7 @@ import {
   type SubtitleQuery,
 } from '../addon/resolve'
 import { AddonRequestError } from '../addon/client'
+import { providedAddons } from '../addon/provided'
 import type { CatalogResponse, Manifest, MetaResponse } from '../addon/types'
 import type { HaloBackend } from '../api/backend'
 import { HaloApiError, type RequestOptions } from '../api/client'
@@ -111,6 +112,10 @@ const DOCUMENT_VERSION = 1
  * cannot tell the two apart.
  *
  * There are no global addons on a device: `getAddons` answers `global: []`.
+ * An installed addon may say it already asks others for the viewer
+ * (`providedAddons`, see `addon/provided`): those others are then marked
+ * `providedGlobally` and left out of resolution, as the server leaves out a
+ * personal copy of a global addon.
  *
  * Writes to one collection run one at a time, each re-reading the stored
  * document first: the player reports progress on a timer and again on pause,
@@ -145,7 +150,17 @@ export class DeviceBackend implements HaloBackend {
   /* ── Addons ─────────────────────────────────────────────────────────────── */
 
   async getAddons(): Promise<AddonsResponse> {
-    return { global: [], user: (await this.readAddons()).map(toAddonEntry) }
+    const addons = await this.readAddons()
+    const provided = await providedAddons(addons)
+    const names = new Map(addons.map((addon) => [addon.id, addon.manifest.name]))
+    return {
+      global: [],
+      user: addons.map((addon, position) => {
+        const entry = toAddonEntry(addon, position)
+        const by = provided.get(addon.id)
+        return by === undefined ? entry : { ...entry, providedGlobally: true, providedBy: names.get(by) ?? '' }
+      }),
+    }
   }
 
   /**
@@ -213,7 +228,7 @@ export class DeviceBackend implements HaloBackend {
 
   async getMeta(type: string, id: string, opts?: RequestOptions): Promise<MetaResponse> {
     if (!type || !id) throw apiError(400, 'type and id are required')
-    const meta = await resolveMetaWithCast(await this.readAddons(), type, id, this.context(opts))
+    const meta = await resolveMetaWithCast(await this.inUseAddons(), type, id, this.context(opts))
     throwIfCancelled(opts)
     if (!meta) throw apiError(404, 'no metadata found')
     return meta
@@ -227,7 +242,7 @@ export class DeviceBackend implements HaloBackend {
     opts?: RequestOptions,
   ): Promise<StreamsResult> {
     if (!type || !videoId) throw apiError(400, 'type and videoId are required')
-    const result = await resolveStreams(await this.readAddons(), type, videoId, this.context(opts))
+    const result = await resolveStreams(await this.inUseAddons(), type, videoId, this.context(opts))
     throwIfCancelled(opts)
     return rankStreamResults(result, ranking)
   }
@@ -242,7 +257,7 @@ export class DeviceBackend implements HaloBackend {
     const bingeGroup = params.bingeGroup || undefined
     if (bingeGroup !== undefined && bingeGroup.length > MAX_BINGE_GROUP_LENGTH) throw apiError(400, 'bingeGroup too long')
     const result = await resolveNextEpisode(
-      await this.readAddons(),
+      await this.inUseAddons(),
       { type: params.type, metaId: params.metaId, videoId: params.videoId, addonId, bingeGroup },
       this.context(opts),
     )
@@ -266,7 +281,7 @@ export class DeviceBackend implements HaloBackend {
     }
     const problem = subtitleQueryProblem(query)
     if (problem) throw apiError(400, problem)
-    const result = await resolveSubtitles(await this.readAddons(), type, videoId, query, this.context(opts))
+    const result = await resolveSubtitles(await this.inUseAddons(), type, videoId, query, this.context(opts))
     throwIfCancelled(opts)
     return result
   }
@@ -397,6 +412,13 @@ export class DeviceBackend implements HaloBackend {
 
   private readAddons(): Promise<StoredAddon[]> {
     return this.readList<StoredAddon>('addons', 'addons')
+  }
+
+  /** The addons asked for meta, streams and subtitles: all installed, less those another one provides. */
+  private async inUseAddons(): Promise<StoredAddon[]> {
+    const addons = await this.readAddons()
+    const provided = await providedAddons(addons)
+    return provided.size === 0 ? addons : addons.filter((addon) => !provided.has(addon.id))
   }
 
   private async readList<T>(collection: DeviceCollection, field: string): Promise<T[]> {

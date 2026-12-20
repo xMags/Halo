@@ -54,6 +54,12 @@ data class AddonEntry(
      * stays installed and comes back into use if the global entry is removed.
      */
     val providedGlobally: Boolean = false,
+    /**
+     * Halo without an account only: set with [providedGlobally] when another
+     * installed add-on provides this one (its manifest's `providedAddons`),
+     * and names that add-on, for display.
+     */
+    val providedBy: String? = null,
 )
 
 @Serializable

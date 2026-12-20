@@ -84,7 +84,14 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByVie
     const QString url = entry.transportUrl.value_or(QString());
     // The admin installs this same add-on for everyone, so the server skips
     // this copy; it comes back into use if the global one is removed.
+    // Without an account, the copy can instead be one another installed
+    // add-on provides (`providedBy` names it).
     const bool shadowed = !global && entry.providedGlobally;
+    const QString shadowedNote =
+        !shadowed ? QString()
+        : entry.providedBy.isEmpty()
+            ? QObject::tr("Not in use: also installed for everyone")
+            : QObject::tr("Not in use: %1 provides it").arg(entry.providedBy);
     const bool builtIn = !global && core::defaultAddonUrls().contains(url);
     const bool hasSettings = !core::addons::configureUrl(url, entry.manifest).isEmpty();
     // Why the add-on cannot be configured here, shown on the greyed button.
@@ -94,7 +101,7 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByVie
     } else if (builtIn) {
         configureNote = QObject::tr("Built-in add-ons stay as they are");
     } else if (shadowed) {
-        configureNote = QObject::tr("Not in use: also installed for everyone");
+        configureNote = shadowedNote;
     } else if (!hasSettings) {
         configureNote = QObject::tr("This add-on has no settings page");
     }
@@ -114,6 +121,7 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByVie
             {u"logo"_s, webLogoOf(entry.manifest)},
             {u"global"_s, global},
             {u"shadowed"_s, shadowed},
+            {u"shadowedNote"_s, shadowedNote},
             // One of the add-ons every account carries (Cinemeta,
             // OpenSubtitles, The Movie Database): Halo needs them to browse
             // at all, so the viewer's own copy cannot be removed.

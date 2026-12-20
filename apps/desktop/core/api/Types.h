@@ -77,6 +77,9 @@ struct AddonEntry {
     bool hideCatalogs = false;
     /// A personal copy of what the admin installs for everyone.
     bool providedGlobally = false;
+    /// Without an account: the name of the installed add-on that provides
+    /// this one (set with `providedGlobally`), for display. Empty otherwise.
+    QString providedBy;
 };
 
 struct AddonsResponse {

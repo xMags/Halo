@@ -45,7 +45,11 @@ internal data class AddonView(
     val summary: AddonSummary,
     /** One of the add-ons every list carries: it cannot be removed, configured or moved. */
     val builtIn: Boolean,
-    /** The viewer's own copy of an add-on the server also installs for everyone: the server's copy is used. */
+    /**
+     * The viewer's own copy of an add-on the server also installs for
+     * everyone, or, without an account, one another installed add-on
+     * provides: that one is used instead.
+     */
     val shadowed: Boolean,
     /** Its own settings page, when it has one and can be configured from here. */
     val configureUrl: String?,
@@ -79,10 +83,18 @@ internal data class AddonView(
     /** Whether "On Home" means anything for it: it has rows to show, or was hidden before it lost them. */
     val hasHomeSwitch: Boolean get() = !shadowed && (summary.catalogCount > 0 || entry.hideCatalogs)
 
+    /**
+     * Why a shadowed copy is not in use: the server's copy for everyone, or,
+     * without an account, another installed add-on that provides it.
+     */
+    val shadowedNote: String
+        get() = entry.providedBy?.takeIf { it.isNotBlank() }?.let { "Not in use: $it provides it" }
+            ?: "Not in use: also installed for everyone"
+
     /** The line under its name on a card. */
     val subLine: String
         get() = when {
-            shadowed -> "Not in use: also installed for everyone"
+            shadowed -> shadowedNote
             turnedOff -> "Turned off"
             builtIn -> "Built in"
             summary.catalogCount > 0 -> "${summary.catalogCount} ${if (summary.catalogCount == 1) "catalog" else "catalogs"}"

@@ -161,7 +161,7 @@ T.AbstractButton {
                 text: {
                     const entry = control.entry
                     if (entry.shadowed)
-                        return qsTr("Not in use: also installed for everyone")
+                        return entry.shadowedNote
                     if (entry.turnedOff)
                         return qsTr("Turned off")
                     if (entry.builtIn)

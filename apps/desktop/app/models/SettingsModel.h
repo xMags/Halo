@@ -87,15 +87,17 @@ class SettingsModel : public QObject {
     Q_PROPERTY(QVariantList languages READ languages CONSTANT FINAL)
     /// The account's add-ons, those for everyone first: `{id, name, url,
     /// version, description, hidden, homeSwitchable, turnedOff, canTurnOff,
-    /// logo, global, shadowed, builtIn, hasCatalogs}`; `logo` is a web
+    /// logo, global, shadowed, shadowedNote, builtIn, hasCatalogs}`; `logo` is a web
     /// address or empty. `turnedOff`: the viewer turned it off, so Halo does
     /// not use it for them; `canTurnOff`: it has that switch (not Cinemeta or
     /// OpenSubtitles, which Halo needs). `hidden`:
     /// its catalogs are off Home, by its entry or, on one for everyone, by
     /// the viewer. `homeSwitchable`: the viewer can move that switch.
     /// `shadowed`: one of your own the server skips, as it is also installed
-    /// for everyone. `builtIn`: one of your own every account carries, which
-    /// cannot be removed.
+    /// for everyone, or, without an account, one another installed add-on
+    /// provides; `shadowedNote` says which, empty when not shadowed.
+    /// `builtIn`: one of your own every account carries, which cannot be
+    /// removed.
     Q_PROPERTY(QVariantList addons READ addons NOTIFY addonsChanged FINAL)
     Q_PROPERTY(QString downloadFolder READ downloadFolder NOTIFY downloadFolderChanged FINAL)
     /// The same folder as a file address, for a folder picker to start in.

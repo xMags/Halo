@@ -6,6 +6,10 @@
 #include "people/PeopleAnswers.h"
 #include "people/TmdbClient.h"
 
+#include <QHash>
+#include <QSet>
+#include <QString>
+
 #include <deque>
 #include <functional>
 #include <memory>
@@ -100,8 +104,15 @@ private:
 
     [[nodiscard]] Result<QList<StoredAddon>> readAddons() const;
     [[nodiscard]] Result<std::monostate> writeAddons(const QList<StoredAddon>& addons);
+    /// The add-ons asked for titles, streams and subtitles: all installed,
+    /// less those the viewer turned off and those another one provides.
     [[nodiscard]] Result<QList<addons::ResolvableAddon>> resolvable() const;
     [[nodiscard]] static AddonEntry toEntry(const StoredAddon& addon, int position);
+    /// Ids of the add-ons the viewer turned off; none when settings cannot be read.
+    [[nodiscard]] QSet<QString> turnedOffIds() const;
+    /// Each stored add-on another one in use provides, mapped to that one's id.
+    [[nodiscard]] static QHash<QString, QString> providedIn(const QList<StoredAddon>& stored,
+                                                           const QSet<QString>& off);
 
     /// The client for the saved key, or null when there is none or TMDB
     /// refused it.

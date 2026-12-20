@@ -33,6 +33,12 @@ export interface AddonEntry {
    * installed and comes back into use if the global entry is removed.
    */
   providedGlobally?: boolean
+  /**
+   * Halo without an account only: set with `providedGlobally` when another
+   * installed addon provides this one (its manifest's `providedAddons`), and
+   * names that addon, for display.
+   */
+  providedBy?: string
 }
 
 /** Global addons (admin-managed, shown to everyone) plus the caller's own. */

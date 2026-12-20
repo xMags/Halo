@@ -1,6 +1,10 @@
 #include "RouteTransport.h"
+#include "addons/ProvidedAddons.h"
 #include "device/DeviceBackend.h"
 #include "device/DeviceStore.h"
+#include "vectors.h"
+
+#include <QCryptographicHash>
 
 #include <QDir>
 #include <QFile>
@@ -127,6 +131,88 @@ class DeviceBackendTest : public QObject {
     Q_OBJECT
 
 private slots:
+    // The shared rule in `packages/core/test/vectors/provided-addons.json`.
+    void providedAddonsFollowTheSharedVectors() {
+        const QJsonObject vectors = halo::testing::loadVectors(u"provided-addons.json"_s);
+        const QJsonObject digests = vectors.value(u"digests"_s).toObject();
+        for (auto it = digests.begin(); it != digests.end(); ++it) {
+            QCOMPARE(addons::transportUrlDigest(it.key()), it.value().toString());
+        }
+        const QJsonArray cases = vectors.value(u"cases"_s).toArray();
+        QVERIFY(!cases.isEmpty());
+        for (const QJsonValue& value : cases) {
+            const QJsonObject row = value.toObject();
+            QList<addons::ProvidingCandidate> candidates;
+            for (const QJsonValue& addon : row.value(u"addons"_s).toArray()) {
+                const QJsonObject a = addon.toObject();
+                candidates.append({a.value(u"id"_s).toString(), a.value(u"transportUrl"_s).toString(),
+                                   a.value(u"manifest"_s).toObject(),
+                                   a.value(u"turnedOff"_s).toBool(false)});
+            }
+            QHash<QString, QString> expected;
+            const QJsonObject provided = row.value(u"provided"_s).toObject();
+            for (auto it = provided.begin(); it != provided.end(); ++it) {
+                expected.insert(it.key(), it.value().toString());
+            }
+            const QString name = row.value(u"name"_s).toString();
+            QVERIFY2(addons::providedAddons(candidates) == expected, qPrintable(name));
+        }
+    }
+
+    void anAddonAnotherProvidesIsMarkedAndNeverAskedUntilTheProviderGoes() {
+        Fixture f;
+        const QString home = u"http://192.168.1.20:4810/addon/key/manifest.json"_s;
+        QJsonObject homeManifest = manifest(u"lms"_s, QJsonArray{u"stream"_s});
+        homeManifest.insert(u"name"_s, u"Home server"_s);
+        homeManifest.insert(
+            u"providedAddons"_s,
+            QJsonArray{QJsonObject{
+                {u"id"_s, u"stream-b"_s},
+                {u"transportUrlSha256"_s,
+                 QString::fromLatin1(QCryptographicHash::hash(kStreamB.toUtf8(),
+                                                              QCryptographicHash::Sha256)
+                                         .toHex())}}});
+        f.transport->json(home, homeManifest);
+        const QJsonObject none{{u"streams"_s, QJsonArray()}};
+        const QString streamA = u"https://stream-a.test/stream/movie/tt1.json"_s;
+        const QString streamB = u"https://stream-b.test/stream/movie/tt1.json"_s;
+        const QString homeStreams = u"http://192.168.1.20:4810/addon/key/stream/movie/tt1.json"_s;
+        f.transport->json(streamA, none);
+        f.transport->json(streamB, none);
+        f.transport->json(homeStreams, none);
+        QCOMPARE(f.install({kStreamA, kStreamB, home}).size(), 3);
+
+        const auto listed =
+            run<AddonsResponse>([&](auto reply) { static_cast<void>(f.backend->getAddons(reply)); });
+        QVERIFY(listed.has_value());
+        QCOMPARE(listed->user.size(), 3);
+        QVERIFY(!listed->user.at(0).providedGlobally);
+        QVERIFY(listed->user.at(1).providedGlobally);
+        QCOMPARE(listed->user.at(1).providedBy, u"Home server"_s);
+        QVERIFY(!listed->user.at(2).providedGlobally);
+
+        auto streams = [&f] {
+            f.transport->calls.clear();
+            const auto answer = run<QJsonObject>([&](auto reply) {
+                static_cast<void>(f.backend->getStreams(u"movie"_s, u"tt1"_s, {}, reply));
+            });
+            QVERIFY(answer.has_value());
+        };
+        streams();
+        QVERIFY(!f.transport->calls.contains(streamB));
+        QVERIFY(f.transport->calls.contains(homeStreams));
+
+        // Turned off, the provider provides nothing, and the copy is back.
+        const auto saved = run<SettingsPayload>([&](auto reply) {
+            static_cast<void>(f.backend->putSettings(
+                QJsonObject{{u"disabledAddons"_s, QJsonArray{listed->user.at(2).id}}}, 5, reply));
+        });
+        QVERIFY(saved.has_value());
+        streams();
+        QVERIFY(f.transport->calls.contains(streamB));
+        QVERIFY(!f.transport->calls.contains(homeStreams));
+    }
+
     void installingFetchesEachManifestOnceInOrder() {
         Fixture f;
         const QList<AddonEntry> installed = f.install({kCatalogAddon, kStreamA});

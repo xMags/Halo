@@ -97,6 +97,13 @@ data class Manifest(
     val catalogs: List<ManifestCatalog> = emptyList(),
     val idPrefixes: List<String>? = null,
     val behaviorHints: ManifestBehaviorHints? = null,
+    /**
+     * The add-ons this one already asks for the viewer, as published:
+     * `[{id, transportUrlSha256}]`. Kept raw, so a malformed entry is skipped
+     * by [com.lastprojects.halo.device.providedAddons] instead of failing the
+     * whole manifest.
+     */
+    val providedAddons: JsonElement? = null,
 )
 
 /**
