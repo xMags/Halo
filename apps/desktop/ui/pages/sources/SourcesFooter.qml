@@ -72,6 +72,8 @@ Rectangle {
                     font.family: HaloTheme.sansFamily
                     font.pixelSize: 14
                     textFormat: Text.PlainText
+                    PixelAlign.enabled: true
+                    PixelAlign.baseline: true
                 }
 
                 // Points down while open.
@@ -301,6 +303,8 @@ Rectangle {
                         font.family: HaloTheme.sansFamily
                         font.pixelSize: 14
                         textFormat: Text.PlainText
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
                 }
             }

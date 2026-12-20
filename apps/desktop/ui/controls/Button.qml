@@ -137,6 +137,8 @@ T.Button {
                 color: control.ink
                 font.pixelSize: control.fontSize
                 font.weight: control.fontWeight
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

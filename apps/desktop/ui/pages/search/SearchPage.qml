@@ -268,6 +268,8 @@ Item {
                     font.pixelSize: 14
                     font.weight: slotButton.accent ? Font.DemiBold : Font.Normal
                     textFormat: Text.PlainText
+                    PixelAlign.enabled: true
+                    PixelAlign.baseline: true
                 }
             }
         }

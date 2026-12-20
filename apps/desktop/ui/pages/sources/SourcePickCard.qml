@@ -217,6 +217,10 @@ Item {
                                 font.pixelSize: 15
                                 font.weight: Font.DemiBold
                                 textFormat: Text.PlainText
+                                // Centred in the button, the line can start half way down a
+                                // device pixel at 125%, which smears its horizontal strokes.
+                                PixelAlign.enabled: true
+                                PixelAlign.baseline: true
                             }
                         }
                     }

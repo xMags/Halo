@@ -16,6 +16,8 @@ T.Button {
     contentItem: Label {
         text: control.text
         color: HaloTheme.palette.accent
+        PixelAlign.enabled: true
+        PixelAlign.baseline: true
     }
 
     background: Surface {

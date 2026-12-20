@@ -390,6 +390,8 @@ Item {
                                 color: sectionRow.ink
                                 font.family: HaloTheme.sansFamily
                                 font.pixelSize: 12
+                                PixelAlign.enabled: true
+                                PixelAlign.baseline: true
                             }
 
                             // Something is downloading: a dot on the icon's

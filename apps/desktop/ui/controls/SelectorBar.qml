@@ -57,6 +57,8 @@ Item {
                             return tab.hovered ? HaloTheme.palette.textSecondary
                                                : HaloTheme.palette.textPrimary
                         }
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
 
                     Rectangle {

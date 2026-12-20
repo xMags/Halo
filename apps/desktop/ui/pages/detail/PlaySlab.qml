@@ -64,6 +64,8 @@ T.AbstractButton {
                 font.pixelSize: root.small ? 14 : 15
                 font.weight: Font.DemiBold
                 textFormat: Text.PlainText
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

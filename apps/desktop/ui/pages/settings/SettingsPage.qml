@@ -822,6 +822,8 @@ Item {
                                             font.family: HaloTheme.sansFamily
                                             font.pixelSize: 13
                                             textFormat: Text.PlainText
+                                            PixelAlign.enabled: true
+                                            PixelAlign.baseline: true
                                         }
                                     }
                                 }

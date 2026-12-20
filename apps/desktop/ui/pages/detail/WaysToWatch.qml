@@ -161,6 +161,8 @@ Glass {
                         font.pixelSize: 13
                         font.features: { "tnum": 1 }
                         textFormat: Text.PlainText
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
 
                     // A chevron slides in on hover.
@@ -309,6 +311,8 @@ Glass {
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 textFormat: Text.PlainText
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

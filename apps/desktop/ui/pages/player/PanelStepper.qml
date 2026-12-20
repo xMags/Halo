@@ -54,6 +54,8 @@ PanelCard {
             color: "#ffffff"
             font.family: HaloTheme.sansFamily
             font.pixelSize: 16
+            PixelAlign.enabled: true
+            PixelAlign.baseline: true
         }
     }
 
@@ -142,6 +144,8 @@ PanelCard {
                         font.family: HaloTheme.monoFamily
                         font.pixelSize: 13
                         font.features: { "tnum": 1 }
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
                 }
 

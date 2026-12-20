@@ -41,6 +41,8 @@ T.AbstractButton {
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
                 color: control.primary ? "#00131d" : "#ffffff"
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

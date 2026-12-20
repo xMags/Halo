@@ -73,6 +73,8 @@ T.AbstractButton {
                 // to its widest allowed size.
                 width: Math.min(implicitWidth, 260)
                 elide: Text.ElideRight
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

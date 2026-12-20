@@ -67,6 +67,8 @@ T.AbstractButton {
             font.family: HaloTheme.sansFamily
             font.pixelSize: 13
             font.weight: Font.Medium
+            PixelAlign.enabled: true
+            PixelAlign.baseline: true
         }
     }
 

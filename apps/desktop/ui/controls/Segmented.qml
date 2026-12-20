@@ -73,6 +73,8 @@ Item {
                             return root.pills ? HaloTheme.palette.accent
                                               : HaloTheme.palette.textPrimary
                         }
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
 
                     MonoLabel {
@@ -80,6 +82,8 @@ Item {
                         visible: segment.index < root.counts.length
                         text: segment.index < root.counts.length ? root.counts[segment.index] : ""
                         color: HaloTheme.palette.textQuaternary
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
                 }
 

@@ -1,4 +1,5 @@
 import QtQuick
+import Halo.App
 import QtQuick.Templates as T
 import Halo.Ui
 
@@ -33,6 +34,8 @@ T.AbstractButton {
                 text: control.text
                 font.pixelSize: 13
                 color: control.ink
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

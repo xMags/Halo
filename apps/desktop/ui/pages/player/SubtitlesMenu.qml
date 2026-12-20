@@ -348,6 +348,8 @@ PlayerMenu {
                 font.family: HaloTheme.sansFamily
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
+                PixelAlign.enabled: true
+                PixelAlign.baseline: true
             }
         }
     }

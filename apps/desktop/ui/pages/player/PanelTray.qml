@@ -71,6 +71,8 @@ Rectangle {
                     font.family: HaloTheme.sansFamily
                     font.pixelSize: root.fontSize
                     font.weight: choice.current ? Font.DemiBold : Font.Normal
+                    PixelAlign.enabled: true
+                    PixelAlign.baseline: true
                 }
             }
         }

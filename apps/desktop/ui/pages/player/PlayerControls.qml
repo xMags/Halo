@@ -566,6 +566,8 @@ Item {
                         font.family: HaloTheme.monoFamily
                         font.pixelSize: 13
                         font.features: { "tnum": 1 }
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
                 }
             }
@@ -903,6 +905,8 @@ Item {
                                 font.family: HaloTheme.sansFamily
                                 font.pixelSize: 14
                                 font.weight: Font.DemiBold
+                                PixelAlign.enabled: true
+                                PixelAlign.baseline: true
                             }
                         }
                     }
@@ -938,6 +942,8 @@ Item {
                         color: "#ffffff"
                         font.family: HaloTheme.sansFamily
                         font.pixelSize: 14
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
                 }
             }

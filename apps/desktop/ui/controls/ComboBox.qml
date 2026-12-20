@@ -75,6 +75,8 @@ T.AbstractButton {
             elide: Text.ElideRight
             text: control.currentIndex >= 0 && control.currentIndex <= control.lastIndex
                   ? control.labels[control.currentIndex] : ""
+            PixelAlign.enabled: true
+            PixelAlign.baseline: true
         }
 
         Icon {
@@ -211,6 +213,8 @@ T.AbstractButton {
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         text: row.modelData
+                        PixelAlign.enabled: true
+                        PixelAlign.baseline: true
                     }
                 }
 

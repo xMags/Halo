@@ -398,6 +398,8 @@ Item {
             font.family: HaloTheme.sansFamily
             font.pixelSize: 14
             textFormat: Text.PlainText
+            PixelAlign.enabled: true
+            PixelAlign.baseline: true
         }
     }
 
@@ -954,6 +956,8 @@ Item {
                                                             font.pixelSize: 15
                                                             font.weight: Font.DemiBold
                                                             textFormat: Text.PlainText
+                                                            PixelAlign.enabled: true
+                                                            PixelAlign.baseline: true
                                                         }
                                                     }
                                                 }
@@ -1104,6 +1108,8 @@ Item {
                                                             font.family: HaloTheme.sansFamily
                                                             font.pixelSize: 14
                                                             textFormat: Text.PlainText
+                                                            PixelAlign.enabled: true
+                                                            PixelAlign.baseline: true
                                                         }
 
                                                         AppText {
@@ -1113,6 +1119,8 @@ Item {
                                                             font.family: HaloTheme.sansFamily
                                                             font.pixelSize: 12
                                                             textFormat: Text.PlainText
+                                                            PixelAlign.enabled: true
+                                                            PixelAlign.baseline: true
                                                         }
                                                     }
                                                 }

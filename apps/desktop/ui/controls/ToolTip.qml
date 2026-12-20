@@ -26,6 +26,8 @@ T.ToolTip {
     contentItem: Label {
         text: control.text
         font.pixelSize: 12
+        PixelAlign.enabled: true
+        PixelAlign.baseline: true
     }
 
     background: FlyoutSurface {
