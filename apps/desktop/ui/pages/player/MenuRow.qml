@@ -36,7 +36,9 @@ T.AbstractButton {
     Accessible.checkable: true
     Accessible.checked: root.active
     leftPadding: root.indent ? 30 : 10
-    rightPadding: root.expandable ? 4 : 10
+    // The chevron brings its own margin: a row that keeps its space keeps
+    // the same padding, so badges line up whether a row has one or not.
+    rightPadding: root.expandable || root.reserveChevron ? 4 : 10
     topPadding: 7
     bottomPadding: 7
     implicitHeight: Math.max(40, label.implicitHeight + (noteLine.visible ? 1 + noteLine.implicitHeight : 0)
