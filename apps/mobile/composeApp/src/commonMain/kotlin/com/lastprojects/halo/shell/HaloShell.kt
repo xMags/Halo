@@ -533,6 +533,12 @@ private class Tab(
 /** The rail's Search entry; the tab bar has none, as Home's search box sits right above it. */
 private val RailSearch = Tab(SearchRoute, "Search", HaloIcons.NavSearch, HaloIcons.NavSearch)
 
+/**
+ * The rail's Add-ons entry, as on the desktop's rail. The phone's bar has no
+ * room for it; there Add-ons opens from Settings.
+ */
+private val RailAddons = Tab(AddonsRoute, "Add-ons", HaloIcons.Addons, HaloIcons.Addons)
+
 private val tabs = listOf(
     Tab(HomeRoute, "Home", HaloIcons.NavHome, HaloIcons.NavHome),
     Tab(LibraryRoute, "Library", HaloIcons.NavLibrary, HaloIcons.NavLibrary),
@@ -642,6 +648,8 @@ private fun HaloNavRail(
     val destination = entry?.destination
     val onTabItself = current != null && destination?.hierarchy?.any { it.hasRoute(current.route::class) } == true
     val onSearch = destination?.hierarchy?.any { it.hasRoute(SearchRoute::class) } == true
+    // An add-on's own page belongs to Add-ons too.
+    val onAddons = destination?.hierarchy?.any { it.hasRoute(AddonsRoute::class) || it.hasRoute(AddonRoute::class) } == true
 
     AnimatedVisibility(
         visible = !destination.coversRail(),
@@ -677,9 +685,9 @@ private fun HaloNavRail(
                     tabs.forEachIndexed { index, tab ->
                         RailTabButton(
                             tab = tab,
-                            // Search, while open, is the one lit: the tab it
-                            // was opened over stays underneath, unlit.
-                            selected = tab == current && !onSearch,
+                            // Search or Add-ons, while open, is the one lit:
+                            // the tab it was opened over stays underneath, unlit.
+                            selected = tab == current && !onSearch && !onAddons,
                             onClick = { navController.pressTab(tab, current, onTabItself) },
                         )
                         // Second, as on the desktop's rail. Search is not a tab
@@ -691,6 +699,20 @@ private fun HaloNavRail(
                                 selected = onSearch,
                                 onClick = {
                                     if (!onSearch) navController.navigate(SearchRoute) { launchSingleTop = true }
+                                },
+                            )
+                        }
+                        // After Downloads, as on the desktop's rail. Opened over
+                        // the current tab like Search; pressed on an add-on's
+                        // own page, it goes back to the list.
+                        if (tab.route == DownloadsRoute) {
+                            RailTabButton(
+                                tab = RailAddons,
+                                selected = onAddons,
+                                onClick = {
+                                    if (!navController.popBackStack(AddonsRoute, inclusive = false)) {
+                                        navController.navigate(AddonsRoute) { launchSingleTop = true }
+                                    }
                                 },
                             )
                         }
