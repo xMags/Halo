@@ -14,8 +14,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,11 +50,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lastprojects.halo.api.MetaCard
@@ -115,11 +110,15 @@ private fun Modifier.heightOf(height: () -> Dp): Modifier = layout { measurable,
 private data class HeroTitle(val meta: MetaCard, val resume: ContinueEntry? = null)
 
 private val HomePosterWidth = 112.dp
-private val HeroHeight = 262.dp
+private val HeroHeight = 270.dp
 private val HeroTextWidth = 470.dp
 
 /** The hero once the rows are scrolled: its title and facts only. */
-private val HeroCompactHeight = 140.dp
+private val HeroCompactHeight = 148.dp
+
+/** The hero's title line: the logo's box, and the name's when there is none, so neither moves the lines below. */
+private val HeroTitleHeight = 56.dp
+private val HeroLogoMaxWidth = 320.dp
 
 /**
  * TV Home: a hero for the focused title at the top, then the personal rows
@@ -241,7 +240,7 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                         graph = graph,
                         title = title,
                         expanded = expanded,
-                        featured = featuredPosition != null,
+                        featuredPosition = featuredPosition,
                         memory = memory,
                         inLibrary = library.value.orEmpty().any {
                             it.id == LibraryRepository.itemId(title.meta.type, title.meta.id) && !it.isRemoved
@@ -281,23 +280,6 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                 )
             }
         }
-        // On the first row's heading line, ending where the hero's text does:
-        // the hero leaves no room of its own, and the heading is short.
-        AnimatedVisibility(
-            visible = expanded && featuredPosition != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .offset { IntOffset(0, heroHeight.value.roundToPx()) }
-                .padding(start = TvMetrics.ContentStart)
-                .width(HeroTextWidth)
-                .height(with(LocalDensity.current) { TvType.Heading.lineHeight.toDp() }),
-            label = "tv-featured-dots",
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                featuredPosition?.let { (index, count) -> FeaturedDots(index, count) }
-            }
-        }
     }
 }
 
@@ -309,13 +291,26 @@ private fun HeroBackdrop(graph: SessionGraph, meta: MetaCard, heroHeight: () -> 
         Crossfade(targetState = art, animationSpec = tween(400), label = "tv-hero-art") { url ->
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(0.38f))
-                HaloAsyncImage(
-                    url = url,
-                    contentDescription = null,
-                    modifier = Modifier.weight(0.62f).fillMaxHeight(),
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopCenter,
-                )
+                // The picture melts into the page from its left edge, which
+                // otherwise shows as a straight line through the hero.
+                Box(Modifier.weight(0.62f).fillMaxHeight()) {
+                    HaloAsyncImage(
+                        url = url,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                0f to HaloColors.Background,
+                                0.2f to HaloColors.Background.copy(alpha = 0.7f),
+                                0.5f to HaloColors.Background.copy(alpha = 0f),
+                            ),
+                        ),
+                    )
+                }
             }
         }
         Box(
@@ -341,8 +336,8 @@ private fun HeroInfo(
     graph: SessionGraph,
     title: HeroTitle,
     expanded: Boolean,
-    /** One of the featured titles taking turns, not a focused card. */
-    featured: Boolean,
+    /** Which of the featured titles taking turns this is, and of how many; null for a focused card. */
+    featuredPosition: Pair<Int, Int>?,
     memory: TvFocusMemory,
     inLibrary: Boolean,
     navigation: TvBrowseNavigation,
@@ -355,7 +350,7 @@ private fun HeroInfo(
     val overline = when {
         resume?.upNext == true -> "$kind · UP NEXT"
         resume != null -> "$kind · CONTINUE WATCHING"
-        featured -> "FEATURED"
+        featuredPosition != null -> "FEATURED"
         else -> kind
     }
 
@@ -366,10 +361,24 @@ private fun HeroInfo(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(overline, style = TvType.Overline)
-        Text(card.name, style = TvType.Hero, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The title's logo, as Halo Desktop's hero and the title page show it.
+        Box(Modifier.height(HeroTitleHeight), contentAlignment = Alignment.BottomStart) {
+            TitleArt(
+                name = card.name,
+                logo = card.logo,
+                logoMaxWidth = HeroLogoMaxWidth,
+                logoMaxHeight = HeroTitleHeight,
+                logoPending = card.logo.isNullOrBlank() && full.value == null && full.error == null,
+            ) {
+                Text(card.name, style = TvType.Hero, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         TvMetaLine(card)
         AnimatedVisibility(visible = expanded, label = "tv-hero-actions") {
-            HeroActions(graph, title, card, memory, inLibrary, navigation)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                HeroActions(graph, title, card, memory, inLibrary, navigation)
+                featuredPosition?.let { (index, count) -> FeaturedDots(index, count) }
+            }
         }
     }
 }
@@ -402,7 +411,7 @@ private fun HeroActions(
 ) {
     val meta = title.meta
     val resume = title.resume
-    val tag = resume?.let { episodeTagOf(it.videoId, meta.id) }
+    val tag = resume?.let { episodeTagOf(it.videoId, meta.id) }?.let(::episodeLabel)
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
