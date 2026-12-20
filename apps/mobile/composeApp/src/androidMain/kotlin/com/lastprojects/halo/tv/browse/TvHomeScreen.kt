@@ -113,8 +113,8 @@ private val HomePosterWidth = 112.dp
 private val HeroHeight = 270.dp
 private val HeroTextWidth = 470.dp
 
-/** The hero once the rows are scrolled: its title and facts only. */
-private val HeroCompactHeight = 148.dp
+/** The hero once the rows are scrolled: its title, facts and description, without the buttons. */
+private val HeroCompactHeight = 200.dp
 
 /** The hero's title line: the logo's box, and the name's when there is none, so neither moves the lines below. */
 private val HeroTitleHeight = 56.dp
@@ -204,7 +204,8 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
     val featuredPosition = if (hero == null && featured.size > 1) featuredIndex to featured.size else null
 
     // At the top of the rows the hero is full size, with its buttons there for
-    // the remote to reach from the first row; anywhere lower it is compact.
+    // the remote to reach from the first row; anywhere lower it keeps the
+    // description but drops the buttons, which the remote cannot reach from there.
     // Focusing the first row always scrolls the list back to its top, so the
     // scroll position alone decides this.
     val listState = rememberLazyListState()
@@ -374,6 +375,12 @@ private fun HeroInfo(
             }
         }
         TvMetaLine(card)
+        Text(
+            card.description.orEmpty(),
+            style = TvType.Body.copy(fontSize = TvType.Meta.fontSize, lineHeight = TvType.Meta.lineHeight),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
         AnimatedVisibility(visible = expanded, label = "tv-hero-actions") {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 HeroActions(graph, title, card, memory, inLibrary, navigation)
@@ -399,7 +406,7 @@ private fun FeaturedDots(index: Int, count: Int) {
     }
 }
 
-/** The full hero's description and buttons, which the compact hero leaves out. */
+/** The full hero's buttons, which the hero leaves out below the first row. */
 @Composable
 private fun HeroActions(
     graph: SessionGraph,
@@ -413,13 +420,7 @@ private fun HeroActions(
     val resume = title.resume
     val tag = resume?.let { episodeTagOf(it.videoId, meta.id) }?.let(::episodeLabel)
     val scope = rememberCoroutineScope()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            card.description.orEmpty(),
-            style = TvType.Body.copy(fontSize = TvType.Meta.fontSize, lineHeight = TvType.Meta.lineHeight),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+    Column {
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val (label, action) = when {
                 // The next episode of a finished one was never started: it plays.
