@@ -404,6 +404,14 @@ internal fun LazyListScope.playbackPane(
             onCheckedChange = preferences::updateHardwareDecoding,
         )
     }
+    item(key = "second-player") {
+        TvSwitchRow(
+            title = "Second player",
+            hint = "Plays Dolby Vision and Dolby sound this TV's main player cannot. Turn off if a video will not play.",
+            checked = preferences.secondPlayer,
+            onCheckedChange = preferences::updateSecondPlayer,
+        )
+    }
 }
 
 internal fun LazyListScope.aboutPane() {

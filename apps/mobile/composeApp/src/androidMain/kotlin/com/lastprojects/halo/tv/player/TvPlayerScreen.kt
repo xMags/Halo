@@ -147,6 +147,11 @@ internal fun TvPlayerScreen(
 ) {
     val scope = rememberCoroutineScope()
     val controller = remember(scope) { PlayerScreenController(scope) }
+    // The sound the source names, before the session loads it (its load runs
+    // in an effect, after this), so it may start in the engine for that sound.
+    remember(context.url) {
+        engines.noteSourceSound(context.url, sourceSoundHint(context.streamName, context.streamTitle, context.filename))
+    }
     val session = rememberPlayerSession(
         graph = graph,
         playback = playback,

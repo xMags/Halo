@@ -23,6 +23,9 @@ internal interface Media3SoundPolicy {
 /** The second engine sends [item]'s sound on untouched as [encoding]; [starts] counts the outputs opened for it. */
 internal data class Media3SoundState(val item: MediaItem, val encoding: Int, val starts: Int)
 
+/** [item]'s subtitle tracks the app cannot show, by language (null for a track without one). */
+internal data class Media3HiddenSubtitles(val item: MediaItem, val languages: List<String?>)
+
 /** Media3's `C.ENCODING_AC3`, `C.ENCODING_E_AC3` and `C.ENCODING_E_AC3_JOC`. */
 internal object Media3Encodings {
     const val Ac3 = 5

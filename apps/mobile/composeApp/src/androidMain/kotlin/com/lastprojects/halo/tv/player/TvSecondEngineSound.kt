@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -31,6 +32,8 @@ internal class TvSecondEngineSound(
     context: Context,
     private val output: TvAudioOutput,
     private val memory: SecondEngineSoundMemory,
+    /** The sources handed over for their sound, which start here next time. */
+    val sources: SoundSourceMemory,
 ) : Media3SoundPolicy {
     private val appContext = context.applicationContext
 
@@ -53,13 +56,16 @@ internal class TvSecondEngineSound(
 
     // Files the second engine could not play when taken for their sound; for
     // this run of the app only, since the cause may have been the file.
-    private val keptWithMpv = HashSet<String>()
+    // Read off the main thread too, as a file loads ([startsFileHere]).
+    private val keptWithMpv: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The source URLs that stay with mpv for their sound in this run of the app. */
     val filesMpvKeeps: Set<String> get() = keptWithMpv
 
+    /** [url] stays with mpv for the rest of this run, and no longer starts in the second engine. */
     fun keepWithMpv(url: String) {
         keptWithMpv += url
+        sources.forget(url)
     }
 
     /** What must hold for [format] on [identity], read now. */
@@ -105,6 +111,48 @@ internal class TvSecondEngineSound(
     }
 
     /**
+     * True when the second engine has proven itself for [format] on this
+     * output: mpv's pass-through failed and the second engine's worked. An
+     * output away for a moment (an HDMI re-plug, which a display mode switch
+     * causes on some devices) reads as the one remembered.
+     */
+    private fun proven(format: PassthroughFormat, identity: String?): Boolean =
+        memory.resultFor(format, identity) == SoundResult.Works && format in output.mpvFailedFormats(identity)
+
+    /**
+     * Whether a file whose sound is [format] starts in the second engine
+     * rather than in mpv, before it is opened: only where the second engine
+     * has proven itself for that format on this output, and everything else
+     * the sound needs still holds. Blocking, so off the main thread.
+     */
+    private fun startsHere(format: PassthroughFormat): Boolean {
+        if (format !in SecondEngineSoundFormats || !output.secondPlayerAllowed()) return false
+        val identity = output.outputIdentityNow()
+        if (!proven(format, identity)) return false
+        // While the output is away its reading takes nothing; what it proved stands for it.
+        val takes = if (identity == null) setOf(format) else outputTakes()
+        return secondEngineMayPassThrough(factsFor(format, identity, takes))
+    }
+
+    /**
+     * Whether the source at [url] starts in the second engine for its sound,
+     * before it is opened: its naming says Dolby ([hint], from
+     * [sourceSoundHint]) or it was handed over for its sound before
+     * ([sources]), it has not gone back to mpv in this run, and the second
+     * engine has proven itself here for that sound ([startsHere]). Blocking,
+     * so off the main thread.
+     */
+    fun startsFileHere(url: String, hint: PassthroughFormat?): Boolean {
+        if (url in keptWithMpv) return false
+        val formats = when {
+            hint != null -> setOf(hint)
+            sources.contains(url) -> SecondEngineSoundFormats
+            else -> return false
+        }
+        return formats.any(::startsHere)
+    }
+
+    /**
      * The format a file playing in mpv with a [codec] sound track is handed
      * to the second engine for, or null to stay in mpv ([soundHandover]).
      * The output is read once it is there: an HDMI re-plug, which a display
@@ -115,16 +163,23 @@ internal class TvSecondEngineSound(
     suspend fun handoverFormat(codec: String?, pictureFromHardware: Boolean, subtitleDrawnByApp: Boolean): PassthroughFormat? {
         val format = dolbyFormatOf(codec) ?: return null
         return withContext(Dispatchers.IO) {
+            if (!output.secondPlayerAllowed()) return@withContext null
             var identity = output.outputIdentityNow()
-            var waited = 0L
-            while (identity == null && waited < OutputSettleMs) {
-                delay(OutputPollMs)
-                waited += OutputPollMs
-                identity = output.outputIdentityNow()
+            // An output that already proved the format needs no fresh reading:
+            // waiting out its re-plug would only hold the second opening back.
+            val takes = if (identity == null && proven(format, null)) {
+                setOf(format)
+            } else {
+                var waited = 0L
+                while (identity == null && waited < OutputSettleMs) {
+                    delay(OutputPollMs)
+                    waited += OutputPollMs
+                    identity = output.outputIdentityNow()
+                }
+                // The system's HDMI report follows the device's return by a moment.
+                if (waited > 0) delay(OutputPollMs)
+                outputTakes()
             }
-            // The system's HDMI report follows the device's return by a moment.
-            if (waited > 0) delay(OutputPollMs)
-            val takes = outputTakes()
             val facts = factsFor(format, identity, takes)
             val handOver = soundHandover(format, facts, pictureFromHardware, subtitleDrawnByApp)
             if (facts.mpvFailed && facts.surroundAllowed) {

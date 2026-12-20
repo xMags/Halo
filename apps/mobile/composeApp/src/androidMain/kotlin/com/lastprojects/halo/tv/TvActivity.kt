@@ -16,6 +16,8 @@ import com.lastprojects.halo.player.Media3PlayerPort
 import com.lastprojects.halo.player.MpvProfile
 import com.lastprojects.halo.player.NoVideoFrameSource
 import com.lastprojects.halo.storage.AndroidPreferencesStore
+import com.lastprojects.halo.tv.player.PassthroughFormat
+import com.lastprojects.halo.tv.player.SoundStart
 import com.lastprojects.halo.tv.player.TvAudioOutput
 import com.lastprojects.halo.tv.player.TvDolbyVisionSources
 import com.lastprojects.halo.tv.player.TvEngineSurface
@@ -49,6 +51,7 @@ class TvActivity : ComponentActivity() {
             setup = dolbyVisionSetup(hardwareDecoding),
             showAsIs = { hosts.playerHost.showDolbyVisionAsIs() },
             hardwareDecoding = hardwareDecoding,
+            secondEngineAllowed = { TvPlaybackPreferences.secondPlayerIn(deviceStore) },
         )
         // The second engine, for the files mpv was seen to show wrongly here;
         // mpv plays everything else. The session drives both through one port.
@@ -79,6 +82,15 @@ class TvActivity : ComponentActivity() {
         hosts.playerHost.passthroughForLoad = audioOutput
         // The second engine asks the same output what it may send on untouched.
         secondEngine.soundPolicy = audioOutput.secondEngine
+        // A file mpv would only open to hand over for its sound starts in the
+        // second engine at once, where that engine has proven itself here.
+        // Its picture comes from the hardware decoder only, as in a hand-over.
+        if (hardwareDecoding) {
+            engines.soundStart = object : SoundStart {
+                override fun startsHere(url: String, hint: PassthroughFormat?) = audioOutput.secondEngine.startsFileHere(url, hint)
+                override fun frameRateFor(url: String) = audioOutput.secondEngine.sources.frameRateFor(url)
+            }
+        }
         // The codec lists, read once each and slow to read (about 150 ms on a
         // TV box): read now, off the main thread, so neither the first source
         // list nor the first file waits on them there. Bound to the activity.

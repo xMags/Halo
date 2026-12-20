@@ -1,6 +1,9 @@
 package com.lastprojects.halo.tv.player
 
+import com.lastprojects.halo.player.SubtitleDrawing
+import com.lastprojects.halo.player.VideoPathPolicy
 import com.lastprojects.halo.storage.KeyValueStore
+import com.lastprojects.halo.ui.languageMatches
 
 /*
  * Dolby surround sent on untouched by the second engine, on a TV output
@@ -58,6 +61,49 @@ internal fun soundHandover(
 ): Boolean {
     if (format == null || format !in SecondEngineSoundFormats || soundFacts == null) return false
     return secondEngineMayPassThrough(soundFacts) && pictureFromHardware && subtitleDrawnByApp
+}
+
+/** Why a file the second engine plays for its sound goes back to mpv, which plays all of it. */
+internal enum class SoundHandBack {
+    /** No Dolby track plays: the file's sound is one this engine does not send on (DTS, TrueHD), or the viewer's language is in another. */
+    NoDolbySound,
+
+    /** The viewer wants subtitles in a language the file has only as pictures, which only mpv draws, and no add-on has it as text. */
+    PictureSubtitleWanted,
+
+    /** The chosen subtitle keeps its script's own styling, which only mpv draws. */
+    StyledSubtitle,
+}
+
+/**
+ * Whether a file the second engine plays for its sound, with its tracks and
+ * subtitle choice settled, goes back to mpv, and why; null to stay. The
+ * second engine's only gain is the sound, so anything else it would lose
+ * sends the file back, as [soundHandover] keeps it from coming in mpv.
+ */
+internal fun soundHandBack(
+    /** The selected audio track's codec (mpv's names), null with none selected. */
+    audioCodec: String?,
+    /** The selected subtitle's codec, null with none selected. */
+    subtitleCodec: String?,
+    subtitleSelected: Boolean,
+    keepScriptStyling: Boolean,
+    /** The languages of the file's subtitles the second engine cannot show. */
+    hiddenSubtitleLanguages: List<String?>,
+    /** The viewer's subtitle languages, first choice first. */
+    wantedSubtitleLanguages: List<String>,
+    /** True when an add-on offers subtitles in [language]. */
+    addonHas: (language: String) -> Boolean,
+): SoundHandBack? {
+    if (dolbyFormatOf(audioCodec) == null) return SoundHandBack.NoDolbySound
+    if (subtitleSelected) {
+        val drawing = VideoPathPolicy.subtitleDrawing(selected = true, codec = subtitleCodec, keepScriptStyling = keepScriptStyling)
+        return if (drawing == SubtitleDrawing.Engine) SoundHandBack.StyledSubtitle else null
+    }
+    val pictureOnly = wantedSubtitleLanguages.any { wanted ->
+        hiddenSubtitleLanguages.any { languageMatches(it, wanted) } && !addonHas(wanted)
+    }
+    return if (pictureOnly) SoundHandBack.PictureSubtitleWanted else null
 }
 
 /** A stored result: when, and how it went. */

@@ -54,7 +54,22 @@ internal class TvPlaybackPreferences(private val store: KeyValueStore) {
         store.write(HardwareDecodingKey, enabled.toString())
     }
 
+    /**
+     * Whether the second player (Media3) may play the files it plays better
+     * here: Dolby Vision mpv shows wrongly, and Dolby sound mpv cannot send on
+     * untouched. Off, mpv plays everything, as before the second player.
+     * Read for every file, so a change applies from the next one.
+     */
+    var secondPlayer: Boolean by mutableStateOf(secondPlayerIn(store))
+        private set
+
+    fun updateSecondPlayer(enabled: Boolean) {
+        secondPlayer = enabled
+        store.write(SecondPlayerKey, enabled.toString())
+    }
+
     companion object {
+        private const val SecondPlayerKey = "halo.tv.secondPlayer"
         private const val MatchFrameRateKey = "halo.tv.matchFrameRate"
         private const val SurroundSoundKey = "halo.tv.surroundSound"
         private const val ResumePlaybackKey = "halo.tv.resumePlayback"
@@ -62,6 +77,9 @@ internal class TvPlaybackPreferences(private val store: KeyValueStore) {
 
         /** For the activity, which builds the player before any screen exists. */
         fun hardwareDecodingIn(store: KeyValueStore): Boolean = store.read(HardwareDecodingKey) != "false"
+
+        /** For the engine choice, made for every file as it loads. */
+        fun secondPlayerIn(store: KeyValueStore): Boolean = store.read(SecondPlayerKey) != "false"
 
         /** For the sound output, which decides each file's passthrough as the player loads it. */
         fun surroundSoundIn(store: KeyValueStore): SurroundSound =

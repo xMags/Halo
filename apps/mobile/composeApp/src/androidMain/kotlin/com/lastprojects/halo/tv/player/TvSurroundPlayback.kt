@@ -8,19 +8,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.player.Media3PlayerHost
-import com.lastprojects.halo.player.PlaybackFailure
 import com.lastprojects.halo.player.PlaybackStatus
 import com.lastprojects.halo.player.PlayerState
 import com.lastprojects.halo.player.SubtitleDrawing
 import com.lastprojects.halo.player.VideoPathPolicy
 import com.lastprojects.halo.screens.player.PlaybackContext
 import com.lastprojects.halo.screens.player.PlayerSession
+import com.lastprojects.halo.screens.player.wantedSubtitleLanguages
+import com.lastprojects.halo.ui.languageMatches
 
 /**
  * What the TV player does about Dolby surround the second engine may send on
@@ -33,6 +35,9 @@ import com.lastprojects.halo.screens.player.PlayerSession
  *   never switches engines;
  * - in the second engine, the sound sent on untouched must be seen to play
  *   ([watchPassthrough]) or it is decoded there instead, keeping the picture;
+ * - a file whose sound the second engine has proven here starts there at
+ *   once, without mpv ([TvPlaybackEngines.soundStart]); once its tracks are
+ *   known it goes back to mpv if it would lose anything there ([soundHandBack]);
  * - a file the second engine could not play for its sound goes back to mpv,
  *   which plays it as before.
  */
@@ -68,6 +73,8 @@ internal fun TvSurroundPlayback(
         ) ?: return@LaunchedEffect
         handedOver = true
         Log.i(LogTag, "second engine: taking this file for its ${format.mpvName} sound; handing the file over")
+        // Its next opening, a resume, starts there at once.
+        sound.sources.remember(context.url, state.videoFormat.frameRate)
         engines.chooseForNextLoad(context.url, PlaybackEngine.Media3, SecondEngineReason.Sound, state.videoFormat.frameRate)
         session.retry()
     }
@@ -81,14 +88,54 @@ internal fun TvSurroundPlayback(
     }
 
     val reason by engines.secondEngineReason.collectAsState()
-    val soundFileFailed = engine == PlaybackEngine.Media3 && reason == SecondEngineReason.Sound && session.ownState &&
-        state.status == PlaybackStatus.Failed && state.failure == PlaybackFailure.UnsupportedVideo
-    LaunchedEffect(session.item, soundFileFailed) {
-        if (!soundFileFailed) return@LaunchedEffect
+    val forSound = engine == PlaybackEngine.Media3 && reason == SecondEngineReason.Sound
+    var handedBack by remember(session.item) { mutableStateOf(false) }
+    fun backToMpv(why: String) {
+        if (handedBack) return
+        handedBack = true
         sound.keepWithMpv(context.url)
-        Log.i(LogTag, "second engine: could not play this file taken for its sound; back to mpv")
+        Log.i(LogTag, "second engine: $why; back to mpv")
         engines.chooseForNextLoad(context.url, PlaybackEngine.Mpv)
         session.retry()
+    }
+
+    // Any failure of a file taken for its sound, which mpv may still play: a
+    // file started here on its name alone was never opened by mpv.
+    val soundFileFailed = forSound && session.ownState && state.status == PlaybackStatus.Failed
+    LaunchedEffect(session.item, soundFileFailed) {
+        if (!soundFileFailed) return@LaunchedEffect
+        backToMpv("could not play this file taken for its sound (${state.failure ?: "error"})")
+    }
+
+    // Once its tracks and subtitle are settled, a file taken for its sound
+    // that would lose something here goes back ([soundHandBack]).
+    val latest by rememberUpdatedState(state)
+    val hidden by media3Host.hiddenSubtitles.collectAsState()
+    val tracksKnown = forSound && opened && hidden?.item == session.item
+    LaunchedEffect(session.item, tracksKnown) {
+        if (!tracksKnown) return@LaunchedEffect
+        withTimeoutOrNull(SubtitleChoiceWaitMs) { snapshotFlow { session.selectionApplied }.first { it } }
+        // The selection is sent as the claim is taken; its tracks report follows.
+        delay(SelectionSettleMs)
+        val now = latest
+        val audio = now.tracks.audio.firstOrNull { it.id == now.tracks.selectedAudioId }
+        val subtitle = now.tracks.subtitles.firstOrNull { it.id == now.tracks.selectedSubtitleId }
+        val why = soundHandBack(
+            audioCodec = audio?.codec,
+            subtitleCodec = subtitle?.codec,
+            subtitleSelected = subtitle != null,
+            keepScriptStyling = now.subtitleTrackStyling,
+            hiddenSubtitleLanguages = hidden?.takeIf { it.item == session.item }?.languages.orEmpty(),
+            wantedSubtitleLanguages = wantedSubtitleLanguages(session.preferredSubtitleLang, session.secondarySubtitleLang),
+            addonHas = { language -> session.addonSubtitles.any { languageMatches(it.lang, language) } },
+        ) ?: return@LaunchedEffect
+        backToMpv(
+            when (why) {
+                SoundHandBack.NoDolbySound -> "this file plays no Dolby track here (${audio?.codec ?: "none"})"
+                SoundHandBack.PictureSubtitleWanted -> "the subtitles wanted are pictures, which only mpv draws"
+                SoundHandBack.StyledSubtitle -> "the subtitle keeps its own styling, which only mpv draws"
+            },
+        )
     }
 }
 
@@ -131,5 +178,8 @@ private suspend fun watchPassthrough(host: Media3PlayerHost, sound: TvSecondEngi
 
 /** How long the start waits for the session to restore the viewer's subtitle before deciding. */
 private const val SubtitleChoiceWaitMs = 3_000L
+
+/** How long a subtitle or audio choice the session sent takes to show in the tracks it reports. */
+private const val SelectionSettleMs = 500L
 
 private const val LogTag = "HALO_TV"

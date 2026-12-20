@@ -30,6 +30,8 @@ internal class TvDolbyVisionSources(
     private val showAsIs: suspend () -> Unit,
     /** Whether the video chip decodes; without it the second engine has no decoder to use. */
     private val hardwareDecoding: Boolean,
+    /** The viewer's Second player setting, read each time: off, such files are treated as before the second engine. */
+    private val secondEngineAllowed: () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
 ) : EngineChooser {
     private var record: DolbyVisionRecord? = null
@@ -73,7 +75,7 @@ internal class TvDolbyVisionSources(
     val secondEngineWorks: Boolean get() = current()?.secondEngine == SecondEngineState.Works
 
     private fun usable(profile: Int): Boolean {
-        if (!hardwareDecoding) return false
+        if (!hardwareDecoding || !secondEngineAllowed()) return false
         val state = current()?.secondEngine ?: SecondEngineState.Untried
         return secondEngineUsable(state, decodesDolbyVisionProfile(decoders, profile))
     }

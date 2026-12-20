@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import com.lastprojects.halo.AndroidMpvPlayerHost
 import com.lastprojects.halo.NativePlayerSurface
 import com.lastprojects.halo.player.DirectVideoFrame
@@ -41,6 +43,19 @@ internal fun interface EngineChooser {
 
     /** The frame rate this device saw for [item]'s file before, null when it knows none. */
     fun frameRateFor(item: MediaItem): Double? = null
+}
+
+/**
+ * Starts a file in the second engine for its sound, before it is opened; see
+ * [TvSecondEngineSound.startsFileHere]. Both calls may block, so they are made
+ * off the main thread.
+ */
+internal interface SoundStart {
+    /** Whether the source at [url], whose naming says [hint], starts in the second engine for its sound. */
+    fun startsHere(url: String, hint: PassthroughFormat?): Boolean
+
+    /** The frame rate [url] was seen at when it played there before, null when unknown. */
+    fun frameRateFor(url: String): Double?
 }
 
 /**
@@ -85,6 +100,23 @@ internal class TvPlaybackEngines(
 
     private class NextChoice(val url: String, val engine: PlaybackEngine, val reason: SecondEngineReason?, val frameRate: Double?)
 
+    /** Starts Dolby-sound files in the second engine where it has proven itself; set once by the TV activity. */
+    @Volatile var soundStart: SoundStart? = null
+
+    private class SoundHint(val url: String, val format: PassthroughFormat?)
+
+    // What the screen read from the source's naming, for the load of that URL.
+    @Volatile private var soundHint: SoundHint? = null
+
+    /**
+     * The sound the source at [url] names ([sourceSoundHint]), set by the
+     * screen before the session loads it, so the load may start it in the
+     * engine that plays that sound here.
+     */
+    fun noteSourceSound(url: String, format: PassthroughFormat?) {
+        soundHint = SoundHint(url, format)
+    }
+
     // A one-time choice for the next load of a URL: the screen's hand-over
     // to the second engine, or back to mpv after the second engine failed.
     @Volatile private var nextChoice: NextChoice? = null
@@ -119,7 +151,22 @@ internal class TvPlaybackEngines(
     override suspend fun load(item: MediaItem, startPositionSeconds: Double?) = loads.withLock {
         val once = nextChoice?.takeIf { it.url == item.url }
         nextChoice = null
-        val engine = once?.engine ?: chooser.engineFor(item)
+        var engine = once?.engine ?: chooser.engineFor(item)
+        var why = if (engine == PlaybackEngine.Media3) once?.reason ?: SecondEngineReason.DolbyVision else null
+        // A file mpv would open only to hand it over for its sound starts there at once.
+        var soundRate: Double? = null
+        val start = soundStart
+        if (once == null && engine == PlaybackEngine.Mpv && start != null) {
+            val hint = soundHint?.takeIf { it.url == item.url }?.format
+            val startsThere = withContext(Dispatchers.IO) {
+                runCatching { start.startsHere(item.url, hint) }.getOrDefault(false)
+            }
+            if (startsThere) {
+                engine = PlaybackEngine.Media3
+                why = SecondEngineReason.Sound
+                soundRate = withContext(Dispatchers.IO) { runCatching { start.frameRateFor(item.url) }.getOrNull() }
+            }
+        }
         val previous = activeEngine.value
         if (engine != previous) {
             when (previous) {
@@ -128,19 +175,18 @@ internal class TvPlaybackEngines(
             }
             activeEngine.value = engine
         }
-        // The chooser takes a file only for its picture.
-        reason.value = if (engine == PlaybackEngine.Media3) once?.reason ?: SecondEngineReason.DolbyVision else null
+        reason.value = why
         when {
             engine == PlaybackEngine.Media3 -> Log.i(
                 LogTag,
-                "second engine: plays this file (${if (once != null) "handed over" else "remembered on this TV"}, for its ${if (reason.value == SecondEngineReason.Sound) "sound" else "picture"})",
+                "second engine: plays this file (${if (once != null) "handed over" else "chosen at the start on this TV"}, for its ${if (why == SecondEngineReason.Sound) "sound" else "picture"})",
             )
             previous == PlaybackEngine.Media3 -> Log.i(LogTag, "second engine: done; mpv plays this file")
         }
         if (engine == PlaybackEngine.Media3) {
             // The same file's rate as mpv reported it, else as remembered on
             // this TV; measuring is only for a file known by neither.
-            val knownRate = once?.frameRate ?: chooser.frameRateFor(item)
+            val knownRate = once?.frameRate ?: soundRate ?: chooser.frameRateFor(item)
             media3Host.load(item, startPositionSeconds, knownRate)
         } else {
             mpvHost.load(item, startPositionSeconds)

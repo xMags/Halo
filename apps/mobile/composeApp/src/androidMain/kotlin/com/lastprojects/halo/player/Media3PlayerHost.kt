@@ -85,6 +85,17 @@ internal class Media3PlayerHost(private val appContext: Context) {
     private val sound = MutableStateFlow<Media3SoundState?>(null)
     val soundPassthrough: StateFlow<Media3SoundState?> = sound.asStateFlow()
 
+    // The file's subtitles the app cannot show (pictures, unknown formats).
+    private val hidden = MutableStateFlow<Media3HiddenSubtitles?>(null)
+
+    /**
+     * The subtitle tracks of the file playing that are left out of its track
+     * list, because the app draws only text; null until its tracks are known.
+     * The TV reads it to give mpv, which draws them, a file whose viewer
+     * wants one of them.
+     */
+    val hiddenSubtitles: StateFlow<Media3HiddenSubtitles?> = hidden.asStateFlow()
+
     private var player: ExoPlayer? = null
     private var gate: PassthroughGate? = null
     private var file: FileState? = null
@@ -160,6 +171,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
         if (knownFrameRate != null) Log.i(LogTag, "second engine: frame rate $knownFrameRate as already seen for this file")
         subtitles.update { it.copy(text = "") }
         sound.value = null
+        hidden.value = null
         // Sound sent on untouched cannot be sped up, so another speed decodes it.
         state.allowedSound = if (playbackRate == 1.0) soundPolicy?.passthroughEncodings().orEmpty() else emptySet()
         val built = buildPlayer(item.headers)
@@ -476,6 +488,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
         var selectedAudio: String? = null
         var selectedSub: String? = null
         var unshowableSelected = false
+        val unshowableLanguages = mutableListOf<String?>()
         tracks.groups.forEachIndexed { groupIndex, group ->
             for (index in 0 until group.length) {
                 val format = group.getTrackFormat(index)
@@ -498,6 +511,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
                         val mime = Media3Mapping.subtitleMime(format.sampleMimeType, format.codecs)
                         if (!Media3Mapping.subtitleShowable(mime)) {
                             if (selected) unshowableSelected = true
+                            unshowableLanguages += lang
                             continue
                         }
                         subs += PlayerTrack(
@@ -521,6 +535,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
                     .build()
             }
         }
+        hidden.value = Media3HiddenSubtitles(state.item, unshowableLanguages)
         emit(state, PlayerEvent.TracksChanged(PlayerTracks(audio, subs, selectedAudio, selectedSub)))
     }
 
