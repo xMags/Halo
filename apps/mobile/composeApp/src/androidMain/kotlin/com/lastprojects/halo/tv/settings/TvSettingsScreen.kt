@@ -42,6 +42,7 @@ import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.browse.homeLanguageChoices
 import com.lastprojects.halo.screens.SettingsLanguageKind
 import com.lastprojects.halo.screens.rememberSettingsSession
+import com.lastprojects.halo.tv.browse.ProvideVerticalPivot
 import com.lastprojects.halo.tv.kit.TvConfirmDialog
 import com.lastprojects.halo.tv.kit.TvMetrics
 import com.lastprojects.halo.tv.kit.TvRowSurface
@@ -150,6 +151,9 @@ internal fun TvSettingsScreen(
                     )
                 }
             }
+            // A row already in view leaves the pane where it is, so the pane's
+            // title stays level with the sections when focus first comes in.
+            ProvideVerticalPivot(pivot = PaneTop) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -178,6 +182,7 @@ internal fun TvSettingsScreen(
                     )
                     TvSettingsSection.About -> aboutPane()
                 }
+            }
             }
         }
 
