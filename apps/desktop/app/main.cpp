@@ -567,6 +567,17 @@ int main(int argc, char* argv[]) {
     });
     halo::app::LibraryModel libraryModel(appData);
     halo::app::HistoryModel historyModel(appData);
+    // Home and History hold their rebuilds while the player covers them
+    // (as Main.qml's `playing` tells it): playback reports progress every
+    // 20 seconds, and rebuilding them meanwhile drops video frames.
+    QObject::connect(&navigator, &halo::app::Navigator::screenChanged, &historyModel,
+                     [&navigator, &homeModel, &historyModel] {
+                         const bool covered =
+                             navigator.screen().value(QStringLiteral("name")).toString() ==
+                             u"player";
+                         homeModel.setHeld(covered);
+                         historyModel.setHeld(covered);
+                     });
     halo::app::SearchModel searchModel(appData, settings);
     halo::app::PersonModel personModel(appData);
     halo::app::SettingsModel settingsModel(appData, appSession, prefs, downloadEngine, settings,

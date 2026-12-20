@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace halo::app {
 
@@ -105,7 +106,29 @@ void HistoryModel::refresh() {
 }
 
 void HistoryModel::scheduleRebuild() {
+    if (held_) {
+        stale_ = true;
+        return;
+    }
     rebuildTimer_.start();
+}
+
+void HistoryModel::setHeld(bool held) {
+    if (held_ == held) {
+        return;
+    }
+    held_ = held;
+    if (held_) {
+        // A rebuild already queued waits too.
+        if (rebuildTimer_.isActive()) {
+            rebuildTimer_.stop();
+            stale_ = true;
+        }
+        return;
+    }
+    if (std::exchange(stale_, false)) {
+        scheduleRebuild();
+    }
 }
 
 void HistoryModel::rebuild() {

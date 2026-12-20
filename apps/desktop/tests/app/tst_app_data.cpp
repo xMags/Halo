@@ -262,6 +262,39 @@ private slots:
         manager.signOut();
         QTest::qWait(50);
     }
+
+    // Progress reported while the player covers the pages does not rebuild
+    // History; one rebuild catches up when the player closes.
+    void aHeldHistoryRebuildsOnceReleased() {
+        const auto transport = std::make_shared<FakeTransport>();
+        transport->fallback = [](const halo::core::HttpRequest& request) {
+            return request.method == "PUT" ? FakeTransport::text(200, request.body)
+                                           : FakeTransport::text(200, "[]");
+        };
+        FakeBrowser browser;
+        SessionManager manager({u"https://halo.test"_s, transport,
+                                std::make_shared<MemorySecretStore>(), &browser, {}});
+        QSettings settings(dir_.filePath(u"data4.ini"_s), QSettings::IniFormat);
+        AppData data(manager, settings);
+        HistoryModel history(data);
+        manager.activate(SessionManager::Kind::Local);
+        QTRY_VERIFY(data.watchStates.loaded());
+        QTest::qWait(20);
+
+        QSignalSpy rebuilt(&history, &HistoryModel::groupsChanged);
+        history.setHeld(true);
+        data.reportWatchStates({row(u"a"_s)});
+        QTRY_VERIFY(data.watchStates.forVideo(u"a"_s).has_value());
+        QTest::qWait(50);
+        QCOMPARE(rebuilt.count(), 0);
+
+        history.setHeld(false);
+        QTRY_COMPARE(rebuilt.count(), 1);
+        QTest::qWait(50);
+        QCOMPARE(rebuilt.count(), 1);
+        manager.signOut();
+        QTest::qWait(50);
+    }
 };
 
 QTEST_GUILESS_MAIN(AppDataTest)

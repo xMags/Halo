@@ -53,6 +53,9 @@ public:
     [[nodiscard]] bool busy() const noexcept { return busy_; }
 
     Q_INVOKABLE void refresh();
+    /// Holds rebuilds while the player covers the pages (see
+    /// `HomeModel::setHeld`). Released, one rebuild catches up.
+    void setHeld(bool held);
     /// Forgets one video's progress. The answer is empty or an error message.
     Q_INVOKABLE void remove(const QString& videoId);
     /// Takes a title off Continue watching by forgetting every video of it
@@ -93,6 +96,9 @@ private:
     quint64 run_ = 0;
     bool hasAny_ = false;
     QTimer rebuildTimer_;
+    bool held_ = false;
+    /// A rebuild was asked for while held.
+    bool stale_ = false;
 };
 
 }  // namespace halo::app

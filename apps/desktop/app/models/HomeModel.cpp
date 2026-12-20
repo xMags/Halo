@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace halo::app {
 
@@ -183,7 +184,29 @@ core::HomeFilter HomeModel::homeFilter() const {
 }
 
 void HomeModel::scheduleRebuild() {
+    if (held_) {
+        stale_ = true;
+        return;
+    }
     rebuildTimer_.start();
+}
+
+void HomeModel::setHeld(bool held) {
+    if (held_ == held) {
+        return;
+    }
+    held_ = held;
+    if (held_) {
+        // A rebuild already queued waits too.
+        if (rebuildTimer_.isActive()) {
+            rebuildTimer_.stop();
+            stale_ = true;
+        }
+        return;
+    }
+    if (std::exchange(stale_, false)) {
+        scheduleRebuild();
+    }
 }
 
 void HomeModel::refresh() {

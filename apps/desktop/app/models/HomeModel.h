@@ -66,6 +66,11 @@ public:
 
     /// Asks again for what failed or aged out; called when Home is shown.
     Q_INVOKABLE void refresh();
+    /// Holds rebuilds while the player covers the pages: a playing video
+    /// reports its progress every 20 seconds, and rebuilding a page no one
+    /// sees holds up the GUI thread, which the video's frames wait on.
+    /// Released, one rebuild catches up on what changed meanwhile.
+    void setHeld(bool held);
     /// What the sources sheet opens for a featured film played straight from
     /// its card; empty for a series, or a film whose card does not name a
     /// playable video (that one opens its title page instead).
@@ -117,6 +122,9 @@ private:
     bool loading_ = true;
     QString note_;
     QTimer rebuildTimer_;
+    bool held_ = false;
+    /// A rebuild was asked for while held.
+    bool stale_ = false;
     /// How long Home waits for history and library before building shelves
     /// without them (they failed to load, or the server is slow).
     QTimer localWait_;
