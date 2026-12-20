@@ -257,7 +257,7 @@ menu), `controls` (the player controls pinned, with `--player`; `player-audio`,
 `player-subtitles`, `player-appearance` and `player-speed` open that menu,
 `player-keys` the keys' card) and
 `sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
-`--open-sheet`) and `soak` (tours the pages every 1.2 s until the run ends, for
+`--open-sheet`), `own-server` and `own-server-password` (the sign-in form for a server of your own, on each tab, from a signed-out profile) and `soak` (tours the pages every 1.2 s until the run ends, for
 watching memory) and `browse-soak` (searches a word, opens its first three
 results, then the next word, every 2.5 s: new posters and backdrops all the
 way, as a person browsing sees; run it against the fixture server's

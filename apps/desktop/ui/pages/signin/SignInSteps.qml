@@ -138,6 +138,22 @@ Column {
         spacing: 10
         visible: root.step === SignInController.Custom
 
+        SignInTabs {
+            objectName: "customMethod"
+            width: parent.width
+            labels: [qsTr("Single sign-on"), qsTr("Username & password")]
+            currentIndex: customForm.usePassword ? 1 : 0
+            onActivated: index => {
+                customForm.usePassword = index === 1
+                customServer.focusField()
+            }
+        }
+
+        Item {
+            width: 1
+            height: 4
+        }
+
         SignInField {
             id: customServer
 
@@ -149,28 +165,6 @@ Column {
                     customUser.focusField()
                 else
                     customSingleSignOn.clicked()
-            }
-        }
-
-        SignInButton {
-            id: customSingleSignOn
-
-            objectName: "customSingleSignOn"
-            width: parent.width
-            primary: !customForm.usePassword
-            text: qsTr("Single sign-on")
-            onClicked: root.controller.submitCustomSingleSignOn(customServer.text)
-        }
-
-        SignInButton {
-            objectName: "customUsePassword"
-            width: parent.width
-            visible: !customForm.usePassword
-            primary: false
-            text: qsTr("Username & password")
-            onClicked: {
-                customForm.usePassword = true
-                customUser.focusField()
             }
         }
 
@@ -201,6 +195,17 @@ Column {
             text: root.controller.error
             font.pixelSize: 13
             color: "#ff99a4"
+        }
+
+        SignInButton {
+            id: customSingleSignOn
+
+            objectName: "customSingleSignOn"
+            width: parent.width
+            visible: !customForm.usePassword
+            iconName: "openInNewWindow"
+            text: qsTr("Continue")
+            onClicked: root.controller.submitCustomSingleSignOn(customServer.text)
         }
 
         SignInButton {

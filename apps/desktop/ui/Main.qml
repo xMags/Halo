@@ -407,6 +407,8 @@ Window {
 
         // The sign-in page, until there is an account to show the app to.
         SignInPage {
+            id: signInPage
+
             anchors.fill: parent
             visible: !root.playerMode && !root.gallery && !root.session.showApp
             controller: root.signIn
@@ -802,6 +804,30 @@ Window {
                         scrollDown(child)
                 }
                 scrollDown(root.contentItem)
+            }
+        }
+
+        // The own-server sign-in form, from a signed-out check profile.
+        Timer {
+            interval: 2500
+            running: root.checkAction.startsWith("own-server") && !root.session.showApp
+            onTriggered: {
+                root.signIn.openCustom()
+                if (root.checkAction !== "own-server-password")
+                    return
+                const findTabs = item => {
+                    if (item.objectName === "customMethod")
+                        return item
+                    for (const child of item.children) {
+                        const found = findTabs(child)
+                        if (found)
+                            return found
+                    }
+                    return null
+                }
+                const tabs = findTabs(signInPage)
+                if (tabs)
+                    tabs.activated(1)
             }
         }
 

@@ -288,7 +288,7 @@ int main(int argc, char* argv[]) {
         QStringLiteral("check"),
         QStringLiteral("Show a state no other check run reaches, for a --snapshot: delete-all, "
                        "title-menu, continue-menu, continue-remove (fixture server), controls, player-audio, player-subtitles, "
-                       "player-appearance, player-speed, player-keys, sheet-filter-hd, soak (tours the pages over and over) or "
+                       "player-appearance, player-speed, player-keys, sheet-filter-hd, own-server, own-server-password (the sign-in form for a server of your own, signed out), soak (tours the pages over and over) or "
                        "browse-soak (searches and opens new titles over and over)."),
         QStringLiteral("action"));
     const QCommandLineOption windowSize(

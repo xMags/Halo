@@ -135,6 +135,7 @@ qt_add_qml_module(halo_ui
         pages/signin/SignInStatus.qml
         pages/signin/SignedInNote.qml
         pages/signin/SignInSteps.qml
+        pages/signin/SignInTabs.qml
         shell/Glow.qml
         shell/NavRail.qml
         shell/railMotion.js
