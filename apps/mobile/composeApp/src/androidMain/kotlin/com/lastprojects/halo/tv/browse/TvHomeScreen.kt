@@ -1,5 +1,7 @@
 package com.lastprojects.halo.tv.browse
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -210,10 +212,16 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
     // scroll position alone decides this.
     val listState = rememberLazyListState()
     val expanded by remember(listState) { derivedStateOf { !listState.canScrollBackward } }
+    // The buttons belong to the banner: while a card holds the hero it describes
+    // that card, and its own select and menu are the actions, so the hero is
+    // as short as below the first row. The buttons stay laid out unseen, so Up
+    // from the first row still lands on them and brings the banner back.
+    val bannerShown = hero == null
+    val fullHero = expanded && bannerShown
     // Read only while laying out (heightOf, offset), never while composing:
     // read here, every frame of the resize would compose the whole screen again.
     val heroHeight = animateDpAsState(
-        targetValue = if (expanded) HeroHeight else HeroCompactHeight,
+        targetValue = if (fullHero) HeroHeight else HeroCompactHeight,
         animationSpec = tween(HeroResizeMs),
         label = "tv-hero-height",
     )
@@ -241,6 +249,7 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                         graph = graph,
                         title = title,
                         expanded = expanded,
+                        bannerShown = bannerShown,
                         featuredPosition = featuredPosition,
                         memory = memory,
                         inLibrary = library.value.orEmpty().any {
@@ -337,6 +346,8 @@ private fun HeroInfo(
     graph: SessionGraph,
     title: HeroTitle,
     expanded: Boolean,
+    /** The hero shows the banner, not the focused card: its buttons are seen. */
+    bannerShown: Boolean,
     /** Which of the featured titles taking turns this is, and of how many; null for a focused card. */
     featuredPosition: Pair<Int, Int>?,
     memory: TvFocusMemory,
@@ -382,7 +393,8 @@ private fun HeroInfo(
             overflow = TextOverflow.Ellipsis,
         )
         AnimatedVisibility(visible = expanded, label = "tv-hero-actions") {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val actionsAlpha by animateFloatAsState(if (bannerShown) 1f else 0f, tween(HeroResizeMs), label = "tv-hero-actions-alpha")
+            Column(Modifier.alpha(actionsAlpha), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 HeroActions(graph, title, card, memory, inLibrary, navigation)
                 featuredPosition?.let { (index, count) -> FeaturedDots(index, count) }
             }
