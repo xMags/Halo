@@ -135,7 +135,7 @@ internal class SessionGraph(
 
     val cache = QueryCache(scope, clock)
 
-    val addons = AddonsRepository(backend, cache, accountClient)
+    val addons = AddonsRepository(backend, cache)
     val account = AccountRepository(accountClient, cache)
     val browse = BrowseRepository(backend, cache, addons)
     val library = LibraryRepository(backend, cache, clock)

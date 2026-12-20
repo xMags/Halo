@@ -222,7 +222,7 @@ internal fun TvSettingsScreen(
             is TvSettingsPanel.Addon -> AddonPanel(
                 entry = open.entry,
                 ownership = open.ownership,
-                editable = open.ownership == AddonOwnership.User || state.account?.isAdmin == true,
+                editable = open.ownership == AddonOwnership.User,
                 busy = state.pendingAction != null,
                 removable = open.removable,
                 position = state.addons?.let { addons ->
@@ -315,7 +315,7 @@ private fun ChoicePanel(
 private fun AddonPanel(
     entry: AddonEntry,
     ownership: AddonOwnership,
-    /** False for an addon for everyone when the viewer is not an admin. */
+    /** False for an addon for everyone, which is managed on the server. */
     editable: Boolean,
     /** A change is saving; presses wait for it. */
     busy: Boolean,
@@ -333,7 +333,7 @@ private fun AddonPanel(
         onDismiss = onDismiss,
     ) {
         if (!editable) {
-            Text("Only an admin can change addons for everyone.", style = TvType.Body)
+            Text("Addons for everyone are managed on the server.", style = TvType.Body)
             return@TvSidePanel
         }
         // The rows stay while a change saves, so the one in focus keeps it;

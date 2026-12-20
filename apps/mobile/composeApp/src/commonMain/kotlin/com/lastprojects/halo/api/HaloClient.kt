@@ -104,28 +104,11 @@ class HaloClient(
         body = HaloJson.encodeToString(ListSerializer(String.serializer()), transportUrls),
     )
 
-    /** Admin-only: declares the global addon list shown to every user. Same diff contract. */
-    suspend fun putGlobalAddons(transportUrls: List<String>): List<AddonEntry> = request(
-        HttpMethod.Put,
-        "/addons/global",
-        ListSerializer(AddonEntry.serializer()),
-        body = HaloJson.encodeToString(ListSerializer(String.serializer()), transportUrls),
-    )
-
     /** Per-addon knobs on the caller's own entries (currently catalog visibility). */
     override suspend fun patchAddon(addonId: String, hideCatalogs: Boolean) {
         exchange(
             HttpMethod.Patch,
             "/addons/${addonId.encodeURLPathPart()}",
-            body = HaloJson.encodeToString(AddonPatch.serializer(), AddonPatch(hideCatalogs)),
-        )
-    }
-
-    /** Admin-only: the same knob on a global entry, applying to every user. */
-    suspend fun patchGlobalAddon(addonId: String, hideCatalogs: Boolean) {
-        exchange(
-            HttpMethod.Patch,
-            "/addons/global/${addonId.encodeURLPathPart()}",
             body = HaloJson.encodeToString(AddonPatch.serializer(), AddonPatch(hideCatalogs)),
         )
     }

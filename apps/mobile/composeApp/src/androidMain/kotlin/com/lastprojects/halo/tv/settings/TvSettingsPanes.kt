@@ -224,7 +224,7 @@ internal fun LazyListScope.addonsPane(
             busy = state.pendingAction == "user-add",
             enabled = canMutate,
             onValueChange = { session.userAddonUrl = it },
-            onAdd = { session.addAddon(AddonOwnership.User) },
+            onAdd = { session.addAddon() },
         )
     }
     item(key = "user-label") { GroupLabel("Yours") }
@@ -239,22 +239,8 @@ internal fun LazyListScope.addonsPane(
             )
         }
     }
-    val isAdmin = state.account?.isAdmin == true
-    if (addons.global.isEmpty() && !isAdmin) return
-    item(key = "global-title") { GroupLabel(if (isAdmin) "For everyone · admin" else "For everyone") }
-    if (isAdmin) {
-        item(key = "add-global") {
-            AddAddonRow(
-                label = "Add an addon for everyone",
-                value = session.globalAddonUrl,
-                busy = state.pendingAction == "global-add",
-                enabled = canMutate,
-                onValueChange = { session.globalAddonUrl = it },
-                onAdd = { session.addAddon(AddonOwnership.Global) },
-            )
-        }
-    }
-    if (addons.global.isEmpty()) item(key = "no-global") { Text("No addons for everyone yet.", style = TvType.Body) }
+    if (addons.global.isEmpty()) return
+    item(key = "global-title") { GroupLabel("For everyone") }
     addons.global.forEach { addon ->
         item(key = "global/${addon.id}") {
             // Addons for everyone are managed on the server, never removed from an app.

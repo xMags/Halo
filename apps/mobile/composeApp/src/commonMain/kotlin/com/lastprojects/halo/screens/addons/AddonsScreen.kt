@@ -88,7 +88,6 @@ internal fun AddonsScreen(
     var adding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val views = remember(state.addons) { state.addons?.let(::addonViews) }
-    val isAdmin = state.account?.isAdmin == true
     val canMutate = state.pendingAction == null
 
     val closeAdding = {
@@ -153,14 +152,14 @@ internal fun AddonsScreen(
                                     if (own.isEmpty()) {
                                         SettingsStateCard("You haven't added any add-ons yet.")
                                     } else {
-                                        AddonGroup(own, isAdmin, state.pendingAction, canMutate, session::toggleCatalogs, onOpenAddon)
+                                        AddonGroup(own, state.pendingAction, canMutate, session::toggleCatalogs, onOpenAddon)
                                     }
                                 }
                             }
                             if (global.isNotEmpty()) {
                                 item(key = "global-label") { SettingsGroupLabel("For everyone") }
                                 item(key = "global") {
-                                    AddonGroup(global, isAdmin, state.pendingAction, canMutate, session::toggleCatalogs, onOpenAddon)
+                                    AddonGroup(global, state.pendingAction, canMutate, session::toggleCatalogs, onOpenAddon)
                                 }
                             }
                         }
@@ -175,16 +174,9 @@ internal fun AddonsScreen(
                     session.clearError()
                     previewer.preview(pasted, state.addons)
                 },
-                busy = state.pendingAction == "user-add" || state.pendingAction == "global-add",
+                busy = state.pendingAction == "user-add",
                 error = state.mutationError,
-                canInstallForEveryone = isAdmin,
-                onInstall = { url, forEveryone ->
-                    session.installAddon(
-                        url = url,
-                        ownership = if (forEveryone) AddonOwnership.Global else AddonOwnership.User,
-                        onInstalled = closeAdding,
-                    )
-                },
+                onInstall = { url -> session.installAddon(url = url, onInstalled = closeAdding) },
                 onDismiss = closeAdding,
                 bottomClearance = responsive.floatingBarClearance,
             )
@@ -214,7 +206,6 @@ private fun AddonView.matches(query: String): Boolean {
 @Composable
 private fun AddonGroup(
     views: List<AddonView>,
-    isAdmin: Boolean,
     pendingAction: String?,
     canMutate: Boolean,
     onToggleCatalogs: (com.lastprojects.halo.api.AddonEntry, AddonOwnership) -> Unit,
@@ -224,8 +215,8 @@ private fun AddonGroup(
         views.forEachIndexed { index, view ->
             AddonListRow(
                 view = view,
-                // Global add-ons are switched on the server, by an admin.
-                canSwitch = canMutate && (!view.global || isAdmin),
+                // Add-ons for everyone are managed on the server, never here.
+                canSwitch = canMutate && !view.global,
                 busy = pendingAction?.endsWith("catalogs-${view.entry.id}") == true,
                 onToggleCatalogs = { onToggleCatalogs(view.entry, view.ownership) },
                 onOpen = { onOpenAddon(view.entry.id, view.global) },

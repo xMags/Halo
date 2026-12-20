@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lastprojects.halo.screens.SettingSwitchRow
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.HaloSpacing
@@ -60,7 +59,6 @@ private val ButtonShape = RoundedCornerShape(HaloRadius.Md + 2.dp)
  *
  * @param busy an install is being saved.
  * @param error why the last install failed, from the session.
- * @param canInstallForEveryone the viewer is an admin, who can also install it for every account.
  */
 @Composable
 internal fun AddAddonSheet(
@@ -69,18 +67,15 @@ internal fun AddAddonSheet(
     onPreview: (String) -> Unit,
     busy: Boolean,
     error: String?,
-    canInstallForEveryone: Boolean,
-    onInstall: (url: String, forEveryone: Boolean) -> Unit,
+    onInstall: (url: String) -> Unit,
     onDismiss: () -> Unit,
     bottomClearance: Dp,
 ) {
     var address by remember { mutableStateOf("") }
-    var forEveryone by remember { mutableStateOf(false) }
     // Each opening starts on an empty address.
     LaunchedEffect(visible) {
         if (visible) {
             address = ""
-            forEveryone = false
         }
     }
     SheetScaffold(
@@ -93,21 +88,11 @@ internal fun AddAddonSheet(
             is AddonPreviewState.Ready -> {
                 SheetTitle("Add an add-on")
                 PreviewCard(state)
-                if (canInstallForEveryone) {
-                    SettingSwitchRow(
-                        label = "Install for everyone",
-                        detail = "Every account on this server gets it.",
-                        checked = forEveryone,
-                        interactive = !busy,
-                        busy = false,
-                        onChange = { forEveryone = it },
-                    )
-                }
                 error?.let { SheetError(it) }
                 SheetButtons(
                     primary = if (busy) "Installing…" else "Install",
                     primaryEnabled = !busy,
-                    onPrimary = { onInstall(state.url, forEveryone) },
+                    onPrimary = { onInstall(state.url) },
                     secondary = "Back",
                     onSecondary = previewer::reset,
                 )

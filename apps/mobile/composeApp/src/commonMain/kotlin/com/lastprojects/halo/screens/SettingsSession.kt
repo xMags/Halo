@@ -35,7 +35,6 @@ internal class SettingsSession(
     private val scope: CoroutineScope,
 ) {
     var userAddonUrl by mutableStateOf("")
-    var globalAddonUrl by mutableStateOf("")
     var pendingAction by mutableStateOf<String?>(null)
         private set
     var mutationError by mutableStateOf<String?>(null)
@@ -68,9 +67,20 @@ internal class SettingsSession(
         return urls.takeIf { it.size == entries.size }
     }
 
-    fun addAddon(ownership: AddonOwnership) {
-        val raw = if (ownership == AddonOwnership.User) userAddonUrl else globalAddonUrl
-        val url = normalizedAddonUrl(raw)
+    /*
+     * Every change here is to the viewer's own list. The add-ons installed for
+     * everyone are managed on the server, never from an app, so an entry the
+     * server provides is refused rather than sent.
+     */
+
+    private fun refuseServerAddon(ownership: AddonOwnership): Boolean {
+        if (ownership == AddonOwnership.User) return false
+        mutationError = "Add-ons for everyone are managed on the server."
+        return true
+    }
+
+    fun addAddon() {
+        val url = normalizedAddonUrl(userAddonUrl)
         if (url == null) {
             mutationError = "Enter a complete HTTP or HTTPS manifest URL."
             return
@@ -86,22 +96,14 @@ internal class SettingsSession(
             mutationError = "That addon is already installed."
             return
         }
-        val entries = if (ownership == AddonOwnership.User) addons.user else addons.global
-        if (currentUrls(entries) == null) {
+        if (currentUrls(addons.user) == null) {
             mutationError = "This addon list cannot be edited safely until it is refreshed."
             return
         }
-        val key = if (ownership == AddonOwnership.User) "user-add" else "global-add"
-        launchMutation(key, "Could not install the addon. Check the manifest URL and try again.") {
+        launchMutation("user-add", "Could not install the addon. Check the manifest URL and try again.") {
             // Added to the list as the server has it now, not the one shown.
-            val add = { current: List<String> -> if (url in current) current else current + url }
-            if (ownership == AddonOwnership.User) {
-                graph.addons.editUserAddons(add)
-                userAddonUrl = ""
-            } else {
-                graph.addons.editGlobalAddons(add)
-                globalAddonUrl = ""
-            }
+            graph.addons.editUserAddons { current -> if (url in current) current else current + url }
+            userAddonUrl = ""
         }
     }
 
@@ -110,15 +112,13 @@ internal class SettingsSession(
      * by its exact address: a configured address keeps its spelling. Added to
      * the list as the server has it now; [onInstalled] runs once it is saved.
      */
-    fun installAddon(url: String, ownership: AddonOwnership, onInstalled: () -> Unit) {
+    fun installAddon(url: String, onInstalled: () -> Unit) {
         if (!isHttpUrl(url)) {
             mutationError = "Paste the add-on's address (it ends in manifest.json)."
             return
         }
-        val key = if (ownership == AddonOwnership.User) "user-add" else "global-add"
-        launchMutation(key, "Could not install the add-on. Check its address and try again.") {
-            val add = { current: List<String> -> if (url in current) current else current + url }
-            if (ownership == AddonOwnership.User) graph.addons.editUserAddons(add) else graph.addons.editGlobalAddons(add)
+        launchMutation("user-add", "Could not install the add-on. Check its address and try again.") {
+            graph.addons.editUserAddons { current -> if (url in current) current else current + url }
             onInstalled()
         }
     }
@@ -150,9 +150,9 @@ internal class SettingsSession(
 
     /** Removes [entry]; [onRemoved] runs once the list without it is saved. */
     fun removeAddon(entry: AddonEntry, ownership: AddonOwnership, onRemoved: () -> Unit = {}) {
+        if (refuseServerAddon(ownership)) return
         val addons = addons.value ?: return
-        val entries = if (ownership == AddonOwnership.User) addons.user else addons.global
-        currentUrls(entries) ?: run {
+        currentUrls(addons.user) ?: run {
             mutationError = "This addon list cannot be edited safely until it is refreshed."
             return
         }
@@ -160,14 +160,8 @@ internal class SettingsSession(
             mutationError = "This addon does not expose an editable manifest URL."
             return
         }
-        val key = "${ownership.name.lowercase()}-remove-${entry.id}"
-        launchMutation(key, "Could not remove the addon. Try again.") {
-            val remove = { current: List<String> -> current.filterNot { it == removedUrl } }
-            if (ownership == AddonOwnership.User) {
-                graph.addons.editUserAddons(remove)
-            } else {
-                graph.addons.editGlobalAddons(remove)
-            }
+        launchMutation("user-remove-${entry.id}", "Could not remove the addon. Try again.") {
+            graph.addons.editUserAddons { current -> current.filterNot { it == removedUrl } }
             onRemoved()
         }
     }
@@ -178,9 +172,9 @@ internal class SettingsSession(
      * first. The move is made on the list as the server has it now.
      */
     fun moveAddon(entry: AddonEntry, ownership: AddonOwnership, earlier: Boolean) {
+        if (refuseServerAddon(ownership)) return
         val addons = addons.value ?: return
-        val entries = if (ownership == AddonOwnership.User) addons.user else addons.global
-        currentUrls(entries) ?: run {
+        currentUrls(addons.user) ?: run {
             mutationError = "This addon list cannot be edited safely until it is refreshed."
             return
         }
@@ -188,25 +182,15 @@ internal class SettingsSession(
             mutationError = "This addon does not expose an editable manifest URL."
             return
         }
-        val key = "${ownership.name.lowercase()}-move-${entry.id}"
-        launchMutation(key, "The new addon order could not be saved. Try again.") {
-            val move = { current: List<String> -> addonMoved(current, url, earlier) }
-            if (ownership == AddonOwnership.User) {
-                graph.addons.editUserAddons(move)
-            } else {
-                graph.addons.editGlobalAddons(move)
-            }
+        launchMutation("user-move-${entry.id}", "The new addon order could not be saved. Try again.") {
+            graph.addons.editUserAddons { current -> addonMoved(current, url, earlier) }
         }
     }
 
     fun toggleCatalogs(entry: AddonEntry, ownership: AddonOwnership) {
-        val key = "${ownership.name.lowercase()}-catalogs-${entry.id}"
-        launchMutation(key, "Could not update catalog visibility. Try again.") {
-            if (ownership == AddonOwnership.User) {
-                graph.addons.setHideCatalogs(entry.id, !entry.hideCatalogs)
-            } else {
-                graph.addons.setGlobalHideCatalogs(entry.id, !entry.hideCatalogs)
-            }
+        if (refuseServerAddon(ownership)) return
+        launchMutation("user-catalogs-${entry.id}", "Could not update catalog visibility. Try again.") {
+            graph.addons.setHideCatalogs(entry.id, !entry.hideCatalogs)
         }
     }
 

@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.map
 import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.AddonsResponse
 import com.lastprojects.halo.api.HaloBackend
-import com.lastprojects.halo.api.HaloClient
 import com.lastprojects.halo.cache.HaloKey
 import com.lastprojects.halo.cache.QueryCache
 import com.lastprojects.halo.cache.QueryState
@@ -14,21 +13,19 @@ import com.lastprojects.halo.addons.Replaced
 import com.lastprojects.halo.addons.replaceAddon
 
 /**
- * The installed addons: the admin-managed global list and the caller's own.
+ * The installed addons: the server's list for everyone and the caller's own.
+ * Only the caller's own is ever written; the list for everyone is managed on
+ * the server, never from an app.
  *
  * Writes declare an entire list of transport URLs rather than adding or
  * removing one entry, because that is the server's contract — it diffs the list
  * against what it holds, fetches manifests only for URLs it has not seen, and
  * leaves existing entries' opaque ids alone. Callers build the new list from
  * the current one.
- *
- * The global list is an account's: without one, [accountClient] is null and
- * there is nothing global to change.
  */
 class AddonsRepository(
     private val client: HaloBackend,
     private val cache: QueryCache,
-    private val accountClient: HaloClient? = client as? HaloClient,
 ) {
     /** The raw split, which only the settings screen needs; everything else browses. */
     fun observe(): Flow<QueryState<AddonsResponse>> =
@@ -62,12 +59,6 @@ class AddonsRepository(
         cache.invalidate(HaloKey.Addons)
     }
 
-    /** Admin-only: declares the list every user resolves against. */
-    suspend fun setGlobalAddons(transportUrls: List<String>) {
-        requireAccount().putGlobalAddons(transportUrls)
-        cache.invalidate(HaloKey.Addons)
-    }
-
     /**
      * Applies [edit] to the caller's own list as the server has it now. A
      * save replaces the whole list, so one built from the cached copy would
@@ -80,18 +71,6 @@ class AddonsRepository(
         check(current.size == entries.size) { "Your addon list could not be read in full." }
         val next = edit(current)
         if (next != current) client.putAddons(next)
-        cache.invalidate(HaloKey.Addons)
-    }
-
-    /** Admin-only: [editUserAddons] for the global list. */
-    suspend fun editGlobalAddons(edit: (List<String>) -> List<String>) {
-        val account = requireAccount()
-        val entries = account.getAddons().global
-        val current = entries.mapNotNull { it.transportUrl }
-        // Admins are sent every global URL; without them the list cannot be re-sent whole.
-        check(current.size == entries.size) { "The global addon list could not be read in full." }
-        val next = edit(current)
-        if (next != current) account.putGlobalAddons(next)
         cache.invalidate(HaloKey.Addons)
     }
 
@@ -129,15 +108,6 @@ class AddonsRepository(
         client.patchAddon(addonId, hidden)
         cache.invalidate(HaloKey.Addons)
     }
-
-    /** Admin-only: the same knob on a global entry, for every user. */
-    suspend fun setGlobalHideCatalogs(addonId: String, hidden: Boolean) {
-        requireAccount().patchGlobalAddon(addonId, hidden)
-        cache.invalidate(HaloKey.Addons)
-    }
-
-    private fun requireAccount(): HaloClient =
-        checkNotNull(accountClient) { "Global addons belong to an account" }
 
     /*
      * Every write invalidates instead of reconciling an echo, unlike the synced

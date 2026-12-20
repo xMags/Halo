@@ -90,7 +90,6 @@ internal fun AddonPage(
         all.firstOrNull { it.entry.id == id && it.global == global }
             ?: movedTo?.let { url -> all.firstOrNull { !it.global && it.entry.transportUrl == url } }
     }
-    val isAdmin = state.account?.isAdmin == true
     val canMutate = state.pendingAction == null
 
     // Loaded and not there, with nothing being saved: uninstalled (here or
@@ -129,11 +128,12 @@ internal fun AddonPage(
                     item(key = "intro") { Intro(view) }
                     if (view.hasHomeSwitch) {
                         item(key = "home") {
-                            val canSwitch = canMutate && (!view.global || isAdmin)
+                            // Add-ons for everyone are managed on the server, never here.
+                            val canSwitch = canMutate && !view.global
                             SettingsCard {
                                 SettingSwitchRow(
                                     label = "Show on Home",
-                                    detail = if (view.global && !isAdmin) "Set on the server for everyone." else "Its catalogs appear as rows on Home.",
+                                    detail = if (view.global) "Set on the server for everyone." else "Its catalogs appear as rows on Home.",
                                     checked = !view.entry.hideCatalogs,
                                     interactive = canSwitch,
                                     busy = state.pendingAction?.endsWith("catalogs-${view.entry.id}") == true,
