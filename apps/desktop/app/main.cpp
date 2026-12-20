@@ -15,6 +15,7 @@
 #include "diagnostics/AuthSmoke.h"
 #include "diagnostics/CrashLog.h"
 #include "diagnostics/DisplayReport.h"
+#include "diagnostics/PlaybackStats.h"
 #include "diagnostics/SelfTest.h"
 #include "diagnostics/WindowPicture.h"
 #include "downloads/Containment.h"
@@ -618,6 +619,21 @@ int main(int argc, char* argv[]) {
     QObject::connect(&player, &halo::mpv::MpvPlayer::fillChanged, &player,
                      [&player, &prefs] { prefs.setFillPicture(player.fill()); });
     halo::app::ScrubPreview scrubPreview(halo::mpv::MpvApi::shared());
+    // A frame-by-frame account of playback for chasing stutter, only when
+    // `HALO_PLAYBACK_STATS` names a file to write it to.
+    std::unique_ptr<halo::app::PlaybackStats> playbackStats;
+    if (const QString statsPath = qEnvironmentVariable("HALO_PLAYBACK_STATS");
+        !statsPath.isEmpty()) {
+        playbackStats = std::make_unique<halo::app::PlaybackStats>(player, statsPath);
+        if (!playbackStats->isOpen()) {
+            qWarning().noquote() << "Cannot write the playback stats to" << statsPath;
+            playbackStats.reset();
+        } else {
+            QObject::connect(&scrubPreview, &halo::app::ScrubPreview::frameChanged,
+                             playbackStats.get(),
+                             [stats = playbackStats.get()] { stats->notePreviewFrame(); });
+        }
+    }
     halo::app::HeroLogoJudge heroLogo;
     // Home's carousel judges its own logos: the title page's answer must not
     // follow the carousel as it turns.
