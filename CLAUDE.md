@@ -93,9 +93,9 @@ environment, which beats the built-in one. Check runs (`--smoke`,
   refresh 401) signs the device out — network failures must not. Every sync
   table is keyed by user id (FK, `ON DELETE CASCADE`). Addons split into
   admin-managed `global_addons` and per-user `user_addons`.
-  - **oidc** (the ditto deployment): the API is a pure resource server. It
+  - **oidc** (self-host behind an IdP): the API is a pure resource server. It
     verifies RS256 access tokens against `OIDC_ISSUER`'s JWKS (`jose`, `iss` +
-    `aud` pinned so tokens minted for other ditto apps are rejected) and never
+    `aud` pinned so tokens minted for the IdP's other apps are rejected) and never
     mints tokens of its own. Users are JIT-provisioned on first verified
     request with `users.id` = IdP `sub`; admin = the `OIDC_ADMIN_GROUP` UUID
     appearing in the token's `groups` claim (a custom Authentik scope mapping

@@ -58,7 +58,7 @@ describe('auth', () => {
     expect((await app.request('/watch-state', authed(token))).status).toBe(401)
   })
 
-  it('rejects a token minted for a different audience (another ditto app)', async () => {
+  it('rejects a token minted for a different audience (another app of the same IdP)', async () => {
     const token = await mintToken({ audience: 'some-other-client' })
     expect((await app.request('/watch-state', authed(token))).status).toBe(401)
   })

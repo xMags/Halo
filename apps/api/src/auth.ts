@@ -13,7 +13,7 @@ import { users } from './schema'
 export interface OidcConfig {
   /** Issuer URL, trailing slash included, e.g. https://authentik.example.com/application/o/halo/ */
   issuer: string
-  /** OAuth client id — must match the token's `aud` so tokens minted for other ditto apps are rejected. */
+  /** OAuth client id — must match the token's `aud` so tokens minted for the IdP's other apps are rejected. */
   clientId: string
   /** IdP group UUID whose members are admins. UUIDs survive group renames; names don't. */
   adminGroupId: string
