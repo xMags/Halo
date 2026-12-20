@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,6 +45,7 @@ import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.screens.AddonOwnership
 import com.lastprojects.halo.screens.ErrorBanner
 import com.lastprojects.halo.screens.ScreenHeader
+import com.lastprojects.halo.screens.spanListPadding
 import com.lastprojects.halo.screens.SettingsCard
 import com.lastprojects.halo.screens.SettingsDivider
 import com.lastprojects.halo.screens.SettingsGroupLabel
@@ -75,7 +75,8 @@ private val PillShape = RoundedCornerShape(HaloRadius.Md + 2.dp)
 @Composable
 internal fun AddonsScreen(
     graph: SessionGraph,
-    onBack: () -> Unit,
+    /** Null where Add-ons is a destination of its own (the navigation rail's), with nowhere to go back to. */
+    onBack: (() -> Unit)?,
     onOpenAddon: (id: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,22 +100,27 @@ internal fun AddonsScreen(
     CompositionLocalProvider(LocalHazeState provides bodyHaze) {
         Box(modifier.fillMaxSize().background(HaloColors.Background)) {
             Box(Modifier.fillMaxSize().glassSource(bodyHaze), contentAlignment = Alignment.TopCenter) {
+                // As wide as the content area, with the rows held to the reading
+                // column by padding, so the header can start at the screen's margin.
+                val side = HaloSpacing.Md + responsive.readingColumnIndent
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxHeight()
                         .padding(start = responsive.contentInsetStart)
-                        .then(
-                            responsive.contentMaxWidth?.let { Modifier.widthIn(max = it).fillMaxWidth() }
-                                ?: Modifier.fillMaxWidth(),
-                        ),
+                        .fillMaxWidth(),
                     contentPadding = PaddingValues(
-                        start = HaloSpacing.Md,
-                        end = HaloSpacing.Md,
+                        start = side,
+                        end = side,
                         bottom = responsive.bottomContentPadding,
                     ),
                 ) {
                     item(key = "header") {
-                        ScreenHeader(title = "Add-ons", subtitle = views?.let(::countsLine), onBack = onBack)
+                        ScreenHeader(
+                            title = "Add-ons",
+                            subtitle = views?.let(::countsLine),
+                            onBack = onBack,
+                            modifier = Modifier.spanListPadding(side).padding(horizontal = responsive.gutter),
+                        )
                     }
                     if (!adding) {
                         state.mutationError?.let { message -> item(key = "error") { ErrorBanner(message) } }

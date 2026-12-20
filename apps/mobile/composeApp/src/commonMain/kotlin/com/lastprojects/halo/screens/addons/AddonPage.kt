@@ -48,6 +48,7 @@ import com.lastprojects.halo.screens.SettingsGroupLabel
 import com.lastprojects.halo.screens.SettingsLoadingCard
 import com.lastprojects.halo.screens.SettingsStateCard
 import com.lastprojects.halo.screens.rememberSettingsSession
+import com.lastprojects.halo.screens.spanListPadding
 import com.lastprojects.halo.ui.ConfirmSheet
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
@@ -102,21 +103,27 @@ internal fun AddonPage(
     CompositionLocalProvider(LocalHazeState provides bodyHaze) {
         Box(modifier.fillMaxSize().background(HaloColors.Background)) {
             Box(Modifier.fillMaxSize().glassSource(bodyHaze), contentAlignment = Alignment.TopCenter) {
+                // As wide as the content area, with the rows held to the reading
+                // column by padding, so the header can start at the screen's margin.
+                val side = HaloSpacing.Md + responsive.readingColumnIndent
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxHeight()
                         .padding(start = responsive.contentInsetStart)
-                        .then(
-                            responsive.contentMaxWidth?.let { Modifier.widthIn(max = it).fillMaxWidth() }
-                                ?: Modifier.fillMaxWidth(),
-                        ),
+                        .fillMaxWidth(),
                     contentPadding = PaddingValues(
-                        start = HaloSpacing.Md,
-                        end = HaloSpacing.Md,
+                        start = side,
+                        end = side,
                         bottom = responsive.bottomContentPadding,
                     ),
                 ) {
-                    item(key = "header") { ScreenHeader(title = view?.name ?: "Add-on", onBack = onBack) }
+                    item(key = "header") {
+                        ScreenHeader(
+                            title = view?.name ?: "Add-on",
+                            onBack = onBack,
+                            modifier = Modifier.spanListPadding(side).padding(horizontal = responsive.gutter),
+                        )
+                    }
                     if (view == null) {
                         item(key = "state") {
                             if (state.addonsError) SettingsStateCard("Could not load this add-on.") else SettingsLoadingCard("Loading")

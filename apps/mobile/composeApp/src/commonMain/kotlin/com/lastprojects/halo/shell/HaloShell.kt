@@ -405,7 +405,9 @@ internal fun HaloShell(
                     composable<AddonsRoute> {
                         AddonsScreen(
                             graph = graph,
-                            onBack = { navController.popBackStack() },
+                            // The rail opens it as a destination of its own; only
+                            // the tab bar's layout reaches it from Settings.
+                            onBack = if (responsive.usesNavigationRail) null else { { navController.popBackStack() } },
                             onOpenAddon = { id, global -> navController.navigate(AddonRoute(id, global)) },
                         )
                     }

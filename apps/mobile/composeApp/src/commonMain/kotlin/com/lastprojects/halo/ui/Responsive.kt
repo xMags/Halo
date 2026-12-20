@@ -276,6 +276,13 @@ data class ResponsiveInfo(
      */
     val contentMaxWidth: Dp? = if (isTablet) ContentMaxWidth else null
 
+    /**
+     * How far a column held to [contentMaxWidth] and centred in the content
+     * area sits in from each of its edges; zero where the column fills it.
+     */
+    val readingColumnIndent: Dp =
+        contentMaxWidth?.let { ((contentWidth - it) / 2).coerceAtLeast(0.dp) } ?: 0.dp
+
     /** Pick a value by device class without re-deriving it at the call site. */
     fun <T> pick(phone: T, tablet: T, large: T = tablet): T = when (deviceClass) {
         DeviceClass.Phone -> phone
