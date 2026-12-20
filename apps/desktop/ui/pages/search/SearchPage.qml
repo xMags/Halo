@@ -1122,14 +1122,12 @@ Item {
                             Row {
                                 spacing: 10
 
-                                AppText {
+                                RatingLabel {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: topText.rating > 0
-                                    text: "★ " + (root.model.topMatch.imdbRating || "").trim()
+                                    rating: root.model.topMatch.imdbRating || ""
                                     color: HaloTheme.palette.caution
-                                    font.family: HaloTheme.sansFamily
-                                    font.pixelSize: 13
-                                    textFormat: Text.PlainText
+                                    pixelSize: 13
                                 }
 
                                 AppText {

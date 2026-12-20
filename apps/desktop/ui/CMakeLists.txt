@@ -23,6 +23,7 @@ qt_add_qml_module(halo_ui
         components/PosterCardSkeleton.qml
         components/SubtitlePreview.qml
         components/QualityMedal.qml
+        components/RatingLabel.qml
         components/Rise.qml
         components/RoundedClip.qml
         components/ScrollRow.qml

@@ -107,16 +107,14 @@ Glass {
                                 NumberAnimation { duration: 150 }
                             }
 
-                            AppText {
+                            RatingLabel {
                                 id: ratingText
 
                                 anchors.centerIn: parent
-                                text: "★ " + (card.modelData.imdbRating || "").trim()
+                                rating: card.modelData.imdbRating || ""
                                 color: root.colors.badgeInk
-                                font.family: HaloTheme.sansFamily
-                                font.pixelSize: 11
-                                font.weight: Font.Medium
-                                textFormat: Text.PlainText
+                                pixelSize: 11
+                                weight: Font.Medium
                             }
                         }
                     }

@@ -417,15 +417,14 @@ Item {
                 spacing: 10
                 visible: root.rating > 0 || year.length > 0
 
-                AppText {
+                RatingLabel {
                     id: rating
 
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: root.rating > 0
-                    text: "★ " + (root.current ? (root.current.imdbRating || "").trim() : "")
+                    rating: root.current ? root.current.imdbRating || "" : ""
                     color: HaloTheme.palette.caution
-                    font.family: HaloTheme.sansFamily
-                    font.pixelSize: 15
-                    textFormat: Text.PlainText
+                    pixelSize: 15
                 }
 
                 AppText {
