@@ -76,7 +76,8 @@ internal fun TvShelfScreen(graph: SessionGraph, snapshot: ShelfSnapshot?, naviga
             contentPadding = PaddingValues(
                 start = GridStart,
                 end = TvMetrics.SideMargin,
-                top = 8.dp,
+                // Room for a focused poster's growth and its ring, which the grid would clip.
+                top = 16.dp,
                 bottom = TvMetrics.VerticalMargin + 24.dp,
             ),
         ) {

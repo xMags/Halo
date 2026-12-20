@@ -111,7 +111,8 @@ internal fun TvGrid(
     contentPadding: PaddingValues = PaddingValues(
         start = TvMetrics.ContentStart,
         end = TvMetrics.SideMargin,
-        top = 8.dp,
+        // Room for a focused poster's growth and its ring, which the grid would clip.
+        top = 16.dp,
         bottom = TvMetrics.VerticalMargin,
     ),
     pivot: Dp = 24.dp,
