@@ -16,7 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.lastprojects.halo.ui.HaloIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -76,6 +79,9 @@ import com.lastprojects.halo.ui.metahubPosterUrl
 private val ResultPosterWidth = 112.dp
 private const val ResultColumns = 6
 private const val FieldMaxLength = 2048
+
+/** The field's width, which the top result and a link's card share so their edges line up. */
+private val FieldWidth = 620.dp
 
 /**
  * Search on TV: one field (select opens the keyboard), recent searches while
@@ -143,7 +149,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
     }
 
     Column(Modifier.fillMaxSize().padding(top = TvMetrics.VerticalMargin)) {
-        Box(Modifier.padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin).width(620.dp)) {
+        Box(Modifier.padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin).width(FieldWidth)) {
             TvTextField(
                 value = term,
                 onValueChange = { term = it.take(FieldMaxLength) },
@@ -172,7 +178,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                                 onClick = { card.primary?.run?.invoke() },
                                 modifier = Modifier
                                     .padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin)
-                                    .width(620.dp)
+                                    .width(FieldWidth)
                                     .rememberFocus(memory, "link"),
                                 trailing = { card.primary?.let { Text(it.label, style = TvType.Label.copy(color = HaloColors.AccentLight)) } },
                             )
@@ -186,7 +192,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                         item(key = "recent") {
                             TvRow(title = "Recent searches") {
                                 items(recent, key = { it }) { past ->
-                                    Chip(past, onClick = { searchNow(past) }, modifier = Modifier.rememberFocus(memory, "recent/$past"))
+                                    TvButton(past, onClick = { searchNow(past) }, style = TvButtonStyle.Secondary, modifier = Modifier.rememberFocus(memory, "recent/$past"))
                                 }
                                 item(key = "clear") {
                                     TvButton("Clear", onClick = { graph.searchHistory.clear() }, style = TvButtonStyle.Danger)
@@ -194,6 +200,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                             }
                         }
                     }
+                    item(key = "hints") { SearchHints(people = capabilities.people, lookup = capabilities.lookup, magnets = capabilities.magnets) }
                     return@LazyColumn
                 }
                 item(key = "filters") {
@@ -248,7 +255,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                     }
                 }
                 if (view.library.isNotEmpty()) {
-                    item(key = "library") { TitlesRow("In your library", view.library, memory, menus, ::openTitle) }
+                    item(key = "library") { TitlesRow("In your library", view.library, filter == SearchFilter.All, memory, menus, ::openTitle) }
                 }
                 if (view.results.isNotEmpty()) {
                     item(key = "results-title") {
@@ -264,7 +271,8 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                                     fallbackUrl = metahubPosterUrl(title.id),
                                     subtitle = title.releaseInfo,
                                     width = ResultPosterWidth,
-                                    showKind = true,
+                                    // Under Movies or Series every card is of that kind.
+                                    showKind = filter == SearchFilter.All,
                                     onClick = { openTitle(title) },
                                     onMenu = { menus.openPoster(title) },
                                     modifier = Modifier.rememberFocus(memory, "result/${title.type}:${title.id}"),
@@ -298,6 +306,29 @@ private fun Chip(label: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** What the field accepts, as a legend under the recent searches; nothing in it takes focus. */
+@Composable
+private fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean) {
+    Column(Modifier.padding(start = TvMetrics.ContentStart, top = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Text("You can search anything…", style = TvType.Body)
+        Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+            Hint(HaloIcons.Film, "Movies & Series")
+            if (people) Hint(HaloIcons.Person, "Actors, Directors & Writers")
+            // Links are typed rarely on a TV, but an id or address still opens.
+            Hint(HaloIcons.Link, if (magnets) "HTTP & Magnet Links" else "HTTP Links")
+            Hint(HaloIcons.IdCard, if (lookup) "IMDb / TVDB Links" else "IMDb Links")
+        }
+    }
+}
+
+@Composable
+private fun Hint(glyph: ImageVector, label: String) {
+    Column(Modifier.width(132.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(glyph, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(32.dp))
+        Text(label, style = TvType.Caption, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 private fun TopMatch(meta: MetaPreview, onClick: () -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier) {
     Column(Modifier.padding(start = TvMetrics.ContentStart), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -305,7 +336,7 @@ private fun TopMatch(meta: MetaPreview, onClick: () -> Unit, onMenu: () -> Unit,
         TvSurface(
             onClick = onClick,
             onMenu = onMenu,
-            modifier = modifier.width(560.dp).height(132.dp).semantics { contentDescription = meta.name },
+            modifier = modifier.width(FieldWidth).height(132.dp).semantics { contentDescription = meta.name },
             cornerRadius = 16.dp,
             focusScale = 1.03f,
         ) {
@@ -355,7 +386,7 @@ private fun PersonCard(person: PersonSummary, onClick: () -> Unit, modifier: Mod
 }
 
 @Composable
-private fun TitlesRow(title: String, titles: List<MetaPreview>, memory: TvFocusMemory, menus: TitleMenus, onOpen: (MetaPreview) -> Unit) {
+private fun TitlesRow(title: String, titles: List<MetaPreview>, showKind: Boolean, memory: TvFocusMemory, menus: TitleMenus, onOpen: (MetaPreview) -> Unit) {
     TvRow(title = title) {
         items(titles, key = { "${it.type}:${it.id}" }) { meta ->
             TvPosterCard(
@@ -364,7 +395,7 @@ private fun TitlesRow(title: String, titles: List<MetaPreview>, memory: TvFocusM
                 posterUrl = meta.poster,
                 fallbackUrl = metahubPosterUrl(meta.id),
                 width = ResultPosterWidth,
-                showKind = true,
+                showKind = showKind,
                 onClick = { onOpen(meta) },
                 onMenu = { menus.openPoster(meta) },
                 modifier = Modifier.rememberFocus(memory, "lib/${meta.type}:${meta.id}"),

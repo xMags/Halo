@@ -137,7 +137,8 @@ internal fun rememberSearchView(graph: SessionGraph, query: String, active: Bool
     // belongs to the reveal it answers.
     val peopleForShown = if (visible != null && visible.query == query) visible.people else emptyList()
     val people = if (filter == SearchFilter.All) peopleForShown else emptyList()
-    val topMatch = visible?.topMatch
+    // A top match of the other kind is not shown under Movies or Series.
+    val topMatch = visible?.topMatch?.takeIf { filter.type == null || it.type == filter.type }
 
     var addonsUnreachable = false
     var nothingFound = false
