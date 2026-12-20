@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.browse
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
@@ -505,6 +506,11 @@ private fun HomeRows(
     // Every focused row moves to the top, its card just below its heading, so
     // nothing of the row before (its posters, its captions) shows under the
     // hero. Focus within a row leaves it where it is: the card is already there.
+    // Each row holds what fills the screen and a card or two past its edge,
+    // then See all: on any screen size the end of a row is a short way off.
+    BoxWithConstraints {
+    val posterLimit = rowLimit(maxWidth, HomePosterWidth)
+    val wideLimit = rowLimit(maxWidth, TvMetrics.WideCardWidth)
     ProvideVerticalPivot(pivot = tvRowHeadingRoom(), stayWhenVisible = false) {
         LazyColumn(
             state = listState,
@@ -515,7 +521,7 @@ private fun HomeRows(
             if (shelves.continueWatching.isNotEmpty()) {
                 item(key = "continue") {
                     TvRow(title = "Continue watching") {
-                        items(shelves.continueWatching, key = { it.itemId }) { entry ->
+                        items(shelves.continueWatching.take(wideLimit), key = { it.itemId }) { entry ->
                             ContinueCard(
                                 graph = graph,
                                 entry = entry,
@@ -551,6 +557,7 @@ private fun HomeRows(
                         menus = menus,
                         navigation = navigation,
                         onFocusTitle = onFocusTitle,
+                        limit = posterLimit,
                         onSeeAll = { navigation.openLibrary(true) },
                     )
                 }
@@ -565,6 +572,7 @@ private fun HomeRows(
                         menus = menus,
                         navigation = navigation,
                         onFocusTitle = onFocusTitle,
+                        limit = posterLimit,
                         onSeeAll = { navigation.openLibrary(false) },
                     )
                 }
@@ -579,9 +587,11 @@ private fun HomeRows(
                     menus = menus,
                     navigation = navigation,
                     onFocusTitle = onFocusTitle,
+                    limit = posterLimit,
                 )
             }
         }
+    }
     }
 }
 
@@ -595,6 +605,7 @@ private fun CatalogRow(
     menus: TitleMenus,
     navigation: TvBrowseNavigation,
     onFocusTitle: (HeroTitle) -> Unit,
+    limit: Int,
 ) {
     val extra = remember(spec, catalogLanguage) { catalogExtra(spec.languageChoices, catalogLanguage) }
     val state by remember(graph, spec.key, extra, ready) {
@@ -619,6 +630,7 @@ private fun CatalogRow(
         menus = menus,
         navigation = navigation,
         onFocusTitle = onFocusTitle,
+        limit = limit,
         onSeeAll = {
             // A catalog that pages carries where its next page starts, so the
             // grid can go on past what the row holds.
@@ -639,11 +651,13 @@ private fun PosterRow(
     menus: TitleMenus,
     navigation: TvBrowseNavigation,
     onFocusTitle: (HeroTitle) -> Unit,
+    /** Cards before See all ([rowLimit]). */
+    limit: Int,
     onSeeAll: () -> Unit,
 ) {
     TvRow(title = title) {
         // Short enough that See all is a few presses away; it opens the rest.
-        items(metas.take(PosterRowLimit), key = { "${it.type}:${it.id}" }) { meta ->
+        items(metas.take(limit), key = { "${it.type}:${it.id}" }) { meta ->
             TvPosterCard(
                 title = meta.name,
                 type = meta.type,
@@ -758,8 +772,14 @@ private const val HeroFollowMs = 350L
 private const val HeroResizeMs = 250
 private const val FeaturedCount = 5
 
-/** Titles in a Home poster row before its See all card: about two screens across. */
-private const val PosterRowLimit = 12
-
 /** How long each featured title stays; longer than the phone's, read from across a room. */
 private const val FeaturedDwellMs = 8_000L
+
+/** Cards a row holds past those that fit on screen: the one cut by the edge and one more. */
+private const val RowCardsPastEdge = 2
+
+/** How many cards of [cardWidth] a Home row holds before See all, for a screen [rowWidth] wide. */
+private fun rowLimit(rowWidth: Dp, cardWidth: Dp): Int {
+    val fit = ((rowWidth - TvMetrics.ContentStart + TvMetrics.CardGap) / (cardWidth + TvMetrics.CardGap)).toInt()
+    return fit.coerceAtLeast(1) + RowCardsPastEdge
+}
