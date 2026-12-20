@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -496,9 +497,10 @@ private fun Chip(label: String, onClick: () -> Unit, modifier: Modifier = Modifi
 private fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean) {
     Column(Modifier.centeredIn(ColumnWidth).padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text("You can search anything…", style = TvType.Body)
-        Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+        // Each hint an equal share of the field's width, its label on one line.
+        Row(Modifier.fillMaxWidth()) {
             Hint(HaloIcons.Film, "Movies & Series")
-            if (people) Hint(HaloIcons.Person, "Actors, Directors & Writers")
+            if (people) Hint(HaloIcons.Person, "Cast & Crew")
             // Links are typed rarely on a TV, but an id or address still opens.
             Hint(HaloIcons.Link, if (magnets) "HTTP & Magnet Links" else "HTTP Links")
             Hint(HaloIcons.IdCard, if (lookup) "IMDb / TVDB Links" else "IMDb Links")
@@ -507,10 +509,10 @@ private fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean) {
 }
 
 @Composable
-private fun Hint(glyph: ImageVector, label: String) {
-    Column(Modifier.width(132.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun RowScope.Hint(glyph: ImageVector, label: String) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(glyph, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(32.dp))
-        Text(label, style = TvType.Caption, textAlign = TextAlign.Center)
+        Text(label, style = TvType.Caption, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 
