@@ -208,6 +208,8 @@ private fun Tile(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(chips: List<DetailChip>) {
+    // Nothing at all, so the tile leaves no gap where a chip row would be.
+    if (chips.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         chips.forEach { chip ->
             Text(

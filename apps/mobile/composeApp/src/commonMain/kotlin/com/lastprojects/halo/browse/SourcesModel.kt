@@ -346,8 +346,9 @@ fun detailsFor(entry: SourceEntry, heaviestMbps: Double): SourceDetails {
         info.codec?.let { DetailChip(codecName(it)) },
     )
     val audioLanguages = info.languages.map { DetailChip(languageName(it).uppercase()) }
-        // An empty tile reads as a rendering fault, so absence is said out loud.
-        .ifEmpty { listOf(DetailChip("NOT LISTED", muted = true)) }
+        // Missing languages are said out loud, unless the sound line already
+        // says "Not listed": the tile then reads it once, not twice.
+        .ifEmpty { if (info.audio == null) emptyList() else listOf(DetailChip("NOT LISTED", muted = true)) }
     val subtitles = entry.stream.subtitles.map { it.lang }.filter { it.isNotBlank() }
         .map { DetailChip(languageName(it).uppercase()) }
         .ifEmpty { listOf(DetailChip("NONE INCLUDED", muted = true)) }

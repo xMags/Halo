@@ -223,7 +223,9 @@ class SourcesModelTest {
 
         val bare = detailsFor(result.pool.last(), heaviestMbps = best.neededMbps)
         assertEquals("1280 × 720", bare.resolution)
-        assertEquals(listOf(DetailChip("NOT LISTED", muted = true)), bare.audioLanguages)
+        // The sound line already says "Not listed", so no language chip repeats it.
+        assertEquals("Not listed", bare.sound)
+        assertEquals(emptyList(), bare.audioLanguages)
         assertEquals(listOf(DetailChip("NONE INCLUDED", muted = true)), bare.subtitles)
         assertEquals("Not available", bare.mbpsLabel)
         assertEquals("Cache not reported", bare.cacheLabel)
