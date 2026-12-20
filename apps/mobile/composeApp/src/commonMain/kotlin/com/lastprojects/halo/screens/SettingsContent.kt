@@ -139,6 +139,9 @@ internal fun SettingsContent(
         accountAvatar = accountAvatar,
         tmdbKeyCard = tmdbKeyCard,
         withTitleAndCredits = !wide,
+        // The navigation rail has its own Add-ons entry; the phone's tab bar
+        // has none, so there Add-ons opens from here.
+        withAddons = !responsive.usesNavigationRail,
     )
     if (wide) {
         WideSettings(blocks, signedIn = state.signedIn, modifier = modifier)
@@ -204,6 +207,7 @@ private fun settingsBlocks(
     accountAvatar: @Composable (Dp) -> Unit,
     tmdbKeyCard: (@Composable () -> Unit)?,
     withTitleAndCredits: Boolean,
+    withAddons: Boolean,
 ): List<SettingsBlock> = buildList {
     val preferences = state.settings ?: UserSettings.Empty
     val canMutate = state.pendingAction == null
@@ -220,18 +224,20 @@ private fun settingsBlocks(
         item(key = "addons-not-moved") { ErrorBanner(addonsNotMovedMessage(state.addonsNotMoved)) }
     }
 
-    item(key = "addons-label", starts = SettingsSection.Addons) { SettingsGroupLabel("Add-ons") }
-    item(key = "addons-card") {
-        when {
-            state.addons == null && state.addonsError -> SettingsStateCard("Could not load your add-ons.")
-            state.addons == null -> SettingsLoadingCard("Loading add-ons")
-            else -> SettingsCard {
-                SettingLinkRow(
-                    label = "Add-ons",
-                    value = addonCountsLine(state.addons),
-                    onClick = onOpenAddons,
-                    icon = HaloIcons.Addons,
-                )
+    if (withAddons) {
+        item(key = "addons-label", starts = SettingsSection.Addons) { SettingsGroupLabel("Add-ons") }
+        item(key = "addons-card") {
+            when {
+                state.addons == null && state.addonsError -> SettingsStateCard("Could not load your add-ons.")
+                state.addons == null -> SettingsLoadingCard("Loading add-ons")
+                else -> SettingsCard {
+                    SettingLinkRow(
+                        label = "Add-ons",
+                        value = addonCountsLine(state.addons),
+                        onClick = onOpenAddons,
+                        icon = HaloIcons.Addons,
+                    )
+                }
             }
         }
     }
