@@ -927,7 +927,11 @@ int main(int argc, char* argv[]) {
             positional.isEmpty() ? QString::fromLatin1(kDefaultMedia) : positional.constFirst();
         QObject::connect(
             interfaceWindow, &QQuickWindow::frameSwapped, &player,
-            [&player, target] { player.loadFile(target); },
+            [&player, &scrubPreview, target] {
+                player.loadFile(target);
+                // The seek bar's pictures come from the same file.
+                scrubPreview.open(target, {});
+            },
             static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
     }
 
