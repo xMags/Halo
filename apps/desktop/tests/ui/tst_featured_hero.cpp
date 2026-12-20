@@ -6,6 +6,7 @@
 #include "models/LibraryModel.h"
 #include "secrets/SecretStore.h"
 
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -69,6 +70,9 @@ Window {
     visible: true
     FeaturedHero {
         objectName: "hero"
+        // Clear of the window's corner, where the offscreen platform keeps
+        // the pointer: hovered, the carousel would hold still.
+        y: 150
         width: 1200
         titles: [{ type: "movie", id: "tt1", name: "One" }, { type: "movie", id: "tt2", name: "Two" },
                  { type: "movie", id: "tt3", name: "Three" }]
@@ -110,6 +114,17 @@ Window {
         QCOMPARE(index(), 2);
         press(Qt::Key_Right);
         QCOMPARE(index(), 0);
+    }
+
+    // Left alone, the carousel moves on once the active pip has filled: not
+    // before its dwell, and not long after.
+    void movesOnByItselfAfterItsDwell() {
+        QTRY_VERIFY(hero_->property("slideShown").toBool());
+        QElapsedTimer clock;
+        clock.start();
+        const int dwell = hero_->property("dwell").toInt();
+        QTRY_COMPARE_WITH_TIMEOUT(index(), 1, dwell + 3000);
+        QVERIFY2(clock.elapsed() >= dwell - 200, qPrintable(QString::number(clock.elapsed())));
     }
 
     // A backdrop that cannot be loaded (this engine has no picture provider

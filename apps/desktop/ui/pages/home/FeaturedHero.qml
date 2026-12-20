@@ -540,22 +540,38 @@ Item {
                         id: fill
 
                         property real progress: 0
+                        // A slide's time starts once it is in, not while it loads.
+                        readonly property bool counting: pip.active && root.autoAdvance
+                                                         && root.titles.length > 1 && root.slideShown
+                        onCountingChanged: {
+                            if (counting)
+                                progress = 0
+                        }
                     }
 
-                    NumberAnimation {
-                        id: dwellRun
+                    // The fill steps 20 times a second, not every frame: an
+                    // animation would redraw the whole window at the display's
+                    // rate (180 Hz here) for a bar that grows a few pixels a
+                    // second. Its edge is antialiased, so sub-pixel steps
+                    // still read as smooth. Held while hovered or while Home
+                    // is hidden behind another page.
+                    Timer {
+                        id: dwellTick
 
-                        target: fill
-                        property: "progress"
-                        from: 0
-                        to: 1
-                        duration: root.dwell
-                        // A slide's time starts once it is in, not while it loads.
-                        running: pip.active && root.autoAdvance && root.titles.length > 1 && root.slideShown
-                        // Held while Home is hidden behind another page: a
-                        // running animation keeps every frame drawing.
-                        paused: running && (hover.hovered || !root.visible)
-                        onFinished: root.index = (root.index + 1) % root.titles.length
+                        property double last: 0
+
+                        interval: 50
+                        repeat: true
+                        running: fill.counting && !hover.hovered && root.visible
+                        onRunningChanged: last = Date.now()
+                        onTriggered: {
+                            const now = Date.now()
+                            // Capped, so a tick held up by a busy moment does not jump the fill.
+                            fill.progress = Math.min(1, fill.progress + Math.min(now - last, 200) / root.dwell)
+                            last = now
+                            if (fill.progress >= 1)
+                                root.index = (root.index + 1) % root.titles.length
+                        }
                     }
 
                     HoverHandler {
