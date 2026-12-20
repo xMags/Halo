@@ -73,9 +73,7 @@ public:
     /// Declares the caller's own list; the array's order is the priority.
     /// The server fetches and validates each manifest itself.
     Call putAddons(const QStringList& transportUrls, Reply<QList<AddonEntry>> reply) override;
-    Call putGlobalAddons(const QStringList& transportUrls, Reply<QList<AddonEntry>> reply);
     Call patchAddon(const QString& addonId, bool hideCatalogs, Reply<std::monostate> reply) override;
-    Call patchGlobalAddon(const QString& addonId, bool hideCatalogs, Reply<std::monostate> reply);
 
     // Resolution, through the server's own add-on set.
     Call getCatalog(const QString& addonId, const QString& type, const QString& id,

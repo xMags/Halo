@@ -3,6 +3,8 @@
 #include "browse/HomeRows.h"
 
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonValue>
 #include <QTimer>
 
 #include <algorithm>
@@ -237,11 +239,55 @@ void WatchStateRepository::reset() {
 
 // ----------------------------------------------------------------- Add-ons
 
-AddonRepository::AddonRepository(BackendSource client, ClientSource account, QObject* parent)
-    : QObject(parent), client_(std::move(client)), account_(std::move(account)) {}
+QSet<QString> hiddenGlobalCatalogs(const QJsonObject& settings) {
+    QSet<QString> ids;
+    for (const QJsonValue& value : settings.value(kHiddenGlobalCatalogsKey).toArray()) {
+        if (value.isString()) {
+            ids.insert(value.toString());
+        }
+    }
+    return ids;
+}
+
+QJsonValue hiddenGlobalCatalogsWith(const QJsonObject& settings, const QString& addonId,
+                                    bool hidden) {
+    // In the order already saved, so a save changes no more than it must.
+    QJsonArray ids;
+    for (const QJsonValue& value : settings.value(kHiddenGlobalCatalogsKey).toArray()) {
+        if (value.isString() && value.toString() != addonId) {
+            ids.append(value);
+        }
+    }
+    if (hidden) {
+        ids.append(addonId);
+    }
+    return ids.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(ids);
+}
+
+AddonRepository::AddonRepository(BackendSource client, QObject* parent)
+    : QObject(parent), client_(std::move(client)) {}
+
+void AddonRepository::setHiddenGlobalCatalogs(QSet<QString> ids) {
+    if (ids == hiddenGlobal_) {
+        return;
+    }
+    hiddenGlobal_ = std::move(ids);
+    emit changed();
+}
 
 QList<AddonEntry> AddonRepository::effective() const {
-    QList<AddonEntry> addons = addons_.global;
+    QList<AddonEntry> addons;
+    addons.reserve(addons_.global.size() + addons_.user.size());
+    for (const AddonEntry& addon : addons_.global) {
+        if (!hiddenGlobal_.contains(addon.id)) {
+            addons.append(addon);
+            continue;
+        }
+        // As the server sends an add-on hidden on its own entry: no catalogs.
+        AddonEntry hidden = addon;
+        hidden.manifest.insert(u"catalogs"_s, QJsonArray());
+        addons.append(std::move(hidden));
+    }
     for (const AddonEntry& addon : addons_.user) {
         if (!addon.providedGlobally) {
             addons.append(addon);
@@ -317,32 +363,10 @@ void AddonRepository::setOwn(const QStringList& transportUrls, Reply<std::monost
         }));
 }
 
-void AddonRepository::setGlobal(const QStringList& transportUrls, Reply<std::monostate> reply) {
-    HaloClient* const client = account_();
-    if (client == nullptr) {
-        failLater(this, reply, signedOut());
-        return;
-    }
-    const quint64 generation = generation_;
-    static_cast<void>(client->putGlobalAddons(
-        transportUrls, [this, generation, reply](Result<QList<AddonEntry>> answer) {
-            if (generation != generation_) {
-                return;
-            }
-            if (!answer) {
-                finish(reply, std::unexpected(std::move(answer.error())));
-                return;
-            }
-            addons_.global = std::move(*answer);
-            loaded_ = true;
-            emit changed();
-            finish(reply, std::monostate{});
-        }));
-}
-
 void AddonRepository::reset() {
     ++generation_;
     addons_ = {};
+    hiddenGlobal_.clear();
     loaded_ = false;
     emit changed();
 }

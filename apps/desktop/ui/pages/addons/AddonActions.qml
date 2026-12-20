@@ -32,7 +32,7 @@ Item {
                 return
             if (done)
                 done()
-            root.model.removeAddon(entry.url, entry.global)
+            root.model.removeAddon(entry.url)
         })
     }
 

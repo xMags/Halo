@@ -11,15 +11,13 @@ import Halo.Ui
 // Your own add-on has the switch that shows its catalogs on Home (when it
 // has catalogs), Configure (when it has a settings page) and Uninstall
 // (unless it is built in). One installed for everyone is set up on the
-// server: only an admin's switch moves, and nothing else is offered.
+// server: its switch takes it off your own Home only, and nothing else is
+// offered.
 T.AbstractButton {
     id: control
 
     /// One entry of `SettingsModel.addons`.
     required property var entry
-    /// The admin of this server may switch the catalogs of add-ons for everyone.
-    property bool admin: false
-
     readonly property bool own: !control.entry.global
     readonly property bool lit: ScrollHover.lit
 
@@ -202,7 +200,7 @@ T.AbstractButton {
 
                         anchors.verticalCenter: parent.verticalCenter
                         checked: !control.entry.hidden
-                        enabled: control.own || control.admin
+                        enabled: control.entry.homeSwitchable
                         Accessible.name: qsTr("Show %1 on Home").arg(control.entry.name)
                         onToggled: control.homeToggled(checked)
                     }

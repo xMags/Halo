@@ -61,7 +61,7 @@ FocusScope {
             return
         error = ""
         busy = true
-        root.model.addAddon(preview.url, false)
+        root.model.addAddon(preview.url)
     }
 
     function back() {

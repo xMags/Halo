@@ -10,8 +10,8 @@ import Halo.Ui
 // opens the add-on's page. The header finds an add-on by its name or by what
 // it adds, and opens the dialog that adds one.
 //
-// The server's add-ons are managed on the server: only an admin switches
-// their catalogs, and none is uninstalled here. Your own copy of an add-on
+// The server's add-ons are managed on the server: the viewer can take one off
+// their own Home, and none is uninstalled here. Your own copy of an add-on
 // the server also installs for everyone is greyed: the server uses its copy.
 Item {
     id: root
@@ -114,7 +114,6 @@ Item {
 
                     width: (cards.width - (root.columns - 1) * cards.columnSpacing) / root.columns
                     entry: card.modelData
-                    admin: root.model.isAdmin
                     onClicked: root.open(card.modelData)
                     onConfigureRequested: root.actions.configure(card.modelData, "", "")
                     onUninstallRequested: root.actions.uninstall(card.modelData, null)

@@ -85,15 +85,15 @@ class SettingsModel : public QObject {
     Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
     /// `{code, label}` for the language pickers, with "none" first.
     Q_PROPERTY(QVariantList languages READ languages CONSTANT FINAL)
-    /// The account's add-ons, the admin's global ones first: `{id, name, url,
-    /// version, description, hidden, logo, global, shadowed, builtIn,
-    /// hasCatalogs}`; `logo` is a web address or empty.
-    /// `shadowed`: one of your own the server skips, as the admin installs it
+    /// The account's add-ons, those for everyone first: `{id, name, url,
+    /// version, description, hidden, homeSwitchable, logo, global, shadowed,
+    /// builtIn, hasCatalogs}`; `logo` is a web address or empty. `hidden`:
+    /// its catalogs are off Home, by its entry or, on one for everyone, by
+    /// the viewer. `homeSwitchable`: the viewer can move that switch.
+    /// `shadowed`: one of your own the server skips, as it is also installed
     /// for everyone. `builtIn`: one of your own every account carries, which
     /// cannot be removed.
     Q_PROPERTY(QVariantList addons READ addons NOTIFY addonsChanged FINAL)
-    /// The admin of this server may install add-ons for everyone.
-    Q_PROPERTY(bool isAdmin READ isAdmin NOTIFY changed FINAL)
     Q_PROPERTY(QString downloadFolder READ downloadFolder NOTIFY downloadFolderChanged FINAL)
     /// The same folder as a file address, for a folder picker to start in.
     Q_PROPERTY(QUrl downloadFolderUrl READ downloadFolderUrl NOTIFY downloadFolderChanged FINAL)
@@ -155,7 +155,6 @@ public:
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
     [[nodiscard]] QVariantList languages() const;
     [[nodiscard]] QVariantList addons() const;
-    [[nodiscard]] bool isAdmin() const;
     [[nodiscard]] QString downloadFolder() const { return engine_.downloadRoot(); }
     /// Made by `QUrl` rather than by joining strings, so a path that starts
     /// with a slash or holds `#` or `%` stays the same folder.
@@ -202,14 +201,15 @@ public:
     /// Adds an add-on by its manifest address, at the end of the account's
     /// own list as the server has it now (another device may have changed it).
     /// The answer comes through `actionFinished`.
-    Q_INVOKABLE void addAddon(const QString& url, bool forEveryone = false);
+    Q_INVOKABLE void addAddon(const QString& url);
     /// Reads the add-on at a pasted address (an https address or an install
     /// link) without installing it, so the person sees what it adds first.
     /// The answer comes through `addonPreviewed`; a newer preview, or
     /// `cancelPreview`, calls off an older one, which then never answers.
     Q_INVOKABLE void previewAddon(const QString& pasted);
     Q_INVOKABLE void cancelPreview();
-    Q_INVOKABLE void removeAddon(const QString& url, bool forEveryone = false);
+    /// Uninstalls one of your own; those for everyone are managed on the server.
+    Q_INVOKABLE void removeAddon(const QString& url);
     /// Opens one of your own add-ons' settings page in the browser; false
     /// when it has none or it could not be opened (said through
     /// `actionFinished("addonChange", ...)`).
@@ -225,6 +225,9 @@ public:
     /// one of your own add-ons, keeping its position and whether its catalogs
     /// show on Home. The answer comes through `actionFinished("addonChange", ...)`.
     Q_INVOKABLE void replaceAddon(const QString& oldUrl, const QString& pasted);
+    /// Shows or hides an add-on's catalogs on Home: on your own, its entry's
+    /// setting; on one for everyone (`global`), only your Home, kept in your
+    /// synced settings.
     Q_INVOKABLE void setCatalogsHidden(const QString& addonId, bool hidden, bool global);
     Q_INVOKABLE void openDownloadFolder() const;
     /// New downloads go to this folder; the ones already saved stay where
@@ -249,8 +252,6 @@ private:
     void saveSynced(const QJsonObject& patch);
     /// Reads the add-on list again, then applies `edit` to the account's own URLs.
     void editOwnList(const std::function<QStringList(const QStringList&)>& edit);
-    /// The same for the add-ons installed for everyone; admins only.
-    void editGlobalList(const std::function<QStringList(const QStringList&)>& edit);
     [[nodiscard]] QStringList ownUrls() const;
     /// Your own add-on at `url` in use (not shadowed by a global copy), or null.
     [[nodiscard]] const core::AddonEntry* ownEntry(const QString& url) const;

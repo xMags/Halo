@@ -17,13 +17,18 @@ AppData::AppData(core::SessionManager& manager, QSettings& settings, QObject* pa
                   [this] {
                       return outboxIsOurs() ? outbox.pending() : QList<core::WatchState>{};
                   }),
-      addons([&manager] { return manager.backend(); }, [&manager] { return manager.client(); }),
+      addons([&manager] { return manager.backend(); }),
       capabilities([&manager] { return manager.backend(); }),
       settings(settings, [&manager] { return manager.backend(); }),
       metas([&manager] { return manager.backend(); }),
       catalogs([&manager] { return manager.backend(); }),
       outbox(settings),
       manager_(manager) {
+    // The add-ons for everyone the viewer took off Home are one of their
+    // synced settings; every list of add-ons leaves out those catalogs.
+    connect(&this->settings, &core::SyncedSettings::changed, this, [this] {
+        addons.setHiddenGlobalCatalogs(core::hiddenGlobalCatalogs(this->settings.value()));
+    });
     // Announced while the client still works, so playback's last report
     // reaches the account instead of being cleared unsent.
     connect(&manager_, &core::SessionManager::ending, this, &AppData::announceEnding);

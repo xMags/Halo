@@ -25,6 +25,7 @@
 #endif
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -812,36 +813,45 @@ void AuthSmoke::poll() {
         return;
     }
     if (phase_ == u"addons"_s) {
-        if (!session_.showApp() || pages_.settings == nullptr || !pages_.settings->isAdmin() ||
-            !pages_.data->addons.loaded()) {
+        // Takes an add-on for everyone off this viewer's Home and puts it
+        // back: only the synced setting changes, never the add-on itself.
+        if (!session_.showApp() || pages_.settings == nullptr || !pages_.data->addons.loaded() ||
+            !pages_.data->settings.loaded()) {
             return;
         }
         SettingsModel& settings = *pages_.settings;
-        const auto globals = [&settings] {
-            QVariantList list;
-            for (const QVariant& entry : settings.addons()) {
-                if (entry.toMap().value(u"global"_s).toBool() &&
-                    !entry.toMap().value(u"url"_s).toString().isEmpty()) {
-                    list.append(entry);
+        core::AddonRepository& addons = pages_.data->addons;
+        const auto catalogsInUse = [&addons, this] {
+            for (const core::AddonEntry& entry : addons.effective()) {
+                if (entry.id == globalAddonId_) {
+                    return !entry.manifest.value(u"catalogs"_s).toArray().isEmpty();
                 }
             }
-            return list;
+            return false;
+        };
+        const auto saved = [this] {
+            return core::hiddenGlobalCatalogs(pages_.data->settings.value()).contains(globalAddonId_);
         };
         if (browseStep_ == 0) {
-            const QVariantList before = globals();
-            if (before.isEmpty()) {
-                finish(false, u"no add-on installed for everyone"_s);
+            for (const QVariant& value : settings.addons()) {
+                const QVariantMap entry = value.toMap();
+                if (entry.value(u"global"_s).toBool() && entry.value(u"hasCatalogs"_s).toBool() &&
+                    entry.value(u"homeSwitchable"_s).toBool() && !entry.value(u"hidden"_s).toBool()) {
+                    globalAddonId_ = entry.value(u"id"_s).toString();
+                    break;
+                }
+            }
+            if (globalAddonId_.isEmpty() || !catalogsInUse()) {
+                finish(false, u"no add-on for everyone with catalogs on Home"_s);
                 return;
             }
-            baseline_ = static_cast<int>(before.size());
-            installedUrl_ = before.last().toMap().value(u"url"_s).toString();
             browseStep_ = 1;
-            settings.removeAddon(installedUrl_, true);
-        } else if (browseStep_ == 1 && globals().size() == baseline_ - 1) {
+            settings.setCatalogsHidden(globalAddonId_, true, true);
+        } else if (browseStep_ == 1 && saved() && !catalogsInUse()) {
             browseStep_ = 2;
-            settings.addAddon(installedUrl_, true);
-        } else if (browseStep_ == 2 && globals().size() == baseline_) {
-            finish(true, u"an add-on for everyone was removed and installed again"_s);
+            settings.setCatalogsHidden(globalAddonId_, false, true);
+        } else if (browseStep_ == 2 && !saved() && catalogsInUse()) {
+            finish(true, u"an add-on for everyone left this viewer's Home and came back"_s);
         }
         return;
     }

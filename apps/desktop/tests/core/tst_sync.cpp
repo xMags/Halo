@@ -52,9 +52,6 @@ struct Account {
     BackendSource source = [this]() -> Backend* {
         return &client;
     };
-    ClientSource accountSource = [this] {
-        return &client;
-    };
 };
 
 }  // namespace
@@ -772,7 +769,7 @@ private slots:
 
     void addonsAreReadAndTheOwnListIsReplaced() {
         Account account;
-        AddonRepository addons(account.source, account.accountSource);
+        AddonRepository addons(account.source);
         const QJsonObject entry{{u"id"_s, u"a1"_s},
                                 {u"manifest"_s, QJsonObject{{u"name"_s, u"A"_s}}},
                                 {u"position"_s, 0}};
@@ -789,6 +786,58 @@ private slots:
                 }).has_value());
         QCOMPARE(addons.addons().user.size(), 1);
         QCOMPARE(addons.addons().global.size(), 1);
+    }
+
+    void theViewerTakesAnAddonForEveryoneOffTheirOwnHome() {
+        Account account;
+        AddonRepository addons(account.source);
+        const QJsonArray catalogs{QJsonObject{{u"type"_s, u"movie"_s}, {u"id"_s, u"top"_s}}};
+        const auto entry = [&catalogs](const QString& id) {
+            return QJsonObject{{u"id"_s, id},
+                               {u"manifest"_s, QJsonObject{{u"name"_s, id}, {u"catalogs"_s, catalogs}}},
+                               {u"position"_s, 0}};
+        };
+        account.transport->queue.push_back(FakeTransport::json(
+            200, {{u"global"_s, QJsonArray{entry(u"g1"_s), entry(u"g2"_s)}},
+                  {u"user"_s, QJsonArray{entry(u"u1"_s)}}}));
+        QVERIFY(run<std::monostate>([&](auto reply) { addons.refresh(reply); }).has_value());
+
+        QSignalSpy changed(&addons, &AddonRepository::changed);
+        // An own add-on's id in the list is no add-on for everyone: it stays.
+        addons.setHiddenGlobalCatalogs({u"g2"_s, u"u1"_s});
+        QCOMPARE(changed.size(), 1);
+        addons.setHiddenGlobalCatalogs({u"g2"_s, u"u1"_s});
+        QCOMPARE(changed.size(), 1);
+        const QList<AddonEntry> effective = addons.effective();
+        QCOMPARE(effective.size(), 3);
+        QCOMPARE(effective.at(0).manifest.value(u"catalogs"_s).toArray(), catalogs);
+        // Still there, for its streams and subtitles; only its catalogs go.
+        QCOMPARE(effective.at(1).id, u"g2"_s);
+        QVERIFY(effective.at(1).manifest.value(u"catalogs"_s).toArray().isEmpty());
+        QCOMPARE(effective.at(2).manifest.value(u"catalogs"_s).toArray(), catalogs);
+        // What the server sent is untouched.
+        QCOMPARE(addons.addons().global.at(1).manifest.value(u"catalogs"_s).toArray(), catalogs);
+
+        addons.reset();
+        QVERIFY(addons.hiddenGlobalCatalogs().isEmpty());
+    }
+
+    void theAddonsForEveryoneOffHomeAreOneSyncedSetting() {
+        const QJsonObject none;
+        QVERIFY(hiddenGlobalCatalogs(none).isEmpty());
+        const QJsonValue one = hiddenGlobalCatalogsWith(none, u"g1"_s, true);
+        QCOMPARE(one, QJsonValue(QJsonArray{u"g1"_s}));
+
+        QJsonObject settings{{u"audioLanguage"_s, u"en"_s},
+                             {QString(kHiddenGlobalCatalogsKey), QJsonArray{u"g1"_s, 7, u"g2"_s}}};
+        QCOMPARE(hiddenGlobalCatalogs(settings), (QSet<QString>{u"g1"_s, u"g2"_s}));
+        // Twice is once, and the order already saved is kept.
+        QCOMPARE(hiddenGlobalCatalogsWith(settings, u"g1"_s, true),
+                 QJsonValue(QJsonArray{u"g2"_s, u"g1"_s}));
+        QCOMPARE(hiddenGlobalCatalogsWith(settings, u"g2"_s, false), QJsonValue(QJsonArray{u"g1"_s}));
+        // The last one back clears the key.
+        settings.insert(kHiddenGlobalCatalogsKey, QJsonArray{u"g1"_s});
+        QVERIFY(hiddenGlobalCatalogsWith(settings, u"g1"_s, false).isNull());
     }
 
     void aReportedListFromBeforeAChangeOfAccountIsNotAdopted() {

@@ -126,7 +126,8 @@ private:
     QString jobId_;
     int baseline_ = 0;
     bool prefSet_ = false;
-    QString installedUrl_;
+    /// `addons`: the add-on for everyone taken off Home and put back.
+    QString globalAddonId_;
     /// `addonchange` without an account: its setup was asked for once.
     bool installRequested_ = false;
     bool hideRequested_ = false;

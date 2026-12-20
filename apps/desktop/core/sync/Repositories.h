@@ -7,8 +7,12 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QJsonValue>
+#include <QLatin1StringView>
 #include <QList>
 #include <QObject>
+#include <QSet>
+#include <QString>
 
 #include <deque>
 #include <functional>
@@ -114,26 +118,47 @@ private:
     quint64 generation_ = 0;
 };
 
-/// The add-ons the account resolves through: the admin's global ones and its own.
+/// The synced settings key holding the ids of the add-ons for everyone that
+/// the viewer has taken off their own Home.
+inline constexpr QLatin1StringView kHiddenGlobalCatalogsKey{"hiddenGlobalCatalogs"};
+
+/// The ids under `kHiddenGlobalCatalogsKey` in the synced `settings`; values
+/// of the wrong type are skipped.
+[[nodiscard]] QSet<QString> hiddenGlobalCatalogs(const QJsonObject& settings);
+
+/// The value to save under `kHiddenGlobalCatalogsKey` once the add-on for
+/// everyone `addonId` is taken off Home (`hidden`) or put back: the list, or
+/// `null` (which clears the key) when none is left.
+[[nodiscard]] QJsonValue hiddenGlobalCatalogsWith(const QJsonObject& settings,
+                                                  const QString& addonId, bool hidden);
+
+/// The add-ons the account resolves through: the server's for everyone and
+/// its own. Only its own list is ever written: the list for everyone is
+/// managed on the server, never from an app.
 class AddonRepository : public QObject {
     Q_OBJECT
 
 public:
-    /// `account` answers the admin's calls; it is null without an account.
-    AddonRepository(BackendSource client, ClientSource account, QObject* parent = nullptr);
+    explicit AddonRepository(BackendSource client, QObject* parent = nullptr);
 
     [[nodiscard]] const AddonsResponse& addons() const noexcept { return addons_; }
     [[nodiscard]] bool loaded() const noexcept { return loaded_; }
 
-    /// The effective resolution order: the admin's global add-ons first, then
-    /// the account's own, minus the ones the admin installs for everyone too.
+    /// The effective resolution order: the add-ons for everyone first, then
+    /// the account's own, minus the ones also installed for everyone, and
+    /// without the catalogs of those for everyone the viewer took off Home.
     [[nodiscard]] QList<AddonEntry> effective() const;
+
+    /// The add-ons for everyone the viewer has taken off Home, by id, from
+    /// their synced settings. Announces a change of the effective list.
+    void setHiddenGlobalCatalogs(QSet<QString> ids);
+    [[nodiscard]] const QSet<QString>& hiddenGlobalCatalogs() const noexcept {
+        return hiddenGlobal_;
+    }
 
     void refresh(Reply<std::monostate> reply = nullptr);
     /// Declares the account's own list; the server's answer replaces ours.
     void setOwn(const QStringList& transportUrls, Reply<std::monostate> reply = nullptr);
-    /// Replaces the add-ons installed for every user (an admin's call).
-    void setGlobal(const QStringList& transportUrls, Reply<std::monostate> reply = nullptr);
     void reset();
 
 signals:
@@ -141,8 +166,8 @@ signals:
 
 private:
     BackendSource client_;
-    ClientSource account_;
     AddonsResponse addons_;
+    QSet<QString> hiddenGlobal_;
     bool loaded_ = false;
     quint64 generation_ = 0;
 };

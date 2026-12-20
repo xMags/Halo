@@ -191,8 +191,10 @@ Item {
 
                         Label {
                             width: parent.width
-                            text: root.own || root.model.isAdmin ? qsTr("Its catalogs appear as rows on Home.")
-                                                                 : qsTr("Set on the server for everyone.")
+                            text: root.entry !== null && !root.entry.homeSwitchable
+                                  ? qsTr("The server keeps it off Home for everyone.")
+                                  : root.own ? qsTr("Its catalogs appear as rows on Home.")
+                                             : qsTr("Only on your Home: it stays installed for everyone.")
                             font.pixelSize: 12
                             color: HaloTheme.palette.textSecondary
                             elide: Text.ElideRight
@@ -206,7 +208,7 @@ Item {
                         anchors.rightMargin: 22
                         anchors.verticalCenter: parent.verticalCenter
                         checked: root.entry !== null && !root.entry.hidden
-                        enabled: root.own || root.model.isAdmin
+                        enabled: root.entry !== null && root.entry.homeSwitchable
                         Accessible.name: qsTr("Show on Home")
                         onToggled: root.model.setCatalogsHidden(root.entry.id, !checked, root.entry.global)
                     }

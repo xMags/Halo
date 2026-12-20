@@ -433,22 +433,10 @@ Call HaloClient::putAddons(const QStringList& transportUrls, Reply<QList<AddonEn
                                     addonEntriesOf, std::move(reply));
 }
 
-Call HaloClient::putGlobalAddons(const QStringList& transportUrls, Reply<QList<AddonEntry>> reply) {
-    return fetch<QList<AddonEntry>>(shared_, "PUT", u"/addons/global"_s, {},
-                                    stringArray(transportUrls), addonEntriesOf, std::move(reply));
-}
-
 Call HaloClient::patchAddon(const QString& addonId, bool hideCatalogs,
                             Reply<std::monostate> reply) {
     return fetch<std::monostate>(
         shared_, "PATCH", u"/addons/"_s + QString::fromLatin1(encode(addonId)), {},
-        QJsonObject{{u"hideCatalogs"_s, hideCatalogs}}, nothingOf, std::move(reply));
-}
-
-Call HaloClient::patchGlobalAddon(const QString& addonId, bool hideCatalogs,
-                                  Reply<std::monostate> reply) {
-    return fetch<std::monostate>(
-        shared_, "PATCH", u"/addons/global/"_s + QString::fromLatin1(encode(addonId)), {},
         QJsonObject{{u"hideCatalogs"_s, hideCatalogs}}, nothingOf, std::move(reply));
 }
 

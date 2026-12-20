@@ -76,7 +76,9 @@ void insertSummary(QVariantMap& into, const QJsonObject& manifest) {
     into.insert(u"catalogCount"_s, summary.catalogCount);
 }
 
-QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
+/// One entry of SettingsModel.addons. `hiddenByViewer`: one for everyone
+/// that the viewer has taken off their own Home.
+QVariantMap addonOf(const core::AddonEntry& entry, bool global, bool hiddenByViewer) {
     const QString url = entry.transportUrl.value_or(QString());
     // The admin installs this same add-on for everyone, so the server skips
     // this copy; it comes back into use if the global one is removed.
@@ -99,7 +101,10 @@ QVariantMap addonOf(const core::AddonEntry& entry, bool global) {
             {u"url"_s, entry.transportUrl.value_or(QString())},
             {u"version"_s, entry.manifest.value(u"version"_s).toString()},
             {u"description"_s, entry.manifest.value(u"description"_s).toString()},
-            {u"hidden"_s, entry.hideCatalogs},
+            {u"hidden"_s, entry.hideCatalogs || hiddenByViewer},
+            // Its Home switch moves: always on your own; on one for everyone it
+            // is only your Home, unless the server hides it for everyone.
+            {u"homeSwitchable"_s, !global || !entry.hideCatalogs},
             {u"logo"_s, webLogoOf(entry.manifest)},
             {u"global"_s, global},
             {u"shadowed"_s, shadowed},
@@ -181,12 +186,12 @@ QVariantList SettingsModel::addons() const {
     QVariantList list;
     const core::AddonsResponse& all = data_.addons.addons();
     for (const core::AddonEntry& entry : all.global) {
-        list.append(addonOf(entry, true));
+        list.append(addonOf(entry, true, data_.addons.hiddenGlobalCatalogs().contains(entry.id)));
     }
     // Your own, shadowed ones too: they are listed greyed, since they come
     // back into use if the global copy goes.
     for (const core::AddonEntry& entry : all.user) {
-        list.append(addonOf(entry, false));
+        list.append(addonOf(entry, false, false));
     }
     return list;
 }
@@ -267,10 +272,6 @@ void SettingsModel::probeServer() {
         ++probe_;
         settle(u"unreachable"_s, 0);
     });
-}
-
-bool SettingsModel::isAdmin() const {
-    return session_.me().has_value() && session_.me()->isAdmin;
 }
 
 QString SettingsModel::catalogLanguage() const {
@@ -508,35 +509,7 @@ void SettingsModel::editOwnList(const std::function<QStringList(const QStringLis
     });
 }
 
-void SettingsModel::editGlobalList(const std::function<QStringList(const QStringList&)>& edit) {
-    if (!isAdmin()) {
-        emit actionFinished(u"addons"_s, tr("Only the server's admin can change these."));
-        return;
-    }
-    data_.addons.refresh([this, edit](core::Result<std::monostate> read) {
-        if (!read.has_value()) {
-            emit actionFinished(u"addons"_s, errorText(read.error()));
-            return;
-        }
-        QStringList current;
-        for (const core::AddonEntry& entry : data_.addons.addons().global) {
-            if (entry.transportUrl.has_value()) {
-                current.append(*entry.transportUrl);
-            }
-        }
-        const QStringList next = edit(current);
-        if (next == current) {
-            emit actionFinished(u"addons"_s, QString());
-            return;
-        }
-        data_.addons.setGlobal(next, [this](core::Result<std::monostate> saved) {
-            emit actionFinished(u"addons"_s,
-                                saved.has_value() ? QString() : errorText(saved.error()));
-        });
-    });
-}
-
-void SettingsModel::addAddon(const QString& url, bool forEveryone) {
+void SettingsModel::addAddon(const QString& url) {
     // An install link (stremio://) names the same add-on over https.
     const QString trimmed = core::addons::addonLinkFromPaste(url);
     const QUrl parsed(trimmed);
@@ -553,11 +526,7 @@ void SettingsModel::addAddon(const QString& url, bool forEveryone) {
         }
         return next;
     };
-    if (forEveryone) {
-        editGlobalList(add);
-    } else {
-        editOwnList(add);
-    }
+    editOwnList(add);
 }
 
 SettingsModel::~SettingsModel() {
@@ -763,9 +732,9 @@ QString SettingsModel::replaceRefusalText(core::addons::ReplaceRefusal refusal) 
     return tr("Paste the add-on's new link (it ends in manifest.json).");
 }
 
-void SettingsModel::removeAddon(const QString& url, bool forEveryone) {
+void SettingsModel::removeAddon(const QString& url) {
     // The built-ins stay in your own list; the page offers no button for them.
-    if (!forEveryone && core::defaultAddonUrls().contains(url)) {
+    if (core::defaultAddonUrls().contains(url)) {
         return;
     }
     const auto remove = [url](const QStringList& current) {
@@ -773,11 +742,7 @@ void SettingsModel::removeAddon(const QString& url, bool forEveryone) {
         next.removeAll(url);
         return next;
     };
-    if (forEveryone) {
-        editGlobalList(remove);
-    } else {
-        editOwnList(remove);
-    }
+    editOwnList(remove);
 }
 
 void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool global) {
@@ -788,10 +753,16 @@ void SettingsModel::setCatalogsHidden(const QString& addonId, bool hidden, bool 
         data_.addons.refresh();
     };
     if (global) {
-        // Global add-ons exist only on an account.
-        if (core::HaloClient* const client = data_.client()) {
-            static_cast<void>(client->patchGlobalAddon(addonId, hidden, done));
+        // Only this viewer's Home, in their synced settings: the add-on itself
+        // is managed on the server. One it hides for everyone stays hidden.
+        for (const core::AddonEntry& entry : data_.addons.addons().global) {
+            if (entry.id == addonId && entry.hideCatalogs) {
+                emit actionFinished(u"addons"_s, tr("The server keeps this add-on off Home for everyone."));
+                return;
+            }
         }
+        saveSynced({{core::kHiddenGlobalCatalogsKey,
+                     core::hiddenGlobalCatalogsWith(data_.settings.value(), addonId, hidden)}});
         return;
     }
     if (core::Backend* const backend = data_.backend()) {
