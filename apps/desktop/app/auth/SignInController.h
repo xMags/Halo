@@ -94,9 +94,10 @@ public:
     Q_INVOKABLE void discover();
     /// The built-in server's own accounts.
     Q_INVOKABLE void submitLocal(const QString& username, const QString& password);
-    /// A self-hosted server's accounts. Its sign-in mode is checked first, so
-    /// a server that signs in through a web page says so instead of refusing
-    /// the password as if it were wrong.
+    /// A self-hosted server. Its sign-in mode is checked first: a server with
+    /// single sign-on opens its provider in the browser (the typed username
+    /// and password are never sent), one with its own accounts gets them,
+    /// and any other says it signs in through a web page.
     Q_INVOKABLE void submitCustom(const QString& server, const QString& username,
                                   const QString& password);
     Q_INVOKABLE void startBrowser();
@@ -134,6 +135,13 @@ private:
     [[nodiscard]] Resting settled(const Resting& resting) const;
     void finish(quint64 attempt, core::SessionManager::Kind kind, const QString& addonMode);
     void failedBrowser(const core::SignInFailure& failure);
+    /// Signs in to a server of the person's own through its single sign-on
+    /// provider, in the browser.
+    void startCustomBrowser(quint64 attempt, const QString& server,
+                            const core::AuthConfig& config);
+    /// What the custom form says after such a sign-in failed; empty when
+    /// the person cancelled it.
+    [[nodiscard]] static QString customBrowserMessage(const core::SignInFailure& failure);
     /// Follows the session: when it ends, the page starts over.
     void sessionChanged();
     [[nodiscard]] core::SignInAddon* addon() const;
@@ -161,6 +169,9 @@ private:
     quint64 discovery_ = 0;
     /// Whether the session was signed in when it last changed.
     bool signedIn_ = false;
+    /// Whether the browser wait is for a server of the person's own, whose
+    /// form it goes back to.
+    bool customBrowser_ = false;
     core::Call call_;
 };
 

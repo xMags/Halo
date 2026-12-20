@@ -73,7 +73,8 @@ public:
     [[nodiscard]] const QString& addonMode() const noexcept { return addonMode_; }
 
     /// The server the app is talking to: the built-in one, or the
-    /// self-hosted server a local-account session was opened on.
+    /// self-hosted server a local-account or single sign-on session was
+    /// opened on.
     [[nodiscard]] QString serverUrl() const;
     [[nodiscard]] const QString& builtInServerUrl() const noexcept { return builtInServerUrl_; }
 

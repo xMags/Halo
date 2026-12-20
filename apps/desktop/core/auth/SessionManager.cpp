@@ -52,6 +52,10 @@ QString SessionManager::serverUrl() const {
     if (kind_ == Kind::Local && local_->session().has_value()) {
         return local_->session()->serverUrl;
     }
+    if (kind_ == Kind::Oidc && oidc_->session().has_value() &&
+        !oidc_->session()->serverUrl.isEmpty()) {
+        return oidc_->session()->serverUrl;
+    }
     return builtInServerUrl_;
 }
 
@@ -139,11 +143,20 @@ void SessionManager::readSavedServer(const std::shared_ptr<RestoreRun>& run) {
 // A session saved by a build for another server must never reach this one:
 // the sessions that do not record their own server are forgotten here, and
 // this server is remembered. (A local-account session names its own server,
-// so it is kept.)
+// so it is kept, and so is a single sign-on session opened on a self-hosted
+// server.)
 void SessionManager::forgetForeignSessions(const std::shared_ptr<RestoreRun>& run,
                                            std::size_t addonIndex) {
     if (addonIndex == 0) {
-        oidc_->clear([this, run](Result<std::monostate>) { forgetForeignSessions(run, 1); });
+        oidc_->restore([this, run](Result<bool> found) {
+            const bool ownServer = found && *found && oidc_->session().has_value() &&
+                                   !oidc_->session()->serverUrl.isEmpty();
+            if (ownServer) {
+                forgetForeignSessions(run, 1);
+                return;
+            }
+            oidc_->clear([this, run](Result<std::monostate>) { forgetForeignSessions(run, 1); });
+        });
         return;
     }
     if (addonIndex <= addons_.size()) {

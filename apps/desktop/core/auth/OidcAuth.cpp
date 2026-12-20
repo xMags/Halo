@@ -132,6 +132,7 @@ QByteArray write(const OidcAuth::Session& session) {
             object.insert(key, value);
         }
     };
+    put(u"serverUrl"_s, session.serverUrl);
     put(u"revocationEndpoint"_s, session.revocationEndpoint);
     put(u"endSessionEndpoint"_s, session.endSessionEndpoint);
     put(u"refreshToken"_s, session.refreshToken);
@@ -153,6 +154,7 @@ std::optional<OidcAuth::Session> read(const QByteArray& bytes) {
         session.accessToken.isEmpty()) {
         return std::nullopt;
     }
+    session.serverUrl = text(u"serverUrl"_s);
     session.revocationEndpoint = text(u"revocationEndpoint"_s);
     session.endSessionEndpoint = text(u"endSessionEndpoint"_s);
     session.refreshToken = text(u"refreshToken"_s);
@@ -168,12 +170,13 @@ class SignInOperation final : public std::enable_shared_from_this<SignInOperatio
                               public HttpCall {
 public:
     SignInOperation(HttpTransport& transport, UrlOpener& opener, AuthConfig config,
-                    quint16 callbackPort, std::function<void(QString)> onOpened,
+                    QString serverUrl, quint16 callbackPort, std::function<void(QString)> onOpened,
                     std::function<qint64()> now, std::function<void(OidcAuth::Session)> install,
                     SignInReply<std::monostate> reply)
         : transport_(transport),
           opener_(opener),
           config_(std::move(config)),
+          serverUrl_(std::move(serverUrl)),
           callbackPort_(callbackPort),
           onOpened_(std::move(onOpened)),
           now_(std::move(now)),
@@ -310,6 +313,7 @@ private:
             return;
         }
         OidcAuth::Session session;
+        session.serverUrl = serverUrl_;
         session.clientId = config_.clientId;
         session.tokenEndpoint = tokenEndpoint_;
         session.revocationEndpoint = revocationEndpoint_;
@@ -324,6 +328,7 @@ private:
     HttpTransport& transport_;
     UrlOpener& opener_;
     AuthConfig config_;
+    QString serverUrl_;
     quint16 callbackPort_;
     std::function<void(QString)> onOpened_;
     std::function<qint64()> now_;
@@ -382,9 +387,10 @@ void OidcAuth::persist() {
 }
 
 Call OidcAuth::signIn(const AuthConfig& config, quint16 callbackPort,
-                      std::function<void(QString)> onOpened, SignInReply<std::monostate> reply) {
+                      std::function<void(QString)> onOpened, SignInReply<std::monostate> reply,
+                      const QString& serverUrl) {
     auto operation = std::make_shared<SignInOperation>(
-        *transport_, opener_, config, callbackPort, std::move(onOpened), now_,
+        *transport_, opener_, config, serverUrl, callbackPort, std::move(onOpened), now_,
         [this](Session session) {
             session_ = std::move(session);
             endSessionRefresh();

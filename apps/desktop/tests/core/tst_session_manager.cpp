@@ -150,6 +150,33 @@ private slots:
                  std::optional<QByteArray>(kServer.toUtf8()));
     }
 
+    void aSingleSignOnSessionOnTheirOwnServerIsKeptWithItsServer() {
+        Rig rig;
+        // Saved by a sign-in to a self-hosted server, under a build whose
+        // built-in server differs from this one.
+        const QByteArray oidc =
+            QJsonDocument(QJsonObject{{u"serverUrl"_s, u"https://media.home.example/halo"_s},
+                                      {u"clientId"_s, u"halo"_s},
+                                      {u"tokenEndpoint"_s, u"https://idp/token"_s},
+                                      {u"accessToken"_s, u"a"_s},
+                                      {u"refreshToken"_s, u"r"_s},
+                                      {u"expiresAt"_s, static_cast<double>(kNow + kDay)}})
+                .toJson();
+        QVERIFY(run<std::monostate>([&](auto reply) {
+                    rig.store->write(u"session.oidc"_s, oidc, reply);
+                }).has_value());
+        QVERIFY(run<std::monostate>([&](auto reply) {
+                    rig.store->write(u"session.server"_s, "https://another.server", reply);
+                }).has_value());
+
+        auto sessions = rig.manager();
+        QVERIFY(run<bool>([&](auto reply) { sessions->restore(reply); }).value());
+        QCOMPARE(sessions->kind(), SessionManager::Kind::Oidc);
+        QCOMPARE(sessions->serverUrl(), u"https://media.home.example/halo"_s);
+        QVERIFY(sessions->client() != nullptr);
+        QCOMPARE(sessions->client()->baseUrl(), u"https://media.home.example/halo"_s);
+    }
+
     void aServerThatCannotBeReadForgetsNothing() {
         Rig rig;
         const QByteArray oidc =

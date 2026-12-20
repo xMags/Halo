@@ -8,6 +8,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrlQuery>
 
 using halo::app::AppSession;
 using halo::app::SignInController;
@@ -234,8 +235,8 @@ private slots:
         QCOMPARE(rig.controller.step(), Step::Custom);
         QVERIFY(rig.controller.error().contains(u"https"_s));
 
-        // A server that signs in through a web page says so.
-        rig.transport->queue.push_back(FakeTransport::json(200, {{u"mode"_s, u"oidc"_s}}));
+        // A server that signs in through a web page this build cannot open says so.
+        rig.transport->queue.push_back(FakeTransport::json(200, {{u"mode"_s, u"carrier-pigeon"_s}}));
         rig.controller.submitCustom(u"other.example"_s, u"a"_s, u"b"_s);
         QTRY_VERIFY_WITH_TIMEOUT(rig.controller.error().contains(u"web page"_s), 3000);
         QCOMPARE(rig.controller.step(), Step::Custom);
@@ -269,6 +270,75 @@ private slots:
                                  SignInController::kSignedInDwellMilliseconds + 3000);
         QCOMPARE(rig.controller.lastServer(), u"https://my.server.example"_s);
         QCOMPARE(rig.session.serverUrl(), u"https://my.server.example"_s);
+    }
+
+    void aServerOfTheirOwnWithSingleSignOnSignsInInTheBrowser() {
+        Rig rig(path(u"m.ini"_s));
+        rig.answerConfig({{u"mode"_s, u"local"_s}});
+        QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::Local, 3000);
+        rig.controller.openCustom();
+        rig.browser.script = [](const QUrl& link) -> std::optional<QString> {
+            return u"code=the-code&state="_s + QUrlQuery(link).queryItemValue(u"state"_s);
+        };
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"mode"_s, u"oidc"_s},
+                  {u"issuer"_s, u"https://idp.home.example/realm"_s},
+                  {u"clientId"_s, u"halo"_s},
+                  {u"scopes"_s, QJsonArray{u"openid"_s, u"offline_access"_s}}}));
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"authorization_endpoint"_s, u"https://idp.home.example/realm/auth"_s},
+                  {u"token_endpoint"_s, u"https://idp.home.example/realm/token"_s}}));
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"access_token"_s, u"at"_s}, {u"refresh_token"_s, u"rt"_s}, {u"expires_in"_s, 300}}));
+        rig.transport->queue.push_back(FakeTransport::json(200, me()));
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"global"_s,
+                   QJsonArray{QJsonObject{{u"id"_s, u"lms-files"_s}, {u"manifest"_s, QJsonObject{}}}}},
+                  {u"user"_s, QJsonArray()}}));
+
+        // The fields a password server needs are left empty.
+        rig.controller.submitCustom(u"media.home.example/halo"_s, {}, {});
+        QTRY_VERIFY_WITH_TIMEOUT(rig.session.showApp(),
+                                 SignInController::kSignedInDwellMilliseconds + 5000);
+        QCOMPARE(rig.session.manager().kind(), SessionManager::Kind::Oidc);
+        QCOMPARE(rig.session.serverUrl(), u"https://media.home.example/halo"_s);
+        QCOMPARE(rig.controller.lastServer(), u"https://media.home.example/halo"_s);
+        // After the built-in server's own question, the server of their own was
+        // asked, then the provider it named, for the Halo client.
+        QCOMPARE(rig.browser.opened.size(), size_t{1});
+        QCOMPARE(QUrlQuery(rig.browser.opened.front()).queryItemValue(u"client_id"_s), u"halo"_s);
+        QCOMPARE(rig.transport->requests.at(2).url.toString(),
+                 u"https://idp.home.example/realm/.well-known/openid-configuration"_s);
+        // The account is asked for on that server, with the provider's token.
+        QCOMPARE(rig.transport->requests.at(4).url.toString(),
+                 u"https://media.home.example/halo/auth/me"_s);
+    }
+
+    void cancellingASingleSignOnToTheirOwnServerReturnsToItsForm() {
+        Rig rig(path(u"n.ini"_s));
+        rig.answerConfig({{u"mode"_s, u"local"_s}});
+        QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::Local, 3000);
+        rig.controller.openCustom();
+        rig.browser.script = nullptr;
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"mode"_s, u"oidc"_s},
+                  {u"issuer"_s, u"https://idp.home.example/realm"_s},
+                  {u"clientId"_s, u"halo"_s},
+                  {u"scopes"_s, QJsonArray{u"openid"_s}}}));
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"authorization_endpoint"_s, u"https://idp.home.example/realm/auth"_s},
+                  {u"token_endpoint"_s, u"https://idp.home.example/realm/token"_s}}));
+        rig.controller.submitCustom(u"media.home.example"_s, {}, {});
+        QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::WaitingBrowser, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!rig.controller.authUrl().isEmpty(), 3000);
+        rig.controller.cancelBrowser();
+        QCOMPARE(rig.controller.step(), Step::Custom);
+        QVERIFY(rig.controller.error().isEmpty());
+        QTest::qWait(100);
+        QCOMPARE(rig.controller.step(), Step::Custom);
+        // Its way back still leads to the built-in server's own form.
+        rig.controller.closeCustom();
+        QCOMPARE(rig.controller.step(), Step::Local);
     }
 
     void aBrowserSignInCanBeCancelled() {

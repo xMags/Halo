@@ -30,6 +30,9 @@ namespace halo::core {
 class OidcAuth final : public TokenProvider {
 public:
     struct Session {
+        /// The self-hosted server the session was opened on; empty for the
+        /// built-in server.
+        QString serverUrl;
         QString clientId;
         // The endpoints are captured at sign-in, so a refresh or a sign-out
         // never needs the discovery document again.
@@ -62,10 +65,12 @@ public:
     /// Signs in through the browser. `callbackPort` is the loopback port
     /// the provider's redirect URI names (0 takes any free one, for
     /// tests). `onOpened` hears the sign-in link once the browser has it, so
-    /// the page can offer to open it again. The returned call cancels the
-    /// wait for the browser.
+    /// the page can offer to open it again. `serverUrl` names the self-hosted
+    /// server whose provider this is; empty for the built-in server. The
+    /// returned call cancels the wait for the browser.
     Call signIn(const AuthConfig& config, quint16 callbackPort,
-                std::function<void(QString)> onOpened, SignInReply<std::monostate> reply);
+                std::function<void(QString)> onOpened, SignInReply<std::monostate> reply,
+                const QString& serverUrl = {});
 
     /// Ends the session: forgets it here at once, then (best effort) asks
     /// the provider to revoke the refresh token and opens its sign-out page,

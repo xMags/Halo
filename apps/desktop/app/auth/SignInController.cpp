@@ -10,6 +10,8 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <utility>
+
 namespace halo::app {
 
 namespace {
@@ -239,10 +241,6 @@ void SignInController::submitCustom(const QString& server, const QString& userna
         fail(addressMessage(address.error()));
         return;
     }
-    if (username.isEmpty() || password.isEmpty()) {
-        fail(tr("Enter your username and password."));
-        return;
-    }
     const quint64 id = ++attempt_;
     setStep(Step::WaitingLocal);
     anonymous_ = std::make_unique<core::HaloClient>(
@@ -256,8 +254,18 @@ void SignInController::submitCustom(const QString& server, const QString& userna
             fail(tr("Couldn’t reach that server. Check the address and try again."));
             return;
         }
+        // A server with single sign-on is signed in to in the browser, and
+        // the typed username and password are never sent anywhere.
+        if (config->mode == u"oidc"_s) {
+            startCustomBrowser(id, address, *config);
+            return;
+        }
         if (config->mode != u"local"_s) {
             fail(tr("That server signs in through a web page, not a username and password."));
+            return;
+        }
+        if (username.isEmpty() || password.isEmpty()) {
+            fail(tr("Enter your username and password."));
             return;
         }
         session_.manager().local().signIn(
@@ -276,10 +284,56 @@ void SignInController::submitCustom(const QString& server, const QString& userna
     }));
 }
 
+void SignInController::startCustomBrowser(quint64 attempt, const QString& server,
+                                          const core::AuthConfig& config) {
+    customBrowser_ = true;
+    authUrl_.clear();
+    emit authUrlChanged();
+    setStep(Step::WaitingBrowser);
+    const auto opened = [this, attempt](QString link) {
+        if (attempt != attempt_) {
+            return;
+        }
+        authUrl_ = std::move(link);
+        emit authUrlChanged();
+    };
+    const auto done = [this, attempt, server](core::SignInResult<std::monostate> result) {
+        if (attempt != attempt_) {
+            return;
+        }
+        customBrowser_ = false;
+        if (!result) {
+            customBack_ = settled(customBack_);
+            setStep(Step::Custom, customBrowserMessage(result.error()));
+            return;
+        }
+        settings_.setValue(QString::fromLatin1(kLastServerKey), server);
+        finish(attempt, core::SessionManager::Kind::Oidc, {});
+    };
+    call_ = session_.manager().oidc().signIn(config, callbackPort_, opened, done, server);
+}
+
+QString SignInController::customBrowserMessage(const core::SignInFailure& failure) {
+    switch (failure.kind) {
+    case core::SignInFailureKind::Cancelled:
+        return {};
+    case core::SignInFailureKind::Refused:
+        return failure.message;
+    case core::SignInFailureKind::Declined:
+        return tr("The sign-in was declined.");
+    case core::SignInFailureKind::Expired:
+        return tr("The sign-in took too long. Try again.");
+    case core::SignInFailureKind::Unreachable:
+        break;
+    }
+    return tr("Couldn’t sign in with that server. Try again.");
+}
+
 void SignInController::startBrowser() {
     if (method_.kind == Method::Kind::None) {
         return;
     }
+    customBrowser_ = false;
     const quint64 id = ++attempt_;
     authUrl_.clear();
     emit authUrlChanged();
@@ -337,6 +391,12 @@ void SignInController::cancelBrowser() {
     if (call_ != nullptr) {
         call_->cancel();
         call_.reset();
+    }
+    // A sign-in to a server of the person's own goes back to its form.
+    if (std::exchange(customBrowser_, false)) {
+        customBack_ = settled(customBack_);
+        setStep(Step::Custom);
+        return;
     }
     setStep(Step::Browser);
 }
