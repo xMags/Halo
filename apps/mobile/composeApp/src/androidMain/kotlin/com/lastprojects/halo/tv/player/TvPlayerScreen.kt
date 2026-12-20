@@ -386,6 +386,7 @@ internal fun TvPlayerScreen(
                         duration = state.durationSeconds,
                         buffered = state.bufferedPositionSeconds,
                         target = seekShown,
+                        loading = state.status == PlaybackStatus.Loading,
                         modifier = Modifier
                             .focusRequester(barFocus)
                             .focusProperties { down = playFocus }
@@ -688,7 +689,7 @@ private fun PlayerMedal(medal: Medal) {
 private val TopBarPadding = PaddingValues(horizontal = TvMetrics.SideMargin, vertical = TvMetrics.VerticalMargin + 4.dp)
 
 @Composable
-private fun SeekBar(position: Double, duration: Double?, buffered: Double?, target: Double?, modifier: Modifier = Modifier) {
+private fun SeekBar(position: Double, duration: Double?, buffered: Double?, target: Double?, loading: Boolean, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     var width by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
@@ -740,7 +741,9 @@ private fun SeekBar(position: Double, duration: Double?, buffered: Double?, targ
                 )
             }
         }
-        Text(total?.let(::formatTimecode) ?: "Live", style = TvType.Label.copy(color = HaloColors.TextMeta), textAlign = TextAlign.End, modifier = Modifier.width(timeSlot))
+        // No length yet while the video opens: "Live" belongs only to a stream
+        // that has started and still reports none.
+        Text(total?.let(::formatTimecode) ?: if (loading) "" else "Live", style = TvType.Label.copy(color = HaloColors.TextMeta), textAlign = TextAlign.End, modifier = Modifier.width(timeSlot))
     }
 }
 
