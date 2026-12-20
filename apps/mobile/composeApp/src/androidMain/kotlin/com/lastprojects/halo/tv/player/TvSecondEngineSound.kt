@@ -86,6 +86,9 @@ internal class TvSecondEngineSound(
         return SecondEngineSoundFormats.filterTo(mutableSetOf()) { capabilities.supportsEncoding(encodingOf(it)) }
     }
 
+    /** The Dolby formats the output takes now, as Media3 reads it; blocking, so off the main thread. */
+    fun dolbyOutputTakes(): Set<PassthroughFormat> = outputTakes()
+
     override fun passthroughEncodings(): Set<Int> {
         val identity = output.outputIdentityNow()
         val takes = outputTakes()

@@ -78,6 +78,9 @@ internal class TvPlaybackPreferences(private val store: KeyValueStore) {
         /** For the activity, which builds the player before any screen exists. */
         fun hardwareDecodingIn(store: KeyValueStore): Boolean = store.read(HardwareDecodingKey) != "false"
 
+        /** For the wait before a second-engine file starts, made for every file. */
+        fun matchFrameRateIn(store: KeyValueStore): Boolean = store.read(MatchFrameRateKey) != "false"
+
         /** For the engine choice, made for every file as it loads. */
         fun secondPlayerIn(store: KeyValueStore): Boolean = store.read(SecondPlayerKey) != "false"
 

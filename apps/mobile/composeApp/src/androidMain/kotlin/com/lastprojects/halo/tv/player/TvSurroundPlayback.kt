@@ -115,6 +115,8 @@ internal fun TvSurroundPlayback(
     LaunchedEffect(session.item, tracksKnown) {
         if (!tracksKnown) return@LaunchedEffect
         withTimeoutOrNull(SubtitleChoiceWaitMs) { snapshotFlow { session.selectionApplied }.first { it } }
+        // The sound comes on once the start is no longer held for the display.
+        withTimeoutOrNull(HeldStartWaitMs) { snapshotFlow { latest.tracks.selectedAudioId }.first { it != null } }
         // The selection is sent as the claim is taken; its tracks report follows.
         delay(SelectionSettleMs)
         val now = latest
@@ -128,7 +130,12 @@ internal fun TvSurroundPlayback(
             hiddenSubtitleLanguages = hidden?.takeIf { it.item == session.item }?.languages.orEmpty(),
             wantedSubtitleLanguages = wantedSubtitleLanguages(session.preferredSubtitleLang, session.secondarySubtitleLang),
             addonHas = { language -> session.addonSubtitles.any { languageMatches(it.lang, language) } },
-        ) ?: return@LaunchedEffect
+        )
+        if (why == null) {
+            // It plays here: its next opening starts here, its rate known before its picture.
+            sound.sources.remember(context.url, now.videoFormat.frameRate)
+            return@LaunchedEffect
+        }
         backToMpv(
             when (why) {
                 SoundHandBack.NoDolbySound -> "this file plays no Dolby track here (${audio?.codec ?: "none"})"
@@ -181,5 +188,8 @@ private const val SubtitleChoiceWaitMs = 3_000L
 
 /** How long a subtitle or audio choice the session sent takes to show in the tracks it reports. */
 private const val SelectionSettleMs = 500L
+
+/** Beyond the second engine's own bound on a start held for the display. */
+private const val HeldStartWaitMs = 12_000L
 
 private const val LogTag = "HALO_TV"

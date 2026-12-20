@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -36,7 +37,10 @@ import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +48,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.media3.common.MediaItem as Media3Item
 
 /**
@@ -80,6 +86,16 @@ internal class Media3PlayerHost(private val appContext: Context) {
 
     /** Decides each file's pass-through; null (the default) decodes every track. Set once by the TV activity. */
     @Volatile var soundPolicy: Media3SoundPolicy? = null
+
+    /**
+     * Holds each file's start, its sound off, until the display has taken
+     * the file's frame rate; null (the default) starts at once. Set once by
+     * the TV activity: a display mode switch drops the HDMI link for
+     * seconds, and a sound output opened before it is lost with it.
+     */
+    @Volatile var startHold: Media3StartHold? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The sound sent on untouched for the file playing; null while decoded here.
     private val sound = MutableStateFlow<Media3SoundState?>(null)
@@ -144,6 +160,10 @@ internal class Media3PlayerHost(private val appContext: Context) {
         var hasVideo = false
         var firstReadyAt = 0L
 
+        // The start held for the display ([startHold]); read by the load control on the playback thread.
+        @Volatile var holding = false
+        var holdReleasing = false
+
         // What this file may send on untouched, and what it is sending now.
         var allowedSound: Set<Int> = emptySet()
         var soundEncoding: Int? = null
@@ -174,7 +194,9 @@ internal class Media3PlayerHost(private val appContext: Context) {
         hidden.value = null
         // Sound sent on untouched cannot be sped up, so another speed decodes it.
         state.allowedSound = if (playbackRate == 1.0) soundPolicy?.passthroughEncodings().orEmpty() else emptySet()
-        val built = buildPlayer(item.headers)
+        val hold = startHold
+        state.holding = hold != null
+        val built = buildPlayer(state)
         gate?.allowed = state.allowedSound
         player = built
         val listener = FileListener(state)
@@ -185,6 +207,8 @@ internal class Media3PlayerHost(private val appContext: Context) {
             .setPreferredAudioLanguages(*preferredAudioLanguages.toTypedArray())
             // mpv's own pick before the app chooses: an English track if any.
             .setPreferredTextLanguages(*DefaultTextLanguages)
+            // No sound output is opened while the start is held for the display.
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, state.holding)
             .build()
         built.setPlaybackSpeed(playbackRate.toFloat())
         surfaceView?.let { built.setVideoSurfaceView(it) }
@@ -194,6 +218,32 @@ internal class Media3PlayerHost(private val appContext: Context) {
         if (startMs != null) built.setMediaItem(media, startMs) else built.setMediaItem(media)
         built.prepare()
         scheduleTick(generation)
+        // A rate already known needs no header: the display can start switching now.
+        val knownRate = state.format.frameRate
+        if (knownRate != null) releaseHoldFor(state, knownRate)
+    }
+
+    /**
+     * Once [state]'s frame rate is known (or known to be unknown, [rate]
+     * null), waits for the display to take it ([startHold]) and then lets the
+     * file start, its sound on. Once per file.
+     */
+    private fun releaseHoldFor(state: FileState, rate: Double?) {
+        if (!state.holding || state.holdReleasing || !current(state)) return
+        state.holdReleasing = true
+        val hold = startHold
+        scope.launch {
+            if (hold != null) {
+                withTimeoutOrNull(HoldMaxMs) { runCatching { hold.awaitDisplayFor(rate) } }
+            }
+            if (!current(state) || !state.holding) return@launch
+            state.holding = false
+            Log.i(LogTag, "second engine: display ready; starting with sound")
+            val current = player ?: return@launch
+            current.trackSelectionParameters = current.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .build()
+        }
     }
 
     suspend fun setPaused(paused: Boolean) = onMain { player?.playWhenReady = !paused }
@@ -370,6 +420,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
     fun close() {
         main.post {
             closed = true
+            scope.cancel()
             releasePlayer()
             surfaceView = null
         }
@@ -390,9 +441,9 @@ internal class Media3PlayerHost(private val appContext: Context) {
 
     // --- Inside ---
 
-    private fun buildPlayer(headers: Map<String, String>): ExoPlayer {
+    private fun buildPlayer(state: FileState): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
-            .setDefaultRequestProperties(headers)
+            .setDefaultRequestProperties(state.item.headers)
             .setAllowCrossProtocolRedirects(true)
         // Files on the device too: the app's cached addon subtitles.
         val data = DefaultDataSource.Factory(appContext, http)
@@ -407,8 +458,22 @@ internal class Media3PlayerHost(private val appContext: Context) {
                 return sink
             }
         }
+        // The frame rate a Matroska header states, as soon as it is read.
+        val extractors = FrameRateExtractorsFactory { rate ->
+            main.post {
+                if (!current(state) || state.format.frameRate != null) return@post
+                Log.i(LogTag, "second engine: frame rate ${"%.3f".format(Locale.ROOT, rate)} stated by the file")
+                updateFormat(state, state.format.copy(frameRate = rate))
+            }
+        }
+        // Playback waits while the start is held; everything else is as by default.
+        val loads = object : DefaultLoadControl() {
+            override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean =
+                !state.holding && super.shouldStartPlayback(parameters)
+        }
         return ExoPlayer.Builder(appContext, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(data))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(data, extractors))
+            .setLoadControl(loads)
             .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(appContext))
             .setLooper(Looper.getMainLooper())
             .build()
@@ -442,6 +507,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
         state.format = next
         frame.update { it.copy(videoWidth = next.width, videoHeight = next.height) }
         emit(state, PlayerEvent.VideoFormatChanged(next))
+        next.frameRate?.let { releaseHoldFor(state, it) }
     }
 
     private fun selectTrack(type: Int, id: String?) {
@@ -452,8 +518,10 @@ internal class Media3PlayerHost(private val appContext: Context) {
             return
         }
         val target = findTrack(current.currentTracks, type, id) ?: return
+        // A sound chosen while the start is held is kept for the release, which turns it on.
+        val held = type == C.TRACK_TYPE_AUDIO && file?.holding == true
         current.trackSelectionParameters = builder
-            .setTrackTypeDisabled(type, false)
+            .setTrackTypeDisabled(type, held)
             .setOverrideForType(TrackSelectionOverride(target.first.mediaTrackGroup, target.second))
             .build()
     }
@@ -537,6 +605,22 @@ internal class Media3PlayerHost(private val appContext: Context) {
         }
         hidden.value = Media3HiddenSubtitles(state.item, unshowableLanguages)
         emit(state, PlayerEvent.TracksChanged(PlayerTracks(audio, subs, selectedAudio, selectedSub)))
+    }
+
+    /**
+     * With the tracks known, a held start goes on: at the video track's own
+     * rate (an MP4 states it there; a Matroska header has already said it), or
+     * without one, when the file states none and there is nothing to wait for.
+     */
+    private fun holdUntilRateKnown(state: FileState, tracks: Tracks) {
+        if (!state.holding || state.holdReleasing) return
+        val stated = tracks.groups.asSequence()
+            .filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { group -> (0 until group.length).asSequence().map { group.getTrackFormat(it).frameRate } }
+            .firstOrNull { it.isFinite() && it > 0f }
+            ?.toDouble()
+        if (stated != null && state.format.frameRate == null) updateFormat(state, state.format.copy(frameRate = stated))
+        releaseHoldFor(state, state.format.frameRate)
     }
 
     private fun checkVideoTrack(state: FileState, tracks: Tracks) {
@@ -663,6 +747,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
             checkVideoTrack(state, tracks)
             selectPendingSubtitle(state, tracks)
             reportTracks(state, tracks)
+            holdUntilRateKnown(state, tracks)
         }
 
         override fun onCues(cueGroup: CueGroup) {
@@ -842,6 +927,9 @@ internal class Media3PlayerHost(private val appContext: Context) {
         const val LogTag = "HALO_TV"
         const val DolbyVisionMime = "video/dolby-vision"
         const val TickMs = 500L
+
+        /** The longest a start is held for the display, whatever it does. */
+        const val HoldMaxMs = 10_000L
         const val NoPictureTimeoutMs = 10_000L
         const val SoundReopenMs = 300L
 

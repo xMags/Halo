@@ -19,6 +19,7 @@ import com.lastprojects.halo.storage.AndroidPreferencesStore
 import com.lastprojects.halo.tv.player.PassthroughFormat
 import com.lastprojects.halo.tv.player.SoundStart
 import com.lastprojects.halo.tv.player.TvAudioOutput
+import com.lastprojects.halo.tv.player.TvDisplaySettle
 import com.lastprojects.halo.tv.player.TvDolbyVisionSources
 import com.lastprojects.halo.tv.player.TvEngineSurface
 import com.lastprojects.halo.tv.player.TvPlaybackEngines
@@ -82,6 +83,8 @@ class TvActivity : ComponentActivity() {
         hosts.playerHost.passthroughForLoad = audioOutput
         // The second engine asks the same output what it may send on untouched.
         secondEngine.soundPolicy = audioOutput.secondEngine
+        // Its files start once the display has taken their rate and the sound output is back.
+        secondEngine.startHold = TvDisplaySettle(this, deviceStore, audioOutput)
         // A file mpv would only open to hand over for its sound starts in the
         // second engine at once, where that engine has proven itself here.
         // Its picture comes from the hardware decoder only, as in a hand-over.

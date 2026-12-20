@@ -272,7 +272,7 @@ internal fun TvFrameRateMatching(frameRate: Double?, pictureShown: Boolean, enab
 /** How long a player may show no picture before the display's own mode comes back. */
 private const val NoPictureRestoreMs = 15_000L
 
-private fun Display.Mode.toOption() = DisplayModeOption(modeId, physicalWidth, physicalHeight, refreshRate)
+internal fun Display.Mode.toOption() = DisplayModeOption(modeId, physicalWidth, physicalHeight, refreshRate)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

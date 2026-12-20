@@ -23,6 +23,12 @@ internal interface Media3SoundPolicy {
 /** The second engine sends [item]'s sound on untouched as [encoding]; [starts] counts the outputs opened for it. */
 internal data class Media3SoundState(val item: MediaItem, val encoding: Int, val starts: Int)
 
+/** Waits, before a file starts, for the display to take its frame rate; see [Media3PlayerHost.startHold]. */
+internal fun interface Media3StartHold {
+    /** Returns once the display shows [frameRate]'s mode and its sound output is back; at once for nothing to wait for. */
+    suspend fun awaitDisplayFor(frameRate: Double?)
+}
+
 /** [item]'s subtitle tracks the app cannot show, by language (null for a track without one). */
 internal data class Media3HiddenSubtitles(val item: MediaItem, val languages: List<String?>)
 
