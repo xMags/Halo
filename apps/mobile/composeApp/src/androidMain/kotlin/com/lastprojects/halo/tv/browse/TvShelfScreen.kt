@@ -1,5 +1,6 @@
 package com.lastprojects.halo.tv.browse
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,7 +54,7 @@ internal fun TvShelfScreen(graph: SessionGraph, snapshot: ShelfSnapshot?, naviga
     val count = "${items.size} ${if (items.size == 1) "title" else "titles"}"
 
     Column(Modifier.fillMaxSize().padding(top = TvMetrics.VerticalMargin)) {
-        Column(Modifier.padding(start = TvMetrics.SideMargin + 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(start = GridStart, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(snapshot?.title ?: "Catalog", style = TvType.Title)
             Text(listOfNotNull(snapshot?.source, count).joinToString(" · "), style = TvType.Meta.copy(color = HaloColors.TextDim))
         }
@@ -66,11 +67,14 @@ internal fun TvShelfScreen(graph: SessionGraph, snapshot: ShelfSnapshot?, naviga
             )
             return@Column
         }
+        // The posters fill their columns, so the grid ends at the page's right margin.
+        BoxWithConstraints {
+        val posterWidth = (maxWidth - GridStart - TvMetrics.SideMargin - TvMetrics.CardGap * (GridColumns - 1)) / GridColumns
         TvGrid(
-            columns = 7,
+            columns = GridColumns,
             state = gridState,
             contentPadding = PaddingValues(
-                start = TvMetrics.SideMargin + 8.dp,
+                start = GridStart,
                 end = TvMetrics.SideMargin,
                 top = 8.dp,
                 bottom = TvMetrics.VerticalMargin + 24.dp,
@@ -84,7 +88,7 @@ internal fun TvShelfScreen(graph: SessionGraph, snapshot: ShelfSnapshot?, naviga
                     posterUrl = meta.poster,
                     fallbackUrl = metahubPosterUrl(meta.id),
                     subtitle = meta.releaseInfo,
-                    width = 112.dp,
+                    width = posterWidth,
                     onClick = { navigation.openDetail(MetaRef(meta.type, meta.id)) },
                     onMenu = { menus.openPoster(meta) },
                     modifier = if (meta == items.first()) Modifier.defaultFocus(memory, key) else Modifier.rememberFocus(memory, key),
@@ -103,5 +107,11 @@ internal fun TvShelfScreen(graph: SessionGraph, snapshot: ShelfSnapshot?, naviga
                 }
             }
         }
+        }
     }
 }
+
+private const val GridColumns = 7
+
+/** Where the heading and the grid start: the page margin and a little, past the focus ring. */
+private val GridStart = TvMetrics.SideMargin + 8.dp
