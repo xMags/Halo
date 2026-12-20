@@ -63,7 +63,14 @@ void PlaybackStats::describe() {
 void PlaybackStats::sample() {
     const qint64 late = sinceTick_.restart() - kTickMs;
     const Counters now = counters();
-    const Counters before = last_.value_or(now);
+    Counters before = last_.value_or(now);
+    // mpv restarts its counters when the video output starts, which can be
+    // after the file is reported loaded: a counter that went back starts
+    // the count again from here.
+    if (now.dropped < before.dropped || now.decoderDropped < before.decoderDropped ||
+        now.delayed < before.delayed || now.mistimed < before.mistimed) {
+        before = now;
+    }
     last_ = now;
     const int previews = previewFrames_;
     previewFrames_ = 0;
