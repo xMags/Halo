@@ -29,6 +29,9 @@ class DetailModel : public QObject {
     Q_PROPERTY(int season READ season NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList episodes READ episodes NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList credits READ credits NOTIFY changed FINAL)
+    /// Whether a cast card can open its person page: the server, or without
+    /// an account the device's own TMDB key, answers people lookups.
+    Q_PROPERTY(bool peopleAvailable READ peopleAvailable NOTIFY peopleAvailableChanged FINAL)
     Q_PROPERTY(QVariantList about READ about NOTIFY changed FINAL)
     /// "More like this": titles of the same genre, and the genre they share.
     Q_PROPERTY(QVariantList similar READ similar NOTIFY similarChanged FINAL)
@@ -61,6 +64,9 @@ public:
     [[nodiscard]] int season() const noexcept { return season_; }
     [[nodiscard]] QVariantList episodes() const { return episodes_; }
     [[nodiscard]] QVariantList credits() const { return credits_; }
+    [[nodiscard]] bool peopleAvailable() const {
+        return data_.capabilities.loaded() && data_.capabilities.capabilities().people;
+    }
     [[nodiscard]] QVariantList about() const { return about_; }
     [[nodiscard]] QVariantList similar() const { return similar_; }
     [[nodiscard]] QString similarGenre() const { return similarGenre_; }
@@ -89,6 +95,7 @@ public:
 
 signals:
     void changed();
+    void peopleAvailableChanged();
     void similarChanged();
 
 private:

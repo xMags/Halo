@@ -40,6 +40,8 @@ DetailModel::DetailModel(AppData& data, core::LocalPrefs& prefs, QObject* parent
     });
     connect(&data_.library, &core::LibraryRepository::changed, this, &DetailModel::rebuild);
     connect(&data_.watchStates, &core::WatchStateRepository::changed, this, &DetailModel::rebuild);
+    connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this,
+            &DetailModel::peopleAvailableChanged);
 }
 
 void DetailModel::open(const QString& type, const QString& id) {

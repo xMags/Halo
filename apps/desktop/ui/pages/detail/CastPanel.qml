@@ -5,9 +5,10 @@ import QtQuick.Templates as T
 import Halo.App
 import Halo.Ui
 
-// The cast and crew as portrait cards on a glass panel (`CastPanel`). A card
-// opens the person's page by TMDB id when the cast entry gave one; without
-// one it looks them up on IMDb in the browser.
+// The cast and crew as portrait cards on a glass panel (`CastPanel`). Where
+// people lookups are offered, a card opens the person's page: by TMDB id when
+// the cast entry gave one, else by name. Without them it looks the person up
+// on IMDb in the browser.
 Glass {
     id: root
 
@@ -47,15 +48,15 @@ Glass {
                 id: card
 
                 required property var modelData
-                readonly property bool byId: modelData.tmdbId > 0
-
                 width: 128
                 height: 160 + 10 + nameText.implicitHeight + 3 + roleText.implicitHeight
                 focusPolicy: Qt.TabFocus
                 Accessible.name: modelData.name
                 onClicked: {
-                    if (card.byId)
-                        root.navigator.push({ name: "person", tmdbId: card.modelData.tmdbId })
+                    if (root.model.peopleAvailable)
+                        root.navigator.push({ name: "person", tmdbId: card.modelData.tmdbId || 0,
+                                              personName: card.modelData.name,
+                                              photo: card.modelData.photo || "" })
                     else
                         Qt.openUrlExternally("https://www.imdb.com/find/?q="
                                              + encodeURIComponent(card.modelData.name.trim()) + "&s=nm")
@@ -75,7 +76,7 @@ Glass {
 
                         // Says the card leaves the app before it is pressed.
                         Rectangle {
-                            visible: !card.byId
+                            visible: !root.model.peopleAvailable
                             x: parent.width - width - 8
                             y: 8 + (card.hovered || card.visualFocus ? 0 : -4)
                             width: 24

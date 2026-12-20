@@ -33,10 +33,32 @@ Item {
         bioOpen = false
         // A new visit starts at the top, not where the last person was left.
         scroll.contentY = 0
-        model.open(navigator.screen.tmdbId)
+        load()
+    }
+
+    // A cast entry without a TMDB id is looked up by its name.
+    function load() {
+        const screen = navigator.screen
+        if (screen.tmdbId > 0)
+            model.open(screen.tmdbId)
+        else
+            model.openByName(screen.personName || "", screen.photo || "")
     }
 
     Component.onCompleted: begin()
+
+    // Nobody has exactly that name: IMDb's search finds them instead, and
+    // this page goes.
+    Connections {
+        target: root.model
+
+        function onNobodyByName(searchUrl) {
+            if (root.navigator.screen.name !== "person" || root.navigator.entry !== root.openedEntry)
+                return
+            Qt.openUrlExternally(searchUrl)
+            root.navigator.pop()
+        }
+    }
 
     Connections {
         target: root.navigator
@@ -461,7 +483,7 @@ Item {
                     Button {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("Try again")
-                        onClicked: root.model.open(root.navigator.screen.tmdbId)
+                        onClicked: root.load()
                     }
                 }
             }

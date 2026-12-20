@@ -46,12 +46,21 @@ public:
     [[nodiscard]] bool partial() const noexcept { return partial_; }
 
     Q_INVOKABLE void open(qint64 tmdbId);
+    /// For a cast entry without a TMDB id: the person with exactly this name,
+    /// the most popular of several. `photo` shows while they are looked up.
+    /// Nobody by that name emits `nobodyByName` with IMDb's search for it.
+    Q_INVOKABLE void openByName(const QString& name, const QString& photo);
     Q_INVOKABLE void setFilter(const QString& key);
 
 signals:
     void changed();
+    void nobodyByName(const QString& searchUrl);
 
 private:
+    /// Forgets the shown person and starts a new lookup; the new generation.
+    quint64 begin();
+    void fetch(qint64 tmdbId, quint64 generation);
+    void fail(const QString& message);
     void rebuild();
 
     AppData& data_;

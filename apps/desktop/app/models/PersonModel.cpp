@@ -1,5 +1,6 @@
 #include "models/PersonModel.h"
 
+#include "browse/DetailFacts.h"
 #include "people/PeopleReaders.h"
 
 #include <QJsonObject>
@@ -29,8 +30,7 @@ const QList<FilterChip>& chips() {
 
 PersonModel::PersonModel(AppData& data, QObject* parent) : QObject(parent), data_(data) {}
 
-void PersonModel::open(qint64 tmdbId) {
-    core::Backend* const client = data_.backend();
+quint64 PersonModel::begin() {
     ++generation_;
     if (call_) {
         call_->cancel();
@@ -45,14 +45,65 @@ void PersonModel::open(qint64 tmdbId) {
     filterKey_ = u"all"_s;
     error_.clear();
     loading_ = true;
+    return generation_;
+}
+
+void PersonModel::fail(const QString& message) {
+    loading_ = false;
+    error_ = message;
     rebuild();
-    if (client == nullptr || tmdbId <= 0) {
-        loading_ = false;
-        error_ = tr("Sign in to see this person.");
-        emit changed();
+}
+
+void PersonModel::open(qint64 tmdbId) {
+    const quint64 generation = begin();
+    rebuild();
+    fetch(tmdbId, generation);
+}
+
+void PersonModel::openByName(const QString& name, const QString& photo) {
+    const quint64 generation = begin();
+    const QString wanted = name.trimmed();
+    // Shown while the name is looked up, so the page is not blank.
+    name_ = wanted;
+    photo_ = photo;
+    rebuild();
+    core::Backend* const client = data_.backend();
+    if (client == nullptr) {
+        fail(tr("Sign in to see this person."));
         return;
     }
-    const quint64 generation = generation_;
+    if (wanted.size() < 2) {
+        loading_ = false;
+        emit nobodyByName(core::personSearchUrl(wanted));
+        return;
+    }
+    call_ = client->searchPeople(wanted, [this, generation, wanted](core::Result<QJsonObject> answer) {
+        if (generation != generation_) {
+            return;
+        }
+        call_.reset();
+        if (!answer.has_value()) {
+            fail(answer.error().message);
+            return;
+        }
+        const std::optional<core::PersonSummary> person =
+            core::exactNamePerson(core::readPeopleSearch(*answer).people, wanted);
+        if (!person.has_value()) {
+            loading_ = false;
+            emit changed();
+            emit nobodyByName(core::personSearchUrl(wanted));
+            return;
+        }
+        fetch(person->tmdbId, generation);
+    });
+}
+
+void PersonModel::fetch(qint64 tmdbId, quint64 generation) {
+    core::Backend* const client = data_.backend();
+    if (client == nullptr || tmdbId <= 0) {
+        fail(tr("Sign in to see this person."));
+        return;
+    }
     call_ = client->getPerson(tmdbId, [this, generation](core::Result<QJsonObject> answer) {
         if (generation != generation_) {
             return;
