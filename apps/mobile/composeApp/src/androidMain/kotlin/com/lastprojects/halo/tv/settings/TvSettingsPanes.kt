@@ -233,6 +233,7 @@ internal fun LazyListScope.addonsPane(
         item(key = "user/${addon.id}") {
             AddonRow(
                 addon = addon,
+                catalogsHidden = addon.hideCatalogs,
                 busy = state.pendingAction?.endsWith(addon.id) == true,
                 // The built-in addons are what Halo needs to browse at all.
                 onOpen = { onOpenAddon(addon, AddonOwnership.User, addon.transportUrl !in DefaultAddonUrls) },
@@ -241,10 +242,17 @@ internal fun LazyListScope.addonsPane(
     }
     if (addons.global.isEmpty()) return
     item(key = "global-title") { GroupLabel("For everyone") }
+    val hidden = state.settings?.hiddenGlobalCatalogs.orEmpty()
     addons.global.forEach { addon ->
         item(key = "global/${addon.id}") {
-            // Addons for everyone are managed on the server, never removed from an app.
-            AddonRow(addon = addon, busy = state.pendingAction?.endsWith(addon.id) == true, onOpen = { onOpenAddon(addon, AddonOwnership.Global, false) })
+            // Addons for everyone are managed on the server, never removed from an app;
+            // the viewer can only take one off their own Home.
+            AddonRow(
+                addon = addon,
+                catalogsHidden = addon.hideCatalogs || addon.id in hidden,
+                busy = state.pendingAction?.endsWith(addon.id) == true,
+                onOpen = { onOpenAddon(addon, AddonOwnership.Global, false) },
+            )
         }
     }
 }
@@ -274,12 +282,12 @@ private fun AddAddonRow(
 }
 
 @Composable
-private fun AddonRow(addon: AddonEntry, busy: Boolean, onOpen: () -> Unit) {
+private fun AddonRow(addon: AddonEntry, catalogsHidden: Boolean, busy: Boolean, onOpen: () -> Unit) {
     TvRowSurface(
         title = addon.manifest.name,
         hint = when {
             busy -> "Saving…"
-            addon.hideCatalogs -> "Catalogs hidden on Home"
+            catalogsHidden -> "Catalogs hidden on Home"
             else -> "v${addon.manifest.version}"
         },
         onClick = onOpen,

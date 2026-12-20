@@ -48,12 +48,23 @@ internal data class AddonView(
     /** Its own settings page, when it has one and can be configured from here. */
     val configureUrl: String?,
     val logo: String?,
+    /** One for everyone that this viewer has taken off their own Home. */
+    val hiddenByViewer: Boolean = false,
 ) {
     val global: Boolean get() = ownership == AddonOwnership.Global
     val name: String get() = entry.manifest.name.ifBlank { "Unnamed add-on" }
 
     /** Its catalogs are rows on Home now. */
-    val showingOnHome: Boolean get() = summary.catalogCount > 0 && !entry.hideCatalogs && !shadowed
+    val showingOnHome: Boolean get() = summary.catalogCount > 0 && catalogsOn && !shadowed
+
+    /** Its Home switch is on: neither its entry nor, for one for everyone, the viewer hides its catalogs. */
+    val catalogsOn: Boolean get() = !entry.hideCatalogs && !hiddenByViewer
+
+    /**
+     * The viewer can move its Home switch: always on their own; on one for
+     * everyone only while the server does not hide it for everyone.
+     */
+    val homeSwitchMovable: Boolean get() = !global || !entry.hideCatalogs
 
     /** Whether "On Home" means anything for it: it has rows to show, or was hidden before it lost them. */
     val hasHomeSwitch: Boolean get() = !shadowed && (summary.catalogCount > 0 || entry.hideCatalogs)
@@ -68,8 +79,11 @@ internal data class AddonView(
         }
 }
 
-/** Both lists as views, the viewer's own first, each in its saved order. */
-internal fun addonViews(addons: AddonsResponse): List<AddonView> {
+/**
+ * Both lists as views, the viewer's own first, each in its saved order.
+ * [hiddenGlobalCatalogs] names the ones for everyone the viewer has taken off Home.
+ */
+internal fun addonViews(addons: AddonsResponse, hiddenGlobalCatalogs: Set<String> = emptySet()): List<AddonView> {
     fun view(entry: AddonEntry, ownership: AddonOwnership): AddonView {
         val own = ownership == AddonOwnership.User
         val builtIn = own && entry.transportUrl in DefaultAddonUrls
@@ -84,6 +98,7 @@ internal fun addonViews(addons: AddonsResponse): List<AddonView> {
             // not the one in use.
             configureUrl = if (own && !builtIn && !shadowed) configureUrl(entry.transportUrl, entry.manifest) else null,
             logo = webLogoOf(entry.manifest),
+            hiddenByViewer = !own && entry.id in hiddenGlobalCatalogs,
         )
     }
     return addons.user.map { view(it, AddonOwnership.User) } + addons.global.map { view(it, AddonOwnership.Global) }

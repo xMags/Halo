@@ -141,4 +141,46 @@ class UserSettingsTest {
         assertEquals(UserSettings.Empty, payload.value)
         assertNull(payload.value.playbackRate)
     }
+
+    @Test
+    fun keepsTheAddonsForEveryoneTheViewerTookOffHome() {
+        val decoded = HaloJson.decodeFromString<SettingsPayload>(
+            """{"value":{"hiddenGlobalCatalogs":["g1",7,"g2"],"other":"keep"},"updatedAt":1}""",
+        ).value
+        // A value of the wrong type is skipped, not fatal.
+        assertEquals(setOf("g1", "g2"), decoded.hiddenGlobalCatalogs)
+
+        val shown = decoded.withGlobalCatalogsHidden("g1", hidden = false).withGlobalCatalogsHidden("g3", hidden = true)
+        assertEquals(setOf("g2", "g3"), shown.hiddenGlobalCatalogs)
+        assertContains(HaloJson.encodeToString(SettingsPayload(shown, 2)), "\"other\":\"keep\"")
+        // Hiding one twice keeps a single copy.
+        assertEquals(setOf("g2", "g3"), shown.withGlobalCatalogsHidden("g3", hidden = true).hiddenGlobalCatalogs)
+        // With none left, the key goes rather than staying as an empty list.
+        val none = shown.withGlobalCatalogsHidden("g2", false).withGlobalCatalogsHidden("g3", false)
+        assertTrue("hiddenGlobalCatalogs" !in none.raw)
+        assertEquals(emptySet(), UserSettings.Empty.hiddenGlobalCatalogs)
+    }
+
+    @Test
+    fun takesTheCatalogsOfHiddenAddonsForEveryoneOutOfTheEffectiveList() {
+        fun entry(id: String) = AddonEntry(
+            id = id,
+            manifest = Manifest(
+                id = "m.$id",
+                version = "1.0.0",
+                name = id,
+                resources = listOf(ManifestResource("catalog")),
+                types = listOf("movie"),
+                catalogs = listOf(ManifestCatalog(type = "movie", id = "top")),
+            ),
+            position = 0,
+        )
+        val addons = AddonsResponse(global = listOf(entry("g1"), entry("g2")), user = listOf(entry("u1")))
+
+        val effective = addons.effective(setOf("g1", "u1", "gone"))
+        assertEquals(listOf("g1", "g2", "u1"), effective.map { it.id })
+        // Only the global entry named is emptied; an own id in the list is ignored.
+        assertEquals(listOf(0, 1, 1), effective.map { it.manifest.catalogs.size })
+        assertEquals(addons.effective, addons.effective(emptySet()))
+    }
 }

@@ -114,7 +114,7 @@ internal class SessionGraph(
     /** TMDB's own client: the viewer's key may be in its URLs, so it keeps no response cache. */
     private val tmdbHttp = tmdbHttpClient()
 
-    /** Account-only calls (who is signed in, the admin's global addons); null without an account. */
+    /** Account-only calls (who is signed in); null without an account. */
     val accountClient: HaloClient? = when (mode) {
         is SessionMode.Account -> HaloClient(mode.serverUrl, mode.tokens, httpClient, mode.onUnauthorized)
         SessionMode.Device -> null
@@ -135,12 +135,12 @@ internal class SessionGraph(
 
     val cache = QueryCache(scope, clock)
 
-    val addons = AddonsRepository(backend, cache)
+    val settings = SettingsRepository(backend, cache, keyValueStore, clock)
+    val addons = AddonsRepository(backend, cache, settings)
     val account = AccountRepository(accountClient, cache)
     val browse = BrowseRepository(backend, cache, addons)
     val library = LibraryRepository(backend, cache, clock)
     val watchStates = WatchStateRepository(backend, cache, clock)
-    val settings = SettingsRepository(backend, cache, keyValueStore, clock)
 
     /**
      * Hashes a source over range requests so subtitle results match the exact

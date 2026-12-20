@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -67,6 +68,20 @@ data class AddonsResponse(
      */
     val effective: List<AddonEntry>
         get() = global + user.filterNot { it.providedGlobally }
+
+    /**
+     * [effective], with the catalogs of the add-ons for everyone that this
+     * viewer has turned off ([UserSettings.hiddenGlobalCatalogs]) left out, as
+     * the server leaves out the catalogs of an add-on hidden on its own entry.
+     */
+    fun effective(hiddenGlobalCatalogs: Set<String>): List<AddonEntry> {
+        // Only ids of entries for everyone count: the viewer's own are hidden on the entry.
+        val hidden = global.mapTo(HashSet()) { it.id }.apply { retainAll(hiddenGlobalCatalogs) }
+        if (hidden.isEmpty()) return effective
+        return effective.map { entry ->
+            if (entry.id in hidden) entry.copy(manifest = entry.manifest.copy(catalogs = emptyList())) else entry
+        }
+    }
 }
 
 @Serializable
@@ -249,6 +264,9 @@ enum class SubtitleOutline(val wire: String) {
  * Typed accessors read tolerantly: a value of the wrong JSON type reads as
  * null and the caller falls back to its default, rather than failing.
  */
+/** The synced settings key of [UserSettings.hiddenGlobalCatalogs]. */
+private const val HiddenGlobalCatalogsKey = "hiddenGlobalCatalogs"
+
 @Serializable(with = UserSettingsSerializer::class)
 data class UserSettings(val raw: JsonObject = EmptySettings) {
     val preferredAudioLang: String? get() = string("preferredAudioLang")
@@ -285,6 +303,16 @@ data class UserSettings(val raw: JsonObject = EmptySettings) {
      */
     val catalogLanguage: String? get() = string("catalogLanguage")
 
+    /**
+     * The add-ons for everyone whose catalogs this viewer has taken off Home,
+     * by their entry ids. The viewer's own choice, synced with the rest of
+     * these settings: the add-on itself stays as the server has it.
+     */
+    val hiddenGlobalCatalogs: Set<String>
+        get() = (raw[HiddenGlobalCatalogsKey] as? JsonArray)
+            ?.mapNotNullTo(LinkedHashSet()) { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content }
+            .orEmpty()
+
     fun withPreferredAudioLang(value: String?) = put("preferredAudioLang", value?.let(::JsonPrimitive))
 
     fun withPreferredSubtitleLang(value: String?) = put("preferredSubtitleLang", value?.let(::JsonPrimitive))
@@ -316,6 +344,12 @@ data class UserSettings(val raw: JsonObject = EmptySettings) {
     fun withAutoplayNextEpisode(value: Boolean?) = put("autoplayNextEpisode", value?.let(::JsonPrimitive))
 
     fun withCatalogLanguage(value: String?) = put("catalogLanguage", value?.let(::JsonPrimitive))
+
+    /** Takes the add-on for everyone with entry id [addonId] off Home for this viewer ([hidden]), or puts it back. */
+    fun withGlobalCatalogsHidden(addonId: String, hidden: Boolean): UserSettings {
+        val next = if (hidden) hiddenGlobalCatalogs + addonId else hiddenGlobalCatalogs - addonId
+        return put(HiddenGlobalCatalogsKey, next.takeIf { it.isNotEmpty() }?.let { ids -> JsonArray(ids.map(::JsonPrimitive)) })
+    }
 
     /** Sets [key], or removes it when [value] is null. Every other key survives untouched. */
     private fun put(key: String, value: JsonElement?): UserSettings =

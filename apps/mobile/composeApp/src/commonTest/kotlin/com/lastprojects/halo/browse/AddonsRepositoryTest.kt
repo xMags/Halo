@@ -10,7 +10,10 @@ import com.lastprojects.halo.cache.QueryCache
 import io.ktor.http.content.TextContent
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import com.lastprojects.halo.api.ManifestCatalog
 import com.lastprojects.halo.sync.FakeClock
+import com.lastprojects.halo.sync.FakeStore
+import com.lastprojects.halo.sync.SettingsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -42,6 +45,26 @@ class AddonsRepositoryTest {
         val effective = repository.observeEffective().first { it.value != null }.value
 
         assertEquals(listOf("cinemeta-global", "acmecloud"), effective?.map { it.id })
+    }
+
+    @Test
+    fun leavesOutTheCatalogsOfAddonsForEveryoneTheViewerTurnedOff() = runTest {
+        val top = listOf(ManifestCatalog(type = "movie", id = "top"))
+        val api = browseApi { request ->
+            if (request.url.encodedPath == "/settings") {
+                """{"value":{"hiddenGlobalCatalogs":["cinemeta"]},"updatedAt":1}"""
+            } else {
+                addonsJson(global = listOf(addon("cinemeta", catalogs = top), addon("tmdb", catalogs = top)), user = listOf(addon("acmecloud", catalogs = top)))
+            }
+        }
+        val clock = FakeClock()
+        val cache = QueryCache(backgroundScope, clock)
+        val repository = AddonsRepository(api.client, cache, SettingsRepository(api.client, cache, FakeStore(), clock))
+
+        // Never the unfiltered list first: it waits for the settings.
+        val first = repository.observeEffective().first { it.value != null }.value
+        assertEquals(listOf(0, 1, 1), first?.map { it.manifest.catalogs.size })
+        assertEquals(listOf(0, 1, 1), repository.effective().map { it.manifest.catalogs.size })
     }
 
     @Test

@@ -233,7 +233,7 @@ private fun settingsBlocks(
                 else -> SettingsCard {
                     SettingLinkRow(
                         label = "Add-ons",
-                        value = addonCountsLine(state.addons),
+                        value = addonCountsLine(state.addons, state.settings?.hiddenGlobalCatalogs.orEmpty()),
                         onClick = onOpenAddons,
                         icon = HaloIcons.Addons,
                     )

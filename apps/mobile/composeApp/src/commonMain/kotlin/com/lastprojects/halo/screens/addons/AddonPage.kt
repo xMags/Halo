@@ -85,7 +85,8 @@ internal fun AddonPage(
     var movedTo by remember { mutableStateOf<String?>(null) }
     var change by remember { mutableStateOf<AddressChange?>(null) }
     var confirmingUninstall by remember { mutableStateOf(false) }
-    val views = remember(state.addons) { state.addons?.let(::addonViews) }
+    val hidden = state.settings?.hiddenGlobalCatalogs.orEmpty()
+    val views = remember(state.addons, hidden) { state.addons?.let { addonViews(it, hidden) } }
     val view = views?.let { all ->
         all.firstOrNull { it.entry.id == id && it.global == global }
             ?: movedTo?.let { url -> all.firstOrNull { !it.global && it.entry.transportUrl == url } }
@@ -128,13 +129,17 @@ internal fun AddonPage(
                     item(key = "intro") { Intro(view) }
                     if (view.hasHomeSwitch) {
                         item(key = "home") {
-                            // Add-ons for everyone are managed on the server, never here.
-                            val canSwitch = canMutate && !view.global
+                            // On one for everyone it is only this viewer's Home.
+                            val canSwitch = canMutate && view.homeSwitchMovable
                             SettingsCard {
                                 SettingSwitchRow(
                                     label = "Show on Home",
-                                    detail = if (view.global) "Set on the server for everyone." else "Its catalogs appear as rows on Home.",
-                                    checked = !view.entry.hideCatalogs,
+                                    detail = when {
+                                        !view.homeSwitchMovable -> "The server keeps it off Home for everyone."
+                                        view.global -> "Only on your Home: it stays installed for everyone."
+                                        else -> "Its catalogs appear as rows on Home."
+                                    },
+                                    checked = view.catalogsOn,
                                     interactive = canSwitch,
                                     busy = state.pendingAction?.endsWith("catalogs-${view.entry.id}") == true,
                                     onChange = { session.toggleCatalogs(view.entry, view.ownership) },

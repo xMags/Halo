@@ -222,7 +222,8 @@ internal fun TvSettingsScreen(
             is TvSettingsPanel.Addon -> AddonPanel(
                 entry = open.entry,
                 ownership = open.ownership,
-                editable = open.ownership == AddonOwnership.User,
+                catalogsHidden = open.entry.hideCatalogs ||
+                    (open.ownership == AddonOwnership.Global && open.entry.id in state.settings?.hiddenGlobalCatalogs.orEmpty()),
                 busy = state.pendingAction != null,
                 removable = open.removable,
                 position = state.addons?.let { addons ->
@@ -315,8 +316,8 @@ private fun ChoicePanel(
 private fun AddonPanel(
     entry: AddonEntry,
     ownership: AddonOwnership,
-    /** False for an addon for everyone, which is managed on the server. */
-    editable: Boolean,
+    /** Its catalogs are off Home: by its entry or, for one for everyone, by the viewer. */
+    catalogsHidden: Boolean,
     /** A change is saving; presses wait for it. */
     busy: Boolean,
     removable: Boolean,
@@ -332,15 +333,24 @@ private fun AddonPanel(
         subtitle = if (ownership == AddonOwnership.Global) "For everyone on this server" else "Yours",
         onDismiss = onDismiss,
     ) {
-        if (!editable) {
-            Text("Addons for everyone are managed on the server.", style = TvType.Body)
-            return@TvSidePanel
-        }
         // The rows stay while a change saves, so the one in focus keeps it;
         // presses then wait for the save instead of piling up.
         fun whenIdle(action: () -> Unit): () -> Unit = { if (!busy) action() }
+        if (ownership == AddonOwnership.Global) {
+            // Managed on the server: the viewer can only take it off their own Home.
+            if (entry.hideCatalogs) {
+                Text("The server keeps it off Home for everyone.", style = TvType.Body)
+            } else {
+                TvRowSurface(
+                    title = if (catalogsHidden) "Show its catalogs on Home" else "Hide its catalogs on Home",
+                    hint = "Only on your Home: it stays installed for everyone",
+                    onClick = whenIdle(onToggleCatalogs),
+                )
+            }
+            return@TvSidePanel
+        }
         TvRowSurface(
-            title = if (entry.hideCatalogs) "Show its catalogs on Home" else "Hide its catalogs on Home",
+            title = if (catalogsHidden) "Show its catalogs on Home" else "Hide its catalogs on Home",
             onClick = whenIdle(onToggleCatalogs),
         )
         // Order is priority: earlier addons are asked first. The panel stays

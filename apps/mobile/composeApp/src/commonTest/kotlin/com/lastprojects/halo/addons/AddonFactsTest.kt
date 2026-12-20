@@ -227,7 +227,33 @@ class AddonFactsTest {
         assertEquals(listOf(null, "https://t.test/key=K/configure", null, null), views.map { it.configureUrl })
         assertEquals(listOf(true, false, false, false), views.map { it.showingOnHome })
         assertEquals(listOf(true, false, false, true), views.map { it.hasHomeSwitch })
-        assertEquals("4 installed · 1 on Home", addonCountsLine(addons))
+        assertEquals("4 installed · 1 on Home", addonCountsLine(addons, emptySet()))
+    }
+
+    @Test
+    fun theViewerTakesAnAddonForEveryoneOffTheirOwnHome() {
+        fun global(id: String, hidden: Boolean = false) = AddonEntry(
+            id = id,
+            manifest = manifest(resources = listOf("catalog"), catalogs = listOf(catalog("movie", "Top"))),
+            position = 0,
+            hideCatalogs = hidden,
+        )
+        val own = AddonEntry(
+            id = "own",
+            transportUrl = "https://own.test/manifest.json",
+            manifest = manifest(resources = listOf("catalog"), catalogs = listOf(catalog("movie", "Top"))),
+            position = 0,
+        )
+        val addons = AddonsResponse(global = listOf(global("shown"), global("mine"), global("server", hidden = true)), user = listOf(own))
+        // "own" in the list is ignored: the viewer's own are hidden on the entry.
+        val views = addonViews(addons, setOf("mine", "own")).associateBy { it.entry.id }
+
+        assertEquals(listOf(true, true, false, false), listOf("own", "shown", "mine", "server").map { views.getValue(it).catalogsOn })
+        assertTrue(views.getValue("mine").hiddenByViewer)
+        assertFalse(views.getValue("own").hiddenByViewer)
+        // The viewer can move every switch but one the server hides for everyone.
+        assertEquals(listOf(true, true, true, false), listOf("own", "shown", "mine", "server").map { views.getValue(it).homeSwitchMovable })
+        assertEquals("4 installed · 2 on Home", addonCountsLine(addons, setOf("mine")))
     }
 
     @Test

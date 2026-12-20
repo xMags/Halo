@@ -87,7 +87,8 @@ internal fun AddonsScreen(
     val bodyHaze = rememberHazeState()
     var adding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    val views = remember(state.addons) { state.addons?.let(::addonViews) }
+    val hidden = state.settings?.hiddenGlobalCatalogs.orEmpty()
+    val views = remember(state.addons, hidden) { state.addons?.let { addonViews(it, hidden) } }
     val canMutate = state.pendingAction == null
 
     val closeAdding = {
@@ -185,8 +186,8 @@ internal fun AddonsScreen(
 }
 
 /** Settings' summary of the add-ons page: "5 installed · 3 on Home". */
-internal fun addonCountsLine(addons: com.lastprojects.halo.api.AddonsResponse): String {
-    val views = addonViews(addons)
+internal fun addonCountsLine(addons: com.lastprojects.halo.api.AddonsResponse, hiddenGlobalCatalogs: Set<String>): String {
+    val views = addonViews(addons, hiddenGlobalCatalogs)
     return "${views.size} installed · ${views.count { it.showingOnHome }} on Home"
 }
 
@@ -215,8 +216,8 @@ private fun AddonGroup(
         views.forEachIndexed { index, view ->
             AddonListRow(
                 view = view,
-                // Add-ons for everyone are managed on the server, never here.
-                canSwitch = canMutate && !view.global,
+                // On one for everyone it is only this viewer's Home.
+                canSwitch = canMutate && view.homeSwitchMovable,
                 busy = pendingAction?.endsWith("catalogs-${view.entry.id}") == true,
                 onToggleCatalogs = { onToggleCatalogs(view.entry, view.ownership) },
                 onOpen = { onOpenAddon(view.entry.id, view.global) },
@@ -265,7 +266,7 @@ private fun AddonListRow(
             RowSpinner()
         } else if (view.hasHomeSwitch) {
             HaloSwitch(
-                checked = !view.entry.hideCatalogs,
+                checked = view.catalogsOn,
                 enabled = canSwitch,
                 contentDescription = "Show ${view.name} on Home",
                 onCheckedChange = { onToggleCatalogs() },

@@ -1,6 +1,7 @@
 package com.lastprojects.halo.browse
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.AddonsResponse
@@ -11,6 +12,7 @@ import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.addons.ReplaceRefusal
 import com.lastprojects.halo.addons.Replaced
 import com.lastprojects.halo.addons.replaceAddon
+import com.lastprojects.halo.sync.SettingsRepository
 
 /**
  * The installed addons: the server's list for everyone and the caller's own.
@@ -26,14 +28,42 @@ import com.lastprojects.halo.addons.replaceAddon
 class AddonsRepository(
     private val client: HaloBackend,
     private val cache: QueryCache,
+    /**
+     * Where the viewer's own choices about the add-ons for everyone live
+     * ([com.lastprojects.halo.api.UserSettings.hiddenGlobalCatalogs]); null
+     * applies none, which only tests that never meet them rely on.
+     */
+    private val settings: SettingsRepository? = null,
 ) {
     /** The raw split, which only the settings screen needs; everything else browses. */
     fun observe(): Flow<QueryState<AddonsResponse>> =
         cache.query(HaloKey.Addons, HaloKey.Addons.staleMs) { client.getAddons() }
 
-    /** Resolution order: global addons first, then the caller's own. */
-    fun observeEffective(): Flow<QueryState<List<AddonEntry>>> = observe().map { state ->
-        QueryState(state.value?.effective, state.isFetching, state.error)
+    /**
+     * Resolution order: global addons first, then the caller's own, without the
+     * catalogs of any add-on for everyone the viewer has turned off.
+     *
+     * With add-ons for everyone in the list, it waits for the settings saying
+     * which are off rather than showing their catalogs and then taking them
+     * away; settings that cannot be read at all turn none off.
+     */
+    fun observeEffective(): Flow<QueryState<List<AddonEntry>>> {
+        val settings = settings ?: return observe().map { state ->
+            QueryState(state.value?.effective, state.isFetching, state.error)
+        }
+        return combine(observe(), settings.observe()) { addons, preferences ->
+            val response = addons.value
+            val hidden = when {
+                preferences.value != null -> preferences.value.hiddenGlobalCatalogs
+                preferences.error != null || response?.global.isNullOrEmpty() -> emptySet()
+                else -> null
+            }
+            when {
+                response == null -> QueryState(null, addons.isFetching, addons.error)
+                hidden == null -> QueryState(null, isFetching = true, error = null)
+                else -> QueryState(response.effective(hidden), addons.isFetching, addons.error)
+            }
+        }
     }
 
     /**
@@ -46,11 +76,9 @@ class AddonsRepository(
      * this long before anyone opens search.
      */
     suspend fun effective(): List<AddonEntry> {
-        val cached = cache.peek<AddonsResponse>(HaloKey.Addons)
-        if (cached != null) return cached.effective
-        val fetched = client.getAddons()
-        cache.set(HaloKey.Addons, fetched)
-        return fetched.effective
+        val response = cache.peek<AddonsResponse>(HaloKey.Addons) ?: client.getAddons().also { cache.set(HaloKey.Addons, it) }
+        if (response.global.isEmpty()) return response.effective
+        return response.effective(settings?.current()?.hiddenGlobalCatalogs.orEmpty())
     }
 
     /** Declares the caller's own addons, array order being priority. */

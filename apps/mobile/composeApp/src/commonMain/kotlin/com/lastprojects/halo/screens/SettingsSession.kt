@@ -68,9 +68,10 @@ internal class SettingsSession(
     }
 
     /*
-     * Every change here is to the viewer's own list. The add-ons installed for
-     * everyone are managed on the server, never from an app, so an entry the
-     * server provides is refused rather than sent.
+     * Every change to an add-on list here is to the viewer's own. The add-ons
+     * installed for everyone are managed on the server, never from an app, so
+     * removing or moving one is refused rather than sent; the viewer can only
+     * take one off their own Home ([toggleCatalogs]).
      */
 
     private fun refuseServerAddon(ownership: AddonOwnership): Boolean {
@@ -187,10 +188,28 @@ internal class SettingsSession(
         }
     }
 
+    /**
+     * Shows or hides an add-on's catalogs on Home. On one of the viewer's own
+     * it is the entry's setting; on one for everyone it is only the viewer's
+     * choice, kept in their synced settings, and the server's entry stays as
+     * it is. One the server hides for everyone cannot be shown.
+     */
     fun toggleCatalogs(entry: AddonEntry, ownership: AddonOwnership) {
-        if (refuseServerAddon(ownership)) return
-        launchMutation("user-catalogs-${entry.id}", "Could not update catalog visibility. Try again.") {
-            graph.addons.setHideCatalogs(entry.id, !entry.hideCatalogs)
+        if (ownership == AddonOwnership.User) {
+            launchMutation("user-catalogs-${entry.id}", "Could not update catalog visibility. Try again.") {
+                graph.addons.setHideCatalogs(entry.id, !entry.hideCatalogs)
+            }
+            return
+        }
+        if (entry.hideCatalogs) {
+            mutationError = "The server keeps this add-on off Home for everyone."
+            return
+        }
+        launchMutation("global-catalogs-${entry.id}", "Could not update catalog visibility. Try again.") {
+            // Against the settings as they are now, not the switch as drawn.
+            graph.settings.update { current ->
+                current.withGlobalCatalogsHidden(entry.id, entry.id !in current.hiddenGlobalCatalogs)
+            }
         }
     }
 
