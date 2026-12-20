@@ -14,6 +14,7 @@ import com.lastprojects.halo.tv.kit.TvSurface
 import com.lastprojects.halo.screens.TitleArt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -187,10 +188,12 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
     var featuredIndex by remember(featured) { mutableIntStateOf(0) }
     var focusedTitle by remember { mutableStateOf<HeroTitle?>(null) }
     var hero by remember { mutableStateOf<HeroTitle?>(null) }
-    // A short pause, so moving across a row does not flicker the hero.
+    // A short pause, so moving across a row does not flicker the hero. Coming
+    // down from the banner there is no pause: the banner's buttons would stay
+    // on screen for it and then go.
     LaunchedEffect(focusedTitle) {
         val next = focusedTitle ?: return@LaunchedEffect
-        delay(HeroFollowMs)
+        if (hero != null) delay(HeroFollowMs)
         hero = next
     }
     // The featured titles take turns until a card takes the hero over.
@@ -250,13 +253,25 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                         title = title,
                         expanded = expanded,
                         bannerShown = bannerShown,
-                        featuredPosition = featuredPosition,
+                        featured = featuredPosition != null,
                         memory = memory,
                         inLibrary = library.value.orEmpty().any {
                             it.id == LibraryRepository.itemId(title.meta.type, title.meta.id) && !it.isRemoved
                         },
                         navigation = navigation,
                     )
+                }
+                // Centred across the page under the banner, not in its text column.
+                if (bannerShown && featuredPosition != null) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, bottom = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FeaturedDots(featuredPosition.first, featuredPosition.second)
+                    }
                 }
             }
             when {
@@ -348,8 +363,8 @@ private fun HeroInfo(
     expanded: Boolean,
     /** The hero shows the banner, not the focused card: its buttons are seen. */
     bannerShown: Boolean,
-    /** Which of the featured titles taking turns this is, and of how many; null for a focused card. */
-    featuredPosition: Pair<Int, Int>?,
+    /** One of the featured titles taking turns, not a focused card. */
+    featured: Boolean,
     memory: TvFocusMemory,
     inLibrary: Boolean,
     navigation: TvBrowseNavigation,
@@ -362,7 +377,7 @@ private fun HeroInfo(
     val overline = when {
         resume?.upNext == true -> "$kind · UP NEXT"
         resume != null -> "$kind · CONTINUE WATCHING"
-        featuredPosition != null -> "FEATURED"
+        featured -> "FEATURED"
         else -> kind
     }
 
@@ -393,10 +408,15 @@ private fun HeroInfo(
             overflow = TextOverflow.Ellipsis,
         )
         AnimatedVisibility(visible = expanded, label = "tv-hero-actions") {
-            val actionsAlpha by animateFloatAsState(if (bannerShown) 1f else 0f, tween(HeroResizeMs), label = "tv-hero-actions-alpha")
-            Column(Modifier.alpha(actionsAlpha), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Gone at once when a card takes the hero, so they never show for the card;
+            // back with a fade when the banner returns.
+            val actionsAlpha by animateFloatAsState(
+                targetValue = if (bannerShown) 1f else 0f,
+                animationSpec = if (bannerShown) tween(HeroResizeMs) else snap(),
+                label = "tv-hero-actions-alpha",
+            )
+            Box(Modifier.alpha(actionsAlpha)) {
                 HeroActions(graph, title, card, memory, inLibrary, navigation)
-                featuredPosition?.let { (index, count) -> FeaturedDots(index, count) }
             }
         }
     }
