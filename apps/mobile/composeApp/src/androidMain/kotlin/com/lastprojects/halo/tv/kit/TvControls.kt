@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -120,14 +121,16 @@ internal fun TvRowSurface(
 ) {
     TvSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(if (hint == null) 56.dp else 68.dp),
+        // A hint may take a second line rather than end in an ellipsis; the row
+        // grows for it and keeps its usual height otherwise.
+        modifier = modifier.fillMaxWidth().heightIn(min = if (hint == null) 56.dp else 68.dp),
         onMenu = onMenu,
         cornerRadius = 14.dp,
         colors = colors,
         focusScale = TvMetrics.RowFocusScale,
     ) { focused ->
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).align(Alignment.CenterStart),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -135,7 +138,7 @@ internal fun TvRowSurface(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = titleColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 if (hint != null) {
-                    Text(hint, style = TvType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(hint, style = TvType.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             trailing(focused)
