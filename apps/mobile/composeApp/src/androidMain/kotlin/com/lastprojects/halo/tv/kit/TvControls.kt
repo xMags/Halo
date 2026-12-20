@@ -53,10 +53,13 @@ internal fun TvButton(
     style: TvButtonStyle = TvButtonStyle.Secondary,
     enabled: Boolean = true,
     onFocusChange: ((Boolean) -> Unit)? = null,
+    /** Holding select, or the Menu key: a second action, such as removing what the button stands for. */
+    onMenu: (() -> Unit)? = null,
 ) {
     val (surface, ink) = buttonColors(style)
     TvSurface(
         onClick = onClick,
+        onMenu = onMenu,
         modifier = modifier.height(TvMetrics.ButtonHeight),
         enabled = enabled,
         cornerRadius = TvMetrics.ButtonHeight / 2,

@@ -31,13 +31,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import com.lastprojects.halo.browse.searchSuggestions
+import com.lastprojects.halo.cache.QueryState
+import com.lastprojects.halo.tv.kit.TvConfirmDialog
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -110,6 +116,17 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     var attempt by remember { mutableIntStateOf(0) }
     val history by graph.searchHistory.terms.collectAsState()
+    val library by remember(graph) { graph.library.observe() }.collectAsState(QueryState())
+    val savedIds = remember(library.value) { library.value.orEmpty().filterNot { it.isRemoved }.map { it.id }.toSet() }
+    // Suggestions show while the field or a suggestion has focus, until one is
+    // picked or the text is searched; typing again brings them back.
+    var fieldAreaFocused by remember { mutableStateOf(false) }
+    var suggestionsDismissed by remember { mutableStateOf(false) }
+    val firstSuggestion = remember { FocusRequester() }
+    // The text last sent with the keyboard's Search key: sending the same text
+    // again opens its top result, once its results have been seen.
+    var submitted by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
 
     // What the server offers is asked again on arrival when it could not be had.
     LaunchedEffect(graph) { graph.capabilities.refreshIfFailed() }
@@ -144,6 +161,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
     }
     fun searchNow(value: String) {
         val capped = cappedQuery(value)
+        suggestionsDismissed = true
         term = capped
         activeQuery = capped
         record(capped)
@@ -157,168 +175,257 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
         record(query)
         navigation.openPerson(PersonRoute(person.tmdbId, person.name, person.photo))
     }
+    /**
+     * The keyboard's Search key. The first press searches what the field holds
+     * and puts the keyboard away, so the results can be seen; pressing it again
+     * on the same text opens the top result. A TV keyboard covers half the
+     * screen, so a first press never jumps into a title nobody has seen.
+     */
+    // The field keeps the Search key's handler from the frame it began editing
+    // in, before any results came in, so the handler reads these, never the
+    // plain values of that frame.
+    val currentView by rememberUpdatedState(view)
+    val currentAction by rememberUpdatedState(action)
+    fun submit() {
+        val trimmed = term.scriptTrim()
+        if (classifySearchInput(trimmed) !is SearchInput.Text) {
+            currentAction?.primary?.run?.invoke()
+            return
+        }
+        if (!isSearchableQuery(term)) return
+        val capped = cappedQuery(term)
+        val shown = currentView
+        val top = shown.topMatch
+        if (top != null && !shown.stale && capped == activeQuery && capped == submitted) {
+            record(capped)
+            navigation.openDetail(MetaRef(top.type, top.id))
+            return
+        }
+        submitted = capped
+        searchNow(capped)
+    }
+
+    val suggestions = if (fieldAreaFocused && !suggestionsDismissed && textMode) {
+        searchSuggestions(history, cappedQuery(term), view.foundNames(cappedQuery(term)))
+    } else {
+        emptyList()
+    }
 
     // The page is one column centred in the space beside the rail, as wide as
     // the results grid: the field, kinds, status, recent searches and legend
     // centre in it, and the top result, headings and rows share its edges.
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(start = TvMetrics.RailWidth, top = TvMetrics.VerticalMargin),
-    ) {
-        Box(Modifier.centeredIn(FieldWidth)) {
-            TvTextField(
-                value = term,
-                onValueChange = { term = it.take(FieldMaxLength) },
-                label = "Search",
-                placeholder = if (capabilities.people) "Films, series or people" else "Films or series",
-                imeAction = ImeAction.Search,
-                onSubmit = {
-                    if (!textMode) action?.primary?.run?.invoke() else if (isSearchableQuery(term)) searchNow(term)
-                },
-                modifier = Modifier.defaultFocus(memory, "field"),
-                // Down from the field lands on the chosen kind, not on whichever
-                // tab happens to sit straight below it.
-                down = if (active) chosenKind else null,
-            )
-        }
-        ProvideVerticalPivot(pivot = 48.dp) {
-            LazyColumn(
-                state = rememberLazyListState(),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 20.dp, bottom = TvMetrics.VerticalMargin + 60.dp),
-                verticalArrangement = Arrangement.spacedBy(TvMetrics.RowGap),
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(start = TvMetrics.RailWidth, top = TvMetrics.VerticalMargin),
+        ) {
+            // The field and its suggestions are one area: the suggestions stay while
+            // focus is anywhere in it and go once it moves on to the results.
+            Column(
+                Modifier.onFocusChanged { fieldAreaFocused = it.hasFocus },
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!textMode) {
-                    action?.let { card ->
-                        item(key = "link") {
-                            TvRowSurface(
-                                title = card.title,
-                                hint = listOf(card.kicker, card.secondary).filter { it.isNotBlank() }.joinToString(" · "),
-                                onClick = { card.primary?.run?.invoke() },
+                Box(Modifier.centeredIn(FieldWidth)) {
+                    TvTextField(
+                        value = term,
+                        onValueChange = {
+                            suggestionsDismissed = false
+                            term = it.take(FieldMaxLength)
+                        },
+                        label = "Search",
+                        placeholder = if (capabilities.people) "Films, series and people, or a link" else "Films and series, or a link",
+                        imeAction = ImeAction.Search,
+                        onSubmit = ::submit,
+                        modifier = Modifier.defaultFocus(memory, "field"),
+                        // Down from the field lands on the first suggestion, else on the
+                        // chosen kind, not on whichever tab sits straight below it.
+                        down = when {
+                            suggestions.isNotEmpty() -> firstSuggestion
+                            active -> chosenKind
+                            else -> null
+                        },
+                    )
+                }
+                if (suggestions.isNotEmpty()) {
+                    FlowRow(
+                        Modifier.centeredIn(ColumnWidth),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        suggestions.forEachIndexed { index, suggestion ->
+                            TvButton(
+                                suggestion,
+                                onClick = { searchNow(suggestion) },
+                                icon = HaloIcons.Search,
                                 modifier = Modifier
-                                    .centeredIn(FieldWidth)
-                                    .rememberFocus(memory, "link"),
-                                trailing = { card.primary?.let { Text(it.label, style = TvType.Label.copy(color = HaloColors.AccentLight)) } },
+                                    .then(if (index == 0) Modifier.focusRequester(firstSuggestion) else Modifier)
+                                    .focusProperties { if (active) down = chosenKind },
                             )
                         }
                     }
-                    return@LazyColumn
                 }
-                if (!active) {
-                    val recent = history.take(SearchRecentShown)
-                    if (recent.isNotEmpty()) {
-                        item(key = "recent") {
-                            RecentSearches(
-                                terms = recent,
-                                onSearch = ::searchNow,
-                                onClear = { graph.searchHistory.clear() },
-                                memory = memory,
-                            )
-                        }
-                    }
-                    item(key = "hints") { SearchHints(people = capabilities.people, lookup = capabilities.lookup, magnets = capabilities.magnets) }
-                    return@LazyColumn
-                }
-                item(key = "filters") {
-                    Column(Modifier.centeredIn(ColumnWidth), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SearchFilter.entries.forEach { option ->
-                                Chip(
-                                    option.label,
-                                    selected = option == filter,
-                                    onClick = { filter = option },
+            }
+            ProvideVerticalPivot(pivot = 48.dp) {
+                LazyColumn(
+                    state = rememberLazyListState(),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 20.dp, bottom = TvMetrics.VerticalMargin + 60.dp),
+                    verticalArrangement = Arrangement.spacedBy(TvMetrics.RowGap),
+                ) {
+                    if (!textMode) {
+                        action?.let { card ->
+                            item(key = "link") {
+                                TvRowSurface(
+                                    title = card.title,
+                                    hint = listOf(card.kicker, card.secondary).filter { it.isNotBlank() }.joinToString(" · "),
+                                    onClick = { card.primary?.run?.invoke() },
                                     modifier = Modifier
-                                        .then(if (option == filter) Modifier.focusRequester(chosenKind) else Modifier)
-                                        .rememberFocus(memory, "filter/${option.name}"),
+                                        .centeredIn(FieldWidth)
+                                        .rememberFocus(memory, "link"),
+                                    trailing = { card.primary?.let { Text(it.label, style = TvType.Label.copy(color = HaloColors.AccentLight)) } },
                                 )
                             }
                         }
-                        // The status, centred under the kinds, only while it has something to say.
-                        view.status?.takeIf { it.text.isNotEmpty() }?.let { status ->
-                            Text(
-                                status.text,
-                                style = TvType.Caption.copy(color = if (status.failed) HaloColors.Gold else HaloColors.TextDim),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                            )
+                        return@LazyColumn
+                    }
+                    if (!active) {
+                        val recent = history.take(SearchRecentShown)
+                        if (recent.isNotEmpty()) {
+                            item(key = "recent") {
+                                RecentSearches(
+                                    terms = recent,
+                                    onSearch = ::searchNow,
+                                    onRemove = { removing = it },
+                                    onClear = { graph.searchHistory.clear() },
+                                    memory = memory,
+                                )
+                            }
                         }
+                        item(key = "hints") { SearchHints(people = capabilities.people, lookup = capabilities.lookup, magnets = capabilities.magnets) }
+                        return@LazyColumn
                     }
-                }
-                when {
-                    view.skeleton -> item(key = "loading") {
-                        Row(Modifier.centeredIn(ColumnWidth), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
-                            repeat(ResultColumns) { HaloSkeleton(Modifier.size(ResultPosterWidth, ResultPosterWidth * 1.5f).clip(RoundedCornerShape(12.dp))) }
-                        }
-                    }
-                    view.noAddons -> item(key = "no-addons") {
-                        SearchMessage(
-                            "None of your addons can search. Add one with a search catalog in Settings.",
-                            action = "Open Settings" to navigation.openSettings,
-                            actionModifier = Modifier.rememberFocus(memory, "settings"),
-                        )
-                    }
-                    view.addonsUnreachable -> item(key = "unreachable") {
-                        SearchMessage(
-                            "Could not reach your addons.",
-                            action = "Try again" to { attempt += 1 },
-                            actionModifier = Modifier.rememberFocus(memory, "retry"),
-                        )
-                    }
-                    view.nothingFound -> item(key = "nothing") { SearchMessage("Nothing found for “${view.revealedQuery}”.") }
-                    view.filteredEmpty -> item(key = "filtered") { SearchMessage("No ${filter.label.lowercase()} found for “${view.revealedQuery}”.") }
-                }
-                view.topMatch?.let { top ->
-                    item(key = "top") { TopMatch(top, onClick = { openTitle(top) }, onMenu = { menus.openPoster(top) }, modifier = Modifier.rememberFocus(memory, "top")) }
-                }
-                if (view.people.isNotEmpty()) {
-                    item(key = "people") {
-                        TvRow(title = "People", startPadding = 0.dp, modifier = Modifier.centeredIn(ColumnWidth)) {
-                            items(view.people, key = { it.tmdbId }) { person ->
-                                PersonCard(person, onClick = { openPerson(person) }, modifier = Modifier.rememberFocus(memory, "person/${person.tmdbId}"))
+                    item(key = "filters") {
+                        Column(Modifier.centeredIn(ColumnWidth), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SearchFilter.entries.forEach { option ->
+                                    Chip(
+                                        option.label,
+                                        selected = option == filter,
+                                        onClick = { filter = option },
+                                        modifier = Modifier
+                                            .then(if (option == filter) Modifier.focusRequester(chosenKind) else Modifier)
+                                            .rememberFocus(memory, "filter/${option.name}"),
+                                    )
+                                }
+                            }
+                            // The status, centred under the kinds, only while it has something to say.
+                            view.status?.takeIf { it.text.isNotEmpty() }?.let { status ->
+                                Text(
+                                    status.text,
+                                    style = TvType.Caption.copy(color = if (status.failed) HaloColors.Gold else HaloColors.TextDim),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }
-                }
-                if (view.library.isNotEmpty()) {
-                    item(key = "library") { TitlesRow("In your library", view.library, filter == SearchFilter.All, memory, menus, ::openTitle) }
-                }
-                if (view.results.isNotEmpty()) {
-                    item(key = "results-title") {
-                        Box(Modifier.centeredIn(ColumnWidth)) {
-                            Text(
-                                when (filter) {
-                                    SearchFilter.All -> "Movies and series"
-                                    SearchFilter.Movies -> "Movies"
-                                    SearchFilter.Series -> "Series"
-                                },
-                                style = TvType.Heading,
+                    when {
+                        view.skeleton -> item(key = "loading") {
+                            Row(Modifier.centeredIn(ColumnWidth), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
+                                repeat(ResultColumns) { HaloSkeleton(Modifier.size(ResultPosterWidth, ResultPosterWidth * 1.5f).clip(RoundedCornerShape(12.dp))) }
+                            }
+                        }
+                        view.noAddons -> item(key = "no-addons") {
+                            SearchMessage(
+                                "None of your addons can search. Add one with a search catalog in Settings.",
+                                action = "Open Settings" to navigation.openSettings,
+                                actionModifier = Modifier.rememberFocus(memory, "settings"),
+                            )
+                        }
+                        view.addonsUnreachable -> item(key = "unreachable") {
+                            SearchMessage(
+                                "Could not reach your addons.",
+                                action = "Try again" to { attempt += 1 },
+                                actionModifier = Modifier.rememberFocus(memory, "retry"),
+                            )
+                        }
+                        view.nothingFound -> item(key = "nothing") { SearchMessage("Nothing found for “${view.revealedQuery}”.") }
+                        view.filteredEmpty -> item(key = "filtered") { SearchMessage("No ${filter.label.lowercase()} found for “${view.revealedQuery}”.") }
+                    }
+                    view.topMatch?.let { top ->
+                        item(key = "top") {
+                            TopMatch(
+                                top,
+                                inLibrary = "${top.type}:${top.id}" in savedIds,
+                                onClick = { openTitle(top) },
+                                onMenu = { menus.openPoster(top) },
+                                modifier = Modifier.rememberFocus(memory, "top"),
                             )
                         }
                     }
-                    items(view.results.chunked(ResultColumns), key = { row -> row.joinToString { "${it.type}:${it.id}" } }) { row ->
-                        // A short last row starts at the column's left edge, as a grid's does.
-                        Row(Modifier.centeredIn(ColumnWidth), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
-                            row.forEach { title ->
-                                TvPosterCard(
-                                    title = title.name,
-                                    type = title.type,
-                                    posterUrl = title.poster,
-                                    fallbackUrl = metahubPosterUrl(title.id),
-                                    subtitle = title.releaseInfo,
-                                    width = ResultPosterWidth,
-                                    // Under Movies or Series every card is of that kind.
-                                    showKind = filter == SearchFilter.All,
-                                    onClick = { openTitle(title) },
-                                    onMenu = { menus.openPoster(title) },
-                                    modifier = Modifier.rememberFocus(memory, "result/${title.type}:${title.id}"),
+                    if (view.people.isNotEmpty()) {
+                        item(key = "people") {
+                            TvRow(title = "People", startPadding = 0.dp, modifier = Modifier.centeredIn(ColumnWidth)) {
+                                items(view.people, key = { it.tmdbId }) { person ->
+                                    PersonCard(person, onClick = { openPerson(person) }, modifier = Modifier.rememberFocus(memory, "person/${person.tmdbId}"))
+                                }
+                            }
+                        }
+                    }
+                    if (view.library.isNotEmpty()) {
+                        item(key = "library") { TitlesRow("In your library", view.library, filter == SearchFilter.All, memory, menus, ::openTitle) }
+                    }
+                    if (view.results.isNotEmpty()) {
+                        item(key = "results-title") {
+                            Box(Modifier.centeredIn(ColumnWidth)) {
+                                Text(
+                                    when (filter) {
+                                        SearchFilter.All -> "Movies and series"
+                                        SearchFilter.Movies -> "Movies"
+                                        SearchFilter.Series -> "Series"
+                                    },
+                                    style = TvType.Heading,
                                 )
+                            }
+                        }
+                        items(view.results.chunked(ResultColumns), key = { row -> row.joinToString { "${it.type}:${it.id}" } }) { row ->
+                            // A short last row starts at the column's left edge, as a grid's does.
+                            Row(Modifier.centeredIn(ColumnWidth), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
+                                row.forEach { title ->
+                                    TvPosterCard(
+                                        title = title.name,
+                                        type = title.type,
+                                        posterUrl = title.poster,
+                                        fallbackUrl = metahubPosterUrl(title.id),
+                                        subtitle = title.releaseInfo,
+                                        width = ResultPosterWidth,
+                                        // Under Movies or Series every card is of that kind.
+                                        showKind = filter == SearchFilter.All,
+                                        onClick = { openTitle(title) },
+                                        onMenu = { menus.openPoster(title) },
+                                        modifier = Modifier.rememberFocus(memory, "result/${title.type}:${title.id}"),
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        removing?.let { past ->
+            TvConfirmDialog(
+                title = "Remove “$past” from recent searches?",
+                message = null,
+                confirmLabel = "Remove",
+                onConfirm = {
+                    graph.searchHistory.remove(past)
+                    removing = null
+                },
+                onDismiss = { removing = null },
+                destructive = true,
+            )
         }
     }
 }
@@ -328,15 +435,24 @@ private fun Modifier.centeredIn(width: Dp): Modifier = fillMaxWidth().wrapConten
 
 /** The recent searches, centred: a heading, then the past searches and Clear on one line (wrapping if they must). */
 @Composable
-private fun RecentSearches(terms: List<String>, onSearch: (String) -> Unit, onClear: () -> Unit, memory: TvFocusMemory) {
+private fun RecentSearches(terms: List<String>, onSearch: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit, memory: TvFocusMemory) {
     Column(Modifier.centeredIn(ColumnWidth), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Recent searches", style = TvType.Heading)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Recent searches", style = TvType.Heading)
+            Text("Hold select on one to remove it", style = TvType.Caption)
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             terms.forEach { past ->
-                TvButton(past, onClick = { onSearch(past) }, style = TvButtonStyle.Secondary, modifier = Modifier.rememberFocus(memory, "recent/$past"))
+                TvButton(
+                    past,
+                    onClick = { onSearch(past) },
+                    onMenu = { onRemove(past) },
+                    style = TvButtonStyle.Secondary,
+                    modifier = Modifier.rememberFocus(memory, "recent/$past"),
+                )
             }
             TvButton("Clear", onClick = onClear, style = TvButtonStyle.Danger)
         }
@@ -396,7 +512,7 @@ private fun Hint(glyph: ImageVector, label: String) {
 }
 
 @Composable
-private fun TopMatch(meta: MetaPreview, onClick: () -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier) {
+private fun TopMatch(meta: MetaPreview, inLibrary: Boolean, onClick: () -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier) {
     Column(Modifier.centeredIn(ColumnWidth), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TOP RESULT", style = TvType.Overline)
         TvSurface(
@@ -416,7 +532,7 @@ private fun TopMatch(meta: MetaPreview, onClick: () -> Unit, onMenu: () -> Unit,
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (meta.type == SeriesType) "SERIES" else "MOVIE", style = TvType.Overline)
                     Text(meta.name, style = TvType.Title.copy(fontSize = 24.sp, lineHeight = 30.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TvMetaLine(meta)
+                    TvMetaLine(meta, extra = if (inLibrary) listOf("In library") else emptyList())
                 }
             }
         }
