@@ -94,12 +94,14 @@ public:
     Q_INVOKABLE void discover();
     /// The built-in server's own accounts.
     Q_INVOKABLE void submitLocal(const QString& username, const QString& password);
-    /// A self-hosted server. Its sign-in mode is checked first: a server with
-    /// single sign-on opens its provider in the browser (the typed username
-    /// and password are never sent), one with its own accounts gets them,
-    /// and any other says it signs in through a web page.
+    /// A self-hosted server's accounts. Its sign-in mode is checked first, so
+    /// a server that signs in through a web page says so instead of refusing
+    /// the password as if it were wrong.
     Q_INVOKABLE void submitCustom(const QString& server, const QString& username,
                                   const QString& password);
+    /// A self-hosted server's single sign-on: its provider opens in the
+    /// browser. A server without it says how it signs in instead.
+    Q_INVOKABLE void submitCustomSingleSignOn(const QString& server);
     Q_INVOKABLE void startBrowser();
     Q_INVOKABLE void cancelBrowser();
     Q_INVOKABLE void openCustom();

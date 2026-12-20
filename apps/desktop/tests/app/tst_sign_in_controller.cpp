@@ -235,11 +235,25 @@ private slots:
         QCOMPARE(rig.controller.step(), Step::Custom);
         QVERIFY(rig.controller.error().contains(u"https"_s));
 
-        // A server that signs in through a web page this build cannot open says so.
+        // A server that signs in through a web page says so.
         rig.transport->queue.push_back(FakeTransport::json(200, {{u"mode"_s, u"carrier-pigeon"_s}}));
         rig.controller.submitCustom(u"other.example"_s, u"a"_s, u"b"_s);
         QTRY_VERIFY_WITH_TIMEOUT(rig.controller.error().contains(u"web page"_s), 3000);
         QCOMPARE(rig.controller.step(), Step::Custom);
+        // A server with single sign-on points to that choice.
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"mode"_s, u"oidc"_s},
+                  {u"issuer"_s, u"https://idp.test/"_s},
+                  {u"clientId"_s, u"c"_s},
+                  {u"scopes"_s, QJsonArray{u"openid"_s}}}));
+        rig.controller.submitCustom(u"other.example"_s, u"a"_s, u"b"_s);
+        QTRY_VERIFY_WITH_TIMEOUT(rig.controller.error().contains(u"single sign-on"_s), 3000);
+        // And single sign-on on a password server says that.
+        rig.transport->queue.push_back(FakeTransport::json(200, {{u"mode"_s, u"local"_s}}));
+        rig.controller.submitCustomSingleSignOn(u"other.example"_s);
+        QTRY_VERIFY_WITH_TIMEOUT(rig.controller.error().contains(u"username and password"_s), 3000);
+        QCOMPARE(rig.controller.step(), Step::Custom);
+        QVERIFY(rig.browser.opened.empty());
         // No password went anywhere.
         for (const auto& request : rig.transport->requests) {
             QVERIFY(!request.body.contains("\"password\""));
@@ -296,8 +310,7 @@ private slots:
                    QJsonArray{QJsonObject{{u"id"_s, u"lms-files"_s}, {u"manifest"_s, QJsonObject{}}}}},
                   {u"user"_s, QJsonArray()}}));
 
-        // The fields a password server needs are left empty.
-        rig.controller.submitCustom(u"media.home.example/halo"_s, {}, {});
+        rig.controller.submitCustomSingleSignOn(u"media.home.example/halo"_s);
         QTRY_VERIFY_WITH_TIMEOUT(rig.session.showApp(),
                                  SignInController::kSignedInDwellMilliseconds + 5000);
         QCOMPARE(rig.session.manager().kind(), SessionManager::Kind::Oidc);
@@ -328,7 +341,7 @@ private slots:
         rig.transport->queue.push_back(FakeTransport::json(
             200, {{u"authorization_endpoint"_s, u"https://idp.home.example/realm/auth"_s},
                   {u"token_endpoint"_s, u"https://idp.home.example/realm/token"_s}}));
-        rig.controller.submitCustom(u"media.home.example"_s, {}, {});
+        rig.controller.submitCustomSingleSignOn(u"media.home.example"_s);
         QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::WaitingBrowser, 3000);
         QTRY_VERIFY_WITH_TIMEOUT(!rig.controller.authUrl().isEmpty(), 3000);
         rig.controller.cancelBrowser();

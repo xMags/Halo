@@ -241,6 +241,10 @@ void SignInController::submitCustom(const QString& server, const QString& userna
         fail(addressMessage(address.error()));
         return;
     }
+    if (username.isEmpty() || password.isEmpty()) {
+        fail(tr("Enter your username and password."));
+        return;
+    }
     const quint64 id = ++attempt_;
     setStep(Step::WaitingLocal);
     anonymous_ = std::make_unique<core::HaloClient>(
@@ -254,18 +258,12 @@ void SignInController::submitCustom(const QString& server, const QString& userna
             fail(tr("Couldn’t reach that server. Check the address and try again."));
             return;
         }
-        // A server with single sign-on is signed in to in the browser, and
-        // the typed username and password are never sent anywhere.
         if (config->mode == u"oidc"_s) {
-            startCustomBrowser(id, address, *config);
+            fail(tr("That server uses single sign-on. Choose Single sign-on instead."));
             return;
         }
         if (config->mode != u"local"_s) {
             fail(tr("That server signs in through a web page, not a username and password."));
-            return;
-        }
-        if (username.isEmpty() || password.isEmpty()) {
-            fail(tr("Enter your username and password."));
             return;
         }
         session_.manager().local().signIn(
@@ -282,6 +280,41 @@ void SignInController::submitCustom(const QString& server, const QString& userna
                 finish(id, core::SessionManager::Kind::Local, {});
             });
     }));
+}
+
+void SignInController::submitCustomSingleSignOn(const QString& server) {
+    const auto fail = [this](const QString& message) {
+        customBack_ = settled(customBack_);
+        setStep(Step::Custom, message);
+    };
+    const auto address = core::parseServerAddress(server);
+    if (!address) {
+        fail(addressMessage(address.error()));
+        return;
+    }
+    const quint64 id = ++attempt_;
+    setStep(Step::WaitingLocal);
+    anonymous_ = std::make_unique<core::HaloClient>(
+        core::HaloClient::Options{*address, transport_, nullptr, nullptr});
+    static_cast<void>(anonymous_->getAuthConfig(
+        [this, id, address = *address, fail](core::Result<core::AuthConfig> config) {
+            if (id != attempt_) {
+                return;
+            }
+            if (!config) {
+                fail(tr("Couldn’t reach that server. Check the address and try again."));
+                return;
+            }
+            if (config->mode == u"local"_s) {
+                fail(tr("That server signs in with a username and password."));
+                return;
+            }
+            if (config->mode != u"oidc"_s) {
+                fail(tr("That server signs in a way this version of Halo can’t use."));
+                return;
+            }
+            startCustomBrowser(id, address, *config);
+        }));
 }
 
 void SignInController::startCustomBrowser(quint64 attempt, const QString& server,

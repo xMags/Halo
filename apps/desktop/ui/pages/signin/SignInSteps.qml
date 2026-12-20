@@ -36,6 +36,7 @@ Column {
             localPassword.text = ""
             customUser.text = ""
             customPassword.text = ""
+            customForm.usePassword = false
         }
     }
 
@@ -125,9 +126,13 @@ Column {
         }
     }
 
-    // A server of the person's own.
+    // A server of the person's own: its address, then single sign-on or its
+    // own accounts.
     Column {
         id: customForm
+
+        // The username and password fields are open.
+        property bool usePassword: false
 
         width: parent.width
         spacing: 10
@@ -139,13 +144,41 @@ Column {
             width: parent.width
             label: qsTr("Server address")
             placeholder: "https://your-server.example"
-            onAccepted: customUser.focusField()
+            onAccepted: {
+                if (customForm.usePassword)
+                    customUser.focusField()
+                else
+                    customSingleSignOn.clicked()
+            }
+        }
+
+        SignInButton {
+            id: customSingleSignOn
+
+            objectName: "customSingleSignOn"
+            width: parent.width
+            primary: !customForm.usePassword
+            text: qsTr("Single sign-on")
+            onClicked: root.controller.submitCustomSingleSignOn(customServer.text)
+        }
+
+        SignInButton {
+            objectName: "customUsePassword"
+            width: parent.width
+            visible: !customForm.usePassword
+            primary: false
+            text: qsTr("Username & password")
+            onClicked: {
+                customForm.usePassword = true
+                customUser.focusField()
+            }
         }
 
         SignInField {
             id: customUser
 
             width: parent.width
+            visible: customForm.usePassword
             label: qsTr("Username")
             onAccepted: customPassword.focusField()
         }
@@ -154,6 +187,7 @@ Column {
             id: customPassword
 
             width: parent.width
+            visible: customForm.usePassword
             label: qsTr("Password")
             secret: true
             onAccepted: customSubmit.clicked()
@@ -173,6 +207,7 @@ Column {
             id: customSubmit
 
             width: parent.width
+            visible: customForm.usePassword
             text: qsTr("Sign in")
             onClicked: root.controller.submitCustom(customServer.text, customUser.text,
                                                     customPassword.text)
@@ -181,7 +216,10 @@ Column {
         SignInLink {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.controller.backLabel
-            onClicked: root.controller.closeCustom()
+            onClicked: {
+                customForm.usePassword = false
+                root.controller.closeCustom()
+            }
         }
 
         onVisibleChanged: {
@@ -191,7 +229,7 @@ Column {
             // server back over what was typed at every step of a sign-in.
             if (customServer.text.length === 0)
                 customServer.text = root.controller.lastServer
-            if (customServer.text.length === 0)
+            if (customServer.text.length === 0 || !customForm.usePassword)
                 customServer.focusField()
             else
                 customUser.focusField()
@@ -485,7 +523,7 @@ Column {
                  || root.step === SignInController.Unreachable
                  || root.step === SignInController.Unsupported
                  || root.step === SignInController.Browser
-        text: qsTr("Use username & password")
+        text: qsTr("Use your own server")
         onClicked: root.controller.openCustom()
     }
 
