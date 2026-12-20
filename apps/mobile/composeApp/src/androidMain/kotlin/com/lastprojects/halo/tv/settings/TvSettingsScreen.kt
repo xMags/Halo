@@ -61,13 +61,19 @@ import com.lastprojects.halo.ui.LanguageOptions
 internal enum class TvSettingsSection(val label: String, val icon: ImageVector) {
     Account("Account", HaloIcons.Account),
     Home("Home", HaloIcons.Home),
-    Playback("Playback", HaloIcons.Play),
+    Playback("Playback", HaloIcons.Film),
     About("About", HaloIcons.Info),
 }
 
 /** A section's name rests bare; the open one keeps a quiet fill while focus is in its pane. */
 private val SectionColors = TvSurfaceColors(rest = Color.Transparent, focused = HaloPalette.Dark.surfaceHigh)
 private val OpenSectionColors = TvSurfaceColors(rest = HaloPalette.Dark.surface, focused = HaloPalette.Dark.surfaceHigh)
+
+/** The page is centred in the space beside the rail: the same margin on its left as on its right. */
+private val PageStart = TvMetrics.RailWidth + TvMetrics.SideMargin
+
+/** The page title's line (48) and the gap under it (16), where the section list starts. */
+private val PaneTop = 64.dp
 
 /** What a choice list in a side panel is choosing. */
 private sealed interface TvSettingsPanel {
@@ -104,7 +110,7 @@ internal fun TvSettingsScreen(
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, top = TvMetrics.VerticalMargin + 8.dp),
+                .padding(start = PageStart, end = TvMetrics.SideMargin, top = TvMetrics.VerticalMargin + 8.dp),
             horizontalArrangement = Arrangement.spacedBy(40.dp),
         ) {
             Column(
@@ -147,7 +153,8 @@ internal fun TvSettingsScreen(
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(top = 72.dp, bottom = 40.dp),
+                // The pane's title level with the first section's row, under the page title.
+                contentPadding = PaddingValues(top = PaneTop, bottom = 40.dp),
             ) {
                 state.mutationError?.let { error -> item(key = "error") { ErrorLine(error) } }
                 when (section) {

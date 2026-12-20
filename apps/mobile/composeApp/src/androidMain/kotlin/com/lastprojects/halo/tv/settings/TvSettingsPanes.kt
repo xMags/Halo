@@ -401,7 +401,7 @@ internal fun LazyListScope.playbackPane(
 }
 
 internal fun LazyListScope.aboutPane() {
-    item(key = "about-title") { PaneTitle("About") }
+    item(key = "about-title") { PaneTitle("About", "This app, its version and licence.") }
     item(key = "about-card") {
         val context = LocalContext.current
         SummaryCard {
@@ -413,10 +413,10 @@ internal fun LazyListScope.aboutPane() {
         }
     }
     item(key = "about") {
-        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("© 2026 Last Projects", style = TvType.Body)
-            Text("GPL-3.0 license", style = TvType.Body)
-            Text("Playback by mpv (libmpv), under the GPL.", style = TvType.Caption, modifier = Modifier.padding(top = 8.dp))
+        Column(Modifier.padding(top = 8.dp, start = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("© 2026 Last Projects", style = TvType.Meta)
+            Text("GPL-3.0 license", style = TvType.Meta)
+            Text("Playback by mpv (libmpv), under the GPL.", style = TvType.Meta)
         }
     }
 }
