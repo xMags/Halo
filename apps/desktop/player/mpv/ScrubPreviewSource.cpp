@@ -22,8 +22,11 @@ constexpr std::chrono::seconds kSeekTimeout{8};
 /// No output, no audio or subtitles, software decoding (one downscaled
 /// keyframe is cheaper than a second GPU context and readback), keep-open so
 /// previewing the last seconds does not unload the file, and a small cache so
-/// it never competes with playback.
-constexpr std::array<MpvHandle::Option, 13> kOptions{{
+/// it never competes with playback. The decoder is held to two threads and
+/// skips the loop filter: left to itself it takes every core for a 4K
+/// keyframe, and playback drops frames while the viewer hovers the seek bar.
+/// The loop filter's smoothing is lost in a 320 px thumbnail.
+constexpr std::array<MpvHandle::Option, 16> kOptions{{
     {"vo", "null"},
     {"ao", "null"},
     {"audio", "no"},
@@ -35,6 +38,9 @@ constexpr std::array<MpvHandle::Option, 13> kOptions{{
     {"pause", "yes"},
     {"ytdl", "no"},
     {"hwdec", "no"},
+    {"vd-lavc-threads", "2"},
+    {"vd-lavc-skiploopfilter", "all"},
+    {"vd-lavc-fast", "yes"},
     {"keep-open", "yes"},
     {"demuxer-max-bytes", "8MiB"},
 }};
