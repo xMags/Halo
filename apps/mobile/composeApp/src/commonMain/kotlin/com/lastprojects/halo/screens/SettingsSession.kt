@@ -17,6 +17,7 @@ import com.lastprojects.halo.addons.isHttpUrl
 import com.lastprojects.halo.addons.message
 import com.lastprojects.halo.device.DefaultAddonUrls
 import com.lastprojects.halo.api.AddonEntry
+import com.lastprojects.halo.api.alwaysOn
 import com.lastprojects.halo.api.AddonsResponse
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.cache.QueryState
@@ -189,6 +190,24 @@ internal class SettingsSession(
     }
 
     /**
+     * Turns an add-on off for this viewer, or back on: Halo stops using it for
+     * them on every device, and nothing changes for anyone else. Kept in their
+     * synced settings; Cinemeta and OpenSubtitles stay on.
+     */
+    fun toggleAddon(entry: AddonEntry) {
+        if (entry.manifest.alwaysOn) {
+            mutationError = "Halo needs ${entry.manifest.name.ifBlank { "this add-on" }}, so it stays on."
+            return
+        }
+        launchMutation(addonUsePending(entry.id), "Could not turn the add-on on or off. Try again.") {
+            // Against the settings as they are now, not the switch as drawn.
+            graph.settings.update { current ->
+                current.withAddonDisabled(entry.id, entry.id !in current.disabledAddons)
+            }
+        }
+    }
+
+    /**
      * Shows or hides an add-on's catalogs on Home. On one of the viewer's own
      * it is the entry's setting; on one for everyone it is only the viewer's
      * choice, kept in their synced settings, and the server's entry stays as
@@ -314,3 +333,6 @@ internal fun rememberSettingsSession(
     )
     return session to state
 }
+
+/** The pending-action key of turning the add-on with entry id [id] on or off. */
+internal fun addonUsePending(id: String): String = "use-$id"

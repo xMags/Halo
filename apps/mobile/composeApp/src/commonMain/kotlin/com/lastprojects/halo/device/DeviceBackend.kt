@@ -26,6 +26,7 @@ import com.lastprojects.halo.api.StreamsResult
 import com.lastprojects.halo.api.SubtitlesResult
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.api.WatchState
+import com.lastprojects.halo.api.isTurnedOff
 import com.lastprojects.halo.browse.StreamRankingInput
 import com.lastprojects.halo.auth.EpochClock
 import kotlinx.serialization.json.JsonElement
@@ -156,7 +157,7 @@ internal class DeviceBackend(
     ): CatalogResponse {
         if (addonId.isEmpty() || type.isEmpty() || id.isEmpty()) throw apiError(400, "addon, type and id are required")
         catalogExtraProblem(extra)?.let { throw apiError(400, it) }
-        val entry = readAddons().firstOrNull { it.id == addonId } ?: throw apiError(403, "addon not installed")
+        val entry = inUseAddons().firstOrNull { it.id == addonId } ?: throw apiError(403, "addon not installed")
         return try {
             resolver.catalog(entry.resolvable(), type, id, extra)
         } catch (cancellation: CancellationException) {
@@ -330,7 +331,13 @@ internal class DeviceBackend(
 
     private fun readAddons(): List<StoredAddon> = readList(DeviceCollection.Addons, StoredAddon.serializer())
 
-    private fun resolvableAddons(): List<ResolvableAddon> = readAddons().map { it.resolvable() }
+    /** The installed add-ons without those the viewer turned off (UserSettings.disabledAddons). */
+    private fun inUseAddons(): List<StoredAddon> {
+        val off = readSettings()?.value?.disabledAddons.orEmpty()
+        return readAddons().filterNot { isTurnedOff(it.id, it.manifest, off) }
+    }
+
+    private fun resolvableAddons(): List<ResolvableAddon> = inUseAddons().map { it.resolvable() }
 
     private fun <T> readList(collection: DeviceCollection, serializer: KSerializer<T>): List<T> {
         val raw = store.read(collection) ?: return emptyList()

@@ -41,6 +41,8 @@ import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.browse.homeLanguageChoices
+import com.lastprojects.halo.api.alwaysOn
+import com.lastprojects.halo.api.isTurnedOff
 import com.lastprojects.halo.screens.AddonOwnership
 import com.lastprojects.halo.screens.SettingsLanguageKind
 import com.lastprojects.halo.screens.rememberSettingsSession
@@ -224,6 +226,9 @@ internal fun TvSettingsScreen(
                 ownership = open.ownership,
                 catalogsHidden = open.entry.hideCatalogs ||
                     (open.ownership == AddonOwnership.Global && open.entry.id in state.settings?.hiddenGlobalCatalogs.orEmpty()),
+                // A personal copy the server's stands in for is not in use either way.
+                canTurnOff = !open.entry.manifest.alwaysOn && !open.entry.providedGlobally,
+                turnedOff = isTurnedOff(open.entry.id, open.entry.manifest, state.settings?.disabledAddons.orEmpty()),
                 busy = state.pendingAction != null,
                 removable = open.removable,
                 position = state.addons?.let { addons ->
@@ -234,6 +239,10 @@ internal fun TvSettingsScreen(
                 onToggleCatalogs = {
                     panel = null
                     session.toggleCatalogs(open.entry, open.ownership)
+                },
+                onToggleUse = {
+                    panel = null
+                    session.toggleAddon(open.entry)
                 },
                 onRemove = {
                     panel = null
@@ -318,6 +327,10 @@ private fun AddonPanel(
     ownership: AddonOwnership,
     /** Its catalogs are off Home: by its entry or, for one for everyone, by the viewer. */
     catalogsHidden: Boolean,
+    /** It has an on/off switch: not Cinemeta or OpenSubtitles. */
+    canTurnOff: Boolean,
+    /** The viewer turned it off: Halo does not use it for them. */
+    turnedOff: Boolean,
     /** A change is saving; presses wait for it. */
     busy: Boolean,
     removable: Boolean,
@@ -325,6 +338,7 @@ private fun AddonPanel(
     position: Pair<Int, Int>?,
     onMove: (earlier: Boolean) -> Unit,
     onToggleCatalogs: () -> Unit,
+    onToggleUse: () -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -336,8 +350,17 @@ private fun AddonPanel(
         // The rows stay while a change saves, so the one in focus keeps it;
         // presses then wait for the save instead of piling up.
         fun whenIdle(action: () -> Unit): () -> Unit = { if (!busy) action() }
+        // For this viewer only, on any add-on but the two Halo needs.
+        if (canTurnOff) {
+            TvRowSurface(
+                title = if (turnedOff) "Turn on" else "Turn off",
+                hint = if (turnedOff) "Off: Halo does not use it for you" else "Stops its rows, sources and subtitles, for you only",
+                onClick = whenIdle(onToggleUse),
+            )
+        }
         if (ownership == AddonOwnership.Global) {
-            // Managed on the server: the viewer can only take it off their own Home.
+            // Managed on the server: the viewer can only change it for themselves.
+            if (turnedOff) return@TvSidePanel
             if (entry.hideCatalogs) {
                 Text("The server keeps it off Home for everyone.", style = TvType.Body)
             } else {
@@ -349,10 +372,12 @@ private fun AddonPanel(
             }
             return@TvSidePanel
         }
-        TvRowSurface(
-            title = if (catalogsHidden) "Show its catalogs on Home" else "Hide its catalogs on Home",
-            onClick = whenIdle(onToggleCatalogs),
-        )
+        if (!turnedOff) {
+            TvRowSurface(
+                title = if (catalogsHidden) "Show its catalogs on Home" else "Hide its catalogs on Home",
+                onClick = whenIdle(onToggleCatalogs),
+            )
+        }
         // Order is priority: earlier addons are asked first. The panel stays
         // open, so several presses walk an addon up or down the list. Both
         // rows always show (a row vanishing under focus would drop it); at an

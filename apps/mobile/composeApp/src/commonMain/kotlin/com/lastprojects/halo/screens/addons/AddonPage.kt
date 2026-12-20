@@ -42,6 +42,7 @@ import com.lastprojects.halo.addons.addonLinkFromPaste
 import com.lastprojects.halo.screens.ErrorBanner
 import com.lastprojects.halo.screens.ScreenHeader
 import com.lastprojects.halo.screens.SettingSwitchRow
+import com.lastprojects.halo.screens.addonUsePending
 import com.lastprojects.halo.screens.SettingsCard
 import com.lastprojects.halo.screens.SettingsDivider
 import com.lastprojects.halo.screens.SettingsGroupLabel
@@ -86,7 +87,8 @@ internal fun AddonPage(
     var change by remember { mutableStateOf<AddressChange?>(null) }
     var confirmingUninstall by remember { mutableStateOf(false) }
     val hidden = state.settings?.hiddenGlobalCatalogs.orEmpty()
-    val views = remember(state.addons, hidden) { state.addons?.let { addonViews(it, hidden) } }
+    val disabled = state.settings?.disabledAddons.orEmpty()
+    val views = remember(state.addons, hidden, disabled) { state.addons?.let { addonViews(it, hidden, disabled) } }
     val view = views?.let { all ->
         all.firstOrNull { it.entry.id == id && it.global == global }
             ?: movedTo?.let { url -> all.firstOrNull { !it.global && it.entry.transportUrl == url } }
@@ -127,12 +129,28 @@ internal fun AddonPage(
                         state.mutationError?.let { message -> item(key = "error") { ErrorBanner(message) } }
                     }
                     item(key = "intro") { Intro(view) }
-                    if (view.hasHomeSwitch) {
+                    val homeRow = view.hasHomeSwitch && !view.turnedOff
+                    if (view.canTurnOff || homeRow) {
                         item(key = "home") {
                             // On one for everyone it is only this viewer's Home.
                             val canSwitch = canMutate && view.homeSwitchMovable
                             SettingsCard {
-                                SettingSwitchRow(
+                                if (view.canTurnOff) {
+                                    SettingSwitchRow(
+                                        label = "Use this add-on",
+                                        detail = if (view.turnedOff) {
+                                            "Off: Halo does not use it for you."
+                                        } else {
+                                            "Turn it off to stop its rows, sources and subtitles, for you only."
+                                        },
+                                        checked = !view.turnedOff,
+                                        interactive = canMutate,
+                                        busy = state.pendingAction == addonUsePending(view.entry.id),
+                                        onChange = { session.toggleAddon(view.entry) },
+                                    )
+                                }
+                                if (view.canTurnOff && homeRow) SettingsDivider()
+                                if (homeRow) SettingSwitchRow(
                                     label = "Show on Home",
                                     detail = when {
                                         !view.homeSwitchMovable -> "The server keeps it off Home for everyone."

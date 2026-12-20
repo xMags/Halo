@@ -21,6 +21,7 @@ import com.lastprojects.halo.api.NextEpisodeResult
 import com.lastprojects.halo.api.ServerAddons
 import com.lastprojects.halo.api.StreamsResult
 import com.lastprojects.halo.api.SubtitlesResult
+import com.lastprojects.halo.api.isTurnedOff
 import com.lastprojects.halo.auth.EpochClock
 import com.lastprojects.halo.browse.StreamRankingInput
 import com.lastprojects.halo.people.Capabilities
@@ -58,6 +59,12 @@ internal class AccountBackend(
     private val http: HttpClient,
     private val clock: EpochClock,
     private val resolver: AddonResolver = AddonResolver(http),
+    /**
+     * The add-ons the viewer turned off (UserSettings.disabledAddons), read
+     * at each lookup: their own among them are not asked here. The server
+     * leaves out the ones for everyone itself.
+     */
+    private val disabledAddons: suspend () -> Set<String> = { emptySet() },
 ) : HaloBackend by client {
     private class Plan(val split: Boolean, val own: List<ResolvableAddon>)
 
@@ -228,7 +235,15 @@ internal class AccountBackend(
 
     // The plan.
 
+    /** What [planIgnoringChoices] answers, without the own add-ons the viewer turned off. */
     private suspend fun plan(): Plan {
+        val plan = planIgnoringChoices()
+        val off = disabledAddons()
+        if (off.isEmpty()) return plan
+        return Plan(plan.split, plan.own.filterNot { isTurnedOff(it.id, it.manifest, off) })
+    }
+
+    private suspend fun planIgnoringChoices(): Plan {
         current()?.let { return it }
         // One request learns what is missing; the others wait for it.
         learning.withLock {

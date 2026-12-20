@@ -70,15 +70,18 @@ data class AddonsResponse(
         get() = global + user.filterNot { it.providedGlobally }
 
     /**
-     * [effective], with the catalogs of the add-ons for everyone that this
-     * viewer has turned off ([UserSettings.hiddenGlobalCatalogs]) left out, as
-     * the server leaves out the catalogs of an add-on hidden on its own entry.
+     * [effective] as this viewer uses it: without the add-ons they turned off
+     * ([UserSettings.disabledAddons]), and with the catalogs of the add-ons for
+     * everyone they took off Home ([UserSettings.hiddenGlobalCatalogs]) left
+     * out, as the server leaves out the catalogs of an add-on hidden on its
+     * own entry.
      */
-    fun effective(hiddenGlobalCatalogs: Set<String>): List<AddonEntry> {
+    fun effective(hiddenGlobalCatalogs: Set<String>, disabledAddons: Set<String> = emptySet()): List<AddonEntry> {
+        val inUse = effective.withoutTurnedOff(disabledAddons)
         // Only ids of entries for everyone count: the viewer's own are hidden on the entry.
         val hidden = global.mapTo(HashSet()) { it.id }.apply { retainAll(hiddenGlobalCatalogs) }
-        if (hidden.isEmpty()) return effective
-        return effective.map { entry ->
+        if (hidden.isEmpty()) return inUse
+        return inUse.map { entry ->
             if (entry.id in hidden) entry.copy(manifest = entry.manifest.copy(catalogs = emptyList())) else entry
         }
     }
@@ -267,6 +270,12 @@ enum class SubtitleOutline(val wire: String) {
 /** The synced settings key of [UserSettings.hiddenGlobalCatalogs]. */
 private const val HiddenGlobalCatalogsKey = "hiddenGlobalCatalogs"
 
+/** The synced settings key of [UserSettings.disabledAddons]. */
+private const val DisabledAddonsKey = "disabledAddons"
+
+/** As many ids as the server accepts in [UserSettings.disabledAddons]. */
+private const val MaxDisabledAddons = 200
+
 @Serializable(with = UserSettingsSerializer::class)
 data class UserSettings(val raw: JsonObject = EmptySettings) {
     val preferredAudioLang: String? get() = string("preferredAudioLang")
@@ -308,10 +317,13 @@ data class UserSettings(val raw: JsonObject = EmptySettings) {
      * by their entry ids. The viewer's own choice, synced with the rest of
      * these settings: the add-on itself stays as the server has it.
      */
-    val hiddenGlobalCatalogs: Set<String>
-        get() = (raw[HiddenGlobalCatalogsKey] as? JsonArray)
-            ?.mapNotNullTo(LinkedHashSet()) { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content }
-            .orEmpty()
+    val hiddenGlobalCatalogs: Set<String> get() = stringSet(HiddenGlobalCatalogsKey)
+
+    /**
+     * The add-ons this viewer turned off for themselves, by entry id: of
+     * add-ons for everyone and of their own (see DisabledAddons.kt).
+     */
+    val disabledAddons: Set<String> get() = stringSet(DisabledAddonsKey)
 
     fun withPreferredAudioLang(value: String?) = put("preferredAudioLang", value?.let(::JsonPrimitive))
 
@@ -350,6 +362,20 @@ data class UserSettings(val raw: JsonObject = EmptySettings) {
         val next = if (hidden) hiddenGlobalCatalogs + addonId else hiddenGlobalCatalogs - addonId
         return put(HiddenGlobalCatalogsKey, next.takeIf { it.isNotEmpty() }?.let { ids -> JsonArray(ids.map(::JsonPrimitive)) })
     }
+
+    /** Turns the add-on with entry id [addonId] off for this viewer ([disabled]), or back on. */
+    fun withAddonDisabled(addonId: String, disabled: Boolean): UserSettings {
+        val next = if (disabled) disabledAddons + addonId else disabledAddons - addonId
+        // The server refuses a longer list; the oldest ids are likely of add-ons long gone.
+        val kept = next.toList().takeLast(MaxDisabledAddons)
+        return put(DisabledAddonsKey, kept.takeIf { it.isNotEmpty() }?.let { ids -> JsonArray(ids.map(::JsonPrimitive)) })
+    }
+
+    /** A list of strings under [key], skipping values of another type. */
+    private fun stringSet(key: String): Set<String> =
+        (raw[key] as? JsonArray)
+            ?.mapNotNullTo(LinkedHashSet()) { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content }
+            .orEmpty()
 
     /** Sets [key], or removes it when [value] is null. Every other key survives untouched. */
     private fun put(key: String, value: JsonElement?): UserSettings =

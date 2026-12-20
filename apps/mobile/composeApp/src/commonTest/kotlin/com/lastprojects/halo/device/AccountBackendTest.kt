@@ -35,7 +35,7 @@ private val AddonList = """{"global":[{"id":"g1","manifest":${manifest("global")
     """"manifest":${manifest("copy")},"position":1}]}"""
 
 /** A server and the account's addons, answering by URL; every request is recorded. */
-private class Rig(serverSplits: Boolean = true) {
+private class Rig(serverSplits: Boolean = true, disabled: Set<String> = emptySet()) {
     val asked = mutableListOf<HttpRequestData>()
     val routes = mutableMapOf<String, Pair<Int, String>>()
     var addons = AddonList
@@ -56,12 +56,25 @@ private class Rig(serverSplits: Boolean = true) {
         respond(body, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
     }
     private val http = HttpClient(engine)
-    val backend = AccountBackend(HaloClient(Server, Tokens, http) {}, http, EpochClock { 0L })
+    val backend = AccountBackend(HaloClient(Server, Tokens, http) {}, http, EpochClock { 0L }, disabledAddons = { disabled })
 
     fun askedTo(prefix: String) = asked.count { it.url.toString().startsWith(prefix) }
 }
 
 class AccountBackendTest {
+    @Test
+    fun anOwnAddonTheViewerTurnedOffIsNotAskedHere() = realTimeTest {
+        val rig = Rig(disabled = setOf("own1"))
+        rig.routes["$Server/streams?type=movie&videoId=tt1&ownAddons=device"] =
+            200 to """{"results":[{"addon":{"id":"g1","name":"global"},"streams":[{"url":"https://cdn.test/g.mkv"}]}],"errors":[]}"""
+        rig.routes["https://own.test/stream/movie/tt1.json"] = 200 to """{"streams":[{"url":"https://cdn.test/o.mkv"}]}"""
+
+        val answer = rig.backend.getStreams("movie", "tt1")
+
+        assertEquals(listOf("g1"), answer.results.map { it.addon.id })
+        assertEquals(0, rig.askedTo("https://own.test/"))
+    }
+
     @Test
     fun ownStreamsAreAskedHereBesideTheServers() = realTimeTest {
         val rig = Rig()

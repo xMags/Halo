@@ -37,6 +37,7 @@ import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.device.DefaultAddonUrls
 import com.lastprojects.halo.people.TmdbKeyStatus
 import com.lastprojects.halo.screens.AccountAvatar
+import com.lastprojects.halo.api.isTurnedOff
 import com.lastprojects.halo.screens.AddonOwnership
 import com.lastprojects.halo.screens.SettingsLanguageKind
 import com.lastprojects.halo.screens.SettingsSession
@@ -229,10 +230,12 @@ internal fun LazyListScope.addonsPane(
     }
     item(key = "user-label") { GroupLabel("Yours") }
     if (addons.user.isEmpty()) item(key = "no-user") { Text("No personal addons yet.", style = TvType.Body) }
+    val disabled = state.settings?.disabledAddons.orEmpty()
     addons.user.forEach { addon ->
         item(key = "user/${addon.id}") {
             AddonRow(
                 addon = addon,
+                turnedOff = !addon.providedGlobally && isTurnedOff(addon.id, addon.manifest, disabled),
                 catalogsHidden = addon.hideCatalogs,
                 busy = state.pendingAction?.endsWith(addon.id) == true,
                 // The built-in addons are what Halo needs to browse at all.
@@ -246,9 +249,10 @@ internal fun LazyListScope.addonsPane(
     addons.global.forEach { addon ->
         item(key = "global/${addon.id}") {
             // Addons for everyone are managed on the server, never removed from an app;
-            // the viewer can only take one off their own Home.
+            // the viewer can turn one off, or take it off their Home, for themselves.
             AddonRow(
                 addon = addon,
+                turnedOff = isTurnedOff(addon.id, addon.manifest, disabled),
                 catalogsHidden = addon.hideCatalogs || addon.id in hidden,
                 busy = state.pendingAction?.endsWith(addon.id) == true,
                 onOpen = { onOpenAddon(addon, AddonOwnership.Global, false) },
@@ -282,11 +286,12 @@ private fun AddAddonRow(
 }
 
 @Composable
-private fun AddonRow(addon: AddonEntry, catalogsHidden: Boolean, busy: Boolean, onOpen: () -> Unit) {
+private fun AddonRow(addon: AddonEntry, turnedOff: Boolean, catalogsHidden: Boolean, busy: Boolean, onOpen: () -> Unit) {
     TvRowSurface(
         title = addon.manifest.name,
         hint = when {
             busy -> "Saving…"
+            turnedOff -> "Turned off"
             catalogsHidden -> "Catalogs hidden on Home"
             else -> "v${addon.manifest.version}"
         },

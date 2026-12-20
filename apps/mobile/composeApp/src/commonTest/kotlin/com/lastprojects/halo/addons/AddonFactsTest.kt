@@ -231,6 +231,32 @@ class AddonFactsTest {
     }
 
     @Test
+    fun theViewerTurnsAnAddonOffButNotCinemetaOrOpenSubtitles() {
+        val shows = AddonEntry(
+            id = "shows",
+            manifest = manifest(resources = listOf("catalog"), catalogs = listOf(catalog("movie", "Top"))),
+            position = 0,
+        )
+        val cinemeta = AddonEntry(
+            id = "meta",
+            manifest = manifest(resources = listOf("catalog"), catalogs = listOf(catalog("movie", "Top"))).copy(id = "com.linvo.cinemeta"),
+            position = 1,
+        )
+        val addons = AddonsResponse(global = listOf(shows, cinemeta))
+        val views = addonViews(addons, disabledAddons = setOf("shows", "meta")).associateBy { it.entry.id }
+
+        assertTrue(views.getValue("shows").turnedOff)
+        assertTrue(views.getValue("shows").canTurnOff)
+        assertEquals("Turned off", views.getValue("shows").subLine)
+        assertFalse(views.getValue("shows").showingOnHome)
+        // Always on: listing it changes nothing, and it has no switch.
+        assertFalse(views.getValue("meta").turnedOff)
+        assertFalse(views.getValue("meta").canTurnOff)
+        assertTrue(views.getValue("meta").showingOnHome)
+        assertEquals("2 installed · 1 on Home", addonCountsLine(addons, emptySet(), setOf("shows", "meta")))
+    }
+
+    @Test
     fun theViewerTakesAnAddonForEveryoneOffTheirOwnHome() {
         fun global(id: String, hidden: Boolean = false) = AddonEntry(
             id = id,

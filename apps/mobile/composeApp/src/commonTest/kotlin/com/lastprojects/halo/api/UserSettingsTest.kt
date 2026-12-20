@@ -4,6 +4,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -159,6 +160,46 @@ class UserSettingsTest {
         val none = shown.withGlobalCatalogsHidden("g2", false).withGlobalCatalogsHidden("g3", false)
         assertTrue("hiddenGlobalCatalogs" !in none.raw)
         assertEquals(emptySet(), UserSettings.Empty.hiddenGlobalCatalogs)
+    }
+
+    @Test
+    fun theViewerTurnsAddonsOffButNotTheOnesHaloNeeds() {
+        fun entry(id: String, manifestId: String = "m.$id") = AddonEntry(
+            id = id,
+            manifest = Manifest(
+                id = manifestId,
+                version = "1.0.0",
+                name = id,
+                resources = listOf(ManifestResource("stream")),
+                types = listOf("movie"),
+                catalogs = emptyList(),
+            ),
+            position = 0,
+        )
+        val addons = AddonsResponse(
+            global = listOf(entry("g1"), entry("meta", "com.linvo.cinemeta")),
+            user = listOf(entry("u1"), entry("subs", "org.stremio.opensubtitlesv3")),
+        )
+        val settings = UserSettings.Empty
+            .withAddonDisabled("g1", true)
+            .withAddonDisabled("u1", true)
+            .withAddonDisabled("meta", true)
+            .withAddonDisabled("subs", true)
+        assertEquals(setOf("g1", "u1", "meta", "subs"), settings.disabledAddons)
+        assertEquals(listOf("meta", "subs"), addons.effective(emptySet(), settings.disabledAddons).map { it.id })
+
+        // Back on, and the last one back clears the key.
+        val back = listOf("g1", "u1", "meta", "subs").fold(settings) { s, id -> s.withAddonDisabled(id, false) }
+        assertEquals(emptySet(), back.disabledAddons)
+        assertNull(back.raw["disabledAddons"])
+    }
+
+    @Test
+    fun keepsTheTurnedOffListWithinWhatTheServerAccepts() {
+        val full = (1..205).fold(UserSettings.Empty) { s, i -> s.withAddonDisabled("a$i", true) }
+        assertEquals(200, full.disabledAddons.size)
+        assertTrue("a205" in full.disabledAddons)
+        assertFalse("a1" in full.disabledAddons)
     }
 
     @Test

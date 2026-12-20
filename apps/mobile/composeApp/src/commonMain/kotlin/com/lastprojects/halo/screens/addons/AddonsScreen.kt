@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.screens.AddonOwnership
+import com.lastprojects.halo.screens.addonUsePending
 import com.lastprojects.halo.screens.ErrorBanner
 import com.lastprojects.halo.screens.ScreenHeader
 import com.lastprojects.halo.screens.spanListPadding
@@ -88,7 +89,8 @@ internal fun AddonsScreen(
     var adding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val hidden = state.settings?.hiddenGlobalCatalogs.orEmpty()
-    val views = remember(state.addons, hidden) { state.addons?.let { addonViews(it, hidden) } }
+    val disabled = state.settings?.disabledAddons.orEmpty()
+    val views = remember(state.addons, hidden, disabled) { state.addons?.let { addonViews(it, hidden, disabled) } }
     val canMutate = state.pendingAction == null
 
     val closeAdding = {
@@ -153,14 +155,14 @@ internal fun AddonsScreen(
                                     if (own.isEmpty()) {
                                         SettingsStateCard("You haven't added any add-ons yet.")
                                     } else {
-                                        AddonGroup(own, state.pendingAction, canMutate, session::toggleCatalogs, onOpenAddon)
+                                        AddonGroup(own, state.pendingAction, canMutate, session::toggleAddon, onOpenAddon)
                                     }
                                 }
                             }
                             if (global.isNotEmpty()) {
                                 item(key = "global-label") { SettingsGroupLabel("For everyone") }
                                 item(key = "global") {
-                                    AddonGroup(global, state.pendingAction, canMutate, session::toggleCatalogs, onOpenAddon)
+                                    AddonGroup(global, state.pendingAction, canMutate, session::toggleAddon, onOpenAddon)
                                 }
                             }
                         }
@@ -186,8 +188,12 @@ internal fun AddonsScreen(
 }
 
 /** Settings' summary of the add-ons page: "5 installed · 3 on Home". */
-internal fun addonCountsLine(addons: com.lastprojects.halo.api.AddonsResponse, hiddenGlobalCatalogs: Set<String>): String {
-    val views = addonViews(addons, hiddenGlobalCatalogs)
+internal fun addonCountsLine(
+    addons: com.lastprojects.halo.api.AddonsResponse,
+    hiddenGlobalCatalogs: Set<String>,
+    disabledAddons: Set<String> = emptySet(),
+): String {
+    val views = addonViews(addons, hiddenGlobalCatalogs, disabledAddons)
     return "${views.size} installed · ${views.count { it.showingOnHome }} on Home"
 }
 
@@ -209,17 +215,17 @@ private fun AddonGroup(
     views: List<AddonView>,
     pendingAction: String?,
     canMutate: Boolean,
-    onToggleCatalogs: (com.lastprojects.halo.api.AddonEntry, AddonOwnership) -> Unit,
+    onToggleAddon: (com.lastprojects.halo.api.AddonEntry) -> Unit,
     onOpenAddon: (String, Boolean) -> Unit,
 ) {
     SettingsCard {
         views.forEachIndexed { index, view ->
             AddonListRow(
                 view = view,
-                // On one for everyone it is only this viewer's Home.
-                canSwitch = canMutate && view.homeSwitchMovable,
-                busy = pendingAction?.endsWith("catalogs-${view.entry.id}") == true,
-                onToggleCatalogs = { onToggleCatalogs(view.entry, view.ownership) },
+                // Only for this viewer, on any add-on.
+                canSwitch = canMutate,
+                busy = pendingAction == addonUsePending(view.entry.id),
+                onToggleAddon = { onToggleAddon(view.entry) },
                 onOpen = { onOpenAddon(view.entry.id, view.global) },
             )
             if (index != views.lastIndex) SettingsDivider()
@@ -232,7 +238,7 @@ private fun AddonListRow(
     view: AddonView,
     canSwitch: Boolean,
     busy: Boolean,
-    onToggleCatalogs: () -> Unit,
+    onToggleAddon: () -> Unit,
     onOpen: () -> Unit,
 ) {
     Row(
@@ -248,7 +254,7 @@ private fun AddonListRow(
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Xs + 2.dp)) {
                 Text(
                     text = view.name,
-                    color = if (view.shadowed) HaloColors.TextDim else HaloColors.Text,
+                    color = if (view.shadowed || view.turnedOff) HaloColors.TextDim else HaloColors.Text,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -264,12 +270,12 @@ private fun AddonListRow(
         }
         if (busy) {
             RowSpinner()
-        } else if (view.hasHomeSwitch) {
+        } else if (view.canTurnOff) {
             HaloSwitch(
-                checked = view.catalogsOn,
+                checked = !view.turnedOff,
                 enabled = canSwitch,
-                contentDescription = "Show ${view.name} on Home",
-                onCheckedChange = { onToggleCatalogs() },
+                contentDescription = "Use ${view.name}",
+                onCheckedChange = { onToggleAddon() },
             )
         } else {
             Icon(

@@ -28,6 +28,8 @@ import com.lastprojects.halo.addons.summarizeAddon
 import com.lastprojects.halo.addons.webLogoOf
 import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.AddonsResponse
+import com.lastprojects.halo.api.alwaysOn
+import com.lastprojects.halo.api.isTurnedOff
 import com.lastprojects.halo.device.DefaultAddonUrls
 import com.lastprojects.halo.screens.AddonOwnership
 import com.lastprojects.halo.ui.HaloAsyncImage
@@ -50,12 +52,20 @@ internal data class AddonView(
     val logo: String?,
     /** One for everyone that this viewer has taken off their own Home. */
     val hiddenByViewer: Boolean = false,
+    /** The viewer turned it off: Halo does not use it for them at all. */
+    val turnedOff: Boolean = false,
 ) {
     val global: Boolean get() = ownership == AddonOwnership.Global
     val name: String get() = entry.manifest.name.ifBlank { "Unnamed add-on" }
 
+    /** Cinemeta and OpenSubtitles: Halo needs them, so they cannot be turned off. */
+    val alwaysOn: Boolean get() = entry.manifest.alwaysOn
+
+    /** Whether it has an on/off switch: not when always on, nor a copy the server's stands in for. */
+    val canTurnOff: Boolean get() = !alwaysOn && !shadowed
+
     /** Its catalogs are rows on Home now. */
-    val showingOnHome: Boolean get() = summary.catalogCount > 0 && catalogsOn && !shadowed
+    val showingOnHome: Boolean get() = summary.catalogCount > 0 && catalogsOn && !shadowed && !turnedOff
 
     /** Its Home switch is on: neither its entry nor, for one for everyone, the viewer hides its catalogs. */
     val catalogsOn: Boolean get() = !entry.hideCatalogs && !hiddenByViewer
@@ -73,6 +83,7 @@ internal data class AddonView(
     val subLine: String
         get() = when {
             shadowed -> "Not in use: also installed for everyone"
+            turnedOff -> "Turned off"
             builtIn -> "Built in"
             summary.catalogCount > 0 -> "${summary.catalogCount} ${if (summary.catalogCount == 1) "catalog" else "catalogs"}"
             else -> summary.forLine
@@ -81,9 +92,14 @@ internal data class AddonView(
 
 /**
  * Both lists as views, the viewer's own first, each in its saved order.
- * [hiddenGlobalCatalogs] names the ones for everyone the viewer has taken off Home.
+ * [hiddenGlobalCatalogs] names the ones for everyone the viewer has taken off Home,
+ * [disabledAddons] those they turned off.
  */
-internal fun addonViews(addons: AddonsResponse, hiddenGlobalCatalogs: Set<String> = emptySet()): List<AddonView> {
+internal fun addonViews(
+    addons: AddonsResponse,
+    hiddenGlobalCatalogs: Set<String> = emptySet(),
+    disabledAddons: Set<String> = emptySet(),
+): List<AddonView> {
     fun view(entry: AddonEntry, ownership: AddonOwnership): AddonView {
         val own = ownership == AddonOwnership.User
         val builtIn = own && entry.transportUrl in DefaultAddonUrls
@@ -99,6 +115,7 @@ internal fun addonViews(addons: AddonsResponse, hiddenGlobalCatalogs: Set<String
             configureUrl = if (own && !builtIn && !shadowed) configureUrl(entry.transportUrl, entry.manifest) else null,
             logo = webLogoOf(entry.manifest),
             hiddenByViewer = !own && entry.id in hiddenGlobalCatalogs,
+            turnedOff = !shadowed && isTurnedOff(entry.id, entry.manifest, disabledAddons),
         )
     }
     return addons.user.map { view(it, AddonOwnership.User) } + addons.global.map { view(it, AddonOwnership.Global) }

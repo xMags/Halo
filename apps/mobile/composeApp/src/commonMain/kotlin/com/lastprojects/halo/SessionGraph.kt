@@ -128,7 +128,10 @@ internal class SessionGraph(
      * What every screen asks: the account's server, with the account's own
      * addons asked from the phone, or the phone itself without an account.
      */
-    val backend: HaloBackend = accountClient?.let { AccountBackend(it, httpClient, clock) } ?: checkNotNull(deviceBackend)
+    val backend: HaloBackend = accountClient?.let { client ->
+        // Read at each lookup, long after construction, so settings is set by then.
+        AccountBackend(client, httpClient, clock, disabledAddons = { settings.current().disabledAddons })
+    } ?: checkNotNull(deviceBackend)
 
     val signedIn: Boolean
         get() = accountClient != null
