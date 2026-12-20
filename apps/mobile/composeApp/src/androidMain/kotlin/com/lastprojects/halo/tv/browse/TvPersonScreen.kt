@@ -1,5 +1,11 @@
 package com.lastprojects.halo.tv.browse
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Dp
+import com.lastprojects.halo.tv.kit.TvPivotBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,7 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
@@ -158,6 +167,49 @@ internal fun TvPersonScreen(
     }
 }
 
+/**
+ * The page's scrolling: [ProvideVerticalPivot]'s, except for a title already
+ * wholly on screen whose caption runs past the bottom safe margin. That one
+ * is nudged up only as far as its caption needs, never past the pivot. The
+ * first row of titles is that case as the page opens, and pinning it at the
+ * pivot would push the photo and name off screen.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ProvidePersonPivot(pivot: Dp, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val pivotPx = with(density) { pivot.toPx() }
+    val marginPx = with(density) { (TvMetrics.VerticalMargin + CaptionRoom).toPx() }
+    val spec = remember(pivotPx, marginPx) {
+        val pinned = TvPivotBringIntoViewSpec(pivotPx, stayWhenVisible = true, endMarginPx = marginPx)
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val onScreen = offset >= 0f && offset + size <= containerSize
+                val nudge = offset + size - (containerSize - marginPx)
+                if (onScreen && nudge > 0f && offset - nudge >= pivotPx) return nudge
+                return pinned.calculateScrollDistance(offset, size, containerSize)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/**
+ * Scrolls as near the top as lets the item with [key] end above the bottom
+ * safe margin: the whole head when the row fits under it, otherwise only as
+ * far as the row overflows.
+ */
+private suspend fun LazyListState.showHeadWith(key: Any, bottomMarginPx: Int) {
+    // The offsets below are measured from the top of the list, which is
+    // only known while its first item is laid out.
+    if (firstVisibleItemIndex != 0) scrollToItem(0)
+    val info = layoutInfo
+    val row = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return
+    val rowEndFromTop = firstVisibleItemScrollOffset + row.offset + row.size
+    val target = (rowEndFromTop - (info.viewportEndOffset - bottomMarginPx)).coerceAtLeast(0)
+    animateScrollBy((target - firstVisibleItemScrollOffset).toFloat())
+}
+
 @Composable
 private fun PersonBody(
     detail: PersonDetail?,
@@ -178,13 +230,14 @@ private fun PersonBody(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val safeMarginPx = with(LocalDensity.current) { TvMetrics.VerticalMargin.roundToPx() }
     // Posters per row and their width: as many as fit between the margins,
     // widened so the row ends at the right margin instead of short of it.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gridWidth = maxWidth - GridStart * 2
         val columns = ((gridWidth + TvMetrics.CardGap) / (CreditPosterMinWidth + TvMetrics.CardGap)).toInt().coerceAtLeast(1)
         val posterWidth = (gridWidth - TvMetrics.CardGap * (columns - 1)) / columns
-        ProvideVerticalPivot(pivot = 40.dp) {
+        ProvidePersonPivot(pivot = 40.dp) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -273,8 +326,23 @@ private fun PersonBody(
                                 )
                             }
                         }
+                        val firstRowKey = shown.take(columns).joinToString { "${it.type}:${it.imdbId}" }
                         items(shown.chunked(columns), key = { row -> row.joinToString { "${it.type}:${it.imdbId}" } }) { row ->
-                            Row(Modifier.padding(start = GridStart), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
+                            val rowKey = row.joinToString { "${it.type}:${it.imdbId}" }
+                            Row(
+                                Modifier
+                                    .padding(start = GridStart)
+                                    // The first row takes focus as the page opens, and the
+                                    // pivot would lift it to the top, pushing the photo and
+                                    // name off screen. Keep the head in view instead, giving
+                                    // up only what the row needs to fit above the safe margin.
+                                    .onFocusChanged {
+                                        if (it.hasFocus && rowKey == firstRowKey) {
+                                            scope.launch { listState.showHeadWith(rowKey, safeMarginPx) }
+                                        }
+                                    },
+                                horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap),
+                            ) {
                                 row.forEach { credit ->
                                     val key = "credit/${credit.type}:${credit.imdbId}"
                                     TvPosterCard(

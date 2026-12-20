@@ -64,7 +64,7 @@ internal class TvBrowseNavigation(
 )
 
 /** A card's caption below its focused shape: two short lines. */
-private val CaptionRoom = 48.dp
+internal val CaptionRoom = 48.dp
 
 internal const val MovieType = "movie"
 internal const val SeriesType = "series"
