@@ -13,13 +13,21 @@ Item {
     property string source: ""
     property real radius: 20
 
-    readonly property bool loaded: logo.status === Image.Ready
+    // Both are kept from the logo's first load, not bound to its status:
+    // switching to or from the crop mode makes Image load the picture again,
+    // and a status bound here would go back to Loading, flip the mode back
+    // and reload, over and over.
+    property bool loaded: false
     // Square within 15%: filled to the corners, cropped by the plate.
-    readonly property bool square: loaded && logo.implicitHeight > 0
-                                   && Math.abs(logo.implicitWidth / logo.implicitHeight - 1) < 0.15
+    property bool square: false
 
     implicitWidth: 92
     implicitHeight: 92
+
+    onSourceChanged: {
+        root.loaded = false
+        root.square = false
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -48,6 +56,22 @@ Item {
             sourceSize.height: 264
             smooth: true
             mipmap: true
+
+            onStatusChanged: {
+                if (status === Image.Ready) {
+                    // Only the first load decides: the crop mode's reload
+                    // is the same picture.
+                    if (!root.loaded)
+                        root.square = implicitHeight > 0
+                                      && Math.abs(implicitWidth / implicitHeight - 1) < 0.15
+                    root.loaded = true
+                    return
+                }
+                if (status === Image.Error || status === Image.Null) {
+                    root.loaded = false
+                    root.square = false
+                }
+            }
         }
     }
 
