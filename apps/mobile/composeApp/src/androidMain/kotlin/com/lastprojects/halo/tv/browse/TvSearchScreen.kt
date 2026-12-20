@@ -1,6 +1,10 @@
 package com.lastprojects.halo.tv.browse
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.unit.Dp
+import com.lastprojects.halo.ui.HaloSkeleton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -80,8 +86,11 @@ private val ResultPosterWidth = 112.dp
 private const val ResultColumns = 6
 private const val FieldMaxLength = 2048
 
-/** The field's width, which the top result and a link's card share so their edges line up. */
+/** The field's width, centred over the page as the desktop's is; a pasted link's card shares it. */
 private val FieldWidth = 620.dp
+
+/** The page's column: exactly the results grid, six posters and their gaps. */
+private val ColumnWidth = ResultPosterWidth * ResultColumns + TvMetrics.CardGap * (ResultColumns - 1)
 
 /**
  * Search on TV: one field (select opens the keyboard), recent searches while
@@ -93,6 +102,7 @@ private val FieldWidth = 620.dp
 @Composable
 internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation, menus: TitleMenus) {
     val memory = rememberTvFocusMemory()
+    val chosenKind = remember { FocusRequester() }
     val capabilitiesState by graph.capabilities.state.collectAsState()
     val capabilities = capabilitiesState.capabilities
     var term by rememberSaveable { mutableStateOf("") }
@@ -148,8 +158,15 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
         navigation.openPerson(PersonRoute(person.tmdbId, person.name, person.photo))
     }
 
-    Column(Modifier.fillMaxSize().padding(top = TvMetrics.VerticalMargin)) {
-        Box(Modifier.padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin).width(FieldWidth)) {
+    // The page is one column centred in the space beside the rail, as wide as
+    // the results grid: the field, kinds, status, recent searches and legend
+    // centre in it, and the top result, headings and rows share its edges.
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(start = TvMetrics.RailWidth, top = TvMetrics.VerticalMargin),
+    ) {
+        Box(Modifier.centeredIn(FieldWidth)) {
             TvTextField(
                 value = term,
                 onValueChange = { term = it.take(FieldMaxLength) },
@@ -160,13 +177,16 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                     if (!textMode) action?.primary?.run?.invoke() else if (isSearchableQuery(term)) searchNow(term)
                 },
                 modifier = Modifier.defaultFocus(memory, "field"),
+                // Down from the field lands on the chosen kind, not on whichever
+                // tab happens to sit straight below it.
+                down = if (active) chosenKind else null,
             )
         }
         ProvideVerticalPivot(pivot = 48.dp) {
             LazyColumn(
                 state = rememberLazyListState(),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 16.dp, bottom = TvMetrics.VerticalMargin + 60.dp),
+                contentPadding = PaddingValues(top = 20.dp, bottom = TvMetrics.VerticalMargin + 60.dp),
                 verticalArrangement = Arrangement.spacedBy(TvMetrics.RowGap),
             ) {
                 if (!textMode) {
@@ -177,8 +197,7 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                                 hint = listOf(card.kicker, card.secondary).filter { it.isNotBlank() }.joinToString(" · "),
                                 onClick = { card.primary?.run?.invoke() },
                                 modifier = Modifier
-                                    .padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin)
-                                    .width(FieldWidth)
+                                    .centeredIn(FieldWidth)
                                     .rememberFocus(memory, "link"),
                                 trailing = { card.primary?.let { Text(it.label, style = TvType.Label.copy(color = HaloColors.AccentLight)) } },
                             )
@@ -190,64 +209,72 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                     val recent = history.take(SearchRecentShown)
                     if (recent.isNotEmpty()) {
                         item(key = "recent") {
-                            TvRow(title = "Recent searches") {
-                                items(recent, key = { it }) { past ->
-                                    TvButton(past, onClick = { searchNow(past) }, style = TvButtonStyle.Secondary, modifier = Modifier.rememberFocus(memory, "recent/$past"))
-                                }
-                                item(key = "clear") {
-                                    TvButton("Clear", onClick = { graph.searchHistory.clear() }, style = TvButtonStyle.Danger)
-                                }
-                            }
+                            RecentSearches(
+                                terms = recent,
+                                onSearch = ::searchNow,
+                                onClear = { graph.searchHistory.clear() },
+                                memory = memory,
+                            )
                         }
                     }
                     item(key = "hints") { SearchHints(people = capabilities.people, lookup = capabilities.lookup, magnets = capabilities.magnets) }
                     return@LazyColumn
                 }
                 item(key = "filters") {
-                    Row(Modifier.padding(start = TvMetrics.ContentStart), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SearchFilter.entries.forEach { option ->
-                            Chip(
-                                option.label,
-                                selected = option == filter,
-                                onClick = { filter = option },
-                                modifier = Modifier.rememberFocus(memory, "filter/${option.name}"),
-                            )
+                    Column(Modifier.centeredIn(ColumnWidth), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SearchFilter.entries.forEach { option ->
+                                Chip(
+                                    option.label,
+                                    selected = option == filter,
+                                    onClick = { filter = option },
+                                    modifier = Modifier
+                                        .then(if (option == filter) Modifier.focusRequester(chosenKind) else Modifier)
+                                        .rememberFocus(memory, "filter/${option.name}"),
+                                )
+                            }
                         }
+                        // The status, centred under the kinds, only while it has something to say.
                         view.status?.takeIf { it.text.isNotEmpty() }?.let { status ->
                             Text(
                                 status.text,
                                 style = TvType.Caption.copy(color = if (status.failed) HaloColors.Gold else HaloColors.TextDim),
-                                modifier = Modifier.padding(start = 12.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }
                 }
                 when {
-                    view.skeleton -> item(key = "loading") { TvSkeletonRow(6, ResultPosterWidth, ResultPosterWidth * 1.5f) }
+                    view.skeleton -> item(key = "loading") {
+                        Row(Modifier.centeredIn(ColumnWidth), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
+                            repeat(ResultColumns) { HaloSkeleton(Modifier.size(ResultPosterWidth, ResultPosterWidth * 1.5f).clip(RoundedCornerShape(12.dp))) }
+                        }
+                    }
                     view.noAddons -> item(key = "no-addons") {
-                        TvBodyMessage(
+                        SearchMessage(
                             "None of your addons can search. Add one with a search catalog in Settings.",
-                            retryModifier = Modifier.rememberFocus(memory, "settings"),
-                            onRetry = navigation.openSettings,
-                            actionLabel = "Open Settings",
+                            action = "Open Settings" to navigation.openSettings,
+                            actionModifier = Modifier.rememberFocus(memory, "settings"),
                         )
                     }
                     view.addonsUnreachable -> item(key = "unreachable") {
-                        TvBodyMessage(
+                        SearchMessage(
                             "Could not reach your addons.",
-                            retryModifier = Modifier.rememberFocus(memory, "retry"),
-                            onRetry = { attempt += 1 },
+                            action = "Try again" to { attempt += 1 },
+                            actionModifier = Modifier.rememberFocus(memory, "retry"),
                         )
                     }
-                    view.nothingFound -> item(key = "nothing") { TvBodyMessage("Nothing found for “${view.revealedQuery}”.") }
-                    view.filteredEmpty -> item(key = "filtered") { TvBodyMessage("No ${filter.label.lowercase()} found for “${view.revealedQuery}”.") }
+                    view.nothingFound -> item(key = "nothing") { SearchMessage("Nothing found for “${view.revealedQuery}”.") }
+                    view.filteredEmpty -> item(key = "filtered") { SearchMessage("No ${filter.label.lowercase()} found for “${view.revealedQuery}”.") }
                 }
                 view.topMatch?.let { top ->
                     item(key = "top") { TopMatch(top, onClick = { openTitle(top) }, onMenu = { menus.openPoster(top) }, modifier = Modifier.rememberFocus(memory, "top")) }
                 }
                 if (view.people.isNotEmpty()) {
                     item(key = "people") {
-                        TvRow(title = "People") {
+                        TvRow(title = "People", startPadding = 0.dp, modifier = Modifier.centeredIn(ColumnWidth)) {
                             items(view.people, key = { it.tmdbId }) { person ->
                                 PersonCard(person, onClick = { openPerson(person) }, modifier = Modifier.rememberFocus(memory, "person/${person.tmdbId}"))
                             }
@@ -259,10 +286,20 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                 }
                 if (view.results.isNotEmpty()) {
                     item(key = "results-title") {
-                        Text("Movies and series", style = TvType.Heading, modifier = Modifier.padding(start = TvMetrics.ContentStart))
+                        Box(Modifier.centeredIn(ColumnWidth)) {
+                            Text(
+                                when (filter) {
+                                    SearchFilter.All -> "Movies and series"
+                                    SearchFilter.Movies -> "Movies"
+                                    SearchFilter.Series -> "Series"
+                                },
+                                style = TvType.Heading,
+                            )
+                        }
                     }
                     items(view.results.chunked(ResultColumns), key = { row -> row.joinToString { "${it.type}:${it.id}" } }) { row ->
-                        Row(Modifier.padding(start = TvMetrics.ContentStart), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
+                        // A short last row starts at the column's left edge, as a grid's does.
+                        Row(Modifier.centeredIn(ColumnWidth), horizontalArrangement = Arrangement.spacedBy(TvMetrics.CardGap)) {
                             row.forEach { title ->
                                 TvPosterCard(
                                     title = title.name,
@@ -283,6 +320,35 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                 }
             }
         }
+    }
+}
+
+/** This width, centred in whatever width the parent gives. */
+private fun Modifier.centeredIn(width: Dp): Modifier = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).width(width)
+
+/** The recent searches, centred: a heading, then the past searches and Clear on one line (wrapping if they must). */
+@Composable
+private fun RecentSearches(terms: List<String>, onSearch: (String) -> Unit, onClear: () -> Unit, memory: TvFocusMemory) {
+    Column(Modifier.centeredIn(ColumnWidth), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Recent searches", style = TvType.Heading)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            terms.forEach { past ->
+                TvButton(past, onClick = { onSearch(past) }, style = TvButtonStyle.Secondary, modifier = Modifier.rememberFocus(memory, "recent/$past"))
+            }
+            TvButton("Clear", onClick = onClear, style = TvButtonStyle.Danger)
+        }
+    }
+}
+
+/** A message in place of results, centred in the column, with at most one action. */
+@Composable
+private fun SearchMessage(message: String, action: Pair<String, () -> Unit>? = null, actionModifier: Modifier = Modifier) {
+    Column(Modifier.centeredIn(ColumnWidth).padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(message, style = TvType.Body, textAlign = TextAlign.Center)
+        action?.let { (label, run) -> TvButton(label, onClick = run, modifier = actionModifier) }
     }
 }
 
@@ -309,7 +375,7 @@ private fun Chip(label: String, onClick: () -> Unit, modifier: Modifier = Modifi
 /** What the field accepts, as a legend under the recent searches; nothing in it takes focus. */
 @Composable
 private fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean) {
-    Column(Modifier.padding(start = TvMetrics.ContentStart, top = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(Modifier.centeredIn(ColumnWidth).padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Text("You can search anything…", style = TvType.Body)
         Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
             Hint(HaloIcons.Film, "Movies & Series")
@@ -331,12 +397,12 @@ private fun Hint(glyph: ImageVector, label: String) {
 
 @Composable
 private fun TopMatch(meta: MetaPreview, onClick: () -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier) {
-    Column(Modifier.padding(start = TvMetrics.ContentStart), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.centeredIn(ColumnWidth), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TOP RESULT", style = TvType.Overline)
         TvSurface(
             onClick = onClick,
             onMenu = onMenu,
-            modifier = modifier.width(FieldWidth).height(132.dp).semantics { contentDescription = meta.name },
+            modifier = modifier.fillMaxWidth().height(132.dp).semantics { contentDescription = meta.name },
             cornerRadius = 16.dp,
             focusScale = 1.03f,
         ) {
@@ -387,7 +453,7 @@ private fun PersonCard(person: PersonSummary, onClick: () -> Unit, modifier: Mod
 
 @Composable
 private fun TitlesRow(title: String, titles: List<MetaPreview>, showKind: Boolean, memory: TvFocusMemory, menus: TitleMenus, onOpen: (MetaPreview) -> Unit) {
-    TvRow(title = title) {
+    TvRow(title = title, startPadding = 0.dp, modifier = Modifier.centeredIn(ColumnWidth)) {
         items(titles, key = { "${it.type}:${it.id}" }) { meta ->
             TvPosterCard(
                 title = meta.name,
