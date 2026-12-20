@@ -148,26 +148,41 @@ T.Slider {
 
     HoverHandler {
         id: hover
-
-        // Frames are asked for a few times a second, not on every pixel.
-        onPointChanged: if (hovered) askTimer.restart()
     }
+
+    // A frame is asked for once the pointer rests, not on every pixel. This
+    // follows the time the card shows: the handler's `pointChanged` comes
+    // only as the pointer enters, so a frame asked on it stays the moment
+    // the pointer came in at.
+    onHoverSecondsChanged: if (previewing) askTimer.restart()
 
     Timer {
         id: askTimer
 
+        property real askedSeconds: -1
+
         interval: 90
-        onTriggered: control.scrubPreview.requestAt(control.hoverSeconds)
+        onTriggered: {
+            // Leaving the bar resets the time to zero: that asks for nothing.
+            if (!control.previewing)
+                return
+            askedSeconds = control.hoverSeconds
+            control.scrubPreview.requestAt(askedSeconds)
+        }
     }
 
-    // The card: 200 wide, a 112 tall picture, the time under it; kept over
-    // the track's own span.
+    // How far the pointer may drift from the moment a picture shows before
+    // that picture counts as another moment: a few pixels of the track.
+    readonly property real staleSeconds: 6 * Math.max(1, player.duration) / Math.max(1, availableWidth)
+
+    // The card: a 256 by 144 picture filling its box, the time under it;
+    // kept over the track's own span.
     Rectangle {
         id: card
 
         visible: control.previewing
-        width: 200
-        height: 4 + 112 + (chapterLabel.visible ? 3 + chapterLabel.implicitHeight : 0) + timeLabel.implicitHeight + 6
+        width: 4 + 256 + 4
+        height: 4 + 144 + (chapterLabel.visible ? 3 + chapterLabel.implicitHeight : 0) + timeLabel.implicitHeight + 6
         x: Math.max(0, Math.min(control.width - width,
                                 control.leftPadding + control.hoverFraction * control.availableWidth - width / 2))
         y: control.topPadding + control.availableHeight / 2 - 3 - 20 - height
@@ -180,29 +195,85 @@ T.Slider {
         Rectangle {
             id: picture
 
+            // The picture shown is of the moment under the pointer.
+            readonly property bool fresh: control.scrubPreview.serial > 0 && control.scrubPreview.current
+                                          && Math.abs(control.scrubPreview.frameSeconds - control.hoverSeconds)
+                                             <= control.staleSeconds
+            // The frame for this moment failed: nothing is on its way, so the
+            // box stays empty rather than loading for ever.
+            readonly property bool failed: !control.scrubPreview.pending && !control.scrubPreview.current
+                                           && !askTimer.running
+                                           && Math.abs(askTimer.askedSeconds - control.hoverSeconds)
+                                              <= control.staleSeconds
+            readonly property bool loading: !fresh && !failed
+
             x: 4
             y: 4
-            width: parent.width - 8
-            height: 112
+            width: 256
+            height: 144
             radius: 4
             color: "#060608"
             clip: true
 
-            Image {
+            // Once the pointer leaves the moment a picture shows, the skeleton
+            // takes its place at once: the card never shows another moment.
+            // Light sweeps across it, as a pulse is lost on the dark video.
+            Rectangle {
                 anchors.fill: parent
-                fillMode: Image.PreserveAspectFit
-                cache: false
-                asynchronous: true
-                visible: control.scrubPreview.serial > 0
-                source: control.scrubPreview.serial > 0
-                    ? "image://scrubpreview/" + control.scrubPreview.serial : ""
+                visible: picture.loading
+                color: Qt.rgba(1, 1, 1, 0.08)
+
+                Rectangle {
+                    id: sweep
+
+                    width: parent.width
+                    height: parent.height
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.22) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                    }
+
+                    NumberAnimation on x {
+                        from: -sweep.width
+                        to: sweep.width
+                        duration: 1300
+                        easing.type: Easing.InOutQuad
+                        loops: Animation.Infinite
+                        running: picture.loading && card.visible
+                    }
+                }
             }
 
-            // While a frame is on its way.
-            Spinner {
-                anchors.centerIn: parent
-                visible: control.scrubPreview.serial === 0
-                size: 22
+            // The new frame fades in over the skeleton; it leaves at once.
+            Image {
+                id: frame
+
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                cache: false
+                opacity: 0
+                source: control.scrubPreview.serial > 0
+                    ? "image://scrubpreview/" + control.scrubPreview.serial : ""
+
+                NumberAnimation {
+                    id: fadeIn
+
+                    target: frame
+                    property: "opacity"
+                    to: 1
+                    duration: 160
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            onFreshChanged: {
+                fadeIn.stop()
+                if (fresh)
+                    fadeIn.start()
+                else
+                    frame.opacity = 0
             }
         }
 
