@@ -1,5 +1,15 @@
 package com.lastprojects.halo.tv.browse
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.lastprojects.halo.tv.kit.TvSurface
+import com.lastprojects.halo.screens.TitleArt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -627,19 +637,85 @@ private fun ContinueCard(
     val meta = metaState.value
     val still = meta?.videos?.firstOrNull { it.id == entry.videoId }?.thumbnail
         ?: (meta?.background ?: entry.meta.background ?: meta?.poster ?: entry.meta.poster)?.takeUnless(::isStandInPosterLink)
-    val tag = episodeTagOf(entry.videoId, entry.meta.id)
-    TvWideCard(
-        title = entry.meta.name,
-        imageUrl = still,
-        // A film gets no line of its own: the hero above already says what it is.
-        line = tag,
-        detail = if (entry.upNext) "Next episode" else "${timeLeft(0.0, entry.remainingSec).lowercase()} left",
-        progress = entry.progress,
-        onClick = onClick,
-        onMenu = onMenu,
-        onFocusChange = { if (it) onFocus() },
-        modifier = modifier,
-    )
+    val episode = episodeTagOf(entry.videoId, entry.meta.id)?.let(::episodeLabel)
+    val left = if (entry.upNext) "Up next" else "${timeLeft(0.0, entry.remainingSec).lowercase()} left"
+
+    // As Halo Desktop draws it: the still with the title's logo at its foot on
+    // the left and the time left on the right over a dark fade, the episode in
+    // the top corner, the progress as a thin line along the bottom edge, and
+    // only the name under the card, so every card in the row is one height.
+    Column(modifier.width(TvMetrics.WideCardWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TvSurface(
+            onClick = onClick,
+            onMenu = onMenu,
+            modifier = Modifier
+                .size(TvMetrics.WideCardWidth, TvMetrics.WideCardHeight)
+                .semantics { contentDescription = listOfNotNull(entry.meta.name, episode, left).joinToString(", ") },
+            cornerRadius = ContinueCorner,
+            onFocusChange = { if (it) onFocus() },
+        ) {
+            HaloAsyncImage(url = still, contentDescription = null, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.66f))))
+            if (episode != null) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.35f to Color.Transparent)))
+                Text(
+                    episode,
+                    style = ContinueLabel,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp, end = 14.dp),
+                )
+            }
+            Row(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // The logo takes what the time leaves, up to half the card;
+                // with no logo the corner stays empty, the name is under the card.
+                Box(Modifier.weight(1f)) {
+                    TitleArt(
+                        name = entry.meta.name,
+                        logo = meta?.logo ?: entry.meta.logo,
+                        logoMaxWidth = TvMetrics.WideCardWidth / 2,
+                        logoMaxHeight = TvMetrics.WideCardHeight * 0.26f,
+                        logoPending = meta == null && entry.meta.logo.isNullOrBlank(),
+                    ) {}
+                }
+                Text(left, style = ContinueLabel, maxLines = 1)
+            }
+            if (entry.progress > 0f) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.Black.copy(alpha = 0.45f))) {
+                    Box(Modifier.fillMaxWidth(entry.progress.coerceIn(0f, 1f)).fillMaxHeight().background(HaloColors.Accent))
+                }
+            }
+        }
+        Text(
+            entry.meta.name,
+            color = HaloColors.Text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 1.dp),
+        )
+    }
+}
+
+private val ContinueCorner = 10.dp
+
+/** The episode and the time left: white over the picture's fades, with a soft shadow, figures of one width. */
+private val ContinueLabel = TextStyle(
+    color = Color.White,
+    fontSize = 13.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontFeatureSettings = "tnum",
+    shadow = Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1f), blurRadius = 2f),
+)
+
+/** "S03E05" as "S3 E5". */
+private fun episodeLabel(tag: String): String {
+    val match = Regex("""S(\d+)E(\d+)""").matchEntire(tag) ?: return tag
+    return "S${match.groupValues[1].toInt()} E${match.groupValues[2].toInt()}"
 }
 
 private const val HeroFollowMs = 350L
