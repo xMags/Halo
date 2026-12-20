@@ -32,6 +32,11 @@ constexpr auto kStartupOptions = std::to_array<MpvHandle::Option>({
     // Preserve fine detail when fitting a larger video to the display.
     {"dscale", "lanczos"},
     {"keep-open", "yes"},
+    // What has played stays cached for seeking back: mpv's default 50 MiB
+    // is about 20 seconds of a 4K stream, so a few presses of the back key
+    // went past it and fetched the stream again. 150 MiB keeps about a
+    // minute of 4K.
+    {"demuxer-max-back-bytes", "150MiB"},
     // `keep-open` pauses at the end of a file, and mpv keeps `pause` from one
     // file to the next: every file starts playing, whatever the last one
     // was left at. Reset as the next file starts, so the one being replaced
