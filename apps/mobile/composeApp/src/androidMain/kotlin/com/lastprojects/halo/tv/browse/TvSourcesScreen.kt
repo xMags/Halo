@@ -1,8 +1,10 @@
 package com.lastprojects.halo.tv.browse
 
+import com.lastprojects.halo.screens.TitleArt
 import com.lastprojects.halo.ui.HaloPalette
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -38,12 +39,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -75,7 +78,6 @@ import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.shell.StreamsRoute
 import com.lastprojects.halo.sync.runtimeMinutes
 import com.lastprojects.halo.tv.kit.defaultFocus
-import com.lastprojects.halo.tv.kit.ProvidePivot
 import com.lastprojects.halo.tv.kit.rememberFocus
 import com.lastprojects.halo.tv.kit.rememberTvFocusMemory
 import com.lastprojects.halo.tv.kit.TvButton
@@ -178,7 +180,16 @@ internal fun TvSourcesScreen(
             Modifier.padding(start = TvMetrics.SideMargin + 8.dp, top = TvMetrics.VerticalMargin + 8.dp).width(320.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(route.showTitle, style = TvType.Hero.copy(color = HaloColors.Text.copy(alpha = 0.4f)), maxLines = 3)
+            // The title's own logo when it has one, else its name, quieter than the panel.
+            TitleArt(
+                name = route.showTitle,
+                logo = meta.value?.logo,
+                logoMaxWidth = 320.dp,
+                logoMaxHeight = 96.dp,
+                logoPending = meta.value == null && meta.error == null,
+            ) {
+                Text(route.showTitle, style = TvType.Hero.copy(color = HaloColors.TextMeta), maxLines = 3)
+            }
         }
 
         Column(
@@ -193,15 +204,25 @@ internal fun TvSourcesScreen(
         ) {
             route.sourcesKicker?.let { Text(it, style = TvType.Overline) }
             Text(route.sourcesTitle, style = TvType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                when (state) {
-                    is StreamsContentState.Loading -> "Asking your addons…"
-                    is StreamsContentState.Sources -> resolve?.summary.orEmpty()
-                    else -> ""
-                },
-                style = TvType.Meta.copy(color = HaloColors.TextDim),
-            )
-            Box(Modifier.weight(1f).padding(top = 16.dp)) {
+            // The order sits at the end of the count line, so the quality
+            // pills below keep one line to themselves.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (state) {
+                        is StreamsContentState.Loading -> "Asking your addons…"
+                        is StreamsContentState.Sources -> resolve?.summary.orEmpty()
+                        else -> ""
+                    },
+                    style = TvType.Meta.copy(color = HaloColors.TextDim),
+                    modifier = Modifier.weight(1f),
+                )
+                if (state is StreamsContentState.Sources && resolve?.pool?.isNotEmpty() == true) {
+                    SortPill(label = sort.label, onClick = { sortOpen = true }, modifier = Modifier.rememberFocus(memory, "sort"))
+                }
+            }
+            // The list keeps room round itself for focus rings; it reaches into the
+            // panel's padding by that much, so its rows line up with the heading.
+            Box(Modifier.weight(1f).padding(top = 16.dp).bleed(ListInset)) {
                 when (state) {
                     is StreamsContentState.Loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         repeat(4) { HaloSkeleton(Modifier.fillMaxWidth().height(64.dp)) }
@@ -244,12 +265,10 @@ internal fun TvSourcesScreen(
                                 empty = listing.empty,
                                 filter = filter,
                                 counts = counts,
-                                sort = sort,
                                 failureText = failureText,
                                 retrying = state.isFetching,
                                 memory = memory,
                                 onFilter = { filter = it },
-                                onOpenSort = { sortOpen = true },
                                 onRetry = retry,
                                 onReveal = {
                                     // The button goes away with the press, so focus moves to
@@ -332,12 +351,10 @@ private fun SourcesList(
     empty: Boolean,
     filter: SourceFilter,
     counts: Map<SourceFilter, Int>,
-    sort: SourceSort,
     failureText: String?,
     retrying: Boolean,
     memory: TvFocusMemory,
     onFilter: (SourceFilter) -> Unit,
-    onOpenSort: () -> Unit,
     onRetry: () -> Unit,
     onReveal: () -> Unit,
     onPlay: (SourceEntry) -> Unit,
@@ -347,7 +364,7 @@ private fun SourcesList(
         LazyColumn(
             state = rememberLazyListState(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp, start = 6.dp, end = 6.dp),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp, start = ListInset, end = ListInset),
         ) {
             failureText?.let { text ->
                 item(key = "failures") {
@@ -355,42 +372,32 @@ private fun SourcesList(
                 }
             }
             item(key = "filters") {
-                // Scrolls sideways when the qualities and the sort do not fit
-                // the panel. The focused pill is held a fixed step in from the
-                // start rather than flush with an edge, where its ring and its
-                // focus growth would be cut; the end padding gives the last
-                // pill the same room.
+                // The qualities wrap onto a second line when they do not fit the
+                // panel, rather than scrolling sideways and cutting a pill.
                 // Coming back up from the sources, the list would stop as soon as
                 // the pill itself shows, flush with its top, cutting the focus
                 // ring. Asking for the whole row, padding and all, instead
                 // keeps room above it; the list keeps the larger request.
                 val rowInView = remember { BringIntoViewRequester() }
                 val scope = rememberCoroutineScope()
-                ProvidePivot(PillRowInset) {
-                    LazyRow(
-                        Modifier
-                            .bringIntoViewRequester(rowInView)
-                            .onFocusChanged { if (it.hasFocus) scope.launch { rowInView.bringIntoView() } }
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(horizontal = PillRowInset, vertical = 6.dp),
-                    ) {
-                        SourceFilter.entries.forEach { option ->
-                            val count = counts[option] ?: 0
-                            if (option != SourceFilter.All && count == 0) return@forEach
-                            item(key = "filter/${option.name}") {
-                                FilterPill(
-                                    label = option.label,
-                                    count = count,
-                                    selected = option == filter,
-                                    onClick = { onFilter(option) },
-                                    modifier = Modifier.rememberFocus(memory, "filter/${option.name}"),
-                                )
-                            }
-                        }
-                        item(key = "sort") {
-                            SortPill(label = sort.label, onClick = onOpenSort, modifier = Modifier.rememberFocus(memory, "sort"))
-                        }
+                FlowRow(
+                    Modifier
+                        .bringIntoViewRequester(rowInView)
+                        .onFocusChanged { if (it.hasFocus) scope.launch { rowInView.bringIntoView() } }
+                        .padding(top = 6.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SourceFilter.entries.forEach { option ->
+                        val count = counts[option] ?: 0
+                        if (option != SourceFilter.All && count == 0) return@forEach
+                        FilterPill(
+                            label = option.label,
+                            count = count,
+                            selected = option == filter,
+                            onClick = { onFilter(option) },
+                            modifier = Modifier.rememberFocus(memory, "filter/${option.name}"),
+                        )
                     }
                 }
             }
@@ -432,7 +439,25 @@ private fun sourceFocusKey(entry: SourceEntry): String = "source/${entry.key}"
 private const val RetryFocusKey = "retry"
 
 /** Room at either end of the pill row for a focused pill's ring and growth. */
-private val PillRowInset = 14.dp
+/** Room round the list for a focused row's ring and growth. */
+private val ListInset = 6.dp
+
+/**
+ * Lays the content out [by] wider on each side than the space it is given
+ * and centred on it: room for focus rings that sits outside the edge the
+ * content lines up with.
+ */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx() * 2
+    val wider = if (constraints.hasBoundedWidth) {
+        constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra)
+    } else {
+        constraints
+    }
+    val placeable = measurable.measure(wider)
+    val width = (placeable.width - extra).coerceAtLeast(0)
+    layout(width, placeable.height) { placeable.place(-extra / 2, 0) }
+}
 
 @Composable
 private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -460,8 +485,10 @@ private fun SortPill(label: String, onClick: () -> Unit, modifier: Modifier = Mo
         colors = TvSurfaceColors(HaloColors.FieldFill, HaloColors.SurfaceHigh),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Sort: $label", color = HaloColors.TextMeta, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The sort icon says what the pill is; the words would not fit beside the qualities.
+            Icon(HaloIcons.Sort, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(16.dp))
+            Text(label, color = HaloColors.TextMeta, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Icon(HaloIcons.ChevronDown, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(16.dp))
         }
     }
