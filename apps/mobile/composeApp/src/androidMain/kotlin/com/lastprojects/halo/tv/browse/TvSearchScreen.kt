@@ -237,6 +237,9 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                         placeholder = if (capabilities.people) "Films, series and people, or a link" else "Films and series, or a link",
                         imeAction = ImeAction.Search,
                         onSubmit = ::submit,
+                    // Putting the keyboard away lands on the suggestions, the only
+                    // way to reach them while it covers the remote's arrows.
+                    onKeyboardDismissed = { if (suggestions.isNotEmpty()) runCatching { firstSuggestion.requestFocus() } },
                         modifier = Modifier.defaultFocus(memory, "field"),
                         // Down from the field lands on the first suggestion, else on the
                         // chosen kind, not on whichever tab sits straight below it.

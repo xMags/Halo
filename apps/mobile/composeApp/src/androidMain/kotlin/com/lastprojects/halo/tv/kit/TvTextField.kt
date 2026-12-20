@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +58,7 @@ private val FieldColors = TvSurfaceColors(rest = HaloPalette.Dark.fieldFill, foc
  * A text field for the remote. Moving focus onto it does not open the
  * keyboard (that would trap the remote's arrows inside it); pressing select
  * does. The keyboard's action key calls [onSubmit] and hands focus back to
- * the field, and so does Back.
+ * the field, and so does Back, which then calls [onKeyboardDismissed].
  */
 @Composable
 internal fun TvTextField(
@@ -73,7 +74,11 @@ internal fun TvTextField(
     outerFocus: FocusRequester = remember { FocusRequester() },
     /** Where Down goes, when the nearest control below is not the next step. */
     down: FocusRequester? = null,
+    /** Back put the keyboard away without submitting; focus is on the field and may be moved on from here. */
+    onKeyboardDismissed: () -> Unit = {},
 ) {
+    // Called from a listener set up when typing began, so always the newest one.
+    val dismissed by rememberUpdatedState(onKeyboardDismissed)
     var editing by remember { mutableStateOf(false) }
     val inner = remember { FocusRequester() }
     // Only a field that had focus can lose it; the first report is not a loss.
@@ -93,7 +98,10 @@ internal fun TvTextField(
         runCatching { inner.requestFocus() }
         keyboard?.show()
     }
-    BackHandler(enabled = editing) { stopEditing() }
+    BackHandler(enabled = editing) {
+        stopEditing()
+        dismissed()
+    }
     // The first Back while typing goes to the keyboard, which closes itself
     // and never passes the key on. Typing ends with it, so one Back is enough
     // to be back on the field with the arrows working.
@@ -103,7 +111,12 @@ internal fun TvTextField(
         var keyboardSeen = false
         val listener = ViewTreeObserver.OnGlobalLayoutListener {
             val open = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            if (open) keyboardSeen = true else if (keyboardSeen) stopEditing()
+            if (open) {
+                keyboardSeen = true
+            } else if (keyboardSeen && editing) {
+                stopEditing()
+                dismissed()
+            }
         }
         view.viewTreeObserver.addOnGlobalLayoutListener(listener)
         onDispose { view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
