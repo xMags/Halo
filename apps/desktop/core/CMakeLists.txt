@@ -181,6 +181,8 @@ halo_add_library(halo_core
         subtitles/SubtitleLook.h
         subtitles/TrackGroups.cpp
         subtitles/TrackGroups.h
+        subtitles/TrackTitles.cpp
+        subtitles/TrackTitles.h
         subtitles/VideoHash.cpp
         subtitles/VideoHash.h
         sync/CatalogCache.cpp

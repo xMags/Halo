@@ -4,6 +4,7 @@
 #include "subtitles/Languages.h"
 #include "subtitles/SubtitleLook.h"
 #include "subtitles/TrackGroups.h"
+#include "subtitles/TrackTitles.h"
 #include "subtitles/VideoHash.h"
 
 #include <QCoreApplication>
@@ -242,11 +243,13 @@ void PlayerTracks::refresh() {
         if (addonTrack) {
             continue;
         }
-        const QString title = titleOf(track.language, track.title, track.id);
+        // Shown without a release site's address; the raw title stays the key above.
+        const QString shownTitle = core::cleanTrackTitle(track.title);
+        const QString title = titleOf(track.language, shownTitle, track.id);
         const QVariantMap entry{{u"id"_s, track.id},
-                                {u"label"_s, labelOf(track.language, track.title, track.id)},
+                                {u"label"_s, labelOf(track.language, shownTitle, track.id)},
                                 {u"title"_s, title},
-                                {u"note"_s, noteOf(track.language, track.title, track.channels)},
+                                {u"note"_s, noteOf(track.language, shownTitle, track.channels)},
                                 {u"codec"_s, track.codec.toUpper()},
                                 {u"addon"_s, false},
                                 {u"selected"_s, track.selected}};
