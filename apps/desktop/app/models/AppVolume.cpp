@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace halo::app {
 
@@ -95,6 +96,15 @@ void AppVolume::follow() {
         usesMixer_ = true;
         player_.setVolume(100.0);
         announce = true;
+        // The viewer moved the slider before it existed: that level wins over
+        // the one the system remembered.
+        if (const std::optional<int> pending = std::exchange(pendingLevel_, std::nullopt);
+            pending.has_value() &&
+            setSession(player_, static_cast<float>(*pending) / 100.0F, *pending > 0)) {
+            volume_ = *pending;
+            emit changed();
+            return;
+        }
     }
     const int level = session->muted ? 0 : static_cast<int>(std::lround(session->volume * 100.0F));
     if (level != volume_) {
@@ -116,6 +126,9 @@ void AppVolume::setVolume(int volume) {
         volume_ = level;
         emit changed();
         return;
+    }
+    if (kExpectsMixer && !usesMixer_) {
+        pendingLevel_ = level;
     }
     player_.setVolume(static_cast<double>(level));
     volume_ = level;

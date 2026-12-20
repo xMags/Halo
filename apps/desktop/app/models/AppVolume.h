@@ -6,6 +6,8 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
+#include <optional>
+
 namespace halo::app {
 
 /// The player's volume. Once mpv has opened audio, Halo's own entry in the
@@ -13,8 +15,12 @@ namespace halo::app {
 /// stream in the desktop's sound settings on Linux (PipeWire, PulseAudio).
 /// mpv's own gain then stays at 100, and the mixer's Halo slider and the
 /// player's slider are one control that the system remembers between
-/// launches. Before that, or where there is no mixer, it is mpv's gain. The session only exists once audio is flowing, so it is looked
-/// for while playing, and followed afterwards so a change in the mixer shows.
+/// launches. Before that, or where there is no mixer, it is mpv's gain. The
+/// session only exists once audio is flowing, so it is looked for while
+/// playing, and followed afterwards so a change in the mixer shows. Where a
+/// mixer is sure to come (Windows) the slider takes its scale from the start,
+/// so the first second of playback does not show 100 on the wider scale of
+/// mpv's gain, and a level set before the session exists is handed to it.
 /// It is followed only while the player is on screen (`following`): asking
 /// the system for the level is not free, and nothing else shows it.
 /// GUI thread only.
@@ -34,13 +40,20 @@ class AppVolume : public QObject {
 public:
     static constexpr int kMixerMaximum = 100;
     static constexpr int kPlayerMaximum = 130;
+#ifdef Q_OS_WIN
+    /// Every process that plays audio gets a session in the Volume Mixer.
+    static constexpr bool kExpectsMixer = true;
+#else
+    /// Only some audio outputs have a per-app level.
+    static constexpr bool kExpectsMixer = false;
+#endif
 
     /// `player` outlives this object.
     explicit AppVolume(mpv::MpvPlayer& player, QObject* parent = nullptr);
 
     [[nodiscard]] int volume() const noexcept { return volume_; }
     [[nodiscard]] int maximum() const noexcept {
-        return usesMixer_ ? kMixerMaximum : kPlayerMaximum;
+        return usesMixer_ || kExpectsMixer ? kMixerMaximum : kPlayerMaximum;
     }
     [[nodiscard]] bool usesMixer() const noexcept { return usesMixer_; }
     [[nodiscard]] bool following() const noexcept { return poll_.isActive(); }
@@ -62,6 +75,8 @@ private:
     QTimer poll_;
     bool usesMixer_ = false;
     int volume_ = 100;
+    /// A level set while a mixer was expected but its session did not exist yet.
+    std::optional<int> pendingLevel_;
 };
 
 }  // namespace halo::app

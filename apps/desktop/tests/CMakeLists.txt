@@ -246,8 +246,13 @@ if(HALO_MPV_LIBRARY OR LINUX)
     halo_add_test(tst_ui_seek_bar GUI
         SOURCES ui/tst_seek_bar.cpp
         DEPENDS halo_app halo_appplugin halo_ui halo_uiplugin halo_player)
+
+    # The volume slider's scale before the mixer's session exists.
+    halo_add_test(tst_app_volume
+        SOURCES app/tst_app_volume.cpp
+        DEPENDS halo_app halo_player)
     if(HALO_MPV_LIBRARY)
-        set_property(TEST tst_mpv_player tst_ui_seek_bar APPEND PROPERTY
+        set_property(TEST tst_mpv_player tst_ui_seek_bar tst_app_volume APPEND PROPERTY
             ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
     endif()
 endif()
