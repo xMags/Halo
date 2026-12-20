@@ -4,18 +4,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.api.AddonEntry
@@ -28,7 +37,12 @@ import com.lastprojects.halo.tv.kit.TvMetrics
 import com.lastprojects.halo.tv.kit.TvRowSurface
 import com.lastprojects.halo.tv.kit.TvSidePanel
 import com.lastprojects.halo.tv.kit.TvType
+import com.lastprojects.halo.tv.signin.TvQrCode
 import com.lastprojects.halo.ui.HaloColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** An add-on whose panel is open, and whether this viewer may remove it. */
 private data class OpenAddon(val entry: AddonEntry, val ownership: AddonOwnership, val removable: Boolean)
@@ -44,30 +58,68 @@ internal fun TvAddonsScreen(graph: SessionGraph) {
     val (session, state) = rememberSettingsSession(graph)
     var open by remember { mutableStateOf<OpenAddon?>(null) }
     var askRemove by remember { mutableStateOf<OpenAddon?>(null) }
+    var phoneLink by remember { mutableStateOf<PhoneLink>(PhoneLink.Starting) }
+    var phoneAdds by remember { mutableIntStateOf(0) }
+    var justAdded by remember { mutableStateOf(false) }
+    val currentSession by rememberUpdatedState(session)
+
+    // The page for a phone is served only while this screen is open, with a
+    // new token each time it opens: an old QR code photo stops working.
+    LaunchedEffect(Unit) {
+        val token = newPhoneAddonToken()
+        val host = withContext(Dispatchers.IO) { homeNetworkAddress() }
+        if (host == null) {
+            phoneLink = PhoneLink.NoNetwork
+            return@LaunchedEffect
+        }
+        try {
+            servePhoneAddonPage(
+                token = token,
+                onListening = { port -> phoneLink = PhoneLink.Ready("http://$host:$port/$token") },
+                onAdd = { url -> currentSession.addAddonSent(url).also { if (it == null) phoneAdds++ } },
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            phoneLink = PhoneLink.Failed
+        }
+    }
+    // Says so on the TV too, for a while, when a phone adds one.
+    LaunchedEffect(phoneAdds) {
+        if (phoneAdds == 0) return@LaunchedEffect
+        justAdded = true
+        delay(JustAddedMs)
+        justAdded = false
+    }
 
     Box(Modifier.fillMaxSize().background(HaloColors.Background)) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(
-                start = PageStart,
-                end = TvMetrics.SideMargin,
-                top = TvMetrics.VerticalMargin + 8.dp,
-                bottom = 40.dp,
-            ),
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(start = PageStart, end = TvMetrics.SideMargin, top = TvMetrics.VerticalMargin + 8.dp),
         ) {
-            item(key = "title") {
-                Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Add-ons", style = TvType.Hero)
-                    Text("Where Halo finds titles, streams and subtitles.", style = TvType.Meta)
-                }
+            Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Add-ons", style = TvType.Hero)
+                Text("Where Halo finds titles, streams and subtitles.", style = TvType.Meta)
             }
-            state.mutationError?.let { error -> item(key = "error") { ErrorLine(error) } }
-            addonsPane(
-                state = state,
-                session = session,
-                onOpenAddon = { entry, ownership, removable -> open = OpenAddon(entry, ownership, removable) },
-            )
+            // The list scrolls; the code for a phone stays in view beside it.
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    // Room for a focused row's ring at the top.
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp),
+                ) {
+                    state.mutationError?.let { error -> item(key = "error") { ErrorLine(error) } }
+                    addonsPane(
+                        state = state,
+                        session = session,
+                        onOpenAddon = { entry, ownership, removable -> open = OpenAddon(entry, ownership, removable) },
+                        fieldHint = "Typing is easier with your TV's remote app on your phone, which has a keyboard.",
+                    )
+                }
+                PhoneAddCard(phoneLink, justAdded, Modifier.width(PhoneCardWidth).padding(top = 6.dp))
+            }
         }
 
         open?.let { current ->
@@ -117,6 +169,47 @@ internal fun TvAddonsScreen(graph: SessionGraph) {
         }
     }
 }
+
+/** Where the page for a phone stands. */
+private sealed interface PhoneLink {
+    data object Starting : PhoneLink
+    /** Served at [url], which the QR code carries. */
+    data class Ready(val url: String) : PhoneLink
+    /** The TV has no address on a home network to serve it at. */
+    data object NoNetwork : PhoneLink
+    data object Failed : PhoneLink
+}
+
+private const val JustAddedMs = 6_000L
+
+/** The QR code a phone scans to add an add-on, and a line on what to do. */
+@Composable
+private fun PhoneAddCard(link: PhoneLink, justAdded: Boolean, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .background(HaloColors.Surface, RoundedCornerShape(18.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Add from your phone", style = TvType.Body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        if (link is PhoneLink.Ready) TvQrCode(link.url, size = 160.dp, modifier = Modifier.padding(vertical = 4.dp))
+        Text(
+            when (link) {
+                PhoneLink.Starting -> "Getting ready…"
+                is PhoneLink.Ready ->
+                    "Scan it with your phone's camera, then paste the add-on's address there. " +
+                        "Your phone must be on this TV's network."
+                PhoneLink.NoNetwork -> "Connect this TV to your home network to add add-ons from your phone."
+                PhoneLink.Failed -> "Halo couldn't open the page for your phone. Leave Add-ons and come back to try again."
+            },
+            style = TvType.Meta,
+        )
+        if (justAdded) Text("Added from your phone.", style = TvType.Meta.copy(color = HaloColors.Success, fontWeight = FontWeight.SemiBold))
+    }
+}
+
+/** Wide enough for the code and a few short lines beside the list. */
+private val PhoneCardWidth = 280.dp
 
 /** The page is centred in the space beside the rail: the same margin on its left as on its right. */
 private val PageStart = TvMetrics.RailWidth + TvMetrics.SideMargin

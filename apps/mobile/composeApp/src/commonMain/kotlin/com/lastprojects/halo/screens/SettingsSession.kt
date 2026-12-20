@@ -126,6 +126,34 @@ internal class SettingsSession(
     }
 
     /**
+     * Adds an add-on whose address was sent from another device (the TV's
+     * page for a phone) and says how it went, so the sender can be told:
+     * null once it is saved, otherwise why it was not. The same checks as
+     * [addAddon] and the same one-change-at-a-time rule; call it on the main
+     * thread, like every other change here.
+     */
+    suspend fun addAddonSent(raw: String): String? {
+        val url = normalizedAddonUrl(raw)
+            ?: return "That isn't a complete add-on address. It starts with https:// and usually ends in manifest.json."
+        val addons = addons.value ?: return "Halo is still loading its add-ons. Try again in a moment."
+        if ((addons.global + addons.user).any { it.transportUrl == url }) return "That add-on is already installed."
+        if (currentUrls(addons.user) == null) return "Halo can't change the add-on list safely right now. Try again in a moment."
+        if (pendingAction != null) return "Halo is saving another change. Try again in a moment."
+        pendingAction = "user-add"
+        mutationError = null
+        return try {
+            graph.addons.editUserAddons { current -> if (url in current) current else current + url }
+            null
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Throwable) {
+            "Halo couldn't install it. Check the address and try again."
+        } finally {
+            pendingAction = null
+        }
+    }
+
+    /**
      * Puts a configured add-on's new link in place of its old address, in the
      * same place in the list. A refusal is said in [mutationError]; [onSaved]
      * runs only once the new address is saved (or was already the one).

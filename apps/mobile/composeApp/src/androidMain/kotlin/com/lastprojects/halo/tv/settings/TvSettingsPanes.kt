@@ -207,6 +207,8 @@ internal fun LazyListScope.addonsPane(
     state: SettingsUiState,
     session: SettingsSession,
     onOpenAddon: (AddonEntry, AddonOwnership, Boolean) -> Unit,
+    /** A line under the address field, such as an easier way to type it. */
+    fieldHint: String? = null,
 ) {
     if (state.addonsNotMoved.isNotEmpty()) item(key = "not-moved") { ErrorLine(addonsNotMovedMessage(state.addonsNotMoved)) }
     val addons = state.addons
@@ -227,6 +229,7 @@ internal fun LazyListScope.addonsPane(
             onAdd = { session.addAddon() },
         )
     }
+    fieldHint?.let { hint -> item(key = "add-hint") { Text(hint, style = TvType.Caption, modifier = Modifier.padding(start = 4.dp)) } }
     item(key = "user-label") { GroupLabel("Yours") }
     if (addons.user.isEmpty()) item(key = "no-user") { Text("No personal addons yet.", style = TvType.Body) }
     val disabled = state.settings?.disabledAddons.orEmpty()
