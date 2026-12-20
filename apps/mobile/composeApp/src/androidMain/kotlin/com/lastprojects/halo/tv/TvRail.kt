@@ -60,12 +60,14 @@ import kotlin.math.abs
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-// The desktop rail's measures (apps/desktop/ui/shell/NavRail.qml), in dp.
+// The desktop rail's measures (apps/desktop/ui/shell/NavRail.qml), in dp,
+// except the rows' pitch and tile: five rows at the desktop's 80 would run into
+// the account picture on a 540 dp tall screen.
 /** The rows' spacing, centre to centre. */
-private val SectionPitch = 80.dp
+private val SectionPitch = 72.dp
 
 /** A row's tile, which also holds the caption, centred in its row. */
-private val TileHeight = 72.dp
+private val TileHeight = 64.dp
 
 /** The rail's content column is inset this far on each side. */
 private val ColumnInset = 4.dp

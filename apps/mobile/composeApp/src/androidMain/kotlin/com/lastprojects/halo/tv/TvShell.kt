@@ -28,6 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
 import com.lastprojects.halo.SessionGraph
+import com.lastprojects.halo.shell.AddonsRoute
 import com.lastprojects.halo.shell.DetailRoute
 import com.lastprojects.halo.shell.HomeRoute
 import com.lastprojects.halo.shell.LibraryRoute
@@ -49,11 +50,12 @@ internal val TvRailItems = listOf(
     TvRailItem(HomeRoute, "Home", HaloIcons.NavHome, TvRailMotion.Home),
     TvRailItem(SearchRoute, "Search", HaloIcons.NavSearch, TvRailMotion.Search),
     TvRailItem(LibraryRoute, "Library", HaloIcons.NavLibrary, TvRailMotion.Library),
+    TvRailItem(AddonsRoute, "Add-ons", HaloIcons.Addons, TvRailMotion.Addons),
     TvRailItem(SettingsRoute, "Settings", HaloIcons.NavSettings, TvRailMotion.Settings),
 )
 
 /** Destinations the rail stands beside; every other one covers the screen. */
-private val RailRoutes: List<KClass<*>> = listOf(SearchRoute::class, HomeRoute::class, LibraryRoute::class, SettingsRoute::class)
+private val RailRoutes: List<KClass<*>> = listOf(SearchRoute::class, HomeRoute::class, LibraryRoute::class, AddonsRoute::class, SettingsRoute::class)
 
 /**
  * Full-screen destinations, opened from a screen and left with Back: a title
@@ -79,7 +81,7 @@ internal fun NavHostController.switchTo(route: Any) {
 /**
  * The TV shell's frame: the rail on the left, [content] (the navigation host)
  * filling the screen behind it, and the Back rules for top-level screens: Back
- * from Search, Library or Settings goes Home, and Back on Home asks to exit.
+ * from Search, Library, Add-ons or Settings goes Home, and Back on Home asks to exit.
  */
 @Composable
 internal fun TvShellFrame(

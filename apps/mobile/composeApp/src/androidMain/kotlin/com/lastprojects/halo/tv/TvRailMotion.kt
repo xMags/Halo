@@ -39,6 +39,14 @@ internal enum class TvRailMotion(private val tracks: Map<RailMotionProperty, Rai
             RailMotionProperty.ScaleY to RailMotionTrack(1f, 100 to 1.1f, 220 to 0.94f, 340 to 1f),
         ),
     ),
+    Addons(
+        // The piece tilts as if lifted, then clicks into place.
+        mapOf(
+            RailMotionProperty.Rotation to RailMotionTrack(0f, 110 to -14f, 230 to 6f, 340 to 0f),
+            RailMotionProperty.ScaleX to RailMotionTrack(1f, 110 to 1.08f, 230 to 0.96f, 340 to 1f),
+            RailMotionProperty.ScaleY to RailMotionTrack(1f, 110 to 1.08f, 230 to 0.96f, 340 to 1f),
+        ),
+    ),
     Settings(
         // One whole turn, overshooting a little: the gear rests where it began.
         mapOf(RailMotionProperty.Rotation to RailMotionTrack(0f, 300 to 372f, 420 to 360f)),

@@ -342,8 +342,8 @@ internal fun TvSearchScreen(graph: SessionGraph, navigation: TvBrowseNavigation,
                         }
                         view.noAddons -> item(key = "no-addons") {
                             SearchMessage(
-                                "None of your addons can search. Add one with a search catalog in Settings.",
-                                action = "Open Settings" to navigation.openSettings,
+                                "None of your addons can search. Add one with a search catalog in Add-ons.",
+                                action = "Open Add-ons" to navigation.openAddons,
                                 actionModifier = Modifier.rememberFocus(memory, "settings"),
                             )
                         }

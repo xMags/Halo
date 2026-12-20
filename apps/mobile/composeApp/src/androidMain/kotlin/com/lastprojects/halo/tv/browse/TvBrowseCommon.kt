@@ -57,7 +57,8 @@ internal class TvBrowseNavigation(
     val play: (PlayerRoute) -> Unit,
     /** The Library destination, on its History view or its saved titles. */
     val openLibrary: (history: Boolean) -> Unit,
-    val openSettings: () -> Unit,
+    /** The Add-ons destination. */
+    val openAddons: () -> Unit,
     /** Back to the screen before, as the remote's Back does. */
     val back: () -> Unit,
 )

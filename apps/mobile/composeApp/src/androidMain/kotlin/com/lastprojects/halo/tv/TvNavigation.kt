@@ -31,6 +31,7 @@ import com.lastprojects.halo.tv.player.TvAudioOutput
 import com.lastprojects.halo.tv.player.TvDisplayModeHold
 import com.lastprojects.halo.tv.player.TvDolbyVisionSources
 import com.lastprojects.halo.tv.player.TvPlaybackEngines
+import com.lastprojects.halo.tv.settings.TvAddonsScreen
 import com.lastprojects.halo.tv.settings.TvSettingsScreen
 import com.lastprojects.halo.tv.player.TvPlaybackPreferences
 import com.lastprojects.halo.tv.player.TvPlayerScreen
@@ -39,6 +40,7 @@ import com.lastprojects.halo.tv.player.tvVideoDecoders
 import com.lastprojects.halo.screens.ShelfSnapshots
 import com.lastprojects.halo.screens.TitleNavigation
 import com.lastprojects.halo.screens.rememberTitleMenuHost
+import com.lastprojects.halo.shell.AddonsRoute
 import com.lastprojects.halo.shell.DetailRoute
 import com.lastprojects.halo.shell.HomeRoute
 import com.lastprojects.halo.shell.LibraryRoute
@@ -121,7 +123,7 @@ internal fun TvShell(
                 libraryHistory = history
                 navController.switchTo(LibraryRoute)
             },
-            openSettings = { navController.switchTo(SettingsRoute) },
+            openAddons = { navController.switchTo(AddonsRoute) },
             back = { navController.popBackStack() },
         )
     }
@@ -148,6 +150,7 @@ internal fun TvShell(
                         onHistoryTaken = { libraryHistory = false },
                     )
                 }
+                composable<AddonsRoute> { TvAddonsScreen(graph) }
                 composable<SettingsRoute> {
                     TvSettingsScreen(graph = graph, preferences = playbackPreferences, onSignOut = onSignOut, onSignIn = onSignIn)
                 }

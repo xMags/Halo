@@ -286,10 +286,10 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
                 // first would keep its place on them when the rows above arrive.
                 addons.value == null || !personalReady -> TvSkeletonRow(6, HomePosterWidth, HomePosterWidth * 1.5f)
                 rows.isEmpty() && shelves.continueWatching.isEmpty() -> TvBodyMessage(
-                    "No catalogs to show. Add an addon that publishes them, such as Cinemeta, in Settings.",
-                    retryModifier = Modifier.defaultFocus(memory, "settings"),
-                    onRetry = navigation.openSettings,
-                    actionLabel = "Open Settings",
+                    "No catalogs to show. Add an addon that publishes them, such as Cinemeta, in Add-ons.",
+                    retryModifier = Modifier.defaultFocus(memory, "addons"),
+                    onRetry = navigation.openAddons,
+                    actionLabel = "Open Add-ons",
                 )
                 else -> HomeRows(
                     graph = graph,

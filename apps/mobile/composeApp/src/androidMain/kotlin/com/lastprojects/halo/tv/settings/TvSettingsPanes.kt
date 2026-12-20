@@ -208,7 +208,6 @@ internal fun LazyListScope.addonsPane(
     session: SettingsSession,
     onOpenAddon: (AddonEntry, AddonOwnership, Boolean) -> Unit,
 ) {
-    item(key = "addons-title") { PaneTitle("Addons", "Where Halo finds titles, streams and subtitles.") }
     if (state.addonsNotMoved.isNotEmpty()) item(key = "not-moved") { ErrorLine(addonsNotMovedMessage(state.addonsNotMoved)) }
     val addons = state.addons
     if (addons == null) {

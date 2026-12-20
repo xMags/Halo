@@ -38,12 +38,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.lastprojects.halo.SessionGraph
-import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.browse.homeLanguageChoices
-import com.lastprojects.halo.api.alwaysOn
-import com.lastprojects.halo.api.isTurnedOff
-import com.lastprojects.halo.screens.AddonOwnership
 import com.lastprojects.halo.screens.SettingsLanguageKind
 import com.lastprojects.halo.screens.rememberSettingsSession
 import com.lastprojects.halo.tv.kit.TvConfirmDialog
@@ -64,7 +60,6 @@ import com.lastprojects.halo.ui.LanguageOptions
 /** The parts of Settings, listed down the left. */
 internal enum class TvSettingsSection(val label: String, val icon: ImageVector) {
     Account("Account", HaloIcons.Account),
-    Addons("Addons", HaloIcons.Addons),
     Home("Home", HaloIcons.Home),
     Playback("Playback", HaloIcons.Play),
     About("About", HaloIcons.Info),
@@ -79,7 +74,6 @@ private sealed interface TvSettingsPanel {
     data class Language(val kind: SettingsLanguageKind) : TvSettingsPanel
     data class CatalogLanguage(val choices: List<String>) : TvSettingsPanel
     data object Surround : TvSettingsPanel
-    data class Addon(val entry: AddonEntry, val ownership: AddonOwnership, val removable: Boolean) : TvSettingsPanel
 }
 
 /**
@@ -87,7 +81,8 @@ private sealed interface TvSettingsPanel {
  * the right. The rules (what can be added, removed or changed, and how a
  * failed change is reported) are the phone's own, through the shared
  * settings session; only the remote's way of working them differs. Choices
- * open in a side panel; signing out and removing an addon ask first.
+ * open in a side panel; signing out asks first. Add-ons are a page of their
+ * own on the rail ([TvAddonsScreen]).
  */
 @Composable
 internal fun TvSettingsScreen(
@@ -101,7 +96,6 @@ internal fun TvSettingsScreen(
     var section by rememberSaveable { mutableStateOf(TvSettingsSection.Account) }
     var panel by remember { mutableStateOf<TvSettingsPanel?>(null) }
     var askSignOut by remember { mutableStateOf(false) }
-    var askRemove by remember { mutableStateOf<TvSettingsPanel.Addon?>(null) }
     val languageChoices = state.addons?.let { homeLanguageChoices(it.user + it.global) }
     val sections = TvSettingsSection.entries.filter { it != TvSettingsSection.Home || languageChoices != null }
     val sectionFocus = remember { TvSettingsSection.entries.associateWith { FocusRequester() } }
@@ -163,11 +157,6 @@ internal fun TvSettingsScreen(
                         onSignOut = { askSignOut = true },
                         onSignIn = onSignIn,
                     )
-                    TvSettingsSection.Addons -> addonsPane(
-                        state = state,
-                        session = session,
-                        onOpenAddon = { entry, ownership, removable -> panel = TvSettingsPanel.Addon(entry, ownership, removable) },
-                    )
                     TvSettingsSection.Home -> homePane(
                         state = state,
                         choices = languageChoices.orEmpty(),
@@ -221,35 +210,6 @@ internal fun TvSettingsScreen(
                 },
                 onDismiss = { panel = null },
             )
-            is TvSettingsPanel.Addon -> AddonPanel(
-                entry = open.entry,
-                ownership = open.ownership,
-                catalogsHidden = open.entry.hideCatalogs ||
-                    (open.ownership == AddonOwnership.Global && open.entry.id in state.settings?.hiddenGlobalCatalogs.orEmpty()),
-                // A personal copy the server's stands in for is not in use either way.
-                canTurnOff = !open.entry.manifest.alwaysOn && !open.entry.providedGlobally,
-                turnedOff = isTurnedOff(open.entry.id, open.entry.manifest, state.settings?.disabledAddons.orEmpty()),
-                busy = state.pendingAction != null,
-                removable = open.removable,
-                position = state.addons?.let { addons ->
-                    val list = if (open.ownership == AddonOwnership.User) addons.user else addons.global
-                    list.indexOfFirst { it.id == open.entry.id }.takeIf { it >= 0 }?.let { it to list.size }
-                },
-                onMove = { earlier -> session.moveAddon(open.entry, open.ownership, earlier) },
-                onToggleCatalogs = {
-                    panel = null
-                    session.toggleCatalogs(open.entry, open.ownership)
-                },
-                onToggleUse = {
-                    panel = null
-                    session.toggleAddon(open.entry)
-                },
-                onRemove = {
-                    panel = null
-                    askRemove = open
-                },
-                onDismiss = { panel = null },
-            )
             null -> Unit
         }
 
@@ -264,19 +224,6 @@ internal fun TvSettingsScreen(
                     onSignOut()
                 },
                 onDismiss = { askSignOut = false },
-            )
-        }
-        askRemove?.let { removing ->
-            TvConfirmDialog(
-                title = "Remove ${removing.entry.manifest.name}?",
-                message = "This removes it from your account on every device.",
-                confirmLabel = "Remove",
-                destructive = true,
-                onConfirm = {
-                    askRemove = null
-                    session.removeAddon(removing.entry, removing.ownership)
-                },
-                onDismiss = { askRemove = null },
             )
         }
     }
@@ -317,94 +264,6 @@ private fun ChoicePanel(
                     trailing = { if (key == selected) Icon(HaloIcons.Check, contentDescription = null, tint = HaloColors.AccentLight) },
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AddonPanel(
-    entry: AddonEntry,
-    ownership: AddonOwnership,
-    /** Its catalogs are off Home: by its entry or, for one for everyone, by the viewer. */
-    catalogsHidden: Boolean,
-    /** It has an on/off switch: not Cinemeta or OpenSubtitles. */
-    canTurnOff: Boolean,
-    /** The viewer turned it off: Halo does not use it for them. */
-    turnedOff: Boolean,
-    /** A change is saving; presses wait for it. */
-    busy: Boolean,
-    removable: Boolean,
-    /** Where it stands in its list and how long that list is; null while unknown. */
-    position: Pair<Int, Int>?,
-    onMove: (earlier: Boolean) -> Unit,
-    onToggleCatalogs: () -> Unit,
-    onToggleUse: () -> Unit,
-    onRemove: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    TvSidePanel(
-        title = entry.manifest.name,
-        subtitle = if (ownership == AddonOwnership.Global) "For everyone on this server" else "Yours",
-        onDismiss = onDismiss,
-    ) {
-        // The rows stay while a change saves, so the one in focus keeps it;
-        // presses then wait for the save instead of piling up.
-        fun whenIdle(action: () -> Unit): () -> Unit = { if (!busy) action() }
-        // For this viewer only, on any add-on but the two Halo needs.
-        if (canTurnOff) {
-            TvRowSurface(
-                title = if (turnedOff) "Turn on" else "Turn off",
-                hint = if (turnedOff) "Off: Halo does not use it for you" else "Stops its rows, sources and subtitles, for you only",
-                onClick = whenIdle(onToggleUse),
-            )
-        }
-        if (ownership == AddonOwnership.Global) {
-            // Managed on the server: the viewer can only change it for themselves.
-            if (turnedOff) return@TvSidePanel
-            if (entry.hideCatalogs) {
-                Text("The server keeps it off Home for everyone.", style = TvType.Body)
-            } else {
-                TvRowSurface(
-                    title = if (catalogsHidden) "Show its catalogs on Home" else "Hide its catalogs on Home",
-                    hint = "Only on your Home: it stays installed for everyone",
-                    onClick = whenIdle(onToggleCatalogs),
-                )
-            }
-            return@TvSidePanel
-        }
-        if (!turnedOff) {
-            TvRowSurface(
-                title = if (catalogsHidden) "Show its catalogs on Home" else "Hide its catalogs on Home",
-                onClick = whenIdle(onToggleCatalogs),
-            )
-        }
-        // Order is priority: earlier addons are asked first. The panel stays
-        // open, so several presses walk an addon up or down the list. Both
-        // rows always show (a row vanishing under focus would drop it); at an
-        // end the row says so.
-        position?.let { (index, size) ->
-            if (size > 1) {
-                TvRowSurface(
-                    title = "Move up",
-                    hint = if (index == 0) "Already asked first" else "Asked before the addon above it",
-                    titleColor = if (index == 0) HaloColors.TextDim else HaloColors.Text,
-                    onClick = whenIdle { if (index > 0) onMove(true) },
-                )
-                TvRowSurface(
-                    title = "Move down",
-                    hint = if (index == size - 1) "Already asked last" else "Asked after the addon below it",
-                    titleColor = if (index == size - 1) HaloColors.TextDim else HaloColors.Text,
-                    onClick = whenIdle { if (index < size - 1) onMove(false) },
-                )
-            }
-            Text(
-                if (busy) "Saving…" else "Position ${index + 1} of $size",
-                style = TvType.Caption,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
-        if (removable) {
-            TvRowSurface(title = "Remove addon", titleColor = HaloColors.Danger, onClick = whenIdle(onRemove))
         }
     }
 }
