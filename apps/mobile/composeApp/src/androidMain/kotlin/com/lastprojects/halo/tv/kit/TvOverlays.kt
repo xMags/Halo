@@ -143,7 +143,15 @@ internal fun TvConfirmDialog(
         Text(title, style = TvType.Title)
         if (message != null) Text(message, style = TvType.Body)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val confirmStyle = if (destructive) TvButtonStyle.Danger else TvButtonStyle.Primary
+            // A focused secondary button turns white too, so a white confirm
+            // beside a focused Cancel would make the two look alike. With focus
+            // starting on Cancel, the plain confirm stays secondary and only the
+            // button with focus is white.
+            val confirmStyle = when {
+                destructive -> TvButtonStyle.Danger
+                cancelFirst -> TvButtonStyle.Secondary
+                else -> TvButtonStyle.Primary
+            }
             if (cancelFirst) {
                 TvButton(cancelLabel, onClick = onDismiss)
                 TvButton(confirmLabel, onClick = onConfirm, style = confirmStyle)
