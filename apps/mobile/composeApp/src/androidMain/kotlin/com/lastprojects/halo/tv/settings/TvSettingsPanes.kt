@@ -305,7 +305,7 @@ private fun AddonRow(addon: AddonEntry, busy: Boolean, onOpen: () -> Unit) {
 @Composable
 private fun AddonLogo(url: String?) {
     val glyph: @Composable BoxScope.() -> Unit = {
-        Icon(HaloIcons.Extension, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.align(Alignment.Center).size(20.dp))
+        Icon(HaloIcons.Addons, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.align(Alignment.Center).size(20.dp))
     }
     HaloAsyncImage(
         url = url,

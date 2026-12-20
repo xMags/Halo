@@ -44,6 +44,7 @@ import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.HaloPlayerColors
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.monoStyle
@@ -205,7 +206,7 @@ internal fun RailGroupHeader(
         // One glyph turned rather than two glyphs swapped, so the state reads as
         // the same control in two positions.
         Icon(
-            imageVector = HaloIcons.ChevronDown,
+            imageVector = PlayerIcons.ChevronDown,
             contentDescription = null,
             tint = HaloColors.TextDim,
             modifier = Modifier.size(14.dp).rotate(if (expanded) 0f else -90f),

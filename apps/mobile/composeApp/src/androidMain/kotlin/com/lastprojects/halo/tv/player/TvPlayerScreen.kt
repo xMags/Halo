@@ -96,7 +96,7 @@ import com.lastprojects.halo.tv.kit.TvMetrics
 import com.lastprojects.halo.tv.kit.TvType
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloColors
-import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.QualityMedal
 import com.lastprojects.halo.ui.QualityMedalWidth
 
@@ -404,7 +404,7 @@ internal fun TvPlayerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TvIconButton(
-                            icon = if (paused) HaloIcons.Play else HaloIcons.Pause,
+                            icon = if (paused) PlayerIcons.Play else PlayerIcons.Pause,
                             contentDescription = if (paused) "Play" else "Pause",
                             modifier = Modifier.focusRequester(playFocus),
                             onClick = {
@@ -425,7 +425,7 @@ internal fun TvPlayerScreen(
                         // next video, as on the phone.
                         TvButton(
                             if (state.videoFillsScreen) "Fill" else "Fit",
-                            icon = HaloIcons.FitScreen,
+                            icon = if (state.videoFillsScreen) PlayerIcons.FitFill else PlayerIcons.FitContain,
                             onClick = { scope.launch { playback.setVideoFillsScreen(!state.videoFillsScreen) } },
                             modifier = Modifier.semantics {
                                 contentDescription = if (state.videoFillsScreen) "Picture fills the screen" else "Picture fits the screen"

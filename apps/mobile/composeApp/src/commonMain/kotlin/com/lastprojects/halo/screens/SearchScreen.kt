@@ -363,7 +363,7 @@ internal fun SearchScreen(
                     }
                     view.addonsUnreachable -> full("unreachable") {
                         SearchEmptyState(
-                            glyph = HaloIcons.CloudOff,
+                            glyph = HaloIcons.NetworkOff,
                             title = "Search could not reach your addons",
                             text = "Check your connection and try again.",
                             action = "Try again" to { attempt += 1 },
@@ -371,7 +371,7 @@ internal fun SearchScreen(
                     }
                     view.noAddons -> full("no-addons") {
                         SearchEmptyState(
-                            glyph = HaloIcons.Extension,
+                            glyph = HaloIcons.Addons,
                             title = "None of your addons can search",
                             text = "Add one that can, such as Cinemeta, in Settings.",
                             action = "Open Settings" to navigation.openSettings,

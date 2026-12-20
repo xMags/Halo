@@ -61,8 +61,8 @@ import com.lastprojects.halo.ui.LanguageOptions
 
 /** The parts of Settings, listed down the left. */
 internal enum class TvSettingsSection(val label: String, val icon: ImageVector) {
-    Account("Account", HaloIcons.Person),
-    Addons("Addons", HaloIcons.Extension),
+    Account("Account", HaloIcons.Account),
+    Addons("Addons", HaloIcons.Addons),
     Home("Home", HaloIcons.Home),
     Playback("Playback", HaloIcons.Play),
     About("About", HaloIcons.Info),

@@ -531,13 +531,13 @@ private class Tab(
 )
 
 /** The rail's Search entry; the tab bar has none, as Home's search box sits right above it. */
-private val RailSearch = Tab(SearchRoute, "Search", HaloIcons.Search, HaloIcons.Search)
+private val RailSearch = Tab(SearchRoute, "Search", HaloIcons.NavSearch, HaloIcons.NavSearch)
 
 private val tabs = listOf(
-    Tab(HomeRoute, "Home", HaloIcons.HomeOutline, HaloIcons.Home),
-    Tab(LibraryRoute, "Library", HaloIcons.BookmarkOutline, HaloIcons.Bookmark),
-    Tab(DownloadsRoute, "Downloads", HaloIcons.DownloadOutline, HaloIcons.Download),
-    Tab(SettingsRoute, "Settings", HaloIcons.SettingsOutline, HaloIcons.Settings),
+    Tab(HomeRoute, "Home", HaloIcons.NavHome, HaloIcons.NavHome),
+    Tab(LibraryRoute, "Library", HaloIcons.NavLibrary, HaloIcons.NavLibrary),
+    Tab(DownloadsRoute, "Downloads", HaloIcons.NavDownloads, HaloIcons.NavDownloads),
+    Tab(SettingsRoute, "Settings", HaloIcons.NavSettings, HaloIcons.NavSettings),
 )
 
 /**

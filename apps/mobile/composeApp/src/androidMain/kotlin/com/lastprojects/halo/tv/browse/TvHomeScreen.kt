@@ -460,7 +460,7 @@ private fun HeroActions(
             TvButton("Details", onClick = { navigation.openDetail(MetaRef(meta.type, meta.id)) }, modifier = Modifier.rememberFocus(memory, "hero-details"))
             TvButton(
                 if (inLibrary) "In library" else "Add to library",
-                icon = if (inLibrary) HaloIcons.Check else HaloIcons.BookmarkOutline,
+                icon = if (inLibrary) HaloIcons.Check else HaloIcons.Star,
                 onClick = {
                     scope.launch {
                         // A rejected write marks the cache stale, which corrects the button.

@@ -127,7 +127,7 @@ private fun Header(menu: TitleMenu, onDismiss: () -> Unit) {
         }
         menu.saved?.let { saved ->
             HeaderButton(
-                icon = if (saved) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
+                icon = if (saved) HaloIcons.StarFilled else HaloIcons.Star,
                 description = if (saved) "Remove from library" else "Add to library",
                 tint = if (saved) HaloColors.Accent else HaloColors.Text,
                 onClick = menu.onToggleSaved,

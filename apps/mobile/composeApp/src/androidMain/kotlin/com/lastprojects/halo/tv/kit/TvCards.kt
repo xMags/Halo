@@ -151,7 +151,7 @@ private fun BoxScope.ArtlessPoster(series: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            if (series) HaloIcons.Tv else HaloIcons.Movie,
+            if (series) HaloIcons.Tv else HaloIcons.Film,
             contentDescription = null,
             tint = HaloColors.TextMeta.copy(alpha = 0.4f),
             modifier = Modifier.size(40.dp),

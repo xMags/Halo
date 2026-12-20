@@ -105,7 +105,7 @@ internal fun AccountAvatar(
                 fontWeight = FontWeight.SemiBold,
             )
             else -> Icon(
-                imageVector = HaloIcons.Person,
+                imageVector = HaloIcons.Account,
                 contentDescription = "Account and settings",
                 tint = HaloColors.TextDim,
                 modifier = Modifier.size(size * 0.55f),

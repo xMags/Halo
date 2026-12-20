@@ -71,7 +71,7 @@ import com.lastprojects.halo.tv.kit.TvSwitchRow
 import com.lastprojects.halo.tv.kit.TvType
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloColors
-import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.languageLabel
 
 /** The player's side panels. */
@@ -95,7 +95,7 @@ internal fun audioTrackLabel(track: PlayerTrack): String {
 
 @Composable
 private fun Selected(selected: Boolean) {
-    if (selected) Icon(HaloIcons.Check, contentDescription = null, tint = HaloColors.AccentLight)
+    if (selected) Icon(PlayerIcons.Check, contentDescription = null, tint = HaloColors.AccentLight)
 }
 
 /** A setting changed in steps: a label, its value, and buttons either side. */
@@ -187,7 +187,7 @@ internal fun TvSubtitlesPanel(
                     title = "Size, timing and style",
                     hint = "Size, delay, outline, shadow and font",
                     onClick = onOpenStyle,
-                    trailing = { Icon(HaloIcons.ChevronLeft, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = -1f }) },
+                    trailing = { Icon(PlayerIcons.ChevronLeft, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(16.dp).graphicsLayer { scaleX = -1f }) },
                 )
             }
             item(key = "off") { TvRowSurface(title = "Off", onClick = { onSelectTrack(null) }, trailing = { Selected(noneShown) }) }
@@ -293,7 +293,7 @@ private fun GroupRow(language: String, count: Int, open: Boolean, holdsChoice: B
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (holdsChoice && !open) Selected(true)
                 Icon(
-                    HaloIcons.ChevronDown,
+                    PlayerIcons.ChevronDown,
                     contentDescription = null,
                     tint = HaloColors.TextDim,
                     modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = if (open) 180f else 0f },
@@ -527,7 +527,7 @@ private fun EpisodeStill(episode: PlayerEpisode, watched: Boolean) {
         if (watched) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
             Icon(
-                HaloIcons.Check,
+                PlayerIcons.Check,
                 contentDescription = null,
                 tint = HaloColors.Success,
                 modifier = Modifier
@@ -563,7 +563,7 @@ private fun EpisodeStatus(text: String, state: EpisodeRowState) {
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(HaloIcons.Play, contentDescription = null, tint = HaloColors.AccentLight, modifier = Modifier.size(14.dp))
+        Icon(PlayerIcons.Play, contentDescription = null, tint = HaloColors.AccentLight, modifier = Modifier.size(14.dp))
         Text(text, style = TvType.Caption.copy(color = HaloColors.AccentLight, fontWeight = FontWeight.SemiBold), maxLines = 1)
     }
 }

@@ -54,7 +54,7 @@ internal fun TvTitleMenuOverlays(host: TitleMenuHost) {
                     },
                     trailing = {
                         Icon(
-                            if (saved) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
+                            if (saved) HaloIcons.StarFilled else HaloIcons.Star,
                             contentDescription = null,
                             tint = HaloColors.TextDim,
                         )

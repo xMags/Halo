@@ -168,7 +168,7 @@ internal fun WideFeaturedHero(
                         HeroButton(label = "Details", icon = null, accent = false, onClick = onOpen)
                         HeroButton(
                             label = if (inLibrary) "In library" else "Add to library",
-                            icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
+                            icon = if (inLibrary) HaloIcons.StarFilled else HaloIcons.Star,
                             iconTint = if (inLibrary) HaloColors.AccentInk else HaloColors.Text,
                             accent = false,
                             onClick = onToggleLibrary,

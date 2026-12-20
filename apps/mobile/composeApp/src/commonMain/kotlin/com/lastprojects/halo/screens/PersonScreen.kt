@@ -173,7 +173,7 @@ internal fun PersonScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(HaloIcons.ChevronLeft, contentDescription = null, tint = HaloColors.Accent, modifier = Modifier.size(20.dp))
+                    Icon(HaloIcons.Back, contentDescription = null, tint = HaloColors.Accent, modifier = Modifier.size(20.dp))
                     Text("Back", color = HaloColors.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Md), verticalAlignment = Alignment.Top) {

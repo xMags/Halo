@@ -393,14 +393,14 @@ private fun WideHero(
                     ) {
                         PlayPill(playTarget.label, playTarget.enabled, onClick = onPlay)
                         RoundGlassButton(
-                            icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
+                            icon = if (inLibrary) HaloIcons.StarFilled else HaloIcons.Star,
                             label = if (inLibrary) "In library" else "Add to library",
                             on = inLibrary,
                             onClick = onToggleLibrary,
                         )
                         // A download starts from the sources, where one is picked.
                         RoundGlassButton(
-                            icon = if (downloaded) HaloIcons.Download else HaloIcons.DownloadOutline,
+                            icon = if (downloaded) HaloIcons.Download else HaloIcons.Download,
                             label = if (downloaded) "Downloaded" else "Download",
                             on = downloaded,
                             onClick = onPlay,

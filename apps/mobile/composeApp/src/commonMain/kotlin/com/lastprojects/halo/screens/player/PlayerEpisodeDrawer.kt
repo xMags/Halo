@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloPlayerColors
 import com.lastprojects.halo.ui.HaloRadius
@@ -123,7 +124,7 @@ internal fun PlayerEpisodeDrawer(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = HaloIcons.Close,
+                        imageVector = PlayerIcons.Close,
                         contentDescription = "Close episodes",
                         tint = HaloColors.Text,
                         modifier = Modifier.size(18.dp),

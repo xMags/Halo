@@ -154,7 +154,7 @@ internal fun PhoneFeaturedHero(
                         )
                         HeroButton(
                             label = null,
-                            icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
+                            icon = if (inLibrary) HaloIcons.StarFilled else HaloIcons.Star,
                             iconTint = if (inLibrary) HaloColors.AccentInk else HaloColors.Text,
                             iconDescription = if (inLibrary) "Remove from library" else "Add to library",
                             accent = false,

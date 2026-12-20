@@ -417,7 +417,7 @@ internal fun EpisodeRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (state?.watched == true) {
-                    Icon(HaloIcons.CheckCircle, contentDescription = "Watched", tint = HaloColors.Success, modifier = Modifier.size(16.dp))
+                    Icon(HaloIcons.Check, contentDescription = "Watched", tint = HaloColors.Success, modifier = Modifier.size(16.dp))
                 }
             }
             video.overview?.let {

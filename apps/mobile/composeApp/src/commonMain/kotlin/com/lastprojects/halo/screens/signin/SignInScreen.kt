@@ -423,10 +423,10 @@ private fun Intro() {
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Chip(HaloIcons.Extension, "Addons")
-        Chip(HaloIcons.DownloadOutline, "Downloads")
-        Chip(HaloIcons.Subtitles, "Subtitles")
-        Chip(HaloIcons.Refresh, "Sync")
+        Chip(HaloIcons.Addons, "Addons")
+        Chip(HaloIcons.Download, "Downloads")
+        Chip(HaloIcons.Captions, "Subtitles")
+        Chip(HaloIcons.Retry, "Sync")
     }
 }
 

@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import com.lastprojects.halo.ui.HaloColors
-import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.HaloPlayerColors
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.monoStyle
@@ -145,7 +145,7 @@ internal fun PlayerTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircleButton(
-            icon = HaloIcons.ChevronLeft,
+            icon = PlayerIcons.ChevronLeft,
             contentDescription = "Back",
             size = 38.dp,
             iconSize = 22.dp,
@@ -232,11 +232,11 @@ private fun UtilityPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPictureInPicture != null) {
-            PillButton(HaloIcons.PictureInPicture, "Picture in picture", onPictureInPicture)
+            PillButton(PlayerIcons.PictureInPicture, "Picture in picture", onPictureInPicture)
         }
-        PillButton(HaloIcons.FitScreen, "Fit mode", onToggleFit)
+        PillButton(PlayerIcons.FitContain, "Fit mode", onToggleFit)
         PillButton(
-            icon = if (locked) HaloIcons.Lock else HaloIcons.LockOpen,
+            icon = if (locked) PlayerIcons.Lock else PlayerIcons.LockOpen,
             contentDescription = if (locked) "Unlock controls" else "Lock controls",
             onClick = onToggleLock,
         )
@@ -311,7 +311,7 @@ internal fun PlayerCentreControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SeekButton(
-            icon = if (stepSeconds == 10) HaloIcons.Replay10 else HaloIcons.ReplayStep,
+            icon = PlayerIcons.Replay,
             contentDescription = "Back $stepSeconds seconds",
             label = stepSeconds.toString(),
             onClick = onSeekBack,
@@ -327,7 +327,7 @@ internal fun PlayerCentreControls(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (paused) HaloIcons.Play else HaloIcons.Pause,
+                imageVector = if (paused) PlayerIcons.Play else PlayerIcons.Pause,
                 contentDescription = if (paused) "Play" else "Pause",
                 tint = HaloColors.Text,
                 modifier = Modifier.size(metrics.playIconSize),
@@ -335,7 +335,7 @@ internal fun PlayerCentreControls(
         }
 
         SeekButton(
-            icon = if (stepSeconds == 10) HaloIcons.Forward10 else HaloIcons.ForwardStep,
+            icon = PlayerIcons.Forward,
             contentDescription = "Forward $stepSeconds seconds",
             label = stepSeconds.toString(),
             onClick = onSeekForward,
@@ -343,11 +343,7 @@ internal fun PlayerCentreControls(
     }
 }
 
-/**
- * The ten-second glyph carries its "10", but small and inside a circular arrow;
- * the design repeats the amount as text underneath so it reads at a glance.
- * Other steps draw the arrow alone, with the amount only underneath.
- */
+/** The skip arrow, as the desktop player draws it, with the amount written underneath. */
 @Composable
 private fun SeekButton(icon: ImageVector, contentDescription: String, label: String, onClick: () -> Unit) {
     Box(

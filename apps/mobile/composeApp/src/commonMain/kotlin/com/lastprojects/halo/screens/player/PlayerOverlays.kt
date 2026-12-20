@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import com.lastprojects.halo.ui.HaloColors
-import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.HaloAsyncImage
 import com.lastprojects.halo.ui.HaloPlayerColors
 import com.lastprojects.halo.ui.HaloRadius
@@ -207,7 +207,7 @@ internal fun GestureHudOverlay(hud: GestureHudValue, modifier: Modifier = Modifi
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (hud.kind == GestureHudKind.Brightness) HaloIcons.Brightness else HaloIcons.VolumeUp,
+                imageVector = if (hud.kind == GestureHudKind.Brightness) PlayerIcons.Brightness else PlayerIcons.Volume,
                 contentDescription = if (hud.kind == GestureHudKind.Brightness) "Brightness" else "Volume",
                 tint = HaloColors.Text,
                 modifier = Modifier.size(26.dp),
@@ -275,7 +275,7 @@ internal fun LockedOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = HaloIcons.Lock,
+                    imageVector = PlayerIcons.Lock,
                     contentDescription = null,
                     tint = HaloColors.Text,
                     modifier = Modifier.size(19.dp),
@@ -411,7 +411,7 @@ internal fun UpNextCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = HaloIcons.Play,
+                    imageVector = PlayerIcons.Play,
                     contentDescription = null,
                     tint = HaloColors.OnPrimary,
                     modifier = Modifier.size(16.dp),

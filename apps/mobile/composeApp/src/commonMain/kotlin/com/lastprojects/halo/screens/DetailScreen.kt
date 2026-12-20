@@ -494,14 +494,14 @@ private fun DetailBody(
                     listOfNotNull(
                         ActionTile(
                             label = if (inLibrary) "In library" else "Add to library",
-                            icon = if (inLibrary) HaloIcons.Bookmark else HaloIcons.BookmarkOutline,
+                            icon = if (inLibrary) HaloIcons.StarFilled else HaloIcons.Star,
                             tint = if (inLibrary) HaloColors.AccentInk else HaloColors.Text,
                             onClick = onToggleLibrary,
                         ),
                         // The download starts from the sources, where one is picked.
                         ActionTile(
                             label = if (downloaded) "Downloaded" else "Download",
-                            icon = if (downloaded) HaloIcons.Download else HaloIcons.DownloadOutline,
+                            icon = if (downloaded) HaloIcons.Download else HaloIcons.Download,
                             tint = if (downloaded) HaloColors.Success else HaloColors.Text,
                             onClick = onPlay,
                         ),
@@ -791,6 +791,6 @@ private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = HaloIcons.ChevronLeft, contentDescription = "Back", tint = HaloColors.Text, modifier = Modifier.size(24.dp))
+        Icon(imageVector = HaloIcons.Back, contentDescription = "Back", tint = HaloColors.Text, modifier = Modifier.size(24.dp))
     }
 }

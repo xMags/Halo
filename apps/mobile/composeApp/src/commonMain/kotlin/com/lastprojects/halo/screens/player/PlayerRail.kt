@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.player.PlayerTracks
 import com.lastprojects.halo.ui.HaloColors
-import com.lastprojects.halo.ui.HaloIcons
+import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.HaloPlayerColors
 import com.lastprojects.halo.ui.HaloRadius
 import com.lastprojects.halo.ui.Segmented
@@ -292,7 +292,7 @@ private fun RailHeader(onClose: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = HaloIcons.Close,
+                imageVector = PlayerIcons.Close,
                 contentDescription = "Close playback options",
                 tint = HaloColors.Text,
                 modifier = Modifier.size(18.dp),

@@ -316,7 +316,7 @@ private fun DetailBody(
                             )
                             TvButton(
                                 if (inLibrary) "In library" else "Add to library",
-                                icon = if (inLibrary) HaloIcons.Check else HaloIcons.BookmarkOutline,
+                                icon = if (inLibrary) HaloIcons.Check else HaloIcons.Star,
                                 onClick = {
                                     scope.launch {
                                         // A rejected write marks the cache stale, which corrects the button.
@@ -328,7 +328,7 @@ private fun DetailBody(
                             if (!isSeries) {
                                 TvButton(
                                     if (watched) "Mark as unwatched" else "Mark as watched",
-                                    icon = if (watched) HaloIcons.Undo else HaloIcons.DoneAll,
+                                    icon = if (watched) HaloIcons.Undo else HaloIcons.CheckList,
                                     onClick = {
                                         val target = WatchMarkTarget(targetVideoId, itemId, meta.name, meta.poster)
                                         scope.launch {

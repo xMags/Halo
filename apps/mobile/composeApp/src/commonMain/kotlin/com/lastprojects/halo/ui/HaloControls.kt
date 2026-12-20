@@ -177,7 +177,7 @@ fun SearchField(
         trailing = {
             if (value.isNotEmpty()) {
                 Icon(
-                    imageVector = HaloIcons.CloseCircle,
+                    imageVector = HaloIcons.Clear,
                     contentDescription = "Clear search",
                     tint = HaloColors.TextDim,
                     modifier = Modifier

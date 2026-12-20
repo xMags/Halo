@@ -175,7 +175,7 @@ internal fun SettingValueRow(
 internal fun AutoplayRow(enabled: Boolean, interactive: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
     SettingSwitchRow(
         label = "Autoplay next episode",
-        icon = HaloIcons.PlayCircleOutline,
+        icon = HaloIcons.Autoplay,
         checked = enabled,
         interactive = interactive,
         busy = busy,

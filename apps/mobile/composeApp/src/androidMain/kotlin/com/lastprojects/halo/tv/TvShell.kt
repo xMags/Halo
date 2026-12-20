@@ -83,10 +83,10 @@ import com.lastprojects.halo.ui.HaloIcons
 internal class TvRailItem(val route: Any, val label: String, val icon: ImageVector)
 
 internal val TvRailItems = listOf(
-    TvRailItem(HomeRoute, "Home", HaloIcons.Home),
-    TvRailItem(SearchRoute, "Search", HaloIcons.Search),
-    TvRailItem(LibraryRoute, "Library", HaloIcons.Bookmark),
-    TvRailItem(SettingsRoute, "Settings", HaloIcons.Settings),
+    TvRailItem(HomeRoute, "Home", HaloIcons.NavHome),
+    TvRailItem(SearchRoute, "Search", HaloIcons.NavSearch),
+    TvRailItem(LibraryRoute, "Library", HaloIcons.NavLibrary),
+    TvRailItem(SettingsRoute, "Settings", HaloIcons.NavSettings),
 )
 
 /** Destinations the rail stands beside; every other one covers the screen. */

@@ -184,7 +184,7 @@ private fun SlotPoster(poster: String?, metaId: String, person: Boolean) {
             .clip(RoundedCornerShape(HaloRadius.Md))
             .border(1.dp, HaloColors.GlassBorder, RoundedCornerShape(HaloRadius.Md)),
         fallbackUrl = if (person) null else metahubPosterUrl(metaId),
-        failure = { GlyphPlaceholder(if (person) HaloIcons.Person else HaloIcons.Movie) },
+        failure = { GlyphPlaceholder(if (person) HaloIcons.Person else HaloIcons.Film) },
     )
 }
 
@@ -349,7 +349,7 @@ internal fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean, nee
             verticalArrangement = Arrangement.spacedBy(HaloSpacing.Md),
             modifier = Modifier.widthIn(max = 520.dp),
         ) {
-            Hint(HaloIcons.Movie, "Movies & Series")
+            Hint(HaloIcons.Film, "Movies & Series")
             if (people) Hint(HaloIcons.Person, "Actors, Directors & Writers")
             Hint(HaloIcons.Link, if (magnets) "HTTP & Magnet Links" else "HTTP Links")
             // TVDB links need the lookup; without it only IMDb title links open.

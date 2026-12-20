@@ -159,7 +159,7 @@ internal class TitleMenus(
                 entry.finished -> "Play again"
                 else -> if (tag != null) "Resume $tag" else "Resume"
             },
-            icon = if (entry.finished) HaloIcons.Refresh else HaloIcons.Play,
+            icon = if (entry.finished) HaloIcons.Retry else HaloIcons.Play,
         ) { navigation.openSources(resumeRoute(entry.type, entry.metaId, entry.videoId, entry.name, entry.poster)) }
         val target = WatchMarkTarget(entry.videoId, entry.itemId, entry.name, entry.poster)
         return header(
@@ -303,7 +303,7 @@ internal class TitleMenus(
         val count = unwatchedEarlier(meta, video)?.size ?: return null
         if (count == 0) return null
         val label = "Mark $count earlier episode${if (count == 1) "" else "s"} as watched"
-        return MenuAction(label, HaloIcons.DoneAll) {
+        return MenuAction(label, HaloIcons.CheckList) {
             act {
                 val targets = unwatchedEarlier(meta, video).orEmpty()
                     .map { WatchMarkTarget(it.id, itemId, meta.name, meta.poster) }

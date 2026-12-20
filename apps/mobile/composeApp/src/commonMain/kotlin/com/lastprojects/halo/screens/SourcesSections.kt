@@ -101,7 +101,7 @@ internal fun SourcesHeader(heading: SourcesHeading, countLine: String?) {
                 .clickable(role = Role.Button, onClick = heading.onBack),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(HaloIcons.ChevronLeft, contentDescription = "Back", tint = HaloColors.Text, modifier = Modifier.size(22.dp))
+            Icon(HaloIcons.Back, contentDescription = "Back", tint = HaloColors.Text, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
             heading.kicker?.let {

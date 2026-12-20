@@ -138,7 +138,7 @@ internal fun TmdbKeyCard(graph: SessionGraph) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),
                 ) {
-                    Icon(HaloIcons.CheckCircle, contentDescription = null, tint = HaloColors.Success, modifier = Modifier.size(16.dp))
+                    Icon(HaloIcons.Check, contentDescription = null, tint = HaloColors.Success, modifier = Modifier.size(16.dp))
                     Text("Key saved", color = HaloColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     // Removing the key is destructive, so it is red.
                     Text(

@@ -113,7 +113,7 @@ internal fun ScreenHeader(
             // offset back out so the glyph lines up with the title's left edge
             // rather than its own padding.
             Icon(
-                imageVector = HaloIcons.ChevronLeft,
+                imageVector = HaloIcons.Back,
                 contentDescription = "Back",
                 tint = HaloColors.Text,
                 modifier = Modifier

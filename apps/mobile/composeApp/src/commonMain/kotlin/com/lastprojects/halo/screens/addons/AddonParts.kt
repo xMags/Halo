@@ -95,7 +95,7 @@ internal fun AddonLogo(logo: String?, size: Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(if (size > 48.dp) HaloRadius.Lg else HaloRadius.Md)
     val fallback: @Composable () -> Unit = {
         Icon(
-            imageVector = HaloIcons.Extension,
+            imageVector = HaloIcons.Addons,
             contentDescription = null,
             tint = HaloColors.OnLogoPlate,
             modifier = Modifier.size(size * 0.5f),

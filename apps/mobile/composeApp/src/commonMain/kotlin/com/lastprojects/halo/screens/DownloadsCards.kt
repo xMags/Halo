@@ -281,7 +281,7 @@ private fun QueueRowActions(
         if (entry.failure?.requiresNewSource != true) {
             QueueIconButton(
                 icon = when {
-                    entry.status == DownloadStatus.Failed -> HaloIcons.Refresh
+                    entry.status == DownloadStatus.Failed -> HaloIcons.Retry
                     resumable -> HaloIcons.Play
                     else -> HaloIcons.Pause
                 },
