@@ -110,6 +110,8 @@ Rectangle {
         Repeater {
             model: root.outlineWidth > 0 ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] : []
 
+            // Placed by the area's id: a Repeater makes each copy before it
+            // gives it a parent, so `parent` is still null when these first run.
             Caption {
                 required property var modelData
 
@@ -117,8 +119,10 @@ Rectangle {
                 fontFamily: root.resolvedFamily
                 line: root.sample
 
-                anchors.verticalCenter: root.framed ? undefined : parent.verticalCenter
-                anchors.bottom: root.framed ? parent.bottom : undefined
+                anchors.horizontalCenter: captionArea.horizontalCenter
+                width: captionArea.width - 24
+                anchors.verticalCenter: root.framed ? undefined : captionArea.verticalCenter
+                anchors.bottom: root.framed ? captionArea.bottom : undefined
                 anchors.verticalCenterOffset: modelData[1] * root.outlineWidth
                 anchors.bottomMargin: -modelData[1] * root.outlineWidth
                 anchors.horizontalCenterOffset: modelData[0] * root.outlineWidth
