@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
@@ -694,8 +695,12 @@ private fun SeekBar(position: Double, duration: Double?, buffered: Double?, targ
     val total = duration?.takeIf { it.isFinite() && it > 0 }
     fun fraction(seconds: Double): Float = if (total == null) 0f else (seconds / total).toFloat().coerceIn(0f, 1f)
     val shown = target ?: position
+    // Each time keeps a slot as wide as its longest reading, so the bar does not
+    // shift as the digits change; the slot is narrower when there are no hours.
+    // The total ends at the controls' right edge, as the position starts at the left.
+    val timeSlot = if (total != null && total < 3600) 56.dp else 76.dp
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(formatTimecode(position), style = TvType.Label, modifier = Modifier.width(76.dp))
+        Text(formatTimecode(position), style = TvType.Label, modifier = Modifier.width(timeSlot))
         Box(
             // Ahead of the caller's focusable: a focus listener sees only the
             // focus targets after it in the chain.
@@ -735,7 +740,7 @@ private fun SeekBar(position: Double, duration: Double?, buffered: Double?, targ
                 )
             }
         }
-        Text(total?.let(::formatTimecode) ?: "Live", style = TvType.Label.copy(color = HaloColors.TextMeta), modifier = Modifier.width(76.dp))
+        Text(total?.let(::formatTimecode) ?: "Live", style = TvType.Label.copy(color = HaloColors.TextMeta), textAlign = TextAlign.End, modifier = Modifier.width(timeSlot))
     }
 }
 
