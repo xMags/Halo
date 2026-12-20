@@ -214,14 +214,14 @@ internal fun LazyListScope.addonsPane(
     val addons = state.addons
     if (addons == null) {
         item(key = "addons-state") {
-            Text(if (state.addonsError) "Could not load your addons." else "Loading addons…", style = TvType.Body)
+            Text(if (state.addonsError) "Could not load your add-ons." else "Loading add-ons…", style = TvType.Body)
         }
         return
     }
     val canMutate = state.pendingAction == null
     item(key = "add-user") {
         AddAddonRow(
-            label = "Add an addon",
+            label = "Add an add-on",
             value = session.userAddonUrl,
             busy = state.pendingAction == "user-add",
             enabled = canMutate,
@@ -229,9 +229,9 @@ internal fun LazyListScope.addonsPane(
             onAdd = { session.addAddon() },
         )
     }
-    fieldHint?.let { hint -> item(key = "add-hint") { Text(hint, style = TvType.Caption, modifier = Modifier.padding(start = 4.dp)) } }
+    fieldHint?.let { hint -> item(key = "add-hint") { Text(hint, style = TvType.Caption) } }
     item(key = "user-label") { GroupLabel("Yours") }
-    if (addons.user.isEmpty()) item(key = "no-user") { Text("No personal addons yet.", style = TvType.Body) }
+    if (addons.user.isEmpty()) item(key = "no-user") { Text("No add-ons of your own yet.", style = TvType.Body) }
     val disabled = state.settings?.disabledAddons.orEmpty()
     addons.user.forEach { addon ->
         item(key = "user/${addon.id}") {
@@ -283,7 +283,13 @@ private fun AddAddonRow(
             onSubmit = onAdd,
             modifier = Modifier.weight(1f),
         )
-        TvButton(if (busy) "Adding…" else "Add", onClick = onAdd, enabled = enabled && value.isNotBlank())
+        // Level with the middle of the field, which is taller than a button.
+        TvButton(
+            if (busy) "Adding…" else "Add",
+            onClick = onAdd,
+            enabled = enabled && value.isNotBlank(),
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
     }
 }
 

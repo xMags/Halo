@@ -191,7 +191,7 @@ private fun PhoneAddCard(link: PhoneLink, justAdded: Boolean, modifier: Modifier
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Add from your phone", style = TvType.Body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Text("Add from your phone", style = TvType.Body.copy(color = HaloColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1)
         if (link is PhoneLink.Ready) TvQrCode(link.url, size = 160.dp, modifier = Modifier.padding(vertical = 4.dp))
         Text(
             when (link) {
