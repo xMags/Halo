@@ -112,7 +112,7 @@ internal fun TvLibraryScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, bottom = 12.dp)
+                    .padding(start = PageStart, end = TvMetrics.SideMargin, bottom = 12.dp)
                     // The first group's label and the first row of posters come back into view.
                     .onFocusChanged { state ->
                         if (!state.hasFocus) return@onFocusChanged
@@ -220,8 +220,12 @@ private fun SavedGrid(
         )
         // The posters fill their columns, so the grid ends where the header does.
         else -> BoxWithConstraints {
-            val posterWidth = (maxWidth - TvMetrics.ContentStart - TvMetrics.SideMargin - TvMetrics.CardGap * (GridColumns - 1)) / GridColumns
-            TvGrid(columns = GridColumns, state = state) {
+            val posterWidth = (maxWidth - PageStart - TvMetrics.SideMargin - TvMetrics.CardGap * (GridColumns - 1)) / GridColumns
+            TvGrid(
+                columns = GridColumns,
+                state = state,
+                contentPadding = PaddingValues(start = PageStart, end = TvMetrics.SideMargin, top = 16.dp, bottom = TvMetrics.VerticalMargin),
+            ) {
             items(items, key = { it.id }) { item ->
                 val preview = remember(item) { item.metaPreview() }
                 TvPosterCard(
@@ -269,7 +273,7 @@ private fun HistoryList(
         else -> ProvideVerticalPivot(pivot = 40.dp) {
             LazyColumn(
                 state = state,
-                contentPadding = PaddingValues(start = TvMetrics.ContentStart, end = TvMetrics.SideMargin, bottom = TvMetrics.VerticalMargin + 40.dp, top = 4.dp),
+                contentPadding = PaddingValues(start = PageStart, end = TvMetrics.SideMargin, bottom = TvMetrics.VerticalMargin + 40.dp, top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 groups.forEach { group ->
@@ -337,6 +341,9 @@ private fun HistoryRow(entry: HistoryEntry, time: String, onClick: () -> Unit, o
 }
 
 private const val GridColumns = 6
+
+/** The page is centred in the space beside the rail: the same margin on its left as on its right. */
+private val PageStart = TvMetrics.RailWidth + TvMetrics.SideMargin
 
 /** The header's tabs, filters and buttons share one height. */
 private val HeaderControlHeight = 36.dp
