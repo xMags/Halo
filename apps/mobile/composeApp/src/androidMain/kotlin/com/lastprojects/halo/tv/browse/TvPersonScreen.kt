@@ -41,6 +41,7 @@ import com.lastprojects.halo.people.exactNamePerson
 import com.lastprojects.halo.people.filmography
 import com.lastprojects.halo.people.FilmographyFilter
 import com.lastprojects.halo.people.filmographyFilters
+import com.lastprojects.halo.people.hasRole
 import com.lastprojects.halo.people.PersonCredit
 import com.lastprojects.halo.people.PersonDetail
 import com.lastprojects.halo.screens.MetaRef
@@ -121,7 +122,12 @@ internal fun TvPersonScreen(
     val detail = (load as? PersonLoad.Loaded)?.detail
     val shownName = detail?.person?.name ?: name
     val credits = detail?.credits.orEmpty()
-    val filters = filmographyFilters(credits)
+    // A single role every credit holds would list the same titles as All, so
+    // the choice is left out rather than offering two chips that do nothing.
+    val filters = filmographyFilters(credits).let { all ->
+        val only = all.getOrNull(1)
+        if (all.size == 2 && only != null && credits.all { hasRole(it, only) }) all.take(1) else all
+    }
     val shownFilter = if (filter in filters) filter else FilmographyFilter.All
     val shown = filmography(credits, shownFilter)
 
