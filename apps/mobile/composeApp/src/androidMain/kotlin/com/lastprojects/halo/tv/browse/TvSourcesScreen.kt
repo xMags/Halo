@@ -205,7 +205,7 @@ internal fun TvSourcesScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             route.sourcesKicker?.let { Text(withEpisodeLabels(it), style = TvType.Overline) }
-            Text(route.sourcesTitle, style = TvType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(withEpisodeLabels(route.sourcesTitle), style = TvType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // The order sits at the end of the count line, so the quality
             // pills below keep one line to themselves.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -558,9 +558,7 @@ private fun SourceDetailsPanel(entry: SourceEntry, facts: SourceDetails, onPlay:
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { QualityMedal(medalFor(entry.info), size = MedalSize.Large) }
             item { Fact("Picture", listOf(facts.resolution), facts.pictureChips) }
-            // With neither the format nor the languages listed, one "Not listed" says it.
-            val languages = facts.audioLanguages.takeUnless { chips -> facts.sound == "Not listed" && chips.all { it.muted } }.orEmpty()
-            item { Fact("Sound", listOf(facts.sound), languages) }
+            item { Fact("Sound", listOf(facts.sound), facts.audioLanguages) }
             if (facts.subtitles.isNotEmpty()) item { Fact("Subtitles", emptyList(), facts.subtitles) }
             item { Fact("From", listOf(facts.provider, facts.cacheLabel)) }
             item { Fact("Needs", listOf(facts.mbpsLabel, facts.bandwidthNote).filter { it.isNotBlank() }) }
