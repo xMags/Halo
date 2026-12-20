@@ -54,6 +54,14 @@ const LANGUAGE_LABELS: Record<string, string> = {
   tur: 'Turkish',
   ukr: 'Ukrainian',
   vie: 'Vietnamese',
+  guj: 'Gujarati',
+  kan: 'Kannada',
+  mal: 'Malayalam',
+  mar: 'Marathi',
+  pan: 'Punjabi',
+  tam: 'Tamil',
+  tel: 'Telugu',
+  urd: 'Urdu',
 }
 
 export function languageLabel(code: string): string {
@@ -83,6 +91,7 @@ const TWO_LETTER_CODES: Record<string, string> = {
   ja: 'jpn', ko: 'kor', lv: 'lav', lt: 'lit', ms: 'may', no: 'nor', nb: 'nor', fa: 'per', pl: 'pol',
   pt: 'por', ro: 'rum', ru: 'rus', sk: 'slo', sl: 'slv', es: 'spa', sr: 'srp', sv: 'swe', th: 'tha',
   tr: 'tur', uk: 'ukr', vi: 'vie',
+  gu: 'guj', kn: 'kan', ml: 'mal', mr: 'mar', pa: 'pan', ta: 'tam', te: 'tel', ur: 'urd',
 }
 
 /**

@@ -7,6 +7,8 @@
     { "code": "deu", "label": "German" },
     { "code": "pob", "label": "Portuguese (BR)" },
     { "code": "zho", "label": "Chinese" },
+    { "code": "tam", "label": "Tamil" },
+    { "code": "TEL", "label": "Telugu" },
     { "code": "xyz", "label": "xyz" },
     { "code": "En", "label": "En" },
     { "code": "", "label": "" }
@@ -38,6 +40,10 @@
     { "tag": "bn-IN", "preferred": "ben", "match": true },
     { "tag": "Bengali", "preferred": "ben", "match": true },
     { "tag": "hi", "preferred": "hin", "match": true },
+    { "tag": "ta", "preferred": "tam", "match": true },
+    { "tag": "kn-IN", "preferred": "kan", "match": true },
+    { "tag": "Malayalam", "preferred": "mal", "match": true },
+    { "tag": "te", "preferred": "tam", "match": false },
     { "tag": "hin", "preferred": "ben", "match": false },
     { "tag": "xx", "preferred": "xx", "match": true },
     { "tag": "xx", "preferred": "yy", "match": false }
@@ -49,6 +55,8 @@
     { "code": "chi", "variants": ["chi", "zho", "zh"] },
     { "code": "nor", "variants": ["nor", "no", "nb"] },
     { "code": "ben", "variants": ["ben", "bn"] },
+    { "code": "tam", "variants": ["tam", "ta"] },
+    { "code": "ur", "variants": ["ur", "urd"] },
     { "code": " EN ", "variants": ["en", "eng"] },
     { "code": "xyz", "variants": ["xyz"] },
     { "code": "", "variants": [] },

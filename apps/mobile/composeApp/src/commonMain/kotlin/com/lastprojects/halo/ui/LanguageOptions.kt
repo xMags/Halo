@@ -53,6 +53,14 @@ private val LanguageLabels = mapOf(
     "tur" to "Turkish",
     "ukr" to "Ukrainian",
     "vie" to "Vietnamese",
+    "guj" to "Gujarati",
+    "kan" to "Kannada",
+    "mal" to "Malayalam",
+    "mar" to "Marathi",
+    "pan" to "Punjabi",
+    "tam" to "Tamil",
+    "tel" to "Telugu",
+    "urd" to "Urdu",
 )
 
 /**
@@ -101,6 +109,7 @@ private val LanguageSpellings: Map<String, List<String>> = listOf(
     "nl", "dut", "nld", "pl", "pol", "ru", "rus", "ja", "jpn", "ko", "kor", "zh", "chi", "zho", "ar", "ara",
     "tr", "tur", "sv", "swe", "cs", "cze", "ces", "el", "gre", "ell", "he", "heb", "fa", "per", "fas",
     "ro", "rum", "ron", "hi", "hin", "bn", "ben",
+    "gu", "guj", "kn", "kan", "ml", "mal", "mr", "mar", "pa", "pan", "ta", "tam", "te", "tel", "ur", "urd",
 ).groupBy(::canonicalLanguage)
 
 /**
@@ -144,6 +153,14 @@ private fun canonicalLanguage(code: String): String = when (code) {
     "ro", "rum", "ron" -> "rum"
     "hi", "hin" -> "hin"
     "bn", "ben" -> "ben"
+    "gu", "guj" -> "guj"
+    "kn", "kan" -> "kan"
+    "ml", "mal" -> "mal"
+    "mr", "mar" -> "mar"
+    "pa", "pan" -> "pan"
+    "ta", "tam" -> "tam"
+    "te", "tel" -> "tel"
+    "ur", "urd" -> "urd"
     else -> code
 }
 

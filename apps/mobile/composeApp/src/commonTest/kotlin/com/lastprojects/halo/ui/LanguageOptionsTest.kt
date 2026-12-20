@@ -43,6 +43,16 @@ class LanguageOptionsTest {
     }
 
     @Test
+    fun southIndianAndOtherIndianLanguagesHaveNames() {
+        assertEquals("Tamil", languageLabel("ta"))
+        assertEquals("Telugu", languageLabel("tel"))
+        assertEquals("Kannada", languageLabel("kn-IN"))
+        assertTrue(languageMatches("ml", "mal"))
+        assertFalse(languageMatches("ta", "tel"))
+        assertEquals(listOf("tam", "ta"), languageCodeVariants("tam"))
+    }
+
+    @Test
     fun brazilianPortugueseStaysApartFromPortuguese() {
         assertTrue(languageMatches("pt-BR", "pob"))
         assertTrue(languageMatches("pt", "por"))

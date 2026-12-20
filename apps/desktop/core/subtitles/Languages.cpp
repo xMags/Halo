@@ -47,6 +47,14 @@ constexpr std::array kLabels = {
     Label{"swe"_L1, "Swedish"_L1},    Label{"tha"_L1, "Thai"_L1},
     Label{"tur"_L1, "Turkish"_L1},    Label{"ukr"_L1, "Ukrainian"_L1},
     Label{"vie"_L1, "Vietnamese"_L1},
+    Label{"guj"_L1, "Gujarati"_L1},
+    Label{"kan"_L1, "Kannada"_L1},
+    Label{"mal"_L1, "Malayalam"_L1},
+    Label{"mar"_L1, "Marathi"_L1},
+    Label{"pan"_L1, "Punjabi"_L1},
+    Label{"tam"_L1, "Tamil"_L1},
+    Label{"tel"_L1, "Telugu"_L1},
+    Label{"urd"_L1, "Urdu"_L1},
 };
 
 constexpr std::array kOptionCodes = {
@@ -60,7 +68,7 @@ constexpr std::array kOptionCodes = {
 /// Two-letter (ISO 639-1) codes by the three-letter code they stand for.
 /// Files and add-ons tag tracks either way: Matroska's newer language tag is
 /// `en` or `en-US` where the older one is `eng`.
-constexpr std::array<std::pair<QLatin1StringView, QLatin1StringView>, 40> kTwoLetter = {{
+constexpr std::array<std::pair<QLatin1StringView, QLatin1StringView>, 48> kTwoLetter = {{
     {"ar"_L1, "ara"_L1}, {"bn"_L1, "ben"_L1}, {"bg"_L1, "bul"_L1}, {"zh"_L1, "chi"_L1}, {"cs"_L1, "cze"_L1},
     {"da"_L1, "dan"_L1}, {"nl"_L1, "dut"_L1}, {"en"_L1, "eng"_L1}, {"et"_L1, "est"_L1},
     {"fi"_L1, "fin"_L1}, {"fr"_L1, "fre"_L1}, {"de"_L1, "ger"_L1}, {"el"_L1, "gre"_L1},
@@ -71,6 +79,8 @@ constexpr std::array<std::pair<QLatin1StringView, QLatin1StringView>, 40> kTwoLe
     {"ro"_L1, "rum"_L1}, {"ru"_L1, "rus"_L1}, {"sk"_L1, "slo"_L1}, {"sl"_L1, "slv"_L1},
     {"es"_L1, "spa"_L1}, {"sr"_L1, "srp"_L1}, {"sv"_L1, "swe"_L1}, {"th"_L1, "tha"_L1},
     {"tr"_L1, "tur"_L1}, {"uk"_L1, "ukr"_L1}, {"vi"_L1, "vie"_L1},
+    {"gu"_L1, "guj"_L1}, {"kn"_L1, "kan"_L1}, {"ml"_L1, "mal"_L1}, {"mr"_L1, "mar"_L1},
+    {"pa"_L1, "pan"_L1}, {"ta"_L1, "tam"_L1}, {"te"_L1, "tel"_L1}, {"ur"_L1, "urd"_L1},
 }};
 
 /// The table's label of a (lower-case) code.

@@ -31,7 +31,7 @@ using Qt::Literals::StringLiterals::operator""_s;
 
 QString labelOf(const QString& language, const QString& title, int id) {
     QString label =
-        language.isEmpty() ? QObject::tr("Track %1").arg(id) : core::languageLabel(language);
+        language.isEmpty() ? QObject::tr("Track %1").arg(id) : core::trackLanguageName(language);
     if (!title.isEmpty() && title.compare(label, Qt::CaseInsensitive) != 0) {
         label += u" · "_s + title;
     }
@@ -44,7 +44,7 @@ QString titleOf(const QString& language, const QString& title, int id) {
     if (!name.isEmpty()) {
         return name;
     }
-    return language.isEmpty() ? QObject::tr("Track %1").arg(id) : core::languageLabel(language);
+    return language.isEmpty() ? QObject::tr("Track %1").arg(id) : core::trackLanguageName(language);
 }
 
 /// The line under a track's name: its language when the name is something
@@ -52,7 +52,7 @@ QString titleOf(const QString& language, const QString& title, int id) {
 QString noteOf(const QString& language, const QString& title, int channels) {
     QStringList parts;
     if (!language.isEmpty() && !title.trimmed().isEmpty()) {
-        parts.append(core::languageLabel(language));
+        parts.append(core::trackLanguageName(language));
     }
     if (channels > 0) {
         parts.append(QObject::tr("%1 ch").arg(channels));
@@ -283,7 +283,7 @@ void PlayerTracks::refresh() {
         }
         if (selected) {
             turnOff();
-            activeSubtitleLabel_ = core::languageLabel(external.language);
+            activeSubtitleLabel_ = core::trackLanguageName(external.language);
             for (const Track& track : tracks) {
                 if (track.id == external.trackId) {
                     activeSubtitleCodec_ = track.codec;
@@ -292,8 +292,8 @@ void PlayerTracks::refresh() {
         }
         subtitles_.append(QVariantMap{
             {u"id"_s, kExternalBase + static_cast<int>(index)},
-            {u"label"_s, core::languageLabel(external.language) + u" \u00B7 "_s + tr("add-on")},
-            {u"title"_s, core::languageLabel(external.language)},
+            {u"label"_s, core::trackLanguageName(external.language) + u" \u00B7 "_s + tr("add-on")},
+            {u"title"_s, core::trackLanguageName(external.language)},
             {u"note"_s, external.addonName},
             {u"codec"_s, QString()},
             {u"addon"_s, true},
@@ -354,12 +354,12 @@ QVariantList PlayerTracks::groupExternals(const QSet<int>& selected) const {
             if (order(a) != order(b)) {
                 return order(a) < order(b);
             }
-            return QString::localeAwareCompare(core::languageLabel(a), core::languageLabel(b)) < 0;
+            return QString::localeAwareCompare(core::trackLanguageName(a), core::trackLanguageName(b)) < 0;
         });
         QVariantList rows;
         for (const QString& language : languages) {
             rows.append(QVariantMap{{u"lang"_s, language},
-                                    {u"label"_s, core::languageLabel(language)},
+                                    {u"label"_s, core::trackLanguageName(language)},
                                     {u"wanted"_s, core::languageRank(language, wanted) >= 0},
                                     {u"variants"_s, variants.value(addonId + u'\n' + language)}});
         }
