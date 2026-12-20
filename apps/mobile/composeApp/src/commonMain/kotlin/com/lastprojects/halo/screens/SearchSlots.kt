@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -341,10 +342,31 @@ internal fun PersonCard(person: PersonSummary, onOpen: () -> Unit, modifier: Mod
 
 /** What the field accepts, as a legend; the items do nothing when tapped. */
 @Composable
-internal fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean, needsTmdbKey: Boolean, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SearchHints(
+    people: Boolean,
+    lookup: Boolean,
+    magnets: Boolean,
+    needsTmdbKey: Boolean,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** A tablet's legend, as the desktop draws it: larger, in equal columns across up to 720. */
+    wide: Boolean = false,
+) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("You can search anything…", color = HaloColors.TextDim, fontSize = 14.sp, modifier = Modifier.padding(bottom = HaloSpacing.Md))
-        FlowRow(
+        Text(
+            text = "You can search anything…",
+            color = HaloColors.TextDim,
+            fontSize = if (wide) 18.sp else 14.sp,
+            modifier = Modifier.padding(bottom = if (wide) HaloSpacing.Lg else HaloSpacing.Md),
+        )
+        if (wide) {
+            Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WideHint(HaloIcons.Film, "Movies & Series")
+                if (people) WideHint(HaloIcons.Person, "Actors, Directors & Writers")
+                WideHint(HaloIcons.Link, if (magnets) "HTTP & Magnet Links" else "HTTP Links")
+                WideHint(null, if (lookup) "IMDb / TVDB Links" else "IMDb Links")
+            }
+        } else FlowRow(
             horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Lg, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(HaloSpacing.Md),
             modifier = Modifier.widthIn(max = 520.dp),
@@ -374,6 +396,34 @@ internal fun SearchHints(people: Boolean, lookup: Boolean, magnets: Boolean, nee
                 modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSettings).padding(HaloSpacing.Sm),
             )
         }
+    }
+}
+
+/** One column of the wide legend; no glyph draws the IMDb word in a rounded frame. */
+@Composable
+private fun RowScope.WideHint(glyph: ImageVector?, label: String) {
+    Column(
+        Modifier.weight(1f).padding(top = HaloSpacing.Sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+            if (glyph != null) {
+                Icon(glyph, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(24.dp))
+            } else {
+                Text(
+                    text = "IMDb",
+                    color = HaloColors.TextDim,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
+                    modifier = Modifier
+                        .border(1.5.dp, HaloColors.TextDim, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+            }
+        }
+        Text(label, color = HaloColors.TextMeta, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
     }
 }
 

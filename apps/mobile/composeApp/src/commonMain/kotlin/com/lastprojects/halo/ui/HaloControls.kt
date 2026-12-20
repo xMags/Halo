@@ -20,12 +20,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -210,6 +220,84 @@ fun SearchField(
                 keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
             )
         }
+    }
+}
+
+private val SearchBarHeight = 56.dp
+
+/**
+ * Search's field on a tablet, as the desktop draws it: a rounded bar 56 tall,
+ * the text from 28 in, then the clear button and the search glyph at the far
+ * end. The border brightens while it has focus.
+ */
+@Composable
+fun SearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    onClear: () -> Unit = { onValueChange("") },
+    onSubmit: () -> Unit = {},
+    autoFocus: Boolean = false,
+) {
+    val focusRequester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    if (autoFocus) {
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    }
+    val shape = RoundedCornerShape(SearchBarHeight / 2)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SearchBarHeight)
+            .clip(shape)
+            .background(HaloColors.FieldFill)
+            .border(1.dp, if (focused) HaloColors.TextFaint else HaloColors.GlassBorder, shape)
+            .padding(start = 28.dp, end = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(text = placeholder, fontSize = 16.sp, color = HaloColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { focused = it.isFocused },
+                singleLine = true,
+                textStyle = TextStyle(color = HaloColors.Text, fontSize = 16.sp),
+                cursorBrush = SolidColor(HaloColors.Accent),
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Search,
+                ),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+            )
+        }
+        if (value.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .padding(start = HaloSpacing.Sm)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(HaloColors.Glass)
+                    .clickable(role = Role.Button, onClick = onClear)
+                    .semantics { contentDescription = "Clear search" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(HaloIcons.Close, contentDescription = null, tint = HaloColors.TextDim, modifier = Modifier.size(10.dp))
+            }
+        }
+        Icon(
+            imageVector = HaloIcons.Search,
+            contentDescription = null,
+            tint = HaloColors.TextDim,
+            modifier = Modifier.padding(start = HaloSpacing.Md).size(18.dp),
+        )
     }
 }
 

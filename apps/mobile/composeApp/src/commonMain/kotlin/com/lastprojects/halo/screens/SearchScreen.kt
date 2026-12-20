@@ -1,6 +1,10 @@
 package com.lastprojects.halo.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +81,7 @@ import com.lastprojects.halo.ui.HaloSkeleton
 import com.lastprojects.halo.ui.HaloSpacing
 import com.lastprojects.halo.ui.PosterCard
 import com.lastprojects.halo.ui.PosterItem
+import com.lastprojects.halo.ui.SearchBar
 import com.lastprojects.halo.ui.SearchField
 import com.lastprojects.halo.ui.rememberResponsive
 import com.lastprojects.halo.browse.scriptTrim
@@ -95,6 +100,11 @@ import com.lastprojects.halo.browse.scriptTrim
 private const val FieldMaxLength = 2048
 private const val ResultsSkeletonCount = 12
 private const val StaleAlpha = 0.45f
+
+/** The desktop's Search measures, which a tablet takes. */
+private val WideFieldMaxWidth = 560.dp
+private val WideTopPadding = 24.dp
+private val WideHintsTopPadding = 56.dp
 
 /** Where Search's taps lead. */
 internal class SearchNavigation(
@@ -214,6 +224,9 @@ internal fun SearchScreen(
     }
     val idle = !active && textMode
     val placeholder = if (capabilities.people) "Films, series, people or a link" else "Films, series or a link"
+    // A tablet lays Search out as the desktop does: a centred bar, the kind tabs, a centred legend.
+    val wide = responsive.isTablet
+    val widePlaceholder = if (capabilities.people) "Search films, series and people, or paste a link" else "Search films and series, or paste a link"
     val library by remember(graph) { graph.library.observe() }.collectAsState(QueryState())
     val savedIds = remember(library.value) { library.value.orEmpty().filterNot { it.isRemoved }.map { it.id }.toSet() }
 
@@ -232,41 +245,64 @@ internal fun SearchScreen(
             .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + responsive.pick(HaloSpacing.Xs, HaloSpacing.Sm)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = gutter)
+                .padding(top = if (wide) WideTopPadding else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Md),
+            // A tablet centres the bar over the page, as the desktop does.
+            horizontalArrangement = if (wide) {
+                Arrangement.spacedBy(HaloSpacing.Md, Alignment.CenterHorizontally)
+            } else {
+                Arrangement.spacedBy(HaloSpacing.Md)
+            },
         ) {
             Box(
                 fieldModifier
                     .weight(1f, fill = false)
-                    .widthIn(max = HaloLayout.SearchFieldMaxWidth)
+                    .widthIn(max = if (wide) WideFieldMaxWidth else HaloLayout.SearchFieldMaxWidth)
                     .onFocusChanged { focused = it.hasFocus },
             ) {
-                SearchField(
-                    value = term,
-                    onValueChange = change,
-                    onClear = { change("") },
-                    onSubmit = { submit() },
-                    autoFocus = true,
-                    placeholder = placeholder,
+                if (wide) {
+                    SearchBar(
+                        value = term,
+                        onValueChange = change,
+                        placeholder = widePlaceholder,
+                        onClear = { change("") },
+                        onSubmit = { submit() },
+                        autoFocus = true,
+                    )
+                } else {
+                    SearchField(
+                        value = term,
+                        onValueChange = change,
+                        onClear = { change("") },
+                        onSubmit = { submit() },
+                        autoFocus = true,
+                        placeholder = placeholder,
+                    )
+                }
+            }
+            // Beside the navigation rail Search is one of its places, left by
+            // picking another; elsewhere it is a screen pushed over a tab.
+            if (!responsive.usesNavigationRail) {
+                Text(
+                    text = "Cancel",
+                    color = HaloColors.Accent,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = navigation.close).padding(vertical = HaloSpacing.Xs),
                 )
             }
-            Text(
-                text = "Cancel",
-                color = HaloColors.Accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable(role = Role.Button, onClick = navigation.close).padding(vertical = HaloSpacing.Xs),
-            )
         }
 
         // The suggestions float over the page under the field rather than pushing it down.
         Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-        // A phone has no kind chips: its results are short enough to scan, and the
-        // chips cost a row of a small screen. A tablet shows them once there is a query.
-        if (responsive.isTablet && textMode && !idle) {
-            FilterChips(filter, onPick = { chosenFilter = it }, modifier = Modifier.padding(horizontal = gutter).padding(top = HaloSpacing.Sm))
+        // A phone has no kind tabs: its results are short enough to scan, and the
+        // tabs cost a row of a small screen. A tablet always shows them, as the desktop does.
+        if (wide) {
+            KindTabs(filter, onPick = { chosenFilter = it }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = HaloSpacing.Md))
         }
 
         val status = view.status
@@ -274,7 +310,11 @@ internal fun SearchScreen(
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = HaloSpacing.Sm),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),
+                horizontalArrangement = if (wide) {
+                    Arrangement.spacedBy(HaloSpacing.Sm, Alignment.CenterHorizontally)
+                } else {
+                    Arrangement.spacedBy(HaloSpacing.Sm)
+                },
             ) {
                 if (status.spinner) CircularProgressIndicator(color = HaloColors.Accent, strokeWidth = 2.dp, modifier = Modifier.size(13.dp))
                 Text(
@@ -301,7 +341,7 @@ internal fun SearchScreen(
                     full("recent") {
                         RecentSearches(
                             terms = recent,
-                            asRows = !responsive.isTablet,
+                            asRows = !wide,
                             onRunAgain = { searchAgain(it); focusManager.clearFocus() },
                             onRemove = { graph.searchHistory.remove(it) },
                             onClear = { graph.searchHistory.clear() },
@@ -315,7 +355,8 @@ internal fun SearchScreen(
                         magnets = capabilities.magnets,
                         needsTmdbKey = needsTmdbKey,
                         onOpenSettings = navigation.openSettings,
-                        modifier = Modifier.padding(top = HaloSpacing.Lg),
+                        wide = wide,
+                        modifier = Modifier.padding(top = if (wide) WideHintsTopPadding else HaloSpacing.Lg),
                     )
                 }
             }
@@ -430,23 +471,35 @@ private fun MetaPreview.searchPosterItem(showKind: Boolean): PosterItem = Poster
     softPlaceholder = true,
 )
 
+/**
+ * The kinds as text tabs, as the desktop's pages draw them: the chosen one is
+ * marked by a short accent bar under it that grows out from its centre.
+ */
 @Composable
-private fun FilterChips(selected: SearchFilter, onPick: (SearchFilter) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm)) {
+private fun KindTabs(selected: SearchFilter, onPick: (SearchFilter) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.selectableGroup()) {
         SearchFilter.entries.forEach { option ->
-            val on = option == selected
-            Text(
-                text = option.label,
-                color = if (on) HaloColors.Text else HaloColors.TextDim,
-                fontSize = 13.sp,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            val chosen = option == selected
+            val mark by animateFloatAsState(if (chosen) 1f else 0f, label = "kind-tab")
+            Column(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(HaloRadius.Pill))
-                    .background(if (on) HaloColors.FieldFill else HaloColors.Background)
-                    .border(1.dp, if (on) HaloColors.GlassBorder else HaloColors.Hairline, RoundedCornerShape(HaloRadius.Pill))
-                    .clickable(role = Role.RadioButton, onClick = { onPick(option) })
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-            )
+                    .selectable(selected = chosen, role = Role.Tab, onClick = { onPick(option) })
+                    .padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(text = option.label, color = HaloColors.Text, fontSize = 14.sp, modifier = Modifier.height(20.dp))
+                Box(
+                    Modifier
+                        .padding(top = 7.dp)
+                        .size(width = 16.dp, height = 3.dp)
+                        .graphicsLayer {
+                            alpha = mark
+                            scaleX = 0.25f + 0.75f * mark
+                        }
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(HaloColors.Accent),
+                )
+            }
         }
     }
 }
@@ -481,58 +534,68 @@ private fun Suggestions(suggestions: List<String>, onPick: (String) -> Unit, mod
 @Composable
 /**
  * The recent searches: a list of rows on a phone, where a full-width row is
- * easy to hit and a long term has room; pills on a tablet, where a narrow list
- * down a wide page is mostly empty space.
+ * easy to hit and a long term has room; on a tablet one centred line, as on
+ * the desktop: the label, the pills, then Clear.
  */
 private fun RecentSearches(terms: List<String>, asRows: Boolean, onRunAgain: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(if (asRows) 0.dp else HaloSpacing.Sm)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Recent", color = HaloColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            // Clearing the history is destructive, so it is red.
-            Text(
-                text = "Clear",
-                color = HaloColors.Danger,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onClear).padding(HaloSpacing.Xs),
-            )
-        }
-        if (asRows) {
+    // Clearing the history is destructive, so it is red.
+    val clear = @Composable {
+        Text(
+            text = "Clear",
+            color = HaloColors.Danger,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onClear).padding(HaloSpacing.Xs),
+        )
+    }
+    if (asRows) {
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Recent", color = HaloColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                clear()
+            }
             terms.forEach { entry -> RecentRow(entry, onRunAgain = { onRunAgain(entry) }, onRemove = { onRemove(entry) }) }
-            return@Column
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm), verticalArrangement = Arrangement.spacedBy(HaloSpacing.Sm)) {
-            terms.forEach { entry ->
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(HaloRadius.Pill))
-                        .background(HaloColors.Glass)
-                        .border(1.dp, HaloColors.GlassBorder, RoundedCornerShape(HaloRadius.Pill)),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = entry,
-                        color = HaloColors.TextMeta,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = 220.dp)
-                            .clickable(role = Role.Button, onClick = { onRunAgain(entry) })
-                            .padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
-                    )
-                    Icon(
-                        imageVector = HaloIcons.Close,
-                        contentDescription = "Remove $entry from recent searches",
-                        tint = HaloColors.TextDim,
-                        modifier = Modifier
-                            .clickable(role = Role.Button, onClick = { onRemove(entry) })
-                            .padding(start = 2.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
-                            .size(12.dp),
-                    )
-                }
+        return
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(HaloSpacing.Sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Recent", color = HaloColors.TextDim, fontSize = 12.sp)
+        terms.forEach { entry ->
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(HaloRadius.Pill))
+                    .background(HaloColors.Glass)
+                    .border(1.dp, HaloColors.GlassBorder, RoundedCornerShape(HaloRadius.Pill)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = entry,
+                    color = HaloColors.TextMeta,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .widthIn(max = 220.dp)
+                        .clickable(role = Role.Button, onClick = { onRunAgain(entry) })
+                        .padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                )
+                Icon(
+                    imageVector = HaloIcons.Close,
+                    contentDescription = "Remove $entry from recent searches",
+                    tint = HaloColors.TextDim,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = { onRemove(entry) })
+                        .padding(start = 2.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+                        .size(12.dp),
+                )
             }
         }
+        clear()
     }
 }
 
