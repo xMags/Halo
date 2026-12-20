@@ -279,13 +279,13 @@ private fun AddonPanel(
             if (size > 1) {
                 TvRowSurface(
                     title = "Move up",
-                    hint = if (index == 0) "Already asked first" else "Asked before the addon above it",
+                    hint = if (index == 0) "Already asked first" else "Asked before the add-on above it",
                     titleColor = if (index == 0) HaloColors.TextDim else HaloColors.Text,
                     onClick = whenIdle { if (index > 0) onMove(true) },
                 )
                 TvRowSurface(
                     title = "Move down",
-                    hint = if (index == size - 1) "Already asked last" else "Asked after the addon below it",
+                    hint = if (index == size - 1) "Already asked last" else "Asked after the add-on below it",
                     titleColor = if (index == size - 1) HaloColors.TextDim else HaloColors.Text,
                     onClick = whenIdle { if (index < size - 1) onMove(false) },
                 )
@@ -293,7 +293,7 @@ private fun AddonPanel(
             Text(
                 if (busy) "Saving…" else "Position ${index + 1} of $size",
                 style = TvType.Caption,
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier.padding(start = 20.dp),
             )
         }
         if (removable) {
