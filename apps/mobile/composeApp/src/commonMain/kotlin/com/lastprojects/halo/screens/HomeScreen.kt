@@ -71,6 +71,7 @@ import com.lastprojects.halo.browse.ContinueEntry
 import com.lastprojects.halo.browse.historyVideoTag
 import com.lastprojects.halo.browse.catalogExtra
 import com.lastprojects.halo.browse.catalogRows
+import com.lastprojects.halo.browse.featuredRow
 import com.lastprojects.halo.browse.homeShelves
 import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.sync.LibraryRepository
@@ -140,11 +141,12 @@ internal fun HomeScreen(
     }
     LookUpNextEpisodes(graph, nextEpisodes, shelves.nextEpisodeRequests)
 
-    // The featured titles are the head of the first visible row, then the full
+    // The featured titles are the head of Cinemeta's popular row (see
+    // [featuredRow]), never whichever row happens to come first, then the full
     // meta of whichever is showing, for wide art and a rating. That catalog
     // request shares a cache key with the row below, so the strip costs one
     // fetch, and the meta costs one more per title actually reached.
-    val lead = rows.firstOrNull()
+    val lead = remember(addons.value, rows) { featuredRow(addons.value.orEmpty(), rows) }
     val leadCatalog by remember(graph, lead?.key) {
         graph.browse.catalog(
             addonId = lead?.addonId.orEmpty(),

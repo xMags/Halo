@@ -64,6 +64,7 @@ import com.lastprojects.halo.api.playableFromPreview
 import com.lastprojects.halo.browse.catalogExtra
 import com.lastprojects.halo.browse.CatalogPageSource
 import com.lastprojects.halo.browse.catalogRows
+import com.lastprojects.halo.browse.featuredRow
 import com.lastprojects.halo.browse.CatalogRowSpec
 import com.lastprojects.halo.browse.ContinueEntry
 import com.lastprojects.halo.browse.homeShelves
@@ -167,11 +168,11 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
     }
     LookUpNextEpisodes(graph, nextEpisodes, shelves.nextEpisodeRequests)
 
-    // Until a card has focus, the hero takes turns through the first catalog's
-    // lead titles, wide art first, as the phone's featured banner does.
-    // Continue watching has its own row below, so it leads only when there is
-    // no catalog to feature.
-    val lead = rows.firstOrNull()
+    // Until a card has focus, the hero takes turns through the lead titles of
+    // Cinemeta's popular row (see [featuredRow]), wide art first, as the
+    // phone's featured banner does. Continue watching has its own row below,
+    // so it leads only when there is no Cinemeta row to feature.
+    val lead = remember(addons.value, rows) { featuredRow(addons.value.orEmpty(), rows) }
     val leadCatalog by remember(graph, lead?.key) {
         graph.browse.catalog(
             addonId = lead?.addonId.orEmpty(),

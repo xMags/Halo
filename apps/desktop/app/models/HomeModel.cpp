@@ -500,14 +500,15 @@ void HomeModel::rebuild() {
                      {}});
     }
 
-    // Catalog shelves, in add-on order, and the carousel's pool.
+    // Catalog shelves, in add-on order, and the carousel's pool: Cinemeta's
+    // catalogs only, whatever add-on leads the shelves.
     const QString language = data_.settings.value().value(u"catalogLanguage"_s).toString();
     QList<core::BrowsableCatalog> catalogs = core::browsableCatalogs(data_.addons.effective());
     if (catalogs.size() > kMaxShelves) {
         catalogs.resize(kMaxShelves);
     }
     QJsonArray pool;
-    bool allAnswered = true;
+    bool featuredAnswered = true;
     bool anyPending = false;
     for (const core::BrowsableCatalog& catalog : catalogs) {
         core::CatalogRequest request{catalog.addonId, catalog.catalog.value(u"type"_s).toString(),
@@ -519,7 +520,7 @@ void HomeModel::rebuild() {
                 data_.catalogs.get(request, [](core::Result<QJsonArray>) {});
             }
             if (!data_.catalogs.failed(request)) {
-                allAnswered = false;
+                featuredAnswered = featuredAnswered && !catalog.featured;
                 anyPending = true;
                 const core::ShelfLabels labels = core::catalogShelfLabels(
                     catalog.catalog.value(u"name"_s).toString(), request.type, catalog.addonName);
@@ -527,8 +528,10 @@ void HomeModel::rebuild() {
             }
             continue;
         }
-        for (const QJsonValue& meta : *metas) {
-            pool.append(meta);
+        if (catalog.featured) {
+            for (const QJsonValue& meta : *metas) {
+                pool.append(meta);
+            }
         }
         QVariantList items;
         QVariantList all;
@@ -565,7 +568,7 @@ void HomeModel::rebuild() {
     }
 
     // The carousel is shown only once its pick can no longer change: every
-    // catalog has answered, or the ones that have already yield five titles
+    // Cinemeta catalog has answered, or the ones that have already yield five titles
     // with backdrops, which no later catalog can displace. It then waits for
     // the logos its catalog entries lack, read from each title's meta, so a
     // slide never swaps its name for a logo while it shows.
@@ -575,7 +578,7 @@ void HomeModel::rebuild() {
         allBackdrops = allBackdrops &&
                        !pool.at(index).toObject().value(u"background"_s).toString().isEmpty();
     }
-    const bool picked = allAnswered || allBackdrops;
+    const bool picked = featuredAnswered || allBackdrops;
     QVariantList featured;
     bool logosKnown = true;
     for (const int index : picks) {

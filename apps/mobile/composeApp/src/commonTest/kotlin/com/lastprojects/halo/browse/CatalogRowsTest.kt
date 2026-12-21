@@ -3,8 +3,32 @@ package com.lastprojects.halo.browse
 import com.lastprojects.halo.api.CatalogExtra
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class CatalogRowsTest {
+
+    @Test
+    fun featuredTitlesComeFromCinemetaEvenWhenAnotherAddonLeadsHome() {
+        // A self-hosted server lists its own files first; Featured still shows
+        // what Cinemeta ranks, never the server's files.
+        val files = addon("files", "Your files", listOf(catalog("movie", "files", "Videos")))
+        val cinemeta = addon("meta", "Cinemeta", listOf(catalog("movie", "top", "Popular"), catalog("series", "top", "Popular")))
+            .let { it.copy(manifest = it.manifest.copy(id = FeaturedAddonManifestId)) }
+        val addons = listOf(files, cinemeta)
+
+        assertEquals("meta/movie/top", featuredRow(addons, catalogRows(addons))?.key)
+    }
+
+    @Test
+    fun withoutACinemetaRowHomeFeaturesNothing() {
+        // Not another add-on's row in its place: an add-on only claiming to be
+        // Cinemeta by name, or Cinemeta with its catalogs hidden, features nothing.
+        val files = addon("files", "Cinemeta", listOf(catalog("movie", "files", "Videos")))
+        val hidden = addon("meta", "Cinemeta").let { it.copy(manifest = it.manifest.copy(id = FeaturedAddonManifestId)) }
+        val addons = listOf(files, hidden)
+
+        assertNull(featuredRow(addons, catalogRows(addons)))
+    }
 
     @Test
     fun buildsOneRowPerParameterlessCatalogInAddonOrder() {

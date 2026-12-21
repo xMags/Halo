@@ -61,6 +61,21 @@ fun catalogRows(addons: List<AddonEntry>): List<CatalogRowSpec> = addons.flatMap
     // A manifest can declare one catalog twice; Home keys its rows by this.
     .distinctBy { it.key }
 
+/** Cinemeta's manifest id: the one add-on whose titles Home features. */
+internal const val FeaturedAddonManifestId = "com.linvo.cinemeta"
+
+/**
+ * The row Home's featured titles come from: Cinemeta's first catalog on Home,
+ * its popular movies. Featured is only ever what Cinemeta ranks, never another
+ * add-on's row, so a server's own files or a debrid list cannot lead Home just
+ * by being listed first. Null when Cinemeta has no row (its catalogs hidden),
+ * and Home then shows no featured titles.
+ */
+fun featuredRow(addons: List<AddonEntry>, rows: List<CatalogRowSpec>): CatalogRowSpec? {
+    val cinemeta = addons.filter { it.manifest.id == FeaturedAddonManifestId }.map { it.id }.toSet()
+    return rows.firstOrNull { it.addonId in cinemeta }
+}
+
 data class ShelfLabels(val title: String, val source: String)
 
 /** Words that already say what kind a catalog holds, so the kind is not added twice. */

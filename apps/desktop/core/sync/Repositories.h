@@ -186,6 +186,9 @@ struct BrowsableCatalog {
     QString addonName;
     /// The manifest's catalog entry (`type`, `id`, `name`, `extra`, ...).
     QJsonObject catalog;
+    /// Published by Cinemeta, the only add-on Home's featured carousel draws
+    /// from: a server's own files or another add-on listed first never lead it.
+    bool featured = false;
 };
 
 /// The catalogs Home can show as shelves: those that need no input the row
