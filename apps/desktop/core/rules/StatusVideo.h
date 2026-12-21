@@ -35,9 +35,13 @@ inline constexpr qint64 kStatusVideoMaxBytes = 8LL * 1024 * 1024;
 /// The status clip this answer is, or nothing when it looks like the title.
 /// `bySize` also treats any small video file as a status clip: right for an
 /// add-on's streams, wrong for a link the viewer pasted, which may really be
-/// a short clip.
+/// a short clip. `declaredBytes` is the file size the add-on declared for the
+/// stream (`behaviorHints.videoSize`): an answer of exactly that size is the
+/// file it promised, however small, because a status clip never matches the
+/// size of the file it stands in for.
 [[nodiscard]] std::optional<StatusVideoKind> statusVideoKind(const PlaybackAnswer& answer,
-                                                             bool bySize);
+                                                             bool bySize,
+                                                             std::optional<qint64> declaredBytes);
 
 /// The total size an answer reveals: from `Content-Range` (`bytes 0-0/N`)
 /// for a 206, from `Content-Length` for a 200, never a ranged answer's own

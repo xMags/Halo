@@ -31,7 +31,7 @@ class StatusVideoTest {
      * under the test's virtual clock the probe's timeout would fire first.
      */
     private suspend fun StatusVideoProbe.ask(url: String, headers: Map<String, String> = emptyMap(), bySize: Boolean = true, timeoutMillis: Long = StatusProbeTimeoutMillis) =
-        withContext(Dispatchers.Default) { kindOf(url, headers, bySize, timeoutMillis) }
+        withContext(Dispatchers.Default) { kindOf(url, headers, bySize, timeoutMillis = timeoutMillis) }
 
     @Test
     fun anAnswerIsAStatusClipOrTheTitleByWhereTheLinkEndedUp() {
@@ -45,7 +45,11 @@ class StatusVideoTest {
                 totalBytes = case["totalBytes"]?.takeIf { it != JsonNull }?.jsonPrimitive?.long,
             )
             val expected = case["kind"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content
-            val actual = statusVideoKind(answer, bySize = case.getValue("bySize").jsonPrimitive.boolean)
+            val actual = statusVideoKind(
+                answer,
+                bySize = case.getValue("bySize").jsonPrimitive.boolean,
+                declaredBytes = case["videoSize"]?.takeIf { it != JsonNull }?.jsonPrimitive?.long,
+            )
             assertEquals(expected, actual?.name?.lowercase(), name)
         }
     }

@@ -16,6 +16,7 @@ interface AnswerCase {
   contentType: string | null
   totalBytes: number | null
   bySize: boolean
+  videoSize?: number
   kind: string | null
 }
 
@@ -24,9 +25,9 @@ const vectors = JSON.parse(readFileSync(new URL('./vectors/status-video.json', i
 }
 
 test('an answer is a status clip, or the title, by where the link ended up', () => {
-  for (const { name, url, contentType, totalBytes, bySize, kind } of vectors.answers) {
+  for (const { name, url, contentType, totalBytes, bySize, videoSize, kind } of vectors.answers) {
     const answer: PlaybackAnswer = { url, contentType, totalBytes }
-    assert.equal(statusVideoKind(answer, { bySize }), kind, name)
+    assert.equal(statusVideoKind(answer, { bySize, videoSize }), kind, name)
   }
 })
 

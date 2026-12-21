@@ -35,7 +35,8 @@ bool onlyDigits(const QString& text) {
 
 }  // namespace
 
-std::optional<StatusVideoKind> statusVideoKind(const PlaybackAnswer& answer, bool bySize) {
+std::optional<StatusVideoKind> statusVideoKind(const PlaybackAnswer& answer, bool bySize,
+                                               std::optional<qint64> declaredBytes) {
     const QUrl url(answer.url, QUrl::StrictMode);
     if (!url.isValid() || url.scheme().isEmpty() || url.host().isEmpty()) {
         return std::nullopt;
@@ -84,7 +85,7 @@ std::optional<StatusVideoKind> statusVideoKind(const PlaybackAnswer& answer, boo
     const QString type = answer.contentType.value_or(QString()).toLower();
     if (type.startsWith(u"video/"_s) && !playlistType().match(type).hasMatch() &&
         answer.totalBytes.has_value() && *answer.totalBytes > 0 &&
-        *answer.totalBytes < kStatusVideoMaxBytes) {
+        *answer.totalBytes < kStatusVideoMaxBytes && answer.totalBytes != declaredBytes) {
         return StatusVideoKind::Unknown;
     }
     return std::nullopt;

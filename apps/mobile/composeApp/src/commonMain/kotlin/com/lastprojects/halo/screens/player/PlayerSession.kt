@@ -207,7 +207,12 @@ internal class PlayerSession internal constructor(
         // link may really be a short clip, so only add-on streams are judged
         // by size. Fails open: any trouble just plays the link.
         if (!context.isDownload && isWebAddress(context.url)) {
-            val kind = graph.statusVideoProbe.kindOf(context.url, context.requestHeaders, bySize = context.recordsHistory)
+            val kind = graph.statusVideoProbe.kindOf(
+                context.url,
+                context.requestHeaders,
+                bySize = context.recordsHistory,
+                declaredBytes = context.videoSize,
+            )
             if (kind != null) {
                 notReady = NotReadySource(statusVideoCopy(kind), canRetry = kind != StatusVideoKind.Failed)
                 return

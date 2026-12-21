@@ -210,7 +210,11 @@ private slots:
             if (entry.value(u"totalBytes"_s).isDouble()) {
                 answer.totalBytes = static_cast<qint64>(entry.value(u"totalBytes"_s).toDouble());
             }
-            QCOMPARE(kindName(statusVideoKind(answer, entry.value(u"bySize"_s).toBool())),
+            std::optional<qint64> declared;
+            if (entry.value(u"videoSize"_s).isDouble()) {
+                declared = static_cast<qint64>(entry.value(u"videoSize"_s).toDouble());
+            }
+            QCOMPARE(kindName(statusVideoKind(answer, entry.value(u"bySize"_s).toBool(), declared)),
                      entry.value(u"kind"_s).toString());
         }
     }

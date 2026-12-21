@@ -1,5 +1,6 @@
 #include "models/PlaybackSession.h"
 
+#include "api/Bounded.h"
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "net/HttpTransport.h"
@@ -135,6 +136,13 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
                                     .toObject();
     const QStringList lines = core::headerLines(headers);
     const QString filename = source.value(u"filename"_s).toString();
+    // The size the add-on declared for the file, which tells a short title
+    // from a debrid status clip of the same length.
+    std::optional<qint64> declaredBytes;
+    if (const QJsonValue size = stream.value(u"behaviorHints"_s).toObject().value(u"videoSize"_s);
+        size.isDouble() && size.toDouble() > 0) {
+        declaredBytes = core::boundedCast<qint64>(size.toDouble());
+    }
     notReady_.clear();
     const quint64 generation = ++startGeneration_;
     if (kind == core::PlayableSource::Refused) {
@@ -166,8 +174,8 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     request.headers.append({QByteArrayLiteral("Range"), QByteArrayLiteral("bytes=0-0")});
     request.headersOnly = true;
     request.timeoutMilliseconds = kStatusProbeMilliseconds;
-    probe_ = transport->send(std::move(request), [this, generation, url, lines, filename,
-                                                  bySize](core::Result<core::HttpResponse> answer) {
+    probe_ = transport->send(std::move(request), [this, generation, url, lines, filename, bySize,
+                                                  declaredBytes](core::Result<core::HttpResponse> answer) {
         if (generation != startGeneration_ || !active_) {
             return;
         }
@@ -181,7 +189,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
             seen.totalBytes = core::totalBytesOf(
                 answer->status, QString::fromLatin1(answer->header("content-range")),
                 QString::fromLatin1(answer->header("content-length")));
-            if (const auto kind = core::statusVideoKind(seen, bySize)) {
+            if (const auto kind = core::statusVideoKind(seen, bySize, declaredBytes)) {
                 const core::StatusVideoCopy copy = core::statusVideoCopy(*kind);
                 // A failed download stays failed; the others may change.
                 notReady_ = {{u"title"_s, copy.title},

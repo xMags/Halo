@@ -1,5 +1,5 @@
 {
-  "about": "Status videos (packages/core, src/addon/statusVideo.ts): the short clip a debrid add-on plays in place of a file it cannot give. statusVideoKind(answer, bySize): the answer's url is where the play link ended up. A url that does not parse is no clip. Host slate.elfhosted.com (any case) is `unknown`. A path whose last two segments are `videos` and a name matching downloading|download_failed|failed_<letters or _>|limits_exceeded|blocked_access, then `_v` and digits, then `.mp4` is AcmeStreams's: `downloading` for downloading, `limit` for limits_exceeded, else `failed`. A path ending static/exceptions/<name>.mp4 (name of letters, digits, _ and -) is AcmeLibrary's: `downloading` for torrent_downloading and torrent_not_downloaded, `limit` for daily_download_limit, exceed_remote_traffic_limit, queue_full, too_many_requests and torrent_limit, else `failed`. Segments and names compare in lower case. Otherwise, only when bySize is true (an add-on's stream, never a pasted link): `unknown` when the content type, lower-cased, starts with video/ and is not a playlist type (contains mpegurl or dash+xml), and totalBytes is known, above zero and below 8 MiB (8388608); else null.",
+  "about": "Status videos (packages/core, src/addon/statusVideo.ts): the short clip a debrid add-on plays in place of a file it cannot give. statusVideoKind(answer, bySize): the answer's url is where the play link ended up. A url that does not parse is no clip. Host slate.elfhosted.com (any case) is `unknown`. A path whose last two segments are `videos` and a name matching downloading|download_failed|failed_<letters or _>|limits_exceeded|blocked_access, then `_v` and digits, then `.mp4` is AcmeStreams's: `downloading` for downloading, `limit` for limits_exceeded, else `failed`. A path ending static/exceptions/<name>.mp4 (name of letters, digits, _ and -) is AcmeLibrary's: `downloading` for torrent_downloading and torrent_not_downloaded, `limit` for daily_download_limit, exceed_remote_traffic_limit, queue_full, too_many_requests and torrent_limit, else `failed`. Segments and names compare in lower case. Otherwise, only when bySize is true (an add-on's stream, never a pasted link): `unknown` when the content type, lower-cased, starts with video/ and is not a playlist type (contains mpegurl or dash+xml), and totalBytes is known, above zero, below 8 MiB (8388608) and not equal to videoSize, the file size the add-on declared for the stream when it declared one; else null.",
   "answers": [
     {
       "name": "an ElfHosted slate playlist",
@@ -248,6 +248,24 @@
       "totalBytes": 8388608,
       "bySize": true,
       "kind": null
+    },
+    {
+      "name": "a short file of exactly the size its add-on declared",
+      "url": "https://media.example/media/abc/clip.mp4",
+      "contentType": "video/mp4",
+      "totalBytes": 4194304,
+      "bySize": true,
+      "videoSize": 4194304,
+      "kind": null
+    },
+    {
+      "name": "a small clip in place of a larger declared file",
+      "url": "https://debrid.example/dl/abc/movie.mkv",
+      "contentType": "video/mp4",
+      "totalBytes": 4194304,
+      "bySize": true,
+      "videoSize": 2147483648,
+      "kind": "unknown"
     }
   ]
 }

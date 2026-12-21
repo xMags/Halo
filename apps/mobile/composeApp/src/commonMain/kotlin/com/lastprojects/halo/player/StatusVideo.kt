@@ -65,8 +65,12 @@ private fun parsedUrl(raw: String): Url? {
  * The status clip this answer is, or null when it looks like the title itself.
  * [bySize] also treats any small video file as one: right for an add-on's
  * stream, wrong for a pasted link, which may really be a short clip.
+ * [declaredBytes] is the file size the add-on declared for the stream
+ * (`behaviorHints.videoSize`): an answer of exactly that size is the file it
+ * promised, however small, because a status clip never matches the size of
+ * the file it stands in for.
  */
-internal fun statusVideoKind(answer: PlaybackAnswer, bySize: Boolean): StatusVideoKind? {
+internal fun statusVideoKind(answer: PlaybackAnswer, bySize: Boolean, declaredBytes: Long? = null): StatusVideoKind? {
     val url = parsedUrl(answer.url) ?: return null
     if (url.host.lowercase() == ElfHostedSlateHost) return StatusVideoKind.Unknown
 
@@ -96,7 +100,7 @@ internal fun statusVideoKind(answer: PlaybackAnswer, bySize: Boolean): StatusVid
     if (!bySize) return null
     val type = answer.contentType?.lowercase().orEmpty()
     val total = answer.totalBytes
-    if (type.startsWith("video/") && !PlaylistType.containsMatchIn(type) && total != null && total in 1 until StatusVideoMaxBytes) {
+    if (type.startsWith("video/") && !PlaylistType.containsMatchIn(type) && total != null && total in 1 until StatusVideoMaxBytes && total != declaredBytes) {
         return StatusVideoKind.Unknown
     }
     return null
@@ -153,6 +157,7 @@ internal class StatusVideoProbe(private val http: HttpClient) {
         playUrl: String,
         headers: Map<String, String>,
         bySize: Boolean,
+        declaredBytes: Long? = null,
         timeoutMillis: Long = StatusProbeTimeoutMillis,
     ): StatusVideoKind? = try {
         withTimeoutOrNull(timeoutMillis) {
@@ -174,6 +179,7 @@ internal class StatusVideoProbe(private val http: HttpClient) {
                         ),
                     ),
                     bySize,
+                    declaredBytes,
                 )
             }
         }

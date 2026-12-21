@@ -48,6 +48,12 @@ const ACMELIBRARY_LIMITS = new Set([
 export interface StatusVideoOptions {
   /** Treat any small video file as a status clip. Off for links that may really be short clips. */
   bySize: boolean
+  /**
+   * The file size the add-on declared for this stream (`behaviorHints.videoSize`).
+   * An answer of exactly that size is the file the add-on promised, however small:
+   * a status clip never matches the size of the file it stands in for.
+   */
+  videoSize?: number | null
 }
 
 /** Playlists are tiny text files whatever they stream, so size says nothing about them. */
@@ -90,7 +96,8 @@ export function statusVideoKind(answer: PlaybackAnswer, options: StatusVideoOpti
     !PLAYLIST_TYPE.test(type) &&
     answer.totalBytes !== null &&
     answer.totalBytes > 0 &&
-    answer.totalBytes < STATUS_VIDEO_MAX_BYTES
+    answer.totalBytes < STATUS_VIDEO_MAX_BYTES &&
+    answer.totalBytes !== options.videoSize
   ) {
     return 'unknown'
   }
