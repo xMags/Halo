@@ -103,6 +103,7 @@ class AndroidOidcProtocolInstrumentedTest {
             }
 
             override suspend fun revoke(endpoint: String, formBody: String) = Unit
+            override suspend fun postForm(endpoint: String, formBody: String): AndroidFormReply = error("unused")
         }
         val invalidations = AtomicInteger()
         val manager = AndroidOidcSessionManager(
@@ -135,6 +136,7 @@ class AndroidOidcProtocolInstrumentedTest {
                 override suspend fun discover(issuer: String) = error("unused")
                 override suspend fun postToken(endpoint: String, formBody: String) = result
                 override suspend fun revoke(endpoint: String, formBody: String) = Unit
+                override suspend fun postForm(endpoint: String, formBody: String): AndroidFormReply = error("unused")
             },
             CoroutineScope(Dispatchers.Default),
             nowMs = { 100_000L },
@@ -165,6 +167,7 @@ class AndroidOidcProtocolInstrumentedTest {
             )
             override suspend fun postToken(endpoint: String, formBody: String) = error("unused")
             override suspend fun revoke(endpoint: String, formBody: String) = Unit
+            override suspend fun postForm(endpoint: String, formBody: String): AndroidFormReply = error("unused")
         }
         val sessions = AndroidOidcSessionManager(storage, wire, CoroutineScope(Dispatchers.Default), onInvalidated = {})
         val logins = AndroidOidcLoginManager(storage, wire, sessions)
@@ -202,6 +205,10 @@ class AndroidOidcProtocolInstrumentedTest {
             }
             override suspend fun revoke(endpoint: String, formBody: String) {
                 networkCalls.incrementAndGet()
+            }
+            override suspend fun postForm(endpoint: String, formBody: String): AndroidFormReply {
+                networkCalls.incrementAndGet()
+                error("restore must be offline")
             }
         }
         val manager = AndroidOidcSessionManager(

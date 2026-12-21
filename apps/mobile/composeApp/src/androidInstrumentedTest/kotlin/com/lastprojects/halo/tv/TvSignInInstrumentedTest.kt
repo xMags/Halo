@@ -55,7 +55,7 @@ class TvSignInInstrumentedTest {
     @Before
     fun openThePasswordForm() {
         remote.leaveTouchMode()
-        remote.waitForFocusOn("Use a username and password")
+        remote.waitForFocusOn("Use a server address")
         remote.select()
         remote.waitForFocusOn("Server address")
         remote.waitForText(FixtureServerUrl)
@@ -82,7 +82,7 @@ class TvSignInInstrumentedTest {
     @Test
     fun backLeavesTheFormForTheChoices() {
         remote.back()
-        remote.waitForFocusOn("Use a username and password")
+        remote.waitForFocusOn("Use a server address")
     }
 
     private companion object {

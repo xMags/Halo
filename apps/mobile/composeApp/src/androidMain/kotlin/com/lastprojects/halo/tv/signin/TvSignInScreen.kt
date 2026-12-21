@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.PlatformDependencies
+import com.lastprojects.halo.auth.AuthConfig
 import com.lastprojects.halo.auth.DeviceSession
 import com.lastprojects.halo.auth.DeviceSignInOffer
 import com.lastprojects.halo.auth.KtorLocalDeviceSignIn
@@ -63,9 +64,11 @@ internal const val TvWebSignInMessage =
 
 /**
  * The TV sign-in. When the server lets a phone approve the TV, that leads:
- * a QR code and a short code, with a password and no account as the other
- * choices. Otherwise: a password on a server that has its own accounts, or
- * continue without an account.
+ * a QR code and a short code, with a server address and no account as the
+ * other choices. Otherwise: a server address (with a password for a server
+ * that has its own accounts), or continue without an account. A typed
+ * server that lets a phone approve the TV leads to its code in turn, so a
+ * server that signs in only through its own pages still works on a TV.
  *
  * Signing in hands the session to [localAuthenticator] or [onDeviceSession]
  * (both the session controller), whose state change moves the app to the
@@ -106,16 +109,23 @@ internal fun TvSignInScreen(
     // network is up; the choices then say so and the check runs again.
     var serverUnreachable by remember { mutableStateOf(false) }
     var offerAttempt by remember { mutableIntStateOf(0) }
+    // The server the phone sign-in is for: the prefilled one, until a server
+    // typed in the form offers its own.
+    var offerServer by remember { mutableStateOf(serverUrl) }
     val phoneLayout = !showForm && offerChecked && phoneOffer != null
     val localDeviceSignIn = remember { KtorLocalDeviceSignIn(HttpClient()) }
+    fun offerOf(config: AuthConfig): DeviceSignInOffer? =
+        runCatching { config.deviceSignInOffer(localDeviceSignIn, dependencies.oidcDeviceSignIn) }.getOrNull()
     LaunchedEffect(serverUrl, offerAttempt) {
         if (serverUrl.isBlank()) return@LaunchedEffect
         val answer = withTimeoutOrNull(OfferWaitMs) {
             runCatching { dependencies.authConfigSource.fetch(serverUrl) }
         }
+        // A server typed in the form has taken over since.
+        if (offerServer != serverUrl) return@LaunchedEffect
         val config = answer?.getOrNull()
         serverUnreachable = config == null
-        phoneOffer = config?.let { runCatching { it.deviceSignInOffer(localDeviceSignIn) }.getOrNull() }
+        phoneOffer = config?.let(::offerOf)
         offerChecked = true
         if (config != null) return@LaunchedEffect
         // Keep asking while the screen is up; a found server brings the
@@ -124,20 +134,47 @@ internal fun TvSignInScreen(
         offerAttempt += 1
     }
 
+    fun usePhone(address: String, offer: DeviceSignInOffer) {
+        offerServer = address
+        phoneOffer = offer
+        offerChecked = true
+        serverUnreachable = false
+        password = ""
+        showForm = false
+    }
+
+    // A typed server that lets a phone approve the TV goes to its code:
+    // straight away when only the address was given, or once it turns out
+    // not to take a password.
     fun submit() {
         if (busy) return
-        if (server.isBlank() || username.isBlank() || password.isEmpty()) {
-            error = "Enter the server address, your username and your password."
+        val address = server.trim().trimEnd('/')
+        if (address.isEmpty()) {
+            error = "Enter the server address."
             return
         }
         busy = true
         error = null
         scope.launch {
-            when (val outcome = presenter.signInWithPassword(server, username, password)) {
-                // The session controller moves the app on; nothing to do here.
-                PasswordSignInOutcome.SignedIn -> Unit
-                is PasswordSignInOutcome.Failed -> error = outcome.message
-                PasswordSignInOutcome.NotPasswordServer -> error = TvWebSignInMessage
+            if (username.isBlank() || password.isEmpty()) {
+                val config = runCatching { dependencies.authConfigSource.fetch(address) }.getOrNull()
+                val offer = config?.let(::offerOf)
+                when {
+                    offer != null -> usePhone(address, offer)
+                    config == null -> error = "Couldn't reach that server. Check the address and try again."
+                    config is AuthConfig.Local -> error = "Enter your username and password."
+                    else -> error = TvWebSignInMessage
+                }
+            } else {
+                when (val outcome = presenter.signInWithPassword(address, username, password)) {
+                    // The session controller moves the app on; nothing to do here.
+                    PasswordSignInOutcome.SignedIn -> Unit
+                    is PasswordSignInOutcome.Failed -> error = outcome.message
+                    PasswordSignInOutcome.NotPasswordServer -> {
+                        val offer = runCatching { dependencies.authConfigSource.fetch(address) }.getOrNull()?.let(::offerOf)
+                        if (offer != null) usePhone(address, offer) else error = TvWebSignInMessage
+                    }
+                }
             }
             busy = false
         }
@@ -159,13 +196,13 @@ internal fun TvSignInScreen(
             Column(Modifier.width(if (phoneLayout) 300.dp else 360.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Brand()
                 Text(
-                    if (showForm) "Sign in with a password" else "Sign in to Halo",
+                    if (showForm) "Sign in to a server" else "Sign in to Halo",
                     style = TvType.Hero,
                     modifier = Modifier.padding(top = 24.dp),
                 )
                 Text(
                     when {
-                        showForm -> "For a Halo server that has its own accounts. Press select on a field to type."
+                        showForm -> "Enter its username and password, or only its address if it signs in with your phone. Press select on a field to type."
                         phoneOffer != null -> "Approve this TV on your phone. Your library, history and addons follow your account to every screen."
                         else -> "Your library, history and addons follow your account to every screen."
                     },
@@ -202,10 +239,11 @@ internal fun TvSignInScreen(
                 } else if (offerChecked) {
                     val offer = phoneOffer
                     if (offer != null) {
+                        val signInServer = offerServer
                         TvPhoneSignIn(
                             offer = offer,
-                            serverUrl = serverUrl,
-                            onSession = { session -> onDeviceSession(serverUrl, session) },
+                            serverUrl = signInServer,
+                            onSession = { session -> onDeviceSession(signInServer, session) },
                         )
                     } else {
                         Choices(
@@ -258,8 +296,8 @@ private fun Choices(
         }
     }
     TvRowSurface(
-        title = "Use a username and password",
-        hint = "For a Halo server that has its own accounts",
+        title = "Use a server address",
+        hint = "With its username and password, or your phone if it offers that",
         onClick = onUsePassword,
         modifier = Modifier.focusRequester(first),
     )
@@ -283,7 +321,7 @@ private fun SecondaryChoices(onUsePassword: () -> Unit, onContinueWithoutAccount
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TvButton("Use a username and password", onClick = onUsePassword, modifier = Modifier.focusRequester(first))
+        TvButton("Use a server address", onClick = onUsePassword, modifier = Modifier.focusRequester(first))
         TvButton("Continue without an account", onClick = onContinueWithoutAccount)
     }
 }

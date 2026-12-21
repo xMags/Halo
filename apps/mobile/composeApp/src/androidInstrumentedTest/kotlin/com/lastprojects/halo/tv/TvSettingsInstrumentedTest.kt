@@ -108,7 +108,7 @@ class TvSettingsInstrumentedTest {
         remote.right()
         remote.waitForFocusOn("Sign out")
         remote.select()
-        remote.waitForText("Use a username and password", 15_000)
+        remote.waitForText("Use a server address", 15_000)
     }
 }
 
@@ -135,7 +135,7 @@ class TvSettingsWithoutAccountInstrumentedTest {
     @Test
     fun anAddonIsAddedAndRemovedWithTheRemote() {
         remote.leaveTouchMode()
-        remote.waitForFocusOn("Use a username and password", 15_000)
+        remote.waitForFocusOn("Use a server address", 15_000)
         remote.down()
         remote.waitForFocusOn("Continue without an account")
         remote.select()

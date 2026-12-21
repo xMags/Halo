@@ -18,11 +18,13 @@ import kotlinx.coroutines.launch
 import com.lastprojects.halo.auth.AndroidBeginLoginResult
 import com.lastprojects.halo.auth.AndroidClaimCallbackResult
 import com.lastprojects.halo.auth.AndroidCompleteLoginResult
+import com.lastprojects.halo.auth.AndroidOidcDeviceSignIn
 import com.lastprojects.halo.auth.AndroidOidcLoginManager
 import com.lastprojects.halo.auth.AndroidOidcProtocol
 import com.lastprojects.halo.auth.AndroidOidcSessionManager
 import com.lastprojects.halo.auth.AndroidOidcWire
 import com.lastprojects.halo.auth.AuthEvent
+import com.lastprojects.halo.auth.DeviceSignIn
 import com.lastprojects.halo.auth.NativeHostRequests
 import com.lastprojects.halo.auth.OidcHostRequest
 import com.lastprojects.halo.auth.OidcSessionPort
@@ -50,6 +52,19 @@ internal class AndroidOidcAuthHost(
         onInvalidated = { eventChannel.trySend(AuthEvent.OidcSessionInvalidated) },
     )
     private val logins = AndroidOidcLoginManager(storage, wire, sessions)
+
+    /**
+     * A TV's sign-in with a code approved on a phone. Its session lands here
+     * like a browser sign-in's, and supersedes any browser sign-in still
+     * waiting, so a late callback cannot replace it.
+     */
+    val deviceSignIn: DeviceSignIn = AndroidOidcDeviceSignIn(
+        wire = wire,
+        keep = { session ->
+            logins.supersedeSilently()
+            sessions.establish(session)
+        },
+    )
     private var loginJob: Job? = null
     private var destroyed = false
 

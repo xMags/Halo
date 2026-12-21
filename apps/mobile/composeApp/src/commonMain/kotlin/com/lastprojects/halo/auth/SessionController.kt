@@ -232,6 +232,11 @@ class SessionController(
                 )
                 SessionKind.Addon
             }
+            // The platform's OIDC owner keeps it, as after a browser sign-in.
+            is DeviceSession.Oidc -> {
+                session.keep()
+                SessionKind.Oidc
+            }
         }
         // Survives sign-out on purpose: the login form prefills the last server.
         storage.write(AuthStorageKeys.ServerUrl, serverUrl)

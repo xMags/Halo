@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import com.lastprojects.halo.auth.AuthConfigSource
 import com.lastprojects.halo.auth.AuthEvent
 import com.lastprojects.halo.auth.BrowserSignInPort
+import com.lastprojects.halo.auth.DeviceSignIn
 import com.lastprojects.halo.auth.NativeHostRequests
 import com.lastprojects.halo.auth.NoBrowserSignIn
 import com.lastprojects.halo.auth.NoOidcSessionPort
@@ -53,6 +54,12 @@ internal data class PlatformDependencies(
      * no OIDC host yet (Android until its port, fakes in tests).
      */
     val oidcSessionPort: OidcSessionPort = NoOidcSessionPort,
+    /**
+     * A TV's sign-in with a code approved on a phone, for an OIDC server that
+     * offers one; it hands the session to [oidcSessionPort]'s owner. Null
+     * where the platform has none (iOS, fakes in tests).
+     */
+    val oidcDeviceSignIn: DeviceSignIn? = null,
     /**
      * The browser step of a sign-in add-on's sign-in; the rest of it runs in
      * common code. [NoBrowserSignIn] where the platform has none (fakes in tests).

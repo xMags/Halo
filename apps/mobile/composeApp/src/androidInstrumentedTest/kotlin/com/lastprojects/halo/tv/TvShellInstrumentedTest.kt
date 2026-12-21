@@ -38,7 +38,7 @@ class TvShellInstrumentedTest {
     fun enterWithoutAnAccount() {
         remote.leaveTouchMode()
         remote.waitForText("Continue without an account")
-        remote.waitForFocusOn("Use a username and password")
+        remote.waitForFocusOn("Use a server address")
         remote.down()
         remote.waitForFocusOn("Continue without an account")
         remote.select()

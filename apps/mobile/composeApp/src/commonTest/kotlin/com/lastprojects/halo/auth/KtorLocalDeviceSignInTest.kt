@@ -11,6 +11,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -19,6 +20,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class KtorLocalDeviceSignInTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
@@ -36,6 +38,24 @@ class KtorLocalDeviceSignInTest {
         assertNotNull(AuthConfigParser.parse("""{"mode":"local","deviceSignIn":true}""").deviceSignInOffer(local))
         assertNull(AuthConfigParser.parse("""{"mode":"local"}""").deviceSignInOffer(local))
         assertEquals(AuthConfig.Local(deviceSignIn = false), AuthConfigParser.parse("""{"mode":"local","deviceSignIn":"yes"}"""))
+    }
+
+    @Test
+    fun anOidcServerOffersPhoneSignInWhenItSaysSoAndThisDeviceCan() {
+        val local = answering(HttpStatusCode.OK, "{}")
+        val oidc = answering(HttpStatusCode.OK, "{}")
+        val offered = AuthConfigParser.parse(
+            """{"mode":"oidc","issuer":"https://media.example/oidc","clientId":"halo","scopes":["openid","offline_access"],"deviceSignIn":true}""",
+        )
+        val offer = assertNotNull(offered.deviceSignInOffer(local, oidc))
+        assertSame(oidc, offer.signIn)
+        assertEquals("https://media.example/oidc", offer.config["issuer"]?.jsonPrimitive?.content)
+        assertEquals("halo", offer.config["clientId"]?.jsonPrimitive?.content)
+        assertEquals(listOf("openid", "offline_access"), offer.config["scopes"]?.jsonArray?.map { it.jsonPrimitive.content })
+        // Not on a device without an OIDC device sign-in, nor from a server that doesn't say so.
+        assertNull(offered.deviceSignInOffer(local))
+        val silent = AuthConfigParser.parse("""{"mode":"oidc","issuer":"https://auth.example/","clientId":"halo","scopes":["openid"]}""")
+        assertNull(silent.deviceSignInOffer(local, oidc))
     }
 
     @Test

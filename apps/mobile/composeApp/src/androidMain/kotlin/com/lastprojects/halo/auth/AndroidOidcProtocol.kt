@@ -22,6 +22,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 internal object AndroidOidcStorageKeys {
@@ -35,6 +36,8 @@ internal data class AndroidOidcEndpoints(
     val tokenEndpoint: String,
     val revocationEndpoint: String? = null,
     val endSessionEndpoint: String? = null,
+    /** Where a TV asks for a code to approve on a phone; null when the provider has no device flow. */
+    val deviceAuthorizationEndpoint: String? = null,
 )
 
 @Serializable
@@ -75,6 +78,32 @@ internal sealed interface AndroidTokenResult {
     data class Failure(val reason: String) : AndroidTokenResult
 }
 
+/** A provider's answer to a form post, unparsed: what the device flow reads. */
+internal data class AndroidFormReply(val status: Int, val body: String)
+
+/** The provider's answer when a TV asks for a code (RFC 8628 section 3.2). */
+internal sealed interface AndroidDeviceAuthorization {
+    data class Issued(
+        val deviceCode: String,
+        val userCode: String,
+        val verificationUri: String,
+        val verificationUriComplete: String?,
+        val expiresInSeconds: Int,
+        val intervalSeconds: Int,
+    ) : AndroidDeviceAuthorization {
+        override fun toString(): String = "Issued(userCode=$userCode, verificationUri=$verificationUri)"
+    }
+
+    data class Refused(val status: Int, val error: String?, val description: String?) : AndroidDeviceAuthorization
+}
+
+/** The token endpoint's answer to a TV that is waiting for approval (RFC 8628 section 3.5). */
+internal sealed interface AndroidDeviceTokenReply {
+    data class Issued(val tokens: AndroidIssuedTokens) : AndroidDeviceTokenReply
+
+    data class Refused(val status: Int, val error: String?, val description: String?) : AndroidDeviceTokenReply
+}
+
 internal sealed interface AndroidCallbackResult {
     data object NotCallback : AndroidCallbackResult
     data object StateMismatch : AndroidCallbackResult
@@ -92,6 +121,7 @@ internal object AndroidOidcProtocol {
     const val RedirectUri = "halo://oauth/callback"
     const val LogoutRedirectUri = "halo://oauth/logout"
     const val ExpiryMarginMs = 60_000L
+    const val DeviceCodeGrantType = "urn:ietf:params:oauth:grant-type:device_code"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -129,8 +159,53 @@ internal object AndroidOidcProtocol {
             tokenEndpoint = body.requiredEndpoint("token_endpoint"),
             revocationEndpoint = body.optionalEndpoint("revocation_endpoint"),
             endSessionEndpoint = body.optionalEndpoint("end_session_endpoint"),
+            deviceAuthorizationEndpoint = body.optionalEndpoint("device_authorization_endpoint"),
         )
     }
+
+    fun deviceAuthorizationForm(clientId: String, scopes: List<String>): String = formEncode(
+        listOf("client_id" to clientId, "scope" to scopes.joinToString(" ")),
+    )
+
+    fun parseDeviceAuthorization(reply: AndroidFormReply): AndroidDeviceAuthorization {
+        val body = runCatching { parseObject(reply.body, "") }.getOrNull()
+            ?: return AndroidDeviceAuthorization.Refused(reply.status, null, null)
+        val error = body.text("error")
+        if (error != null || reply.status !in 200..299) {
+            return AndroidDeviceAuthorization.Refused(reply.status, error, body.text("error_description"))
+        }
+        val deviceCode = body.text("device_code")
+        val userCode = body.text("user_code")
+        val verificationUri = body.text("verification_uri")?.takeIf(::allowsEndpoint)
+        if (deviceCode == null || userCode == null || verificationUri == null) {
+            return AndroidDeviceAuthorization.Refused(reply.status, null, "The server answered without a usable sign-in code.")
+        }
+        return AndroidDeviceAuthorization.Issued(
+            deviceCode = deviceCode,
+            userCode = userCode,
+            verificationUri = verificationUri,
+            verificationUriComplete = body.text("verification_uri_complete")?.takeIf(::allowsEndpoint),
+            expiresInSeconds = body["expires_in"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 } ?: DefaultDeviceCodeSeconds,
+            intervalSeconds = body["interval"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 } ?: DefaultDevicePollSeconds,
+        )
+    }
+
+    fun parseDeviceTokenReply(reply: AndroidFormReply): AndroidDeviceTokenReply {
+        val body = runCatching { parseObject(reply.body, "") }.getOrNull()
+            ?: return AndroidDeviceTokenReply.Refused(reply.status, null, null)
+        val error = body.text("error")
+        if (error != null || reply.status !in 200..299) {
+            return AndroidDeviceTokenReply.Refused(reply.status, error, body.text("error_description"))
+        }
+        return when (val tokens = parseTokenResponse(reply.status, reply.body)) {
+            is AndroidTokenResult.Success -> AndroidDeviceTokenReply.Issued(tokens.tokens)
+            is AndroidTokenResult.Failure -> AndroidDeviceTokenReply.Refused(reply.status, null, tokens.reason)
+            AndroidTokenResult.InvalidGrant -> AndroidDeviceTokenReply.Refused(reply.status, "invalid_grant", null)
+        }
+    }
+
+    /** Whether an address may be used for sign-in: HTTPS, or plain HTTP on this device or the emulator's host. */
+    fun allowsEndpoint(value: String): Boolean = runCatching { requireHttpsOrLocalHttp(value, "address") }.isSuccess
 
     fun authorizationUrl(
         request: OidcHostRequest,
@@ -283,6 +358,12 @@ internal object AndroidOidcProtocol {
         throw IllegalArgumentException(message)
     }
 
+    private fun JsonObject.text(key: String): String? =
+        runCatching { this[key]?.jsonPrimitive?.contentOrNull }.getOrNull()?.takeIf(String::isNotBlank)
+
+    private const val DefaultDeviceCodeSeconds = 600
+    private const val DefaultDevicePollSeconds = 5
+
     private fun JsonObject.requiredString(key: String, message: String): String =
         this[key]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
             ?: throw IllegalArgumentException(message)
@@ -310,6 +391,9 @@ internal interface AndroidOidcWire {
     suspend fun discover(issuer: String): AndroidOidcEndpoints
     suspend fun postToken(endpoint: String, formBody: String): AndroidTokenResult
     suspend fun revoke(endpoint: String, formBody: String)
+
+    /** Posts a form and hands back the answer as it came, for the device flow to read. */
+    suspend fun postForm(endpoint: String, formBody: String): AndroidFormReply
 }
 
 internal class KtorAndroidOidcWire(
@@ -337,5 +421,15 @@ internal class KtorAndroidOidcWire(
             header("Content-Type", ContentType.Application.FormUrlEncoded.toString())
             setBody(formBody)
         }
+    }
+
+    override suspend fun postForm(endpoint: String, formBody: String): AndroidFormReply {
+        require(AndroidOidcProtocol.allowsEndpoint(endpoint)) { "Sign-in addresses must use HTTPS" }
+        val response = httpClient.post(endpoint) {
+            header("Content-Type", ContentType.Application.FormUrlEncoded.toString())
+            accept(ContentType.Application.Json)
+            setBody(formBody)
+        }
+        return AndroidFormReply(response.status.value, response.bodyAsText())
     }
 }

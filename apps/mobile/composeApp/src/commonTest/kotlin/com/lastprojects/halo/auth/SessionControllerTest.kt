@@ -82,6 +82,14 @@ class SessionControllerTest {
         )
         assertEquals(SessionState.SignedIn(SessionKind.Addon, "https://halo.example"), addonController.state.value)
         assertEquals("addon-token", addonController.tokenProvider.accessToken())
+
+        // An OIDC session is handed to the platform's OIDC owner, which keeps its tokens.
+        val oidcController = SessionController(InMemorySecureStorage(), NoNetworkGateway(), clock, backgroundScope)
+        oidcController.restore()
+        var kept = 0
+        oidcController.establishDeviceSession("https://media.example/halo", DeviceSession.Oidc { kept += 1 })
+        assertEquals(1, kept)
+        assertEquals(SessionState.SignedIn(SessionKind.Oidc, "https://media.example/halo"), oidcController.state.value)
     }
 
     @Test

@@ -37,7 +37,7 @@ internal object TvFixture {
     /** Signs in with the password form and waits for Home to give its hero focus. */
     fun signIn(remote: TvRemote, compose: ComposeTestRule) {
         remote.leaveTouchMode()
-        remote.waitForFocusOn("Use a username and password")
+        remote.waitForFocusOn("Use a server address")
         remote.select()
         remote.waitForText(ServerUrl)
         remote.down()

@@ -111,6 +111,7 @@ internal class AndroidActivityHosts(
             bundledSubtitleFonts = SubtitleFontLibrary.bundledFamilies(),
             playerEvents = playerEvents,
             oidcSessionPort = authHost,
+            oidcDeviceSignIn = authHost.deviceSignIn,
             browserSignIn = browserSignIn,
             authEvents = authHost.events,
             openDownloadsEvents = openDownloadsEvents,

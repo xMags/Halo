@@ -1,6 +1,8 @@
 package com.lastprojects.halo.auth
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Signing in on a device with no keyboard worth typing on: it shows a short
@@ -76,6 +78,17 @@ sealed interface DeviceSession {
     data class Addon(val mode: String, val signedIn: AddonSignedIn) : DeviceSession {
         override fun toString(): String = "Addon(mode=$mode)"
     }
+
+    /**
+     * An OpenID Connect session. Its tokens stay with the platform's own
+     * OIDC owner, which keeps and refreshes them as after a browser sign-in;
+     * [keep] hands them over there, and is called once the sign-in is accepted.
+     */
+    class Oidc(private val keepSession: () -> Unit) : DeviceSession {
+        fun keep() = keepSession()
+
+        override fun toString(): String = "Oidc"
+    }
 }
 
 /** A refusal the server made plain; the message is meant for the viewer. */
@@ -86,10 +99,26 @@ class DeviceSignInOffer(val signIn: DeviceSignIn, val config: JsonObject)
 
 /**
  * The phone sign-in a server's sign-in method offers, or null when it has
- * none. [local] is the built-in method for local-mode servers that offer it.
+ * none. [local] is the built-in method for local-mode servers that offer it;
+ * [oidc] is the platform's device sign-in for OIDC servers that offer it,
+ * null where the platform has none. An OIDC offer's config names the
+ * provider: `issuer`, `clientId` and `scopes`.
  */
-fun AuthConfig.deviceSignInOffer(local: DeviceSignIn): DeviceSignInOffer? = when (this) {
+fun AuthConfig.deviceSignInOffer(local: DeviceSignIn, oidc: DeviceSignIn? = null): DeviceSignInOffer? = when (this) {
     is AuthConfig.Addon -> (addon as? DeviceSignIn)?.let { DeviceSignInOffer(it, fields) }
     is AuthConfig.Local -> if (deviceSignIn) DeviceSignInOffer(local, JsonObject(emptyMap())) else null
-    is AuthConfig.Oidc -> null
+    is AuthConfig.Oidc -> if (deviceSignIn && oidc != null) {
+        DeviceSignInOffer(
+            oidc,
+            JsonObject(
+                mapOf(
+                    "issuer" to JsonPrimitive(issuer),
+                    "clientId" to JsonPrimitive(clientId),
+                    "scopes" to JsonArray(scopes.map(::JsonPrimitive)),
+                ),
+            ),
+        )
+    } else {
+        null
+    }
 }

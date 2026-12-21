@@ -11,10 +11,16 @@ sealed interface AuthConfig {
     /** The server's own accounts; [deviceSignIn] when a TV can sign in with a code approved on a phone. */
     data class Local(val deviceSignIn: Boolean = false) : AuthConfig
 
+    /**
+     * Sign-in through an OpenID Connect provider. [deviceSignIn] when a TV can
+     * sign in with a code approved on a phone, through the provider's device
+     * authorization grant (RFC 8628).
+     */
     data class Oidc(
         val issuer: String,
         val clientId: String,
         val scopes: List<String>,
+        val deviceSignIn: Boolean = false,
     ) : AuthConfig
 
     /**
@@ -41,6 +47,7 @@ object AuthConfigParser {
                 clientId = value.requiredString("clientId"),
                 scopes = value["scopes"]?.jsonArray?.map { it.jsonPrimitive.content }
                     ?: throw SerializationException("OIDC auth config is missing scopes"),
+                deviceSignIn = value["deviceSignIn"]?.jsonPrimitive?.booleanOrNull == true,
             )
             else -> addons.firstOrNull { it.mode == mode }?.let { AuthConfig.Addon(it, value) }
                 ?: throw SerializationException("This server signs in with \"$mode\", which this build does not include")
