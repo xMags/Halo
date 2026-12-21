@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -83,6 +84,8 @@ import com.lastprojects.halo.auth.LoginPhase
 import com.lastprojects.halo.auth.LoginPresenter
 import com.lastprojects.halo.auth.LoginState
 import com.lastprojects.halo.auth.PasswordSignInOutcome
+import com.lastprojects.halo.auth.SingleSignOnOutcome
+import com.lastprojects.halo.auth.beginSingleSignOn
 import com.lastprojects.halo.auth.signInWithPassword
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.HaloPalette
@@ -118,7 +121,10 @@ private val TabletFanGap = 72.dp
 private const val ContinueWithoutAccount = "Continue without an account"
 private const val WaitingCopy = "Approve the sign-in in the page that just opened, then come back to Halo."
 private const val PasswordOnlyMessage =
-    "That server signs in through a web page, not a username and password."
+    "That server uses single sign-on. Choose Single sign-on instead."
+private const val SingleSignOnOnlyMessage =
+    "That server signs in with a username and password."
+private const val OwnServer = "Use your own server"
 
 private fun usesWideSignIn(responsive: ResponsiveInfo): Boolean =
     responsive.isTablet && responsive.isLandscape && responsive.width >= WideSignInMinWidth
@@ -130,9 +136,10 @@ private fun usesWideSignIn(responsive: ResponsiveInfo): Boolean =
  * how it signs in as soon as the screen opens, and offers that: the add-on's
  * button, a browser button, or a username and password form for a server with
  * local accounts. Nothing opens the browser until the user taps. The second
- * one sits behind "Use username & password", for a self-hosted server with
- * local accounts: it asks the address the user types and accepts only a
- * server that signs in with a password.
+ * one sits behind "Use your own server", for a self-hosted server: it asks
+ * the address the user types, and signs in through that server's single
+ * sign-on in the browser or with its username and password, whichever tab
+ * the user chose (single sign-on first, as on the desktop).
  *
  * Signing in hands the session to [localAuthenticator] or [addonAuthenticator]
  * (the session controller), whose state change moves the app to the shell.
@@ -169,10 +176,13 @@ internal fun SignInScreen(
         main.continueFromServer(startOidc = false)
         mainState = main.state
     }
+    var customState by remember { mutableStateOf(custom.state) }
     LaunchedEffect(Unit) {
         authEvents.collect { event ->
             main.onAuthEvent(event)
             mainState = main.state
+            custom.onAuthEvent(event)
+            customState = custom.state
         }
     }
 
@@ -183,6 +193,29 @@ internal fun SignInScreen(
     var formBusy by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var formSignedIn by remember { mutableStateOf(false) }
+    var formSingleSignOn by remember { mutableStateOf(true) }
+
+    fun submitSingleSignOn() {
+        if (formBusy) return
+        formBusy = true
+        formError = null
+        scope.launch {
+            when (val outcome = custom.beginSingleSignOn(formServer)) {
+                SingleSignOnOutcome.BrowserOpened -> Unit
+                is SingleSignOnOutcome.Failed -> formError = outcome.message
+                SingleSignOnOutcome.PasswordServer -> formError = SingleSignOnOnlyMessage
+                SingleSignOnOutcome.Unsupported -> formError = "That server signs in a way this form can’t use."
+            }
+            customState = custom.state
+            formBusy = false
+        }
+    }
+
+    /** Leaves the browser wait for the form, for a sign-in the user closed without finishing. */
+    fun stopWaiting() {
+        custom.editServerUrl(formServer)
+        customState = custom.state
+    }
 
     fun submitForm() {
         if (formBusy) return
@@ -199,9 +232,12 @@ internal fun SignInScreen(
     }
 
     val phase = mainState.phase
+    val customPhase = customState.phase
     val signedIn = formSignedIn || phase is LoginPhase.LocalSignedIn || phase is LoginPhase.AddonSignedIn ||
-        phase is LoginPhase.OidcSucceeded
+        phase is LoginPhase.OidcSucceeded || customPhase is LoginPhase.OidcSucceeded
     val showForm = form && !signedIn
+    // The browser's refusal of a form sign-in, said on the form.
+    val formShownError = formError ?: (customPhase as? LoginPhase.OidcFailed)?.reason
 
     val responsive = rememberResponsive()
     val wide = usesWideSignIn(responsive)
@@ -238,22 +274,29 @@ internal fun SignInScreen(
             notice?.let { ErrorLine(it) }
             when {
                 signedIn -> SignedIn()
-                showForm -> PasswordForm(
+                showForm && customPhase is LoginPhase.OidcRequested -> {
+                    Waiting()
+                    TextLink("Back", ::stopWaiting)
+                }
+                showForm -> OwnServerForm(
+                    singleSignOn = formSingleSignOn,
                     server = formServer,
                     username = formUsername,
                     password = formPassword,
                     busy = formBusy,
-                    error = formError,
-                    onServer = { formServer = it; formError = null },
+                    error = formShownError,
+                    onSingleSignOn = { formSingleSignOn = it; formError = null; stopWaiting() },
+                    onServer = { formServer = it; formError = null; stopWaiting() },
                     onUsername = { formUsername = it; formError = null },
                     onPassword = { formPassword = it; formError = null },
+                    onContinue = ::submitSingleSignOn,
                     onSubmit = ::submitForm,
                     backLabel = when (phase) {
                         is LoginPhase.AddonReady -> "${phase.config.addon.buttonLabel} instead"
                         is LoginPhase.OidcReady -> "Continue in browser instead"
                         else -> "Back"
                     },
-                    onBack = { form = false; formError = null },
+                    onBack = { form = false; formError = null; stopWaiting() },
                 )
                 else -> MainActions(
                     state = mainState,
@@ -469,13 +512,13 @@ private fun MainActions(
                 StatusLine("CONNECTING", spinning = true)
             }
             QuietButton(ContinueWithoutAccount, onContinueWithoutAccount)
-            TextLink("Use username & password", onUsePassword)
+            TextLink(OwnServer, onUsePassword)
         }
         is LoginPhase.AddonReady -> {
             state.error?.let { ErrorLine(it) }
             PrimaryButton(phase.config.addon.buttonLabel, onBeginAddon, icon = HaloIcons.OpenInNew)
             QuietButton(ContinueWithoutAccount, onContinueWithoutAccount)
-            TextLink("Use username & password", onUsePassword)
+            TextLink(OwnServer, onUsePassword)
         }
         is LoginPhase.AddonSigningIn -> {
             Waiting()
@@ -484,7 +527,7 @@ private fun MainActions(
         is LoginPhase.OidcReady -> {
             PrimaryButton("Continue in browser", onBeginOidc, icon = HaloIcons.OpenInNew)
             QuietButton(ContinueWithoutAccount, onContinueWithoutAccount)
-            TextLink("Use username & password", onUsePassword)
+            TextLink(OwnServer, onUsePassword)
         }
         is LoginPhase.OidcRequested -> Waiting()
         is LoginPhase.OidcFailed -> {
@@ -510,38 +553,95 @@ private fun MainActions(
     }
 }
 
+/**
+ * A server of the user's own: its address, then single sign-on in the
+ * browser or its own username and password, chosen with the tabs.
+ */
 @Composable
-private fun PasswordForm(
+private fun OwnServerForm(
+    singleSignOn: Boolean,
     server: String,
     username: String,
     password: String,
     busy: Boolean,
     error: String?,
+    onSingleSignOn: (Boolean) -> Unit,
     onServer: (String) -> Unit,
     onUsername: (String) -> Unit,
     onPassword: (String) -> Unit,
+    onContinue: () -> Unit,
     onSubmit: () -> Unit,
     backLabel: String,
     onBack: () -> Unit,
 ) {
+    MethodTabs(singleSignOn, onSingleSignOn)
     Field(
         "Server address",
         server,
         onServer,
         KeyboardType.Uri,
-        ImeAction.Next,
+        if (singleSignOn) ImeAction.Done else ImeAction.Next,
         placeholder = "https://your-server.example",
     )
-    Field("Username", username, onUsername, KeyboardType.Text, ImeAction.Next)
-    Field("Password", password, onPassword, KeyboardType.Password, ImeAction.Done, password = true)
-    error?.let { ErrorLine(it) }
-    PrimaryButton(
-        "Sign in",
-        onSubmit,
-        enabled = server.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
-        busy = busy,
-    )
+    if (singleSignOn) {
+        error?.let { ErrorLine(it) }
+        PrimaryButton("Continue", onContinue, enabled = server.isNotBlank(), busy = busy, icon = HaloIcons.OpenInNew)
+    } else {
+        Field("Username", username, onUsername, KeyboardType.Text, ImeAction.Next)
+        Field("Password", password, onPassword, KeyboardType.Password, ImeAction.Done, password = true)
+        error?.let { ErrorLine(it) }
+        PrimaryButton(
+            "Sign in",
+            onSubmit,
+            enabled = server.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
+            busy = busy,
+        )
+    }
     TextLink(backLabel, onBack)
+}
+
+/** Single sign-on or a username and password: the chosen one raised, its label in white. */
+@Composable
+private fun MethodTabs(singleSignOn: Boolean, onSingleSignOn: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, Stroke, shape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MethodTab("Single sign-on", chosen = singleSignOn, onClick = { onSingleSignOn(true) }, modifier = Modifier.weight(1f))
+        MethodTab("Username & password", chosen = !singleSignOn, onClick = { onSingleSignOn(false) }, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MethodTab(label: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(shape)
+            .background(if (chosen) Color.White.copy(alpha = 0.11f) else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { selected = chosen },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                color = if (chosen) HaloColors.Text else Ink2,
+                fontSize = 14.sp,
+                fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal,
+            ),
+        )
+    }
 }
 
 @Composable

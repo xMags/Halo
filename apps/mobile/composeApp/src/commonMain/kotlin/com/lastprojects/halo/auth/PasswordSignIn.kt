@@ -39,3 +39,38 @@ internal suspend fun LoginPresenter.signInWithPassword(
         else -> PasswordSignInOutcome.NotPasswordServer
     }
 }
+
+/** How starting a single sign-on to a typed server address ended. */
+internal sealed interface SingleSignOnOutcome {
+    /** The browser is open on the server's sign-in; the outcome arrives as an [AuthEvent]. */
+    data object BrowserOpened : SingleSignOnOutcome
+
+    /** The server could not be reached; [message] says why. */
+    data class Failed(val message: String) : SingleSignOnOutcome
+
+    /** The server takes a username and password instead. */
+    data object PasswordServer : SingleSignOnOutcome
+
+    /** The server signs in through a sign-in add-on, which this form does not start. */
+    data object Unsupported : SingleSignOnOutcome
+}
+
+/**
+ * Asks [serverUrl] how it signs in and, when it is through its OpenID
+ * Connect provider, opens that in the browser. The presenter is reset to
+ * [serverUrl] first, so a form can call this again after a failure, and its
+ * [LoginPresenter.onAuthEvent] then follows the browser's outcome.
+ */
+internal suspend fun LoginPresenter.beginSingleSignOn(serverUrl: String): SingleSignOnOutcome {
+    editServerUrl(serverUrl)
+    continueFromServer(startOidc = false)
+    return when (state.phase) {
+        is LoginPhase.OidcReady -> {
+            beginOidc()
+            SingleSignOnOutcome.BrowserOpened
+        }
+        is LoginPhase.LocalCredentials -> SingleSignOnOutcome.PasswordServer
+        LoginPhase.Server -> SingleSignOnOutcome.Failed(state.error ?: "Could not reach that server.")
+        else -> SingleSignOnOutcome.Unsupported
+    }
+}
