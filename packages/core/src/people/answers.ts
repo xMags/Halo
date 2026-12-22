@@ -4,7 +4,7 @@ import { mapCreditsToImdb, type TmdbClient } from './tmdb'
 /*
  * The answers of the people and lookup routes (`GET /people/search`,
  * `GET /people/:tmdbId`, `GET /lookup`): validation, status codes and bodies,
- * as the MagnetoFX server answers them. The API server sends these as they
+ * the contract every client reads. The API server sends these as they
  * are; Halo without an account builds the same bodies on the device, so the
  * apps read both through one set of readers (`people/readers.ts`).
  */

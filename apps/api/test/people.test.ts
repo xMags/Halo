@@ -3,7 +3,7 @@ import { loadTmdbReadToken } from '../src/env'
 import { authed, makeApp, userToken } from './helpers'
 
 // People search, person pages, IMDb/TVDB lookups and the capabilities
-// answer, with the contract the MagnetoFX server answers them with. TMDB is
+// answer, with the contract the server answers them with. TMDB is
 // never called: a stub fetch serves TMDB-shaped JSON.
 
 const TOKEN = 'test-tmdb-read-token-0123456789.abc_DEF-ghi'
