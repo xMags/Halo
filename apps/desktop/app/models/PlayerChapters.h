@@ -11,8 +11,8 @@
 
 namespace halo::app {
 
-/// The chapters of the file that is playing, for the seek bar's marks and
-/// the name over its preview. Read from mpv whenever its list or the file's
+/// The chapters of the file that is playing, for the seek bar's marks, the
+/// name over its preview and the Chapters menu. Read from mpv whenever its list or the file's
 /// length changes, and cleaned by `core::usableChapters`. GUI thread only.
 class PlayerChapters : public QObject {
     Q_OBJECT
@@ -27,6 +27,10 @@ public:
     explicit PlayerChapters(mpv::MpvPlayer& player, QObject* parent = nullptr);
 
     [[nodiscard]] QVariantList chapters() const { return chapters_; }
+
+    /// The place in `chapters` of the one playing at `seconds`; -1 without
+    /// chapters or before the first.
+    Q_INVOKABLE int indexAt(double seconds) const;
 
     /// The name of the chapter playing at `seconds`; empty without chapters
     /// or before the first.

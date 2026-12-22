@@ -48,8 +48,12 @@ void PlayerChapters::reload() {
     emit changed();
 }
 
+int PlayerChapters::indexAt(double seconds) const {
+    return static_cast<int>(core::chapterAt(list_, seconds));
+}
+
 QString PlayerChapters::titleAt(double seconds) const {
-    const qsizetype index = core::chapterAt(list_, seconds);
+    const int index = indexAt(seconds);
     return index < 0 ? QString() : list_.at(index).title;
 }
 

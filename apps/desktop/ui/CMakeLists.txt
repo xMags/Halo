@@ -96,6 +96,7 @@ qt_add_qml_module(halo_ui
         pages/home/HeroSkeleton.qml
         pages/home/HomePage.qml
         pages/player/AudioMenu.qml
+        pages/player/ChaptersMenu.qml
         pages/player/MenuHint.qml
         pages/player/MenuKicker.qml
         pages/player/MenuLabel.qml

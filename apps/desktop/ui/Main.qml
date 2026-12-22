@@ -327,8 +327,8 @@ Window {
                 video: root.hdrComposite ? null : videoSurface
                 visible: root.playing || root.playerMode
                 pinned: root.checkAction === "controls" || root.checkAction.startsWith("player-")
-                // `player-audio`, `player-subtitles`, `player-appearance` and
-                // `player-speed` open that menu (the Subtitles menu's style
+                // `player-audio`, `player-subtitles`, `player-appearance`,
+                // `player-chapters` and `player-speed` open that menu (the Subtitles menu's style
                 // page for `player-appearance`); `player-keys` the keys' card.
                 menu: {
                     switch (root.checkAction) {
@@ -339,6 +339,8 @@ Window {
                         return "subtitles"
                     case "player-speed":
                         return "speed"
+                    case "player-chapters":
+                        return "chapters"
                     }
                     return ""
                 }

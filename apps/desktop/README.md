@@ -254,7 +254,7 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 `--snapshot`. `--check <action>` shows a state no other check run reaches:
 `delete-all` (the Downloads confirmation), `title-menu` (the shared poster
 menu), `controls` (the player controls pinned, with `--player`; `player-audio`,
-`player-subtitles`, `player-appearance` and `player-speed` open that menu,
+`player-subtitles`, `player-appearance`, `player-chapters` and `player-speed` open that menu,
 `player-keys` the keys' card) and
 `sheet-filter-hd` (the sources sheet with a filter that matches nothing, with
 `--open-sheet`), `own-server` and `own-server-password` (the sign-in form for a server of your own, on each tab, from a signed-out profile) and `soak` (tours the pages every 1.2 s until the run ends, for

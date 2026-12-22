@@ -129,6 +129,16 @@ Item {
         }
     }
 
+    // Another file, without chapters: its menu would be an empty box.
+    Connections {
+        target: root.chapters
+
+        function onChanged() {
+            if (root.menu === "chapters" && root.chapters.chapters.length === 0)
+                root.menu = ""
+        }
+    }
+
     // The video plays on after the switch: the note goes by itself, unless
     // another notice has taken its place.
     Connections {
@@ -690,6 +700,18 @@ Item {
                     }
 
                     PlayerLabelButton {
+                        id: chaptersButton
+
+                        objectName: "chaptersButton"
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.chapters.chapters.length > 0
+                        iconName: "list"
+                        tip: qsTr("Chapters")
+                        on: root.menu === "chapters"
+                        onClicked: root.toggleMenu("chapters")
+                    }
+
+                    PlayerLabelButton {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.nextEpisode.available
                         iconName: "next"
@@ -987,7 +1009,8 @@ Item {
 
         readonly property Item button: root.menu === "subtitles" ? subtitlesButton
                                       : root.menu === "audio" ? audioButton
-                                      : root.menu === "speed" ? speedButton : null
+                                      : root.menu === "speed" ? speedButton
+                                      : root.menu === "chapters" ? chaptersButton : null
         readonly property real maxHeight: Math.max(160, Math.min(480, bottomBar.y - root.topInset - 72))
 
         active: root.menuOpen
@@ -1001,7 +1024,8 @@ Item {
                   : 0
         y: bottomBar.y - height - 8
         sourceComponent: root.menu === "subtitles" ? subtitlesMenu
-                         : root.menu === "audio" ? audioMenu : speedMenu
+                         : root.menu === "audio" ? audioMenu
+                         : root.menu === "chapters" ? chaptersMenu : speedMenu
         onLoaded: menuItem.forceActiveFocus()
     }
 
@@ -1039,6 +1063,24 @@ Item {
             player: root.player
             maxHeight: menuLoader.maxHeight
             onPoked: root.poke()
+        }
+    }
+
+    Component {
+        id: chaptersMenu
+
+        ChaptersMenu {
+            backdrop: root.video
+            chapters: root.chapters
+            position: root.player.position
+            formatTime: root.formatTime
+            maxHeight: menuLoader.maxHeight
+            onPoked: root.poke()
+            onChapterChosen: seconds => {
+                root.menu = ""
+                root.poke()
+                root.player.seekAbsolute(seconds)
+            }
         }
     }
 
