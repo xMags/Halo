@@ -16,6 +16,7 @@ import com.lastprojects.halo.auth.SystemEpochClock
 import com.lastprojects.halo.auth.TokenProvider
 import com.lastprojects.halo.browse.AddonsRepository
 import com.lastprojects.halo.browse.BackendSearchSources
+import com.lastprojects.halo.browse.AllowanceRepository
 import com.lastprojects.halo.browse.BrowseRepository
 import com.lastprojects.halo.browse.SearchEngine
 import com.lastprojects.halo.browse.PosterProbe
@@ -30,7 +31,9 @@ import com.lastprojects.halo.device.clearMovedDeviceData
 import com.lastprojects.halo.device.moveRecordsIntoAccount
 import com.lastprojects.halo.downloads.AddonDownloadSubtitles
 import com.lastprojects.halo.magnets.ReadyMagnet
+import com.lastprojects.halo.people.Capabilities
 import com.lastprojects.halo.people.SessionCapabilities
+import com.lastprojects.halo.player.PlaybackGate
 import com.lastprojects.halo.player.StatusVideoProbe
 import com.lastprojects.halo.people.TmdbKeySaveResult
 import com.lastprojects.halo.people.TmdbKeys
@@ -95,6 +98,8 @@ internal class SessionGraph(
      * without an account uses it: an account's server has its own token.
      */
     val tmdbKeys: TmdbKeys,
+    /** What the account's other screens call this device. */
+    deviceName: String,
     private val clock: EpochClock = SystemEpochClock,
 ) {
     /**
@@ -164,6 +169,23 @@ internal class SessionGraph(
 
     /** People search, id lookups and magnets, as this session offers them; without an account it follows the TMDB key. */
     val capabilities = SessionCapabilities(scope, backend::getCapabilities, if (accountClient == null) tmdbKeys.status else null)
+
+    /** What the plan still plays, on a server that counts it. */
+    val allowance = AllowanceRepository(accountClient, cache, ::knownCapabilities)
+
+    /** Asks the server before its own links play, on a server with playback rules. */
+    val playbackGate = PlaybackGate(
+        scope = scope,
+        capabilities = ::knownCapabilities,
+        send = accountClient?.let { client -> client::reportPlayback },
+        device = deviceName,
+    )
+
+    /** What the server offers; an answer that failed before is asked for again, for the next time. */
+    private suspend fun knownCapabilities(): Capabilities {
+        capabilities.refreshIfFailed()
+        return capabilities.settled()
+    }
 
     /** Checks a pasted TMDB key with TMDB and keeps it on the phone when TMDB takes it. */
     suspend fun saveTmdbKey(pasted: String): TmdbKeySaveResult = saveTmdbKey(tmdbHttp, tmdbKeys, pasted)

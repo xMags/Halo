@@ -32,6 +32,10 @@ data class Capabilities(
     val magnetsCachedOnly: Boolean = true,
     /** The server leaves the account's own addons to the app when asked (`ownAddons=device`). */
     val ownAddonsOnDevice: Boolean = false,
+    /** The server may hold playback back, and answers `/allowance` and `/playback`. */
+    val playbackRules: Boolean = false,
+    /** What every link the server itself plays through starts with; null when it names none. */
+    val playLinks: String? = null,
 ) {
     companion object {
         val None = Capabilities()
@@ -211,6 +215,8 @@ fun readCapabilities(value: JsonElement): Capabilities {
         magnets = flag(magnets?.get("enabled")) == true,
         magnetsCachedOnly = flag(magnets?.get("cachedOnly")) != false,
         ownAddonsOnDevice = flag(obj["ownAddonsOnDevice"]) == true,
+        playbackRules = flag(obj["playbackRules"]) == true,
+        playLinks = (obj["playLinks"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.ifEmpty { null },
     )
 }
 

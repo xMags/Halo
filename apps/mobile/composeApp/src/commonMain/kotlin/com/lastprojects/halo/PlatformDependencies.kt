@@ -30,6 +30,8 @@ internal data class PlatformDependencies(
     val secureStorage: SecureStorage,
     /** Non-secret device state; kept apart from [secureStorage] deliberately. */
     val keyValueStore: KeyValueStore,
+    /** What the person calls this device, or its model. */
+    val deviceName: String,
     /**
      * Where the on-disk image cache lives. Platform-owned because the right
      * location differs per OS, and both platforms' choices share the property

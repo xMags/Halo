@@ -195,6 +195,8 @@ data class StreamsResult(
      * so the sources page ranks it itself.
      */
     @Transient val rankedFor: StreamRankingInput? = null,
+    /** Why the server's own sources are left out now. */
+    @Serializable(with = PlaybackNoticeSerializer::class) val notice: PlaybackNotice? = null,
 )
 
 @Serializable
@@ -220,6 +222,8 @@ data class SubtitlesResult(
 data class NextEpisodeResult(
     val video: MetaVideo? = null,
     val stream: Stream? = null,
+    /** Why the server cannot play the next episode now. */
+    @Serializable(with = PlaybackNoticeSerializer::class) val notice: PlaybackNotice? = null,
 )
 
 /** Player framing preference. Unknown wire values read as null, not a failure. */

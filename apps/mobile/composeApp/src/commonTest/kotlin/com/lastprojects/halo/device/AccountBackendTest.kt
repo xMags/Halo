@@ -68,6 +68,19 @@ private class Rig(serverSplits: Boolean = true, disabled: Set<String> = emptySet
 
 class AccountBackendTest {
     @Test
+    fun ownAddonsStillAnswerWhenThePlanHoldsTheServersBack() = realTimeTest {
+        val rig = Rig()
+        rig.routes["$Server/streams?type=movie&videoId=tt1&ownAddons=device"] =
+            403 to """{"error":"Your plan has no plays left","notice":{"kind":"plays","title":"No plays left today"}}"""
+        rig.routes["https://own.test/stream/movie/tt1.json"] = 200 to """{"streams":[{"url":"https://cdn.test/o.mkv"}]}"""
+
+        val answer = rig.backend.getStreams("movie", "tt1")
+
+        assertEquals(listOf("own1"), answer.results.map { it.addon.id })
+        assertEquals("No plays left today", answer.notice?.title)
+    }
+
+    @Test
     fun anOwnAddonTheViewerTurnedOffIsNotAskedHere() = realTimeTest {
         val rig = Rig(disabled = setOf("own1"))
         rig.routes["$Server/streams?type=movie&videoId=tt1&ownAddons=device"] =

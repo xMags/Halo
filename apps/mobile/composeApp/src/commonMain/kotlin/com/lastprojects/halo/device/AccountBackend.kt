@@ -155,7 +155,7 @@ internal class AccountBackend(
             val server = client.getStreams(type, videoId, ranking, ServerAddons.Global)
             val mine = here.await().getOrNull() ?: StreamsResult()
             // Unranked: the sources page ranks every addon's streams together.
-            StreamsResult(server.results + mine.results, server.errors + mine.errors, rankedFor = null)
+            StreamsResult(server.results + mine.results, server.errors + mine.errors, rankedFor = null, notice = server.notice)
         }
     }
 
@@ -230,7 +230,7 @@ internal class AccountBackend(
         // Best effort: an addon that fails falls back to the picker, as on the server.
         val streams = settle { resolver.streams(listOf(served), type, next.id) }.getOrNull()
         val stream = streams?.results?.flatMap { it.streams }?.firstOrNull { it.behaviorHints?.bingeGroup == bingeGroup }
-        return NextEpisodeResult(next, stream)
+        return NextEpisodeResult(next, stream, answer.notice)
     }
 
     // The plan.

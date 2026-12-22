@@ -15,6 +15,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -50,6 +51,8 @@ import com.lastprojects.halo.people.readPerson
 class HaloApiException(
     val status: Int,
     message: String,
+    /** The server's own words for a refusal of the account's plan. */
+    val notice: PlaybackNotice? = null,
 ) : Exception(message)
 
 /** A success response could not be decoded into the endpoint's public contract. */
@@ -164,9 +167,13 @@ class HaloClient(
             if (rankedFor.runtimeSeconds > 0) put("runtimeSeconds", rankingQueryValue(rankedFor.runtimeSeconds))
             putAll(addons.query())
         }
-        return request(HttpMethod.Get, "/streams", StreamsResult.serializer(), query = query)
-            .withoutActions()
-            .copy(rankedFor = rankedFor)
+        val answer = try {
+            request(HttpMethod.Get, "/streams", StreamsResult.serializer(), query = query)
+        } catch (refusal: HaloApiException) {
+            // Held back by the plan is an answer, not a failure: other addons may still have it.
+            StreamsResult(notice = refusal.notice ?: throw refusal)
+        }
+        return answer.withoutActions().copy(rankedFor = rankedFor)
     }
 
     /**
@@ -325,6 +332,25 @@ class HaloClient(
         if (missing.status == 404) Capabilities.None else throw missing
     }
 
+    /** What the account may still play; with [videoId], also why that video cannot play now. */
+    suspend fun getAllowance(videoId: String?): Allowance {
+        val query = buildMap {
+            put("tz", deviceTimeZone())
+            videoId?.let { put("videoId", it) }
+        }
+        return readAllowance(json(HttpMethod.Get, "/allowance", query = query))
+    }
+
+    /** Asks to play one of the server's own links, or says how its playback goes. */
+    suspend fun reportPlayback(report: PlaybackReport): PlaybackVerdict = readPlaybackVerdict(
+        json(
+            HttpMethod.Post,
+            "/playback",
+            body = HaloJson.encodeToString(JsonObject.serializer(), playbackReportBody(report)),
+            query = mapOf("tz" to deviceTimeZone()),
+        ),
+    )
+
     override suspend fun searchPeople(query: String): PeopleSearch {
         val q = query.trim()
         if (q.length < 2 || q.length > 120) throw HaloApiException(400, "q must be 2 to 120 characters")
@@ -432,6 +458,7 @@ class HaloClient(
             throw HaloApiException(
                 response.status.value,
                 errorMessage(text) ?: "HTTP ${response.status.value} from $path",
+                notice = noticeOf(text),
             )
         }
         return text
@@ -518,7 +545,15 @@ class HaloClient(
         null
     }
 
+    private fun noticeOf(body: String): PlaybackNotice? = try {
+        readPlaybackNotice((HaloJson.parseToJsonElement(body) as? JsonObject)?.get("notice"))
+    } catch (_: SerializationException) {
+        null
+    }
 }
+
+/** The server counts days where the viewer is. */
+private fun deviceTimeZone(): String = TimeZone.currentSystemDefault().id
 
 private val TvdbIdShape = Regex("""^\d{1,10}$""")
 private val ImdbLookupShape = Regex("""^(?:tt|nm)\d{1,10}$""")

@@ -47,6 +47,8 @@ sealed class HaloKey(override val id: String, val staleMs: Long) : QueryKey {
     data class Subtitles(val type: String, val videoId: String, val source: String?) :
         HaloKey("subtitles/$type/$videoId/${source ?: "none"}", Forever)
 
+    /** What the plan still plays, asked about one video or none; any play changes it. */
+    data class Allowance(val videoId: String?) : HaloKey("allowance/${videoId.orEmpty()}", Always)
 
     /** Synced collections are read fresh: another device may have changed them. */
     data object Library : HaloKey("library", Always)

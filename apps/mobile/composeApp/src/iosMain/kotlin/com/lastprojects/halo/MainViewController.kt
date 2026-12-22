@@ -23,6 +23,7 @@ import com.lastprojects.halo.storage.IosUserDefaultsStore
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
 
 /** The server this build signs in to, for the Swift host's launch default. */
@@ -79,6 +80,7 @@ fun MainViewController(
         nativeHostRequests = authAdapter,
         secureStorage = IosKeychainStorage(),
         keyValueStore = keyValueStore,
+        deviceName = UIDevice.currentDevice.name,
         imageCacheDirectory = imageCacheDirectory(),
         subtitleCacheDirectory = subtitleCacheDirectory(),
         // Documents, not Caches: the system purges Caches, and downloaded media

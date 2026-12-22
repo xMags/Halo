@@ -186,6 +186,7 @@ internal fun rememberAppSession(
                 downloadRuntime = dependencies.downloadRuntime,
                 downloadStorage = dependencies.downloadStorage,
                 tmdbKeys = tmdbKeys,
+                deviceName = dependencies.deviceName,
             )
         }
     }

@@ -2,6 +2,8 @@ package com.lastprojects.halo
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -97,6 +99,7 @@ internal class AndroidActivityHosts(
             nativeHostRequests = authHost,
             secureStorage = secureStorage,
             keyValueStore = AndroidPreferencesStore(applicationContext),
+            deviceName = deviceName(),
             // cacheDir, not filesDir: Android's auto-backup skips it and the
             // system may reclaim it, which suits re-fetchable poster art.
             imageCacheDirectory = File(applicationContext.cacheDir, "halo-images").path,
@@ -124,6 +127,12 @@ internal class AndroidActivityHosts(
             automationLaunch = automationLaunch,
         )
     }
+
+    /** The name set in the system's settings, or the model of a device without one. */
+    private fun deviceName(): String =
+        Settings.Global.getString(applicationContext.contentResolver, Settings.Global.DEVICE_NAME)
+            ?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL
 
     fun close() {
         playerHost.close()
