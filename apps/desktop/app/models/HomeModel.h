@@ -5,10 +5,13 @@
 
 #include <QAbstractListModel>
 #include <QHash>
+#include <QJsonArray>
 #include <QSet>
 #include <QTimer>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
+
+#include <optional>
 
 namespace halo::app {
 
@@ -110,6 +113,10 @@ private:
     void askForNext(const core::ContinueNextRequest& request);
     /// Reads a continue card's meta once, for its still.
     void askForStill(const QString& type, const QString& metaId, const QString& videoId);
+    /// A catalog's titles, asked for when they are not known yet; `waiting`
+    /// becomes true while they may still come.
+    [[nodiscard]] std::optional<QJsonArray> titlesOf(const core::CatalogRequest& request,
+                                                     bool& waiting);
     /// Reads a featured title's meta once, for the logo its catalog entry
     /// lacks (catalog metas are often trimmed, such as TMDB's).
     void askForFeaturedLogo(const QString& type, const QString& metaId);

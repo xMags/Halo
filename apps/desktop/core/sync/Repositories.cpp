@@ -308,11 +308,24 @@ QList<AddonEntry> AddonRepository::effective() const {
     return addons;
 }
 
+QList<AddonEntry> AddonRepository::featured() const {
+    const auto isNotCinemeta = [](const AddonEntry& addon) {
+        return addon.manifest.value(u"id"_s).toString() != u"com.linvo.cinemeta"_s;
+    };
+    QList<AddonEntry> inUse = effective();
+    inUse.removeIf(isNotCinemeta);
+    if (!inUse.isEmpty()) {
+        return inUse;
+    }
+    QList<AddonEntry> provided = addons_.user;
+    provided.removeIf(isNotCinemeta);
+    return provided;
+}
+
 QList<BrowsableCatalog> browsableCatalogs(const QList<AddonEntry>& addons) {
     QList<BrowsableCatalog> catalogs;
     for (const AddonEntry& addon : addons) {
         const QString addonName = addon.manifest.value(u"name"_s).toString();
-        const bool featured = addon.manifest.value(u"id"_s).toString() == u"com.linvo.cinemeta"_s;
         for (const QJsonValue& value : addon.manifest.value(u"catalogs"_s).toArray()) {
             const QJsonObject catalog = value.toObject();
             if (!isHomeCatalogType(catalog.value(u"type"_s).toString())) {
@@ -323,7 +336,7 @@ QList<BrowsableCatalog> browsableCatalogs(const QList<AddonEntry>& addons) {
                 needsInput = needsInput || extra.toObject().value(u"isRequired"_s) == true;
             }
             if (!needsInput) {
-                catalogs.append({addon.id, addonName, catalog, featured});
+                catalogs.append({addon.id, addonName, catalog});
             }
         }
     }

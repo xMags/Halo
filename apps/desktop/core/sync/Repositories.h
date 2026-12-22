@@ -150,6 +150,12 @@ public:
     /// everyone the viewer took off Home.
     [[nodiscard]] QList<AddonEntry> effective() const;
 
+    /// Cinemeta, the only add-on Home's featured carousel draws from: a
+    /// server's own files or another add-on listed first never lead it. The
+    /// copy another add-on provides, which `effective` leaves out, stands in
+    /// when no other is in use. Empty without Cinemeta.
+    [[nodiscard]] QList<AddonEntry> featured() const;
+
     /// The add-ons for everyone the viewer has taken off Home, by id, from
     /// their synced settings. Announces a change of the effective list.
     void setHiddenGlobalCatalogs(QSet<QString> ids);
@@ -186,9 +192,6 @@ struct BrowsableCatalog {
     QString addonName;
     /// The manifest's catalog entry (`type`, `id`, `name`, `extra`, ...).
     QJsonObject catalog;
-    /// Published by Cinemeta, the only add-on Home's featured carousel draws
-    /// from: a server's own files or another add-on listed first never lead it.
-    bool featured = false;
 };
 
 /// The catalogs Home can show as shelves: those that need no input the row

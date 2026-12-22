@@ -397,6 +397,12 @@ halo_add_test(tst_app_playback_rules
     DEPENDS halo_app halo_appplugin)
 target_include_directories(tst_app_playback_rules PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
 
+# Where Home's featured titles come from.
+halo_add_test(tst_app_home_model
+    SOURCES app/tst_home_model.cpp
+    DEPENDS halo_app halo_appplugin)
+target_include_directories(tst_app_home_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
 # Downloads are listed and playable on a start without the network.
 halo_add_test(tst_app_offline_downloads
     SOURCES app/tst_offline_downloads.cpp

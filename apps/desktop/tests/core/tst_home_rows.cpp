@@ -380,25 +380,6 @@ private slots:
         QCOMPARE(added.at(0).toObject().value(u"type"_s).toString(), u"series"_s);
     }
 
-    void onlyCinemetaCatalogsFeedTheFeaturedCarousel() {
-        // A self-hosted server lists its own files first; the carousel still
-        // shows what Cinemeta ranks.
-        const auto entry = [](const QString& id, const QString& manifestId) {
-            AddonEntry addon;
-            addon.id = id;
-            addon.manifest = QJsonObject{
-                {u"id"_s, manifestId},
-                {u"name"_s, id},
-                {u"catalogs"_s, QJsonArray{QJsonObject{{u"type"_s, u"movie"_s}, {u"id"_s, u"top"_s}}}}};
-            return addon;
-        };
-        const QList<BrowsableCatalog> catalogs =
-            browsableCatalogs({entry(u"files"_s, u"lms.files"_s), entry(u"meta"_s, u"com.linvo.cinemeta"_s)});
-        QCOMPARE(catalogs.size(), 2);
-        QVERIFY(!catalogs.at(0).featured);
-        QVERIFY(catalogs.at(1).featured);
-    }
-
     void pagingStopsAtAnEmptyPageOrOneTheAddonAlreadySent() {
         const QJsonArray received{meta(u"a"_s), meta(u"b"_s)};
         QVERIFY(!hasMorePages(received, {}));

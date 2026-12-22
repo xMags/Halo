@@ -57,6 +57,11 @@ QString logoOf(const QJsonObject& meta, const QString& metaId) {
     return core::metahubLogoUrl(meta.value(u"imdb_id"_s).toString());
 }
 
+core::CatalogRequest requestFor(const core::BrowsableCatalog& catalog, const QString& language) {
+    return {catalog.addonId, catalog.catalog.value(u"type"_s).toString(),
+            catalog.catalog.value(u"id"_s).toString(), core::catalogExtra(catalog.catalog, language)};
+}
+
 QVariantMap cardOf(const core::ContinueCard& card) {
     const bool next = card.kind == core::ContinueCard::Kind::Next;
     QVariantMap item{{u"id"_s, card.metaId},
@@ -280,6 +285,18 @@ void HomeModel::askForStill(const QString& type, const QString& metaId, const QS
     });
 }
 
+std::optional<QJsonArray> HomeModel::titlesOf(const core::CatalogRequest& request, bool& waiting) {
+    std::optional<QJsonArray> titles = data_.catalogs.cached(request);
+    if (titles.has_value() || data_.catalogs.failed(request)) {
+        return titles;
+    }
+    if (!data_.catalogs.pending(request)) {
+        data_.catalogs.get(request, [](core::Result<QJsonArray>) {});
+    }
+    waiting = true;
+    return std::nullopt;
+}
+
 void HomeModel::askForFeaturedLogo(const QString& type, const QString& metaId) {
     const QString key = type + u':' + metaId;
     if (featuredLogosAsked_.contains(key)) {
@@ -500,38 +517,25 @@ void HomeModel::rebuild() {
                      {}});
     }
 
-    // Catalog shelves, in add-on order, and the carousel's pool: Cinemeta's
-    // catalogs only, whatever add-on leads the shelves.
+    // Catalog shelves, in add-on order.
     const QString language = data_.settings.value().value(u"catalogLanguage"_s).toString();
     QList<core::BrowsableCatalog> catalogs = core::browsableCatalogs(data_.addons.effective());
     if (catalogs.size() > kMaxShelves) {
         catalogs.resize(kMaxShelves);
     }
-    QJsonArray pool;
-    bool featuredAnswered = true;
     bool anyPending = false;
     for (const core::BrowsableCatalog& catalog : catalogs) {
-        core::CatalogRequest request{catalog.addonId, catalog.catalog.value(u"type"_s).toString(),
-                                     catalog.catalog.value(u"id"_s).toString(),
-                                     core::catalogExtra(catalog.catalog, language)};
-        const std::optional<QJsonArray> metas = data_.catalogs.cached(request);
+        const core::CatalogRequest request = requestFor(catalog, language);
+        bool waiting = false;
+        const std::optional<QJsonArray> metas = titlesOf(request, waiting);
         if (!metas.has_value()) {
-            if (!data_.catalogs.failed(request) && !data_.catalogs.pending(request)) {
-                data_.catalogs.get(request, [](core::Result<QJsonArray>) {});
-            }
-            if (!data_.catalogs.failed(request)) {
-                featuredAnswered = featuredAnswered && !catalog.featured;
+            if (waiting) {
                 anyPending = true;
                 const core::ShelfLabels labels = core::catalogShelfLabels(
                     catalog.catalog.value(u"name"_s).toString(), request.type, catalog.addonName);
                 rows.append({u"catalog"_s, labels.title, labels.source, {}, true, {}, {}});
             }
             continue;
-        }
-        if (catalog.featured) {
-            for (const QJsonValue& meta : *metas) {
-                pool.append(meta);
-            }
         }
         QVariantList items;
         QVariantList all;
@@ -567,6 +571,18 @@ void HomeModel::rebuild() {
         rows.append(shelfRow);
     }
 
+    // The carousel's pool, whatever add-on leads the shelves and however many
+    // stand in front of it.
+    QJsonArray pool;
+    bool featuredPending = false;
+    for (const core::BrowsableCatalog& catalog : core::browsableCatalogs(data_.addons.featured())) {
+        const std::optional<QJsonArray> metas =
+            titlesOf(requestFor(catalog, language), featuredPending);
+        for (const QJsonValue& meta : metas.value_or(QJsonArray())) {
+            pool.append(meta);
+        }
+    }
+
     // The carousel is shown only once its pick can no longer change: every
     // Cinemeta catalog has answered, or the ones that have already yield five titles
     // with backdrops, which no later catalog can displace. It then waits for
@@ -578,7 +594,7 @@ void HomeModel::rebuild() {
         allBackdrops = allBackdrops &&
                        !pool.at(index).toObject().value(u"background"_s).toString().isEmpty();
     }
-    const bool picked = featuredAnswered || allBackdrops;
+    const bool picked = !featuredPending || allBackdrops;
     QVariantList featured;
     bool logosKnown = true;
     for (const int index : picks) {
@@ -615,7 +631,7 @@ void HomeModel::rebuild() {
         emit featuredChanged();
     }
 
-    const bool nowLoading = !data_.addons.loaded() || anyPending;
+    const bool nowLoading = !data_.addons.loaded() || anyPending || featuredPending;
     QString note;
     if (data_.addons.loaded() && catalogs.isEmpty()) {
         note = tr(
