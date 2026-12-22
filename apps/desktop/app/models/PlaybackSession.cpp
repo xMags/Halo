@@ -3,6 +3,7 @@
 #include "api/Bounded.h"
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
+#include "models/NoticeMap.h"
 #include "net/HttpTransport.h"
 #include "rules/PlayableSource.h"
 #include "rules/PlayerRules.h"
@@ -27,7 +28,12 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
       data_(data),
       player_(player),
       savedRoots_(std::move(savedRoots)),
-      resumesSaved_(std::move(resumesSaved)) {
+      resumesSaved_(std::move(resumesSaved)),
+      gate_(data, [this] {
+          return PlaybackGate::Moment{player_.paused(), player_.intendedPosition()};
+      }) {
+    connect(&gate_, &PlaybackGate::takenOver, this, &PlaybackSession::onTakenOver);
+    connect(&player_, &mpv::MpvPlayer::pausedChanged, &gate_, &PlaybackGate::report);
     stageTimer_.setInterval(kStageMilliseconds);
     reportTimer_.setInterval(kReportMilliseconds);
     connect(&stageTimer_, &QTimer::timeout, this, [this] { stage(false); });
@@ -87,7 +93,47 @@ void PlaybackSession::retry() {
     start(subject, source);
 }
 
+void PlaybackSession::takeOver(const QString& screenId) {
+    if (refusal_.isEmpty() || source_.isEmpty()) {
+        return;
+    }
+    StartOptions options;
+    options.takeOver = screenId;
+    if (resumeAt_ > 0.0) {
+        options.resumeAt = resumeAt_;
+    }
+    // Copies: starting stops first, which clears what it was given.
+    const QVariantMap subject = subject_;
+    const QVariantMap source = source_;
+    startWith(subject, source, options);
+}
+
+void PlaybackSession::refuse(const core::PlaybackNotice& notice) {
+    refusal_ = noticeMap(notice);
+    stageTimer_.stop();
+    reportTimer_.stop();
+    lengthWait_.stop();
+    emit changed();
+}
+
+void PlaybackSession::onTakenOver(const core::PlaybackNotice& notice) {
+    if (!active_) {
+        return;
+    }
+    // Kept for `takeOver`, and saved for wherever it is watched next.
+    resumeAt_ = player_.intendedPosition();
+    stage(false);
+    data_.reportWatchStates({});
+    player_.stop();
+    refuse(notice);
+}
+
 void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& source) {
+    startWith(subject, source, {});
+}
+
+void PlaybackSession::startWith(const QVariantMap& subject, const QVariantMap& source,
+                                const StartOptions& options) {
     if (active_) {
         stop();
     }
@@ -121,6 +167,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
         resumes && saved.has_value() && !core::isFinishedWatchState(*saved)) {
         resumeAt_ = saved->positionSec;
     }
+    resumeAt_ = options.resumeAt.value_or(resumeAt_);
     seeked_ = false;
     fileIn_ = false;
     lengthWaitOver_ = false;
@@ -144,7 +191,8 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
         declaredBytes = core::boundedCast<qint64>(size.toDouble());
     }
     notReady_.clear();
-    const quint64 generation = ++startGeneration_;
+    refusal_.clear();
+    ++startGeneration_;
     if (kind == core::PlayableSource::Refused) {
         notReady_ = {{u"title"_s, tr("This source cannot be played")},
                      {u"text"_s, tr("Its address is not a web link or a saved file. Choose "
@@ -156,10 +204,27 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     stageTimer_.start();
     reportTimer_.start();
     emit changed();
-    const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
-    const bool remote = kind == core::PlayableSource::Web;
-    if (!remote || !transport) {
+    if (kind != core::PlayableSource::Web) {
         open(url, lines, filename);
+        return;
+    }
+    // Asked first: the look at the link below already opens it, and opening
+    // one of the server's own is what counts as a play.
+    gate_.enter(url, options.takeOver,
+                [this, stream = Stream{url, lines, filename, declaredBytes}](
+                    const std::optional<core::PlaybackNotice>& notice) {
+                    if (notice.has_value()) {
+                        refuse(*notice);
+                        return;
+                    }
+                    openUnlessNotReady(stream);
+                });
+}
+
+void PlaybackSession::openUnlessNotReady(const Stream& stream) {
+    const std::shared_ptr<core::HttpTransport> transport = data_.session().transport();
+    if (!transport) {
+        open(stream.url, stream.headerLines, stream.filename);
         return;
     }
     // A debrid add-on that has no file ready answers with a short clip that
@@ -169,27 +234,28 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
     const bool bySize = !itemId_.isEmpty();
     core::HttpRequest request;
     request.method = "GET";
-    request.url = QUrl(url);
-    request.headers = core::headersFromLines(lines);
+    request.url = QUrl(stream.url);
+    request.headers = core::headersFromLines(stream.headerLines);
     request.headers.append({QByteArrayLiteral("Range"), QByteArrayLiteral("bytes=0-0")});
     request.headersOnly = true;
     request.timeoutMilliseconds = kStatusProbeMilliseconds;
-    probe_ = transport->send(std::move(request), [this, generation, url, lines, filename, bySize,
-                                                  declaredBytes](core::Result<core::HttpResponse> answer) {
+    const quint64 generation = startGeneration_;
+    probe_ = transport->send(std::move(request), [this, generation, stream, bySize](
+                                                     core::Result<core::HttpResponse> answer) {
         if (generation != startGeneration_ || !active_) {
             return;
         }
         probe_.reset();
         if (answer.has_value() && (answer->status == 200 || answer->status == 206)) {
             core::PlaybackAnswer seen;
-            seen.url = answer->finalUrl.isEmpty() ? url : answer->finalUrl.toString();
+            seen.url = answer->finalUrl.isEmpty() ? stream.url : answer->finalUrl.toString();
             if (const QByteArray type = answer->header("content-type"); !type.isEmpty()) {
                 seen.contentType = QString::fromLatin1(type);
             }
             seen.totalBytes = core::totalBytesOf(
                 answer->status, QString::fromLatin1(answer->header("content-range")),
                 QString::fromLatin1(answer->header("content-length")));
-            if (const auto kind = core::statusVideoKind(seen, bySize, declaredBytes)) {
+            if (const auto kind = core::statusVideoKind(seen, bySize, stream.declaredBytes)) {
                 const core::StatusVideoCopy copy = core::statusVideoCopy(*kind);
                 // A failed download stays failed; the others may change.
                 notReady_ = {{u"title"_s, copy.title},
@@ -199,7 +265,7 @@ void PlaybackSession::start(const QVariantMap& subject, const QVariantMap& sourc
                 return;
             }
         }
-        open(url, lines, filename);
+        open(stream.url, stream.headerLines, stream.filename);
     });
 }
 
@@ -256,7 +322,9 @@ void PlaybackSession::stop() {
         probe_->cancel();
         probe_.reset();
     }
+    gate_.leave();
     notReady_.clear();
+    refusal_.clear();
     subject_.clear();
     source_.clear();
     stageTimer_.stop();

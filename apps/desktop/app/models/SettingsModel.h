@@ -6,6 +6,7 @@
 #include "api/Types.h"
 #include "auth/AppSession.h"
 #include "downloads/DownloadService.h"
+#include "models/AllowanceModel.h"
 #include "models/AppData.h"
 #include "mpv/DecoderMemory.h"
 #include "sync/LocalPrefs.h"
@@ -32,6 +33,8 @@ class SettingsModel : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("Created by the application")
 
+    /// The account's counter of plays, asked for each time the page opens.
+    Q_PROPERTY(halo::app::AllowanceModel* allowance READ allowance CONSTANT FINAL)
     /// The synced settings have been read (server or mirror); changes are
     /// refused before that, as a patch on nothing would wipe the rest.
     Q_PROPERTY(bool ready READ ready NOTIFY changed FINAL)
@@ -168,9 +171,13 @@ public:
     [[nodiscard]] QUrl downloadFolderUrl() const { return QUrl::fromLocalFile(downloadFolder()); }
     [[nodiscard]] QString version() const;
     [[nodiscard]] QString serverUrl() const;
+    [[nodiscard]] AllowanceModel* allowance() noexcept { return &allowance_; }
     [[nodiscard]] QString serverState() const { return serverState_; }
     [[nodiscard]] int serverLatency() const noexcept { return serverLatency_; }
 
+    /// What the account's rows show, asked again: the server's status and
+    /// the counter of plays.
+    Q_INVOKABLE void refreshAccount();
     /// Asks the server whether it is up, and times the answer. One already
     /// connected stays so while it is asked again. Gives up after
     /// `kHealthTimeoutMilliseconds`.
@@ -282,6 +289,7 @@ private:
     int appliedInterfaceScale_;
     core::downloads::DownloadService& engine_;
     QSettings& settings_;
+    AllowanceModel allowance_;
     QString serverState_;
     int serverLatency_ = 0;
     /// Bumped by every probe, so only the newest one's answer counts.

@@ -1,5 +1,6 @@
 #include "models/SourcesModel.h"
 
+#include "models/NoticeMap.h"
 #include "models/SheetSubject.h"
 
 #include "browse/DetailFacts.h"
@@ -43,7 +44,26 @@ QString countLabel(qsizetype count, const QString& singular, const QString& plur
 }  // namespace
 
 SourcesModel::SourcesModel(AppData& data, core::LocalPrefs& prefs, QObject* parent)
-    : QObject(parent), data_(data), prefs_(prefs) {}
+    : QObject(parent), data_(data), prefs_(prefs), allowance_(data) {
+    connect(&allowance_, &AllowanceModel::changed, this, &SourcesModel::changed);
+    connect(&allowance_, &AllowanceModel::answered, this, &SourcesModel::followAllowance);
+}
+
+QVariantMap SourcesModel::notice() const {
+    // The account's own answer words the time for this place.
+    return noticeMap(allowance_.notice().has_value() ? allowance_.notice() : heldBack_);
+}
+
+bool SourcesModel::blocked() const {
+    return !loading_ && heldBack_.has_value() && entries_.isEmpty();
+}
+
+void SourcesModel::followAllowance() {
+    if (!loading_ && !unreachable_ && !subject_.isEmpty() &&
+        allowance_.notice().has_value() != heldBack_.has_value()) {
+        loadStreams();
+    }
+}
 
 QStringList SourcesModel::sortNames() const {
     return {tr("Recommended"), tr("Best picture"), tr("Smallest file"), tr("Fastest start")};
@@ -67,6 +87,8 @@ void SourcesModel::clear() {
     ++generation_;
     loading_ = false;
     subject_.clear();
+    allowance_.clear();
+    heldBack_.reset();
     entries_.clear();
     availability_.clear();
     failedNames_.clear();
@@ -88,8 +110,16 @@ void SourcesModel::retry() {
 }
 
 void SourcesModel::load(const QVariantMap& subject) {
-    const quint64 generation = ++generation_;
     subject_ = subject;
+    // First, so that nobody reads the last video's sources as this one's.
+    loadStreams();
+    allowance_.load(subject.value(u"videoId"_s).toString());
+}
+
+void SourcesModel::loadStreams() {
+    const quint64 generation = ++generation_;
+    const QVariantMap subject = subject_;
+    heldBack_.reset();
     entries_.clear();
     coldRevealed_ = false;
     availability_.clear();
@@ -142,6 +172,7 @@ void SourcesModel::load(const QVariantMap& subject) {
                 present();
                 return;
             }
+            heldBack_ = core::readPlaybackNotice(answer->value(u"notice"_s));
             // Ranked here, across every add-on at once, by the one shared rule.
             const QJsonObject ranked = core::rankStreamResults(*answer, input);
             answered_ = static_cast<int>(ranked.value(u"results"_s).toArray().size());
@@ -363,6 +394,9 @@ QString SourcesModel::summaryLine() const {
     if (unreachable_) {
         return tr("No add-on could be reached");
     }
+    if (blocked()) {
+        return {};
+    }
     const int asked = answered_ + failed_;
     if (asked == 0) {
         return tr("No add-on answered");
@@ -383,6 +417,14 @@ QVariantMap SourcesModel::bannerNotice() const {
                 {u"title"_s, tr("You are offline")},
                 {u"body"_s, tr("Only files already downloaded to this device can play right now.")},
                 {u"action"_s, tr("Retry connection")}};
+    }
+    if (heldBack_.has_value()) {
+        // Without other sources the notice takes the list's place instead.
+        const QVariantMap notice = this->notice();
+        return entries_.isEmpty() ? QVariantMap()
+                                  : QVariantMap{{u"kind"_s, u"caution"_s},
+                                                {u"title"_s, notice.value(u"title"_s)},
+                                                {u"body"_s, notice.value(u"text"_s)}};
     }
     if (failed_ == 0) {
         return {};

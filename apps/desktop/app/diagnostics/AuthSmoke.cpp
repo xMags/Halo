@@ -73,12 +73,18 @@ QQuickItem* AuthSmoke::visibleItem(const QString& objectName) const {
     if (pages_.window == nullptr) {
         return nullptr;
     }
-    const QList<QQuickItem*> found =
-        pages_.window->findChildren<QQuickItem*>(objectName);
-    for (QQuickItem* const item : found) {
-        if (item->isVisible() && item->isEnabled()) {
+    // By what is on screen: an item a Repeater made has no QObject parent in
+    // the window, so `findChildren` would miss it.
+    QList<QQuickItem*> waiting{pages_.window->contentItem()};
+    while (!waiting.isEmpty()) {
+        QQuickItem* const item = waiting.takeLast();
+        if (!item->isVisible() || !item->isEnabled()) {
+            continue;
+        }
+        if (item->objectName() == objectName) {
             return item;
         }
+        waiting.append(item->childItems());
     }
     return nullptr;
 }
@@ -97,6 +103,91 @@ void AuthSmoke::click(QQuickItem& item) {
     QMouseEvent release(QEvent::MouseButtonRelease, point, global, Qt::LeftButton,
                         Qt::NoButton, Qt::NoModifier);
     QCoreApplication::sendEvent(pages_.window, &release);
+}
+
+void AuthSmoke::pollLimits() {
+    if (!session_.showApp() || pages_.sources == nullptr || pages_.navigator == nullptr ||
+        !pages_.data->capabilities.capabilities().playbackRules) {
+        return;
+    }
+    /// Far enough in that going on from here is told from starting over.
+    constexpr double kPlace = 40.0;
+    switch (browseStep_) {
+    case 0:
+        browseStep_ = 1;
+        waitingFor_ = u"the sources"_s;
+        pages_.sources->load({{u"type"_s, u"series"_s},
+                              {u"videoId"_s, u"tt0903747:1:3"_s},
+                              {u"itemId"_s, u"series:tt0903747"_s},
+                              {u"metaId"_s, u"tt0903747"_s},
+                              {u"title"_s, u"Episode 3"_s}});
+        return;
+    case 1:
+        if (pages_.sources->loading() || pages_.sources->entries().isEmpty()) {
+            return;
+        }
+        browseStep_ = 2;
+        waitingFor_ = u"playback"_s;
+        pages_.playback->start(pages_.sources->subject(),
+                               pages_.sources->entries().first().toMap());
+        pages_.navigator->push({{u"name"_s, u"player"_s}});
+        return;
+    case 2:
+        if (pages_.player->position() < 0.5) {
+            return;
+        }
+        browseStep_ = 3;
+        pages_.player->seekAbsolute(kPlace);
+        return;
+    case 3: {
+        if (pages_.player->position() < kPlace) {
+            return;
+        }
+        browseStep_ = 4;
+        waitingFor_ = u"the other screen's card"_s;
+        core::HttpRequest other;
+        other.method = "POST";
+        other.url = QUrl(pages_.data->client()->baseUrl() + u"/dev/other-screen"_s);
+        // Pausing reports at once, which is when this screen hears of it.
+        static_cast<void>(pages_.data->session().transport()->send(
+            std::move(other), [this](const core::Result<core::HttpResponse>&) {
+                pages_.player->setPaused(true);
+            }));
+        return;
+    }
+    case 4: {
+        QQuickItem* const instead = visibleItem(u"alertTakeOver"_s);
+        if (pages_.playback->refusal().isEmpty() || instead == nullptr) {
+            return;
+        }
+        if (!sinceClick_.isValid()) {
+            sinceClick_.start();
+        }
+        if (sinceClick_.elapsed() < 500) {
+            return;
+        }
+        browseStep_ = 5;
+        waitingFor_ = u"playback to go on here"_s;
+        click(*instead);
+        return;
+    }
+    case 5:
+        if (!pages_.playback->refusal().isEmpty() || pages_.player->paused() ||
+            pages_.player->position() < kPlace + 0.5) {
+            return;
+        }
+        browseStep_ = 6;
+        waitingFor_ = u"the card for the next episode"_s;
+        pages_.player->seekAbsolute(pages_.player->duration() - 1.0);
+        return;
+    default:
+        if (visibleItem(u"nextEpisodeCard"_s) == nullptr) {
+            return;
+        }
+        pages_.playback->stop();
+        finish(true, u"another screen took over, playback went on here from the same place, "
+                     "and the next episode said why it cannot play"_s);
+    }
 }
 
 void AuthSmoke::poll() {
@@ -284,6 +375,10 @@ void AuthSmoke::poll() {
                                       pages_.sources->summary()) +
                              u", a grid of %1"_s.arg(pages_.pager->items().size()));
         }
+        return;
+    }
+    if (phase_ == u"limits"_s) {
+        pollLimits();
         return;
     }
     if (phase_ == u"notready"_s) {

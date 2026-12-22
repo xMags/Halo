@@ -56,13 +56,13 @@ Item {
 
     // The server's status is checked afresh each time the page opens, and
     // once the account is in if the page was already open.
-    onVisibleChanged: if (visible) model.probeServer()
+    onVisibleChanged: if (visible) model.refreshAccount()
     Connections {
         target: root.session
 
         function onAccountChanged() {
             if (root.visible)
-                root.model.probeServer()
+                root.model.refreshAccount()
         }
     }
 
@@ -496,6 +496,20 @@ Item {
                             font.bold: true
                             textFormat: Text.PlainText
                         }
+                    }
+                }
+
+                // What the plan still plays, on a server that counts it.
+                Row2 {
+                    objectName: "playsLeft"
+                    visible: root.model.allowance.meter.text !== undefined
+                    label: root.model.allowance.meter.text || ""
+                    iconName: "clock"
+                    hint: root.model.allowance.meter.detail || ""
+
+                    PlayMeterBars {
+                        meter: root.model.allowance.meter
+                        barWidth: 34
                     }
                 }
 

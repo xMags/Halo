@@ -586,11 +586,41 @@ Item {
                         }
 
                         AppText {
-                            width: parent.width
+                            width: parent.width - playsLeft.width
                             topPadding: 5
+                            visible: text.length > 0
                             elide: Text.ElideRight
                             text: root.model.summary
                             color: HaloTheme.palette.textTertiary
+                            font.family: HaloTheme.sansFamily
+                            font.pixelSize: 14
+                            textFormat: Text.PlainText
+                        }
+                    }
+
+                    // How many plays the account has left, level with the summary.
+                    Row {
+                        id: playsLeft
+
+                        readonly property var meter: root.model.allowance.meter
+
+                        objectName: "playsLeft"
+                        visible: meter.text !== undefined && !root.model.blocked
+                        x: parent.width - 32 - width
+                        y: headText.y + headText.height - height
+                        spacing: 10
+
+                        PlayMeterBars {
+                            anchors.verticalCenter: parent.verticalCenter
+                            meter: playsLeft.meter
+                            barHeight: 3
+                        }
+
+                        AppText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: playsLeft.meter.text || ""
+                            color: playsLeft.meter.tone === "low" ? HaloTheme.palette.caution
+                                                                  : HaloTheme.palette.textPrimary
                             font.family: HaloTheme.sansFamily
                             font.pixelSize: 14
                             textFormat: Text.PlainText
@@ -1030,6 +1060,7 @@ Item {
                                         QuietButton {
                                             id: bannerAction
 
+                                            visible: text.length > 0
                                             x: parent.width - 13 - width
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: banner.notice.action || ""
@@ -1231,7 +1262,7 @@ Item {
 
                                         Icon {
                                             anchors.centerIn: parent
-                                            name: "search"
+                                            name: root.model.blocked ? "clock" : "search"
                                             size: 20
                                             color: HaloTheme.palette.textTertiary
                                         }
@@ -1242,7 +1273,8 @@ Item {
                                         topPadding: 16
                                         horizontalAlignment: Text.AlignHCenter
                                         wrapMode: Text.Wrap
-                                        text: root.model.unreachable ? qsTr("Nothing could be reached")
+                                        text: root.model.blocked ? root.model.notice.title
+                                              : root.model.unreachable ? qsTr("Nothing could be reached")
                                               : (root.poolEmpty ? qsTr("Nothing playable came back")
                                                                 : qsTr("No source matches that filter"))
                                         color: HaloTheme.palette.textPrimary
@@ -1258,6 +1290,8 @@ Item {
                                         horizontalAlignment: Text.AlignHCenter
                                         wrapMode: Text.Wrap
                                         text: {
+                                            if (root.model.blocked)
+                                                return root.model.notice.text
                                             if (root.model.unreachable) {
                                                 return root.hasCopy
                                                     ? qsTr("Halo could not reach any provider. The copy saved on this device still plays without a connection.")
@@ -1278,7 +1312,9 @@ Item {
                                         height: 20
                                     }
 
+                                    // Asking again changes nothing until the plan allows it.
                                     Row {
+                                        visible: !root.model.blocked
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         spacing: 8
 
@@ -1337,7 +1373,9 @@ Item {
 
                     anchors.bottom: parent.bottom
                     width: parent.width
-                    height: implicitHeight
+                    // No list was built while the plan holds it back.
+                    visible: !root.model.blocked
+                    height: visible ? implicitHeight : 0
                     model: root.model
                     onEditPlayback: {
                         root.navigator.closeSheet()

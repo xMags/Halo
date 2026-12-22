@@ -41,6 +41,8 @@ Item {
     property bool pinned: false
     /// There is a sources sheet to go back to (not with `--player`).
     property bool canGoBack: true
+    /// What going back is called on the cards.
+    property string backLabel: qsTr("Back")
     /// The open menu of the control row: `subtitles`, `audio`, `speed`, or empty.
     property string menu: ""
     readonly property bool menuOpen: menu.length > 0
@@ -60,6 +62,8 @@ Item {
     /// Set (`title`, `text`, `canRetry`) when the link answered with a clip
     /// that says the file is not ready (`PlaybackSession.notReady`).
     property var notReady: ({})
+    /// Why the server does not let this play here now (`PlaybackSession.refusal`).
+    property var refusal: ({})
     /// This video's sources can be offered again (it came from a sources
     /// sheet; a pasted link did not).
     property bool canChooseSource: false
@@ -76,6 +80,7 @@ Item {
     }
 
     /// Asks to leave the player.
+    signal takeOverRequested(string screenId)
     signal backRequested()
     /// Asks for the link that was not ready, once more.
     signal retryRequested()
@@ -272,6 +277,35 @@ Item {
         onChooseAnotherRequested: root.chooseSourceRequested()
     }
 
+    // The account's plan does not let this play here now, or another of its
+    // screens took over; the server words it and names the ways on.
+    PlayerAlertCard {
+        objectName: "refusalCard"
+        anchors.centerIn: parent
+        visible: root.refusal.title !== undefined
+        iconName: root.refusal.kind === "screens" ? "tv" : "clock"
+        title: root.refusal.title || ""
+        text: root.refusal.text || ""
+        takeOvers: root.refusal.takeOvers || []
+        backLabel: root.canGoBack ? root.backLabel : ""
+        canChooseAnother: false
+        onTakeOverRequested: screenId => root.takeOverRequested(screenId)
+        onBackRequested: root.backRequested()
+    }
+
+    // The episode ended and the account cannot play the next one now.
+    PlayerAlertCard {
+        objectName: "nextEpisodeCard"
+        anchors.centerIn: parent
+        visible: root.nextEpisode.notice.title !== undefined && root.refusal.title === undefined
+        iconName: "clock"
+        title: root.nextEpisode.notice.title || ""
+        text: root.nextEpisode.notice.text || ""
+        backLabel: root.canGoBack ? root.backLabel : ""
+        canChooseAnother: false
+        onBackRequested: root.backRequested()
+    }
+
     // A choice in a menu that could not be carried out.
     Item {
         anchors.centerIn: parent
@@ -325,6 +359,7 @@ Item {
         readonly property bool stalled: (!root.player.firstFrameReady || root.player.buffering || root.player.seekPending)
                                         && !root.player.paused && !seekBar.pressed
                                         && root.player.playbackError.length === 0
+                                        && root.refusal.title === undefined
         property bool shown: false
         property double shownAt: 0
 
@@ -402,6 +437,7 @@ Item {
     Item {
         anchors.centerIn: parent
         visible: root.player.paused && root.player.playbackError.length === 0 && !loading.shown
+                 && root.refusal.title === undefined
         width: pausedLabel.implicitWidth + 52
         height: pausedLabel.implicitHeight + 28
 

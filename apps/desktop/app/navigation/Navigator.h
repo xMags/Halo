@@ -32,6 +32,8 @@ class Navigator : public QObject {
 
     /// The screen on top of the stack.
     Q_PROPERTY(QVariantMap screen READ screen NOTIFY screenChanged FINAL)
+    /// The name of the screen beneath it, which going back shows; empty at the root.
+    Q_PROPERTY(QString below READ below NOTIFY screenChanged FINAL)
     /// The stack's root: drives the rail's highlight.
     Q_PROPERTY(QString section READ section NOTIFY screenChanged FINAL)
     /// False on a section root, where there is nowhere to go back to.
@@ -50,6 +52,10 @@ public:
 
     [[nodiscard]] QVariantMap screen() const { return stack_.constLast(); }
     [[nodiscard]] QString section() const;
+    [[nodiscard]] QString below() const {
+        return canPop() ? stack_.at(stack_.size() - 2).value(QStringLiteral("name")).toString()
+                        : QString();
+    }
     [[nodiscard]] bool canPop() const noexcept { return stack_.size() > 1; }
     [[nodiscard]] int depth() const noexcept { return static_cast<int>(stack_.size()); }
     [[nodiscard]] int entry() const noexcept { return entries_.constLast(); }

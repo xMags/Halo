@@ -14,6 +14,7 @@ Item {
 
     required property DetailModel model
     required property SourcesModel availability
+    required property DownloadsModel downloads
     required property HeroLogoJudge heroLogo
     required property Navigator navigator
     required property ContextMenu contextMenu
@@ -38,6 +39,13 @@ Item {
         openedEntry = navigator.entry
         model.open(screen.type, screen.id)
     }
+
+    // A copy saved on this device plays whatever the account's plan says.
+    // Read again whenever the downloads change.
+    readonly property bool saved: downloads.count + downloads.active + (downloads.page ? 1 : 0) >= 0
+                                  && downloads.saved(availability.subject.videoId || "")
+    /// When the title can play again; empty when it can now.
+    readonly property string waitLabel: availability.blocked && !saved ? availability.notice.label : ""
 
     /// The navigator's visit the title was opened for.
     property int openedEntry: -1
@@ -144,6 +152,7 @@ Item {
                     colors: colors
                     model: root.model
                     availability: root.availability
+                    waitLabel: root.waitLabel
                     gutter: root.gutter
                     logoTreatment: root.heroLogo.treatment
                     backdrop: backdrop
@@ -273,6 +282,7 @@ Item {
         width: parent.width
         colors: colors
         model: root.model
+        waitLabel: root.waitLabel
         gutter: root.gutter
         logoTreatment: root.heroLogo.treatment
         backdrop: stage

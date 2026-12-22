@@ -10,6 +10,8 @@ Item {
 
     required property DetailPalette colors
     required property DetailModel model
+    /// When the title can play again; empty when it can now.
+    property string waitLabel: ""
     required property real gutter
     /// The page under the bar, which it frosts.
     property Item backdrop: null
@@ -113,6 +115,7 @@ Item {
             small: true
             colors: root.colors
             text: root.model.playLabel
+            waitLabel: root.waitLabel
             focusPolicy: root.shown ? Qt.TabFocus : Qt.NoFocus
             onClicked: root.openSources()
         }

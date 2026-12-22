@@ -1,6 +1,7 @@
 #include "models/DownloadsModel.h"
 
 #include "api/Bounded.h"
+#include "api/PlaybackRules.h"
 #include "art/ArtworkUrl.h"
 #include "browse/DetailFacts.h"
 #include "browse/SourcePresentation.h"
@@ -576,7 +577,10 @@ QString DownloadsModel::save(const QVariantMap& subject, const QVariantMap& sour
     if (const QString hash = hints.value(u"videoHash"_s).toString(); !hash.isEmpty()) {
         request.media.videoHash = hash;
     }
-    request.source.url = source.value(u"url"_s).toString();
+    // One of the server's own links is told it is a download: that takes none
+    // of the account's screens.
+    request.source.url = core::downloadLink(source.value(u"url"_s).toString(),
+                                            data_.capabilities.capabilities().playLinks);
     // Headers the add-on says the file needs, checked as playback checks
     // them: none that belongs to the connection or the transfer.
     const QJsonObject headers =

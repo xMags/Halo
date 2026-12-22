@@ -18,6 +18,7 @@ Glass {
     readonly property var groups: availability.availability.groups || []
     readonly property int total: availability.availability.total || 0
     readonly property int subtitleLanguages: availability.availability.subtitleLanguages || 0
+    readonly property var meter: availability.allowance.meter
     readonly property int most: Math.max(1, ...groups.map(g => g.count))
 
     implicitWidth: 340
@@ -42,6 +43,75 @@ Glass {
             font.pixelSize: 13
             font.weight: Font.DemiBold
             textFormat: Text.PlainText
+        }
+
+        // How many plays the account has left, on a server that counts them.
+        Row {
+            objectName: "playsLeft"
+            visible: root.meter.text !== undefined && !root.availability.blocked
+            topPadding: 8
+            bottomPadding: 4
+            spacing: 14
+
+            PlayMeterBars {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: 2
+                meter: root.meter
+                litColor: root.colors.ink
+                spentColor: root.colors.barTrack
+            }
+
+            AppText {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: 2
+                text: root.meter.text || ""
+                color: root.meter.tone === "low" ? HaloTheme.palette.caution : root.colors.ink
+                font.family: HaloTheme.sansFamily
+                font.pixelSize: 14
+                textFormat: Text.PlainText
+            }
+        }
+
+        // Nothing here plays now: the server's words stand where the
+        // sources would, and there is nothing to browse.
+        Column {
+            id: held
+
+            objectName: "playsUsed"
+            visible: root.availability.blocked
+            width: parent.width
+            topPadding: 10
+
+            PlayMeterBars {
+                bottomPadding: 18
+                meter: root.meter
+                barWidth: (held.width - spacing * (count - 1)) / count
+                spentColor: root.colors.barTrack
+
+                readonly property int count: Math.max(1, root.meter.segments || 0)
+            }
+
+            AppText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: root.availability.notice.title || ""
+                color: root.colors.ink
+                font.family: HaloTheme.sansFamily
+                font.pixelSize: 19
+                font.weight: Font.DemiBold
+                textFormat: Text.PlainText
+            }
+
+            AppText {
+                width: parent.width
+                topPadding: 6
+                wrapMode: Text.WordWrap
+                text: root.availability.notice.text || ""
+                color: root.colors.ink72
+                font.family: HaloTheme.sansFamily
+                font.pixelSize: 14
+                textFormat: Text.PlainText
+            }
         }
 
         Row {
@@ -186,7 +256,8 @@ Glass {
         }
 
         AppText {
-            visible: !root.availability.loading && root.total === 0 && root.availability.failedAddons === 0
+            visible: !root.availability.loading && !root.availability.blocked && root.total === 0
+                     && root.availability.failedAddons === 0
             topPadding: 12
             width: parent.width
             wrapMode: Text.WordWrap
@@ -265,6 +336,7 @@ Glass {
         }
 
         Item {
+            visible: browseButton.visible
             width: 1
             height: 16
         }
@@ -272,6 +344,7 @@ Glass {
         T.AbstractButton {
             id: browseButton
 
+            visible: !root.availability.blocked
             width: parent.width
             height: 40
             focusPolicy: Qt.TabFocus

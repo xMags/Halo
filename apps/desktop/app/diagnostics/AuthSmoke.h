@@ -58,6 +58,9 @@ namespace halo::diagnostics {
 ///   notready  plays a film whose source is a status clip (the fixture's media
 ///             under 8 MiB), clicks Try again and Choose another source with
 ///             the pointer, and checks a menu left open is gone next time
+///   limits    on a server with one play and one screen: another screen takes
+///             over, Watch here instead goes on from the same place, and the
+///             episode's end says the next one cannot play
 ///   scrub     plays, asks the hover preview for a frame and checks a picture
 ///             arrives from the second mpv instance
 ///   addons    removes an add-on installed for everyone and installs it again
@@ -105,6 +108,7 @@ signals:
 
 private:
     void poll();
+    void pollLimits();
     void finish(bool passed, const QString& detail);
     /// The visible item named `objectName` in the window, if one is.
     [[nodiscard]] QQuickItem* visibleItem(const QString& objectName) const;

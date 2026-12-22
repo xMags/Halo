@@ -1,5 +1,6 @@
 #pragma once
 
+#include "models/AllowanceModel.h"
 #include "models/AppData.h"
 #include "sync/LocalPrefs.h"
 
@@ -8,6 +9,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+
+#include <optional>
 
 namespace halo::app {
 
@@ -62,6 +65,13 @@ class SourcesModel : public QObject {
     Q_PROPERTY(QVariantList qualityMix READ qualityMix NOTIFY changed FINAL)
     /// The account settings that steer the pick: `{name, value}`.
     Q_PROPERTY(QVariantList pickerRules READ pickerRules NOTIFY changed FINAL)
+    /// The account's counter of plays, asked for with each video.
+    Q_PROPERTY(halo::app::AllowanceModel* allowance READ allowance CONSTANT FINAL)
+    /// Why the server's own sources cannot play this video now (`title`,
+    /// `text`, `label`, ...); empty when they can.
+    Q_PROPERTY(QVariantMap notice READ notice NOTIFY changed FINAL)
+    /// There is such a reason, and no other add-on has a source either.
+    Q_PROPERTY(bool blocked READ blocked NOTIFY changed FINAL)
 
 public:
     SourcesModel(AppData& data, core::LocalPrefs& prefs, QObject* parent = nullptr);
@@ -84,6 +94,10 @@ public:
     [[nodiscard]] QVariantList providers() const { return providers_; }
     [[nodiscard]] QVariantList qualityMix() const { return qualityMix_; }
     [[nodiscard]] QVariantList pickerRules() const { return pickerRules_; }
+
+    [[nodiscard]] AllowanceModel* allowance() noexcept { return &allowance_; }
+    [[nodiscard]] QVariantMap notice() const;
+    [[nodiscard]] bool blocked() const;
 
     void setFilter(int filter);
     void setSort(int sort);
@@ -109,6 +123,11 @@ private:
         int rank = 0;
     };
 
+    /// Asks for the subject's sources, forgetting the ones listed.
+    void loadStreams();
+    /// Asks for the sources again when the account's answer changed whether
+    /// the server lists its own, such as at midnight or after another play.
+    void followAllowance();
     void present();
     /// The count line under the sheet's title.
     [[nodiscard]] QString summaryLine() const;
@@ -135,6 +154,9 @@ private:
     /// banner's title when it is the only one.
     QString firstFailure_;
     bool unreachable_ = false;
+    AllowanceModel allowance_;
+    /// The server held its own sources back from the last list.
+    std::optional<core::PlaybackNotice> heldBack_;
     bool coldRevealed_ = false;
     int filter_ = 0;
     int sort_ = 0;

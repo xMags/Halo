@@ -6,7 +6,7 @@ import Halo.App
 import Halo.Ui
 
 // A card over the video that says why nothing plays (`.player-error-card`):
-// a warning glyph, a title and a line, and the ways on at the right.
+// a glyph, a title and a line, and the ways on at the right.
 Rectangle {
     id: root
 
@@ -17,6 +17,14 @@ Rectangle {
     /// Offers Choose another source (false when there is no sheet to go back to).
     property bool canChooseAnother: true
 
+    property string iconName: "warning"
+    /// Buttons that stop another screen and play here (`{label, screenId}`).
+    property var takeOvers: []
+    /// Offers the way back, in these words; none when empty.
+    property string backLabel: ""
+
+    signal takeOverRequested(string screenId)
+    signal backRequested()
     signal retryRequested()
     signal chooseAnotherRequested()
 
@@ -40,7 +48,7 @@ Rectangle {
 
         Icon {
             Layout.alignment: Qt.AlignVCenter
-            name: "warning"
+            name: root.iconName
             size: 22
             color: "#ffffff"
         }
@@ -77,7 +85,32 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             Layout.minimumWidth: implicitWidth
             spacing: 8
-            visible: root.canRetry || root.canChooseAnother
+            visible: root.canRetry || root.canChooseAnother || root.takeOvers.length > 0
+                     || root.backLabel.length > 0
+
+            Repeater {
+                model: root.takeOvers
+
+                Button {
+                    required property var modelData
+
+                    objectName: "alertTakeOver"
+                    Layout.fillWidth: true
+                    controlHeight: 36
+                    kind: Button.Kind.Accent
+                    text: modelData.label
+                    onClicked: root.takeOverRequested(modelData.screenId)
+                }
+            }
+
+            Button {
+                objectName: "alertBack"
+                Layout.fillWidth: true
+                visible: root.backLabel.length > 0
+                controlHeight: 36
+                text: root.backLabel
+                onClicked: root.backRequested()
+            }
 
             Button {
                 objectName: "alertRetry"

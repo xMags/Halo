@@ -349,6 +349,9 @@ Window {
                 canGoBack: !root.playerMode
                 onBackRequested: root.closePlayer()
                 notReady: root.playing ? root.playback.notReady : ({})
+                refusal: root.playing ? root.playback.refusal : ({})
+                backLabel: root.navigator.below === "detail" ? qsTr("Back to title") : qsTr("Back")
+                onTakeOverRequested: screenId => root.playback.takeOver(screenId)
                 canChooseSource: !root.playerMode && (root.playback.subject.videoId || "").length > 0
                 onRetryRequested: root.playback.retry()
                 onChooseSourceRequested: root.chooseAnotherSource()
@@ -463,6 +466,7 @@ Window {
                     visible: root.navigator.screen.name === "detail"
                     model: root.detail
                     availability: root.availability
+                    downloads: root.downloads
                     heroLogo: root.heroLogo
                     navigator: root.navigator
                     contextMenu: contextMenu

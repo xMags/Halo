@@ -620,6 +620,13 @@ int main(int argc, char* argv[]) {
     halo::app::SourcesModel sourcesModel(appData, prefs);
     // The title page's "Ways to watch" asks for the same list, apart from the sheet.
     halo::app::SourcesModel availabilityModel(appData, prefs);
+    // What just played may have used a play: the title page counts again.
+    QObject::connect(&playback, &halo::app::PlaybackSession::changed, &availabilityModel,
+                     [&playback, &availabilityModel] {
+                         if (!playback.active()) {
+                             availabilityModel.allowance()->refresh();
+                         }
+                     });
     halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);

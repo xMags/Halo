@@ -384,6 +384,12 @@ halo_add_test(tst_app_data
     DEPENDS halo_app halo_appplugin)
 target_include_directories(tst_app_data PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
 
+# The counter of plays, a plan that is used up, and the account's screens.
+halo_add_test(tst_app_playback_rules
+    SOURCES app/tst_playback_rules.cpp
+    DEPENDS halo_app halo_appplugin)
+target_include_directories(tst_app_playback_rules PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
 # Downloads are listed and playable on a start without the network.
 halo_add_test(tst_app_offline_downloads
     SOURCES app/tst_offline_downloads.cpp

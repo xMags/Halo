@@ -36,6 +36,9 @@ class NextEpisode : public QObject {
     Q_PROPERTY(bool counting READ counting NOTIFY changed FINAL)
     /// Seconds left before the next episode plays.
     Q_PROPERTY(int secondsLeft READ secondsLeft NOTIFY changed FINAL)
+    /// Why the next episode cannot play (`title`, `text`, ...), once this one
+    /// ended or it was asked for; empty otherwise.
+    Q_PROPERTY(QVariantMap notice READ notice NOTIFY changed FINAL)
     /// The countdown's length, in seconds.
     Q_PROPERTY(int countdownSeconds READ countdownSeconds CONSTANT FINAL)
 
@@ -52,6 +55,7 @@ public:
     [[nodiscard]] QString thumbnail() const { return thumbnail_; }
     [[nodiscard]] bool counting() const noexcept { return counting_; }
     [[nodiscard]] int secondsLeft() const noexcept { return secondsLeft_; }
+    [[nodiscard]] QVariantMap notice() const { return notice_; }
     [[nodiscard]] static constexpr int countdownSeconds() noexcept { return kCountdownSeconds; }
 
     /// Plays the next episode now, countdown or not.
@@ -72,6 +76,9 @@ private:
     void onEndLeft();
     void onSourcesChanged();
     void ask(const QVariantMap& subject);
+    /// Asks for the next episode's sources; `onSourcesChanged` goes on.
+    void awaitSources();
+    void startCountdown();
     void tick();
     void clear();
 
@@ -86,6 +93,12 @@ private:
     QString thumbnail_;
     /// The subject whose sources are awaited; empty when nothing is.
     QVariantMap awaited_;
+    /// The server said this account may not play it now: its sources are
+    /// looked at before the countdown promises anything.
+    bool held_ = false;
+    /// The awaited sources start the countdown, not the episode.
+    bool countsDownNext_ = false;
+    QVariantMap notice_;
     bool counting_ = false;
     /// The episode ended before its follower was known: count down once it is.
     bool endedWaiting_ = false;

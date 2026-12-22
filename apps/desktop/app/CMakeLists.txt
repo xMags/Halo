@@ -28,6 +28,11 @@ qt_add_qml_module(halo_app
         models/SheetSubject.h
         models/HistoryModel.cpp
         models/HistoryModel.h
+        models/AllowanceModel.cpp
+        models/AllowanceModel.h
+        models/NoticeMap.h
+        models/PlaybackGate.cpp
+        models/PlaybackGate.h
         models/AppVolume.cpp
         models/AppVolume.h
         models/LineSpeedMeter.cpp

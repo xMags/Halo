@@ -148,6 +148,7 @@ SettingsModel::SettingsModel(AppData& data, AppSession& session, core::LocalPref
       appliedInterfaceScale_(prefs.interfaceScale()),
       engine_(engine),
       settings_(settings),
+      allowance_(data),
       resolver_(core::addons::AddonResolver::Options{
           std::move(transport), core::addons::AddonResolver::kDefaultTimeoutMilliseconds,
           [] { return QDateTime::currentMSecsSinceEpoch(); }}) {
@@ -247,6 +248,11 @@ void SettingsModel::setSecondarySubtitleLanguage(const QString& code) {
 
 void SettingsModel::setSubtitlePreferredOnly(bool on) {
     saveSynced({{u"subtitlePreferredOnly"_s, on}});
+}
+
+void SettingsModel::refreshAccount() {
+    probeServer();
+    allowance_.load();
 }
 
 void SettingsModel::probeServer() {

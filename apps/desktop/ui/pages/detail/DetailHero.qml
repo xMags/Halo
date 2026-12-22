@@ -15,6 +15,8 @@ Item {
     required property DetailPalette colors
     required property DetailModel model
     required property SourcesModel availability
+    /// When the title can play again; empty when it can now.
+    property string waitLabel: ""
     /// The page's horizontal gutter (32, 48 or 56 by width).
     required property real gutter
     /// What the round buttons' glass frosts, and the scroll that moves them.
@@ -264,6 +266,7 @@ Item {
                     objectName: "playButton"
                     colors: root.colors
                     text: root.model.playLabel
+                    waitLabel: root.waitLabel
                     onClicked: root.openSources()
                 }
 
@@ -278,6 +281,7 @@ Item {
                 }
 
                 GlassRound {
+                    visible: root.waitLabel.length === 0
                     colors: root.colors
                     backdrop: root.backdrop
                     tracking: root.tracking

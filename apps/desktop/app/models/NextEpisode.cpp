@@ -6,6 +6,8 @@
 
 #include <QJsonObject>
 
+#include <utility>
+
 namespace halo::app {
 
 namespace {
@@ -40,8 +42,11 @@ QString NextEpisode::title() const {
 
 void NextEpisode::clear() {
     countdown_.stop();
-    const bool had = !next_.isEmpty() || counting_;
+    const bool had = !next_.isEmpty() || counting_ || !notice_.isEmpty();
     next_.clear();
+    notice_.clear();
+    held_ = false;
+    countsDownNext_ = false;
     thumbnail_.clear();
     counting_ = false;
     secondsLeft_ = kCountdownSeconds;
@@ -116,6 +121,7 @@ void NextEpisode::ask(const QVariantMap& subject) {
                 next.remove(u"episodeLabel"_s);
             }
             next_ = next;
+            held_ = answer->value(u"notice"_s).isObject();
             thumbnail_ = video.value(u"thumbnail"_s).toString();
             emit changed();
             if (endedWaiting_) {
@@ -142,6 +148,16 @@ void NextEpisode::onEnded() {
         }
         return;
     }
+    if (held_) {
+        // Another add-on may still have it, or a new day have begun.
+        countsDownNext_ = true;
+        awaitSources();
+        return;
+    }
+    startCountdown();
+}
+
+void NextEpisode::startCountdown() {
     counting_ = true;
     secondsLeft_ = kCountdownSeconds;
     countdown_.start();
@@ -149,6 +165,11 @@ void NextEpisode::onEnded() {
 }
 
 void NextEpisode::onEndLeft() {
+    if (!notice_.isEmpty()) {
+        notice_.clear();
+        emit changed();
+    }
+    countsDownNext_ = false;
     // An answer still on its way must not start the countdown either, nor
     // sources still loading for a countdown that already ran out switch over.
     endedWaiting_ = false;
@@ -183,6 +204,11 @@ void NextEpisode::playNow() {
         counting_ = false;
         emit changed();
     }
+    countsDownNext_ = false;
+    awaitSources();
+}
+
+void NextEpisode::awaitSources() {
     awaited_ = next_;
     sources_.load(next_);
 }
@@ -193,8 +219,18 @@ void NextEpisode::onSourcesChanged() {
         return;
     }
     const QVariantMap subject = awaited_;
+    const bool countsDown = std::exchange(countsDownNext_, false);
     awaited_.clear();
     if (!playback_.active()) {
+        return;
+    }
+    if (sources_.blocked()) {
+        notice_ = sources_.notice();
+        emit changed();
+        return;
+    }
+    if (countsDown) {
+        startCountdown();
         return;
     }
     const QVariantList entries = sources_.entries();

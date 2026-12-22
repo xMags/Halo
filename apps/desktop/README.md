@@ -243,6 +243,7 @@ ones that play), each phase is one launch and prints one `SMOKE` line:
 | `playerror` | Plays a file that cannot be opened and checks the player reports why |
 | `playstatus` | Offers a small video link (`HALO_SMOKE_URL`) and checks it is held back as a "not ready" status clip |
 | `notready` | Needs `--media` under 8 MiB, so every source is a status clip: clicks Try again and Choose another source with the pointer, then checks a menu left open is gone in the next video |
+| `limits` | Needs `--plays 1 --screens 1` on a fresh fixture server: another screen takes over, Watch here instead goes on from the same place, and at the end the next episode says why it cannot play |
 | `scrub` | Plays and checks a hover-preview frame arrives from the second mpv instance |
 | `addons` | Takes an add-on for everyone off your own Home and puts it back, then turns it off for you and on again, checking Home's add-on list and the synced settings each time |
 | `addonchange` | Changes your own configurable add-on to a configured address and back, checking it keeps its place and its hidden catalogs |

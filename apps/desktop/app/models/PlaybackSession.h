@@ -1,6 +1,7 @@
 #pragma once
 
 #include "models/AppData.h"
+#include "models/PlaybackGate.h"
 #include "mpv/MpvPlayer.h"
 
 #include <QObject>
@@ -31,6 +32,9 @@ class PlaybackSession : public QObject {
     /// Set (`title`, `text`) when the link answered with a clip that says the
     /// file is not ready, instead of the file: it is not played.
     Q_PROPERTY(QVariantMap notReady READ notReady NOTIFY changed FINAL)
+    /// Set (`title`, `text`, `takeOvers`, ...) when the server said this may
+    /// not play now, or another screen took over: nothing plays behind it.
+    Q_PROPERTY(QVariantMap refusal READ refusal NOTIFY changed FINAL)
     /// What the playing video was started with: the sources sheet's subject.
     Q_PROPERTY(QVariantMap subject READ subject NOTIFY changed FINAL)
 
@@ -59,6 +63,7 @@ public:
         return subject_.value(QStringLiteral("showName")).toString();
     }
     [[nodiscard]] QVariantMap notReady() const { return notReady_; }
+    [[nodiscard]] QVariantMap refusal() const { return refusal_; }
     /// What the playing video was started with (empty when nothing plays).
     [[nodiscard]] const QVariantMap& subject() const noexcept { return subject_; }
 
@@ -72,6 +77,9 @@ public:
     /// Starts the last source again (after a not-ready clip). Nothing when
     /// nothing was started.
     Q_INVOKABLE void retry();
+    /// Stops the screen `screenId` and plays here instead, from where this
+    /// one was.
+    Q_INVOKABLE void takeOver(const QString& screenId);
 
 signals:
     void changed();
@@ -87,6 +95,27 @@ signals:
                  const QString& filename, const QStringList& headerLines, const QString& itemId);
 
 private:
+    /// What a start asks for beyond its subject and source.
+    struct StartOptions {
+        QString takeOver;
+        /// Where to play from, in place of the saved position.
+        std::optional<double> resumeAt;
+    };
+    /// A stream ready to open.
+    struct Stream {
+        QString url;
+        QStringList headerLines;
+        QString filename;
+        /// The size the add-on declared for the file.
+        std::optional<qint64> declaredBytes;
+    };
+
+    void startWith(const QVariantMap& subject, const QVariantMap& source,
+                   const StartOptions& options);
+    void refuse(const core::PlaybackNotice& notice);
+    void onTakenOver(const core::PlaybackNotice& notice);
+    /// Opens the stream unless it turns out to be a "not ready" clip.
+    void openUnlessNotReady(const Stream& stream);
     [[nodiscard]] core::WatchState snapshot(bool final) const;
     void stage(bool final);
     /// Seeks to the saved position once, when `core::resumeStep` says so.
@@ -100,6 +129,8 @@ private:
     SavedRoots savedRoots_;
     ResumesSaved resumesSaved_;
     QVariantMap notReady_;
+    QVariantMap refusal_;
+    PlaybackGate gate_;
     std::shared_ptr<core::HttpCall> probe_;
     quint64 startGeneration_ = 0;
     QTimer stageTimer_;
