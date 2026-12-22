@@ -326,6 +326,37 @@ private slots:
         QCOMPARE(rig.transport->requests.size(), size_t{0});
     }
 
+    void aDownloadLinkIsMarkedOnlyForTheServersOwn() {
+        const QString links = u"https://halo.test/play/"_s;
+        QCOMPARE(halo::core::downloadLink(links + u"a/F.mkv"_s, links),
+                 links + u"a/F.mkv?for=download"_s);
+        QCOMPARE(halo::core::downloadLink(links + u"a?x=1"_s, links),
+                 links + u"a?x=1&for=download"_s);
+        const QString other = u"https://cdn.test/F.mkv"_s;
+        QCOMPARE(halo::core::downloadLink(other, links), other);
+        QCOMPARE(halo::core::downloadLink(other, {}), other);
+    }
+
+    void playbackAnswersAreReadWithCare() {
+        using namespace halo::core;
+        // Refused without a word to show: the link itself gets to say why.
+        QVERIFY(readPlaybackVerdict({{u"allowed"_s, false}}).allowed);
+        QCOMPARE(readPlaybackVerdict({{u"allowed"_s, true}, {u"reportEverySeconds"_s, 0}})
+                     .reportEverySeconds,
+                 std::optional(5));
+        QVERIFY(!readPlaybackVerdict({{u"allowed"_s, true}}).reportEverySeconds.has_value());
+        const Allowance odd = readAllowance(
+            {{u"meter"_s, QJsonObject{{u"text"_s, u"9 left"_s},
+                                      {u"segments"_s, 1e12},
+                                      {u"remaining"_s, -4},
+                                      {u"tone"_s, u"purple"_s}}},
+             {u"refreshAt"_s, u"soon"_s}});
+        QCOMPARE(odd.meter->segments, 0);
+        QCOMPARE(odd.meter->remaining, 0);
+        QCOMPARE(odd.meter->tone, u"normal"_s);
+        QVERIFY(!odd.refreshAt.has_value());
+    }
+
     void aCallCanBeCancelled() {
         Rig rig;
         rig.transport->hold = true;

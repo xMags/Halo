@@ -8,6 +8,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QTimeZone>
 #include <QTimer>
 #include <QUrl>
 
@@ -23,6 +24,8 @@ using Qt::Literals::StringLiterals::operator""_s;
 
 /// The largest whole number a JSON number carries exactly.
 constexpr qint64 kMaxSafeInteger = 9007199254740991;
+
+constexpr int kForbidden = 403;
 
 /// A call that never leaves the building: the error is delivered from the
 /// event loop, as every answer is, and cancelling it does nothing.
@@ -62,6 +65,19 @@ std::optional<QString> planRefusalText(const QByteArray& body) {
     return text;
 }
 
+/// Whether a refusal says why in a form the pages draw (`notice`).
+bool carriesNotice(const QByteArray& body) {
+    const QJsonObject object = QJsonDocument::fromJson(body).object();
+    return readPlaybackNotice(object.value(u"notice"_s)).has_value();
+}
+
+/// A refused stream list, as the pages read one: no sources, and why.
+QJsonObject noStreamsBecause(const QJsonObject& refusal) {
+    return {{u"results"_s, QJsonArray()},
+            {u"errors"_s, QJsonArray()},
+            {u"notice"_s, refusal.value(u"notice"_s)}};
+}
+
 QByteArray encode(const QString& text) {
     return QUrl::toPercentEncoding(text);
 }
@@ -82,6 +98,11 @@ public:
 private:
     QByteArray text_;
 };
+
+/// Where the viewer is, so a server's "today" is theirs.
+void addTimeZone(Query& query) {
+    query.add(u"tz"_s, QString::fromLatin1(QTimeZone::systemTimeZoneId()));
+}
 
 bool isPlainId(const QString& text, int maximum) {
     static const QRegularExpression pattern(u"^[A-Za-z0-9_-]+\\z"_s);
@@ -191,6 +212,8 @@ struct Pending {
     QUrl url;
     QByteArray body;
     bool hasBody = false;
+    /// A refusal that carries a notice is an answer to `done`, not a failure.
+    bool readsNotices = false;
     HttpCallback done;
     std::shared_ptr<ClientCall> call = std::make_shared<ClientCall>();
 };
@@ -253,7 +276,9 @@ void onAnswer(const std::shared_ptr<detail::ClientShared>& shared,
             });
         return;
     }
-    if (answer->status < 200 || answer->status >= 300) {
+    const bool explained = pending->readsNotices && answer->status == kForbidden &&
+                           carriesNotice(answer->body);
+    if ((answer->status < 200 || answer->status >= 300) && !explained) {
         finishWithStatus(*pending, *answer);
         return;
     }
@@ -309,12 +334,15 @@ void attempt(const std::shared_ptr<detail::ClientShared>& shared,
 
 namespace {
 
+enum class Refusals { Fail, ReadNotice };
+
 /// What the typed methods share: one request, its answer read by `parse`.
 template <typename T, typename Parse>
 Call fetch(const std::shared_ptr<detail::ClientShared>& shared, const QByteArray& method,
            const QString& path, const QByteArray& query, std::optional<QJsonValue> body,
-           Parse parse, Reply<T> reply) {
+           Parse parse, Reply<T> reply, Refusals refusals = Refusals::Fail) {
     auto pending = std::make_shared<Pending>();
+    pending->readsNotices = refusals == Refusals::ReadNotice;
     pending->method = method;
     QByteArray target = shared->baseUrl.toUtf8() + path.toUtf8();
     if (!query.isEmpty()) {
@@ -502,10 +530,15 @@ Call HaloClient::getStreams(ServerAddons addons, const QString& type, const QStr
         shared_, "GET", u"/streams"_s, query.text(), std::nullopt,
         [](const HttpResponse& response) -> Result<QJsonObject> {
             auto object = objectOf(response);
-            return object ? Result<QJsonObject>(withoutActionStreams(std::move(*object)))
-                          : std::unexpected(std::move(object.error()));
+            if (!object) {
+                return std::unexpected(std::move(object.error()));
+            }
+            if (response.status == kForbidden) {
+                return noStreamsBecause(*object);
+            }
+            return withoutActionStreams(std::move(*object));
         },
-        std::move(reply));
+        std::move(reply), Refusals::ReadNotice);
 }
 
 Call HaloClient::getNextEpisode(const NextEpisodeQuery& episode, Reply<QJsonObject> reply) {
@@ -691,6 +724,35 @@ Call HaloClient::forgetMagnet(const QString& id, Reply<std::monostate> reply) {
     }
     return fetch<std::monostate>(shared_, "DELETE", u"/magnets/"_s + id, {}, std::nullopt,
                                  nothingOf, std::move(reply));
+}
+
+Call HaloClient::getAllowance(const QString& videoId, Reply<Allowance> reply) {
+    Query query;
+    addTimeZone(query);
+    if (!videoId.isEmpty()) {
+        query.add(u"videoId"_s, videoId);
+    }
+    return fetch<Allowance>(
+        shared_, "GET", u"/allowance"_s, query.text(), std::nullopt,
+        [](const HttpResponse& response) -> Result<Allowance> {
+            auto object = objectOf(response);
+            return object ? Result<Allowance>(readAllowance(*object))
+                          : std::unexpected(std::move(object.error()));
+        },
+        std::move(reply));
+}
+
+Call HaloClient::reportPlayback(const PlaybackReport& report, Reply<PlaybackVerdict> reply) {
+    Query query;
+    addTimeZone(query);
+    return fetch<PlaybackVerdict>(
+        shared_, "POST", u"/playback"_s, query.text(), playbackReportBody(report),
+        [](const HttpResponse& response) -> Result<PlaybackVerdict> {
+            auto object = objectOf(response);
+            return object ? Result<PlaybackVerdict>(readPlaybackVerdict(*object))
+                          : std::unexpected(std::move(object.error()));
+        },
+        std::move(reply));
 }
 
 QString HaloClient::proxyUrl(const QString& target) const {

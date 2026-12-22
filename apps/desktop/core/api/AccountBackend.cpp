@@ -338,6 +338,11 @@ Call AccountBackend::getStreams(const QString& type, const QString& videoId,
             const QJsonObject here = answers->second->value_or(QJsonObject());
             QJsonObject merged{{u"results"_s, joined(*server, here, u"results"_s)},
                                {u"errors"_s, joined(*server, here, u"errors"_s)}};
+            // The server held its own sources back and said why; what the own
+            // add-ons found still plays.
+            if (const QJsonValue notice = server->value(u"notice"_s); notice.isObject()) {
+                merged.insert(u"notice"_s, notice);
+            }
             // Ranked across every add-on at once, as the server ranks.
             reply(rankStreamResults(std::move(merged), ranking));
         };

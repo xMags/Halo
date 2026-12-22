@@ -13,6 +13,8 @@ Capabilities readCapabilities(const QJsonObject& answer) {
     capabilities.lookup = answer.value(u"lookup"_s) == true;
     capabilities.magnets = magnets.value(u"enabled"_s) == true;
     capabilities.magnetsCachedOnly = magnets.value(u"cachedOnly"_s) != false;
+    capabilities.playbackRules = answer.value(u"playbackRules"_s) == true;
+    capabilities.playLinks = answer.value(u"playLinks"_s).toString();
     return capabilities;
 }
 

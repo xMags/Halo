@@ -1,6 +1,7 @@
 #pragma once
 
 #include "api/Backend.h"
+#include "api/PlaybackRules.h"
 #include "api/TokenProvider.h"
 #include "api/Types.h"
 #include "async/Reply.h"
@@ -112,6 +113,14 @@ public:
     Call addMagnet(const QString& infoHash, const QString& name, Reply<QJsonObject> reply);
     Call getMagnet(const QString& id, Reply<QJsonObject> reply);
     Call forgetMagnet(const QString& id, Reply<std::monostate> reply);
+
+    // Rules about playing through the server's own sources (servers whose
+    // capabilities say `playbackRules`).
+    /// The counter, and whether `videoId` can play; an empty id asks for the
+    /// counter alone.
+    Call getAllowance(const QString& videoId, Reply<Allowance> reply);
+    /// Asks before a link plays, and says how playback goes on.
+    Call reportPlayback(const PlaybackReport& report, Reply<PlaybackVerdict> reply);
 
     /// The URL that fetches `target` through the API's proxy.
     [[nodiscard]] QString proxyUrl(const QString& target) const;

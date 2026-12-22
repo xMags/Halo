@@ -292,6 +292,38 @@ private slots:
         QCOMPARE(fixture.transport->callsTo(kServer + u"/addons"_s), 3);
         QCOMPARE(fixture.askedOwn(), ownBefore);
     }
+
+    // A server that holds its own sources back says why; the account's own
+    // add-ons still play.
+    void aRefusedServerLeavesTheOwnAddonsSources() {
+        Fixture fixture;
+        const QJsonObject notice{{u"title"_s, u"All used"_s}, {u"label"_s, u"Back at midnight"_s}};
+        fixture.transport->json(kServer + u"/streams?type=movie&videoId=tt1&ownAddons=device"_s,
+                                {{u"error"_s, u"All used."_s},
+                                 {u"code"_s, u"plan_limit_reached"_s},
+                                 {u"notice"_s, notice}},
+                                403);
+        fixture.transport->json(u"https://own.test/stream/movie/tt1.json"_s,
+                                streamsOf(u"https://cdn.test/o.mkv"_s, u"Film"_s));
+        const auto streams = run<QJsonObject>([&](Reply<QJsonObject> reply) {
+            return fixture.backend->getStreams(u"movie"_s, u"tt1"_s, {}, std::move(reply));
+        });
+        QVERIFY(streams.has_value());
+        QCOMPARE(streams->value(u"results"_s).toArray().size(), 1);
+        QCOMPARE(streams->value(u"notice"_s).toObject(), notice);
+    }
+
+    // Any other refusal is still the request's failure.
+    void aRefusalWithoutANoticeIsAFailure() {
+        Fixture fixture;
+        fixture.transport->json(kServer + u"/streams?type=movie&videoId=tt1&ownAddons=device"_s,
+                                {{u"error"_s, u"forbidden"_s}}, 403);
+        const auto streams = run<QJsonObject>([&](Reply<QJsonObject> reply) {
+            return fixture.backend->getStreams(u"movie"_s, u"tt1"_s, {}, std::move(reply));
+        });
+        QVERIFY(!streams.has_value());
+        QCOMPARE(streams.error().status, 403);
+    }
 };
 
 QTEST_GUILESS_MAIN(AccountBackendTest)

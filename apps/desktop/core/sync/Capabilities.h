@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QString>
 
 namespace halo::core {
 
@@ -15,6 +16,11 @@ struct Capabilities {
     bool magnets = false;
     /// While magnets are offered: only cached files are added.
     bool magnetsCachedOnly = true;
+    /// The server has rules about playing through its own sources: a counter
+    /// to show, and a question to ask before one of its links plays.
+    bool playbackRules = false;
+    /// What each of those links starts with; empty when it did not say.
+    QString playLinks;
 
     friend bool operator==(const Capabilities&, const Capabilities&) = default;
 };

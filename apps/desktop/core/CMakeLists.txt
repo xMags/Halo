@@ -51,6 +51,8 @@ halo_add_library(halo_core
         api/HaloClient.h
         api/Backend.h
         api/Bounded.h
+        api/PlaybackRules.cpp
+        api/PlaybackRules.h
         api/Json.cpp
         api/Json.h
         api/TokenProvider.h
