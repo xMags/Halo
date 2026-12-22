@@ -1205,7 +1205,7 @@ Item {
                 Row2 {
                     label: qsTr("Show what I'm watching")
                     iconName: "chat"
-                    hint: qsTr("Rich Presence in your Discord status. Only the title and poster are shared. Off by default.")
+                    hint: qsTr("Rich Presence in your Discord status. Only the title and poster are shared.")
 
                     Toggle {
                         checked: root.model.discordPresence

@@ -12,7 +12,7 @@
 namespace halo::app {
 
 /// Tells Discord what is playing, when the person has turned that on
-/// (Settings, off by default). It reads the player once a second and on every
+/// (Settings, on by default). It reads the player once a second and on every
 /// change, and hands the service a snapshot; the service decides what to
 /// show and what to send. The activity is cleared when playback stops and
 /// when the program ends. GUI thread only.
