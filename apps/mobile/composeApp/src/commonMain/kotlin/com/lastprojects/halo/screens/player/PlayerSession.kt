@@ -143,6 +143,13 @@ internal class PlayerSession internal constructor(
     var asking by mutableStateOf(false)
         private set
 
+    /**
+     * The link may be opened: it needs nobody's leave, or the server gave it.
+     * Until then nothing may read it, since that is what counts as a play.
+     */
+    internal var linkMayOpen by mutableStateOf(false)
+        private set
+
     /** Why this may not play here now, or no longer does: the plan's limit, or another screen took over. */
     var refusal by mutableStateOf<PlaybackNotice?>(null)
         private set
@@ -233,6 +240,7 @@ internal class PlayerSession internal constructor(
         val streams = !context.isDownload && isWebAddress(context.url)
         // Asked first: opening one of the server's own links is what counts as a play.
         if (streams && !mayPlayHere(takeOver)) return
+        linkMayOpen = true
         val resuming = context.recordsHistory && resumes && resumeAt == null
         // Where the engine can open a file at a place, it opens at the cached
         // one (a cache read, no network), so the file is not started from the
@@ -670,6 +678,7 @@ internal fun rememberPlayerSession(
         // about it: the point of a download is that it plays with no network.
         // A fingerprint the addon supplied needs no hashing either.
         if (fingerprintSettled) return@LaunchedEffect
+        snapshotFlow { session.linkMayOpen }.first { it }
         // The size the addon declared is handed over rather than rediscovered:
         // hashing already costs two range reads against the same host the engine
         // is streaming from, and asking it for a number we were given is two
