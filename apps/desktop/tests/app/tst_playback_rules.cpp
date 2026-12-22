@@ -253,6 +253,23 @@ private slots:
                                   PlaybackGate::kSendMilliseconds + 2000);
         QCOMPARE(rig.reports().last().value(u"state"_s).toString(), u"stopped"_s);
     }
+
+    void aCounterThatCouldNotBeAskedForIsAskedForAgain() {
+        Rig rig;
+        QVERIFY(rig.ready());
+        rig.transport->json(allowanceUrl({}), {{u"meter"_s, meter(0)}});
+        AllowanceModel allowance(rig.data, nullptr, 100);
+        allowance.load();
+        QTRY_COMPARE(allowance.meter().value(u"text"_s).toString(), u"0 left"_s);
+
+        rig.transport->json(allowanceUrl({}), {}, 500);
+        allowance.refresh();
+        QTest::qWait(30);
+        // Still what the server last said.
+        QCOMPARE(allowance.meter().value(u"text"_s).toString(), u"0 left"_s);
+        rig.transport->json(allowanceUrl({}), {{u"meter"_s, meter(3)}});
+        QTRY_COMPARE(allowance.meter().value(u"text"_s).toString(), u"3 left"_s);
+    }
 };
 
 QTEST_GUILESS_MAIN(PlaybackRulesTest)

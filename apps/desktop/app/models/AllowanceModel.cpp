@@ -19,7 +19,8 @@ constexpr qint64 kLongestWaitMilliseconds = 6 * 60 * 60 * 1000;
 
 }  // namespace
 
-AllowanceModel::AllowanceModel(AppData& data, QObject* parent) : QObject(parent), data_(data) {
+AllowanceModel::AllowanceModel(AppData& data, QObject* parent, int retryMilliseconds)
+    : QObject(parent), data_(data), retryMilliseconds_(retryMilliseconds) {
     refreshTimer_.setSingleShot(true);
     connect(&refreshTimer_, &QTimer::timeout, this, &AllowanceModel::refresh);
     connect(&data_.capabilities, &core::CapabilitiesRepository::changed, this,
@@ -75,9 +76,14 @@ void AllowanceModel::ask() {
     }
     static_cast<void>(
         client->getAllowance(videoId_, [this, generation](core::Result<core::Allowance> answer) {
-            // A failure keeps what is shown: the server still has the last
-            // word when something plays.
-            if (generation != generation_ || !answer) {
+            if (generation != generation_) {
+                return;
+            }
+            // A failure keeps what is shown and asks again later: the server
+            // still has the last word when something plays, but a counter
+            // that is back must not read as used up.
+            if (!answer) {
+                refreshTimer_.start(retryMilliseconds_);
                 return;
             }
             show(std::move(*answer));

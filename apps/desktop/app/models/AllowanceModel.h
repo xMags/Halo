@@ -26,7 +26,11 @@ class AllowanceModel : public QObject {
     Q_PROPERTY(QVariantMap meter READ meter NOTIFY changed FINAL)
 
 public:
-    explicit AllowanceModel(AppData& data, QObject* parent = nullptr);
+    /// How soon a question that got no answer is asked again.
+    static constexpr int kRetryMilliseconds = 60'000;
+
+    explicit AllowanceModel(AppData& data, QObject* parent = nullptr,
+                            int retryMilliseconds = kRetryMilliseconds);
 
     [[nodiscard]] QVariantMap meter() const;
     [[nodiscard]] const std::optional<core::PlaybackNotice>& notice() const noexcept {
@@ -55,6 +59,7 @@ private:
     /// Whether a page wants an answer at all.
     bool followed_ = false;
     quint64 generation_ = 0;
+    int retryMilliseconds_;
     QTimer refreshTimer_;
 };
 
