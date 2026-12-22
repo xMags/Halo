@@ -134,6 +134,11 @@ internal fun TvSurroundPlayback(
         if (why == null) {
             // It plays here: its next opening starts here, its rate known before its picture.
             sound.sources.remember(context.url, now.videoFormat.frameRate)
+            if (now.videoFormat.frameRate == null) {
+                // Measured from the frames only once it plays.
+                val rate = snapshotFlow { latest.videoFormat.frameRate }.first { it != null }
+                sound.sources.remember(context.url, rate)
+            }
             return@LaunchedEffect
         }
         backToMpv(
