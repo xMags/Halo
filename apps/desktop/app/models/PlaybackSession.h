@@ -120,6 +120,8 @@ private:
     void onTakenOver(const core::PlaybackNotice& notice);
     /// Opens the stream unless it turns out to be a "not ready" clip.
     void openUnlessNotReady(const Stream& stream);
+    /// Calls that look at the link off: its video no longer opens.
+    void dropProbe();
     [[nodiscard]] core::WatchState snapshot(bool final) const;
     void stage(bool final);
     /// Seeks to the saved position once, when `core::resumeStep` says so.

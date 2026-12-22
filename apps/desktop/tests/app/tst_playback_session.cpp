@@ -15,6 +15,8 @@
 using halo::app::NextEpisode;
 using halo::app::PlaybackSession;
 using halo::app::SourcesModel;
+using halo::testing::elsewhere;
+using halo::testing::kLink;
 using halo::testing::kServer;
 using halo::testing::Rig;
 using halo::testing::streamsUrl;
@@ -92,6 +94,48 @@ private slots:
         QVERIFY(playback.resting());
         QTRY_VERIFY_WITH_TIMEOUT(rig.reports().size() >= 2, 8000);
         QCOMPARE(rig.reports().last().value(u"state"_s).toString(), u"paused"_s);
+    }
+
+    void aScreenTakenOverBeforeItsVideoOpensStaysStopped() {
+        Rig rig;
+        QVERIFY(rig.ready());
+        rig.allows({{u"allowed"_s, true}, {u"reportEverySeconds"_s, 5}});
+        rig.transport->hang(kLink);
+        PlaybackSession playback(rig.data, *player_, [] { return QStringList(); }, {});
+        QSignalSpy opened(&playback, &PlaybackSession::opened);
+        playback.start({{u"videoId"_s, u"tt1"_s}, {u"itemId"_s, u"movie:tt1"_s}},
+                       {{u"url"_s, kLink}});
+        QTRY_VERIFY(rig.transport->calls.contains(kLink));
+
+        // The link is still being looked at when another screen starts.
+        rig.allows({{u"allowed"_s, false}, {u"notice"_s, elsewhere()}});
+        player_->setPaused(true);
+        QTRY_VERIFY(!playback.refusal().isEmpty());
+        rig.transport->answerHung({});
+        QTest::qWait(100);
+        QCOMPARE(opened.size(), 0);
+        QVERIFY(playback.active());
+    }
+
+    void aRefusalTakesThePlaceOfTheCardBeforeIt() {
+        const QString slate = u"https://slate.elfhosted.com/downloading.mp4"_s;
+        Rig rig;
+        QVERIFY(rig.ready());
+        rig.allows({{u"allowed"_s, true}, {u"reportEverySeconds"_s, 5}});
+        // The clip that says "not ready" is on a host of its own.
+        rig.transport->redirect(kLink, slate);
+        rig.transport->text(slate, "x", 206);
+        PlaybackSession playback(rig.data, *player_, [] { return QStringList(); }, {});
+        QSignalSpy opened(&playback, &PlaybackSession::opened);
+        playback.start({{u"videoId"_s, u"tt1"_s}, {u"itemId"_s, u"movie:tt1"_s}},
+                       {{u"url"_s, kLink}});
+        QTRY_VERIFY(!playback.notReady().isEmpty());
+        QCOMPARE(opened.size(), 0);
+
+        rig.allows({{u"allowed"_s, false}, {u"notice"_s, elsewhere()}});
+        player_->setPaused(true);
+        QTRY_VERIFY(!playback.refusal().isEmpty());
+        QVERIFY(playback.notReady().isEmpty());
     }
 
     void aNextEpisodeThatIsHeldBackLeavesThisOnePlaying() {

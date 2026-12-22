@@ -115,6 +115,7 @@ void PlaybackSession::takeOver(const QString& screenId) {
 
 void PlaybackSession::refuse(const core::PlaybackNotice& notice) {
     refusal_ = noticeMap(notice);
+    notReady_.clear();
     stageTimer_.stop();
     reportTimer_.stop();
     lengthWait_.stop();
@@ -129,6 +130,7 @@ void PlaybackSession::onTakenOver(const core::PlaybackNotice& notice) {
     resumeAt_ = player_.intendedPosition();
     stage(false);
     data_.reportWatchStates({});
+    dropProbe();
     player_.stop();
     refuse(notice);
 }
@@ -276,6 +278,14 @@ void PlaybackSession::openUnlessNotReady(const Stream& stream) {
     probe_ = core::sendAcrossHosts(transport, std::move(request), onAnswer);
 }
 
+void PlaybackSession::dropProbe() {
+    ++startGeneration_;
+    if (probe_) {
+        probe_->cancel();
+        probe_.reset();
+    }
+}
+
 void PlaybackSession::open(const QString& url, const QStringList& headerLines,
                            const QString& filename) {
     player_.loadFile(url, headerLines);
@@ -324,11 +334,7 @@ void PlaybackSession::stop() {
     }
     stage(false);
     active_ = false;
-    ++startGeneration_;
-    if (probe_) {
-        probe_->cancel();
-        probe_.reset();
-    }
+    dropProbe();
     gate_.leave();
     notReady_.clear();
     refusal_.clear();

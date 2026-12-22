@@ -80,7 +80,8 @@ void PresenceBridge::onPlaybackChanged() {
 
 core::discord::PlaybackSnapshot PresenceBridge::snapshot() const {
     core::discord::PlaybackSnapshot state;
-    state.fileSerial = fileLoaded_ ? fileSerial_ : 0;
+    // Nothing is watched behind the card of a screen another one took over.
+    state.fileSerial = fileLoaded_ && playback_.refusal().isEmpty() ? fileSerial_ : 0;
     state.seekSerial = seekSerial_;
     state.ended = ended_;
     state.buffering = player_.buffering();
