@@ -349,7 +349,7 @@ internal class PlayerSession internal constructor(
         val start = if (early != null) resumePosition(early.state, durationSeconds = null) else startedAt
         if (start != startedAt) {
             // The viewer moved it already, while it loads: their place stands.
-            if (playback.state.value.seekTargetSeconds != null) return@coroutineScope opening.cancel()
+            if (playback.seeksSinceLoad > 0) return@coroutineScope opening.cancel()
             playback.seekTo(start ?: 0.0)
         }
 

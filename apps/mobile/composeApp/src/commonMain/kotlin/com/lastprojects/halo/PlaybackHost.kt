@@ -59,6 +59,10 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
 
     private var held: HeldStart? = null
 
+    /** How often the file loaded last was moved, by the viewer or for them; a held file is not moved. */
+    var seeksSinceLoad = 0
+        private set
+
     suspend fun onEvent(event: PlayerEvent) {
         val hold = held
         if (hold != null && event != PlayerEvent.Teardown) {
@@ -85,6 +89,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
 
     suspend fun play(item: MediaItem, startPositionSeconds: Double? = null) {
         held = null
+        seeksSinceLoad = 0
         // Published before the load is awaited, so a screen for the new item
         // never reads the previous one's position, tracks or end as its own.
         playerPresenter.start(item, onLoading = ::publish, startPositionSeconds = startPositionSeconds)
@@ -106,6 +111,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
     suspend fun playHeld(item: MediaItem, startPositionSeconds: Double? = null): HeldStart {
         val hold = HeldStart()
         held = hold
+        seeksSinceLoad = 0
         playerPresenter.setPaused(true)
         playerPresenter.start(item, onLoading = ::publish, startPositionSeconds = startPositionSeconds)
         // Again after the load: another engine may have taken the file, whose pause is its own.
@@ -159,7 +165,13 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
         publish()
     }
 
+    /**
+     * Nothing while a file is held: its place is not shown yet, so a skip
+     * would count from the start and lose where the video was left.
+     */
     suspend fun seekTo(positionSeconds: Double) {
+        if (held != null) return
+        seeksSinceLoad++
         playerPresenter.seekTo(positionSeconds, onTargetSet = ::publish)
         publish()
     }
@@ -175,6 +187,8 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
 
     /** A remote press's seek: the nearest keyframe that way; see [PlayerPort.seekNearKeyframe]. */
     suspend fun seekNearKeyframe(positionSeconds: Double, forward: Boolean) {
+        if (held != null) return
+        seeksSinceLoad++
         playerPresenter.seekNearKeyframe(positionSeconds, forward, onTargetSet = ::publish)
         publish()
     }

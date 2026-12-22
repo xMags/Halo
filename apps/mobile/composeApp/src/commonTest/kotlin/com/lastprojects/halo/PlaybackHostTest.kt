@@ -142,6 +142,30 @@ class PlaybackHostTest {
     }
 
     @Test
+    fun aSkipDuringTheHoldDoesNotLoseThePlaceTheFileOpensAt() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+
+        val held = host.playHeld(current, startPositionSeconds = 3_600.0)
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 7_200.0))
+        host.onEvent(PlayerEvent.PositionChanged(3_600.0))
+        // Nobody sees the place yet, so these would count from zero.
+        host.skipBy(10.0)
+        host.seekNearKeyframe(10.0, forward = true)
+        host.seekTo(0.0)
+        assertEquals(emptyList(), port.seeks)
+        assertEquals(0, host.seeksSinceLoad)
+
+        host.startHeld(held)
+        assertEquals(3_600.0, host.state.value.positionSeconds)
+        host.skipBy(10.0)
+        assertEquals(listOf(3_610.0), port.seeks)
+        assertEquals(1, host.seeksSinceLoad)
+        host.play(next)
+        assertEquals(0, host.seeksSinceLoad)
+    }
+
+    @Test
     fun aDroppedFileNeverStartsAndTheNextOnePlays() = runTest {
         val port = RecordingPlayerPort()
         val host = PlaybackHost(port)
