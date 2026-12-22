@@ -169,9 +169,10 @@ halo_apply_warnings(halo)
 set_target_properties(halo PROPERTIES
     WIN32_EXECUTABLE TRUE
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-# Halo.exe on Windows; `halo`, the target's own name, elsewhere.
+# HaloPlayer.exe on Windows: Discord takes any program called halo.exe for the
+# game of that name. `halo`, the target's own name, elsewhere.
 if(WIN32)
-    set_target_properties(halo PROPERTIES OUTPUT_NAME Halo)
+    set_target_properties(halo PROPERTIES OUTPUT_NAME HaloPlayer)
 endif()
 
 if(HALO_MPV_LIBRARY)
@@ -208,7 +209,7 @@ if(WIN32)
         install(CODE "
             execute_process(
                 COMMAND \"${QT6_INSTALL_PREFIX}/bin/windeployqt.exe\"
-                        \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/Halo.exe\"
+                        \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/HaloPlayer.exe\"
                         --qmldir \"${CMAKE_CURRENT_SOURCE_DIR}/../ui\"
                         --no-translations --no-system-d3d-compiler --no-opengl-sw
                         --no-compiler-runtime --force

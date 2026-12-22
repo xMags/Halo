@@ -288,7 +288,7 @@ Build, test and run on Windows:
 Set-Location apps/desktop
 scripts\build-qt.ps1    # once: builds Qt 6.10.3 with Halo's text patches
 scripts\check.ps1
-.\build\windows-msvc-release\Halo.exe
+.\build\windows-msvc-release\HaloPlayer.exe
 ```
 
 On Windows the app builds against that patched, static Qt, linked into the executable (see [`apps/desktop/third_party/qt/README.md`](apps/desktop/third_party/qt/README.md)); `HALO_QT_DIR` names another kit. On Linux, run `scripts/check.sh`. `scripts/package.ps1` builds the Windows installer. See [`apps/desktop/README.md`](apps/desktop/README.md) for the layout, HDR, the self-tests and the smoke tests.
