@@ -138,6 +138,20 @@ private slots:
         QVERIFY(playback.notReady().isEmpty());
     }
 
+    void aFailedVideoLeavesNoErrorOverTheNextOne() {
+        Rig rig(true, kDeadPlayLinks);
+        QVERIFY(rig.ready());
+        rig.allows({{u"allowed"_s, true}});
+        PlaybackSession playback(rig.data, *player_, [] { return QStringList(); }, {});
+        const QVariantMap subject{{u"videoId"_s, u"tt1"_s}, {u"itemId"_s, u"movie:tt1"_s}};
+        playback.start(subject, {{u"url"_s, kDeadPlayLinks + u"abc/Film.mkv"_s}});
+        QTRY_VERIFY_WITH_TIMEOUT(!player_->playbackError().isEmpty(), 10000);
+
+        // The next one waits for the server's answer before it opens.
+        playback.start(subject, {{u"url"_s, kDeadPlayLinks + u"def/Film.mkv"_s}});
+        QVERIFY(player_->playbackError().isEmpty());
+    }
+
     void aNextEpisodeThatIsHeldBackLeavesThisOnePlaying() {
         QTemporaryDir downloads;
         QFile episode(downloads.filePath(u"episode.wav"_s));

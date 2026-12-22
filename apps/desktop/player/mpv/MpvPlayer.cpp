@@ -700,6 +700,12 @@ void MpvPlayer::stop() {
     resumeTarget_.reset();
     atEnd_ = false;
     forgetSeek();
+    // What went wrong with this file says nothing about the next one.
+    stoppedShort_ = false;
+    if (!playbackError_.isEmpty()) {
+        playbackError_.clear();
+        emit playbackErrorChanged();
+    }
     static_cast<void>(commandAsync({QStringLiteral("stop")}));
 }
 
