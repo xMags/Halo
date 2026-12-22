@@ -47,6 +47,7 @@ void NextEpisode::clear() {
     notice_.clear();
     held_ = false;
     countsDownNext_ = false;
+    ended_ = false;
     thumbnail_.clear();
     counting_ = false;
     secondsLeft_ = kCountdownSeconds;
@@ -135,6 +136,7 @@ void NextEpisode::onEnded() {
     if (!playback_.active() || counting_) {
         return;
     }
+    ended_ = true;
     // Autoplay is on unless the account turned it off.
     if (!data_.settings.value().value(u"autoplayNextEpisode"_s).toBool(true)) {
         return;
@@ -165,6 +167,7 @@ void NextEpisode::startCountdown() {
 }
 
 void NextEpisode::onEndLeft() {
+    ended_ = false;
     if (!notice_.isEmpty()) {
         notice_.clear();
         emit changed();
@@ -225,6 +228,11 @@ void NextEpisode::onSourcesChanged() {
         return;
     }
     if (sources_.blocked()) {
+        // A card would stand in the way of the episode still playing.
+        if (!ended_) {
+            emit heldBack(sources_.notice());
+            return;
+        }
         notice_ = sources_.notice();
         emit changed();
         return;

@@ -144,21 +144,26 @@ Item {
         }
     }
 
-    // The video plays on after the switch: the note goes by itself, unless
-    // another notice has taken its place.
+    // The video plays on behind it: the note goes by itself, unless another
+    // notice has taken its place.
+    function showPassingNotice(text: string) {
+        root.notice = text
+        passingNoticeTimer.text = text
+        passingNoticeTimer.restart()
+    }
+
     Connections {
         target: root.player
 
         function onFellBackToSoftware() {
-            root.notice = decoderNoticeTimer.text
-            decoderNoticeTimer.restart()
+            root.showPassingNotice(qsTr("Switched to software decoding"))
         }
     }
 
     Timer {
-        id: decoderNoticeTimer
+        id: passingNoticeTimer
 
-        readonly property string text: qsTr("Switched to software decoding")
+        property string text: ""
 
         interval: 6000
         onTriggered: {
@@ -177,6 +182,10 @@ Item {
                 root.upNextOpen = false
             if (root.nextEpisode.counting)
                 root.menu = ""
+        }
+
+        function onHeldBack(notice: var) {
+            root.showPassingNotice(notice.title)
         }
     }
 

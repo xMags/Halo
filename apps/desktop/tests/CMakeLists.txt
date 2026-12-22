@@ -257,7 +257,7 @@ if(HALO_MPV_LIBRARY OR LINUX)
         SOURCES app/tst_app_volume.cpp
         DEPENDS halo_app halo_player)
 
-    # A card in the video's place.
+    # A card in the video's place, and a next episode that cannot play.
     halo_add_test(tst_app_playback_session
         SOURCES app/tst_playback_session.cpp
         DEPENDS halo_app halo_appplugin halo_player)

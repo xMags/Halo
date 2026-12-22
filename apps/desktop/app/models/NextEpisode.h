@@ -37,7 +37,7 @@ class NextEpisode : public QObject {
     /// Seconds left before the next episode plays.
     Q_PROPERTY(int secondsLeft READ secondsLeft NOTIFY changed FINAL)
     /// Why the next episode cannot play (`title`, `text`, ...), once this one
-    /// ended or it was asked for; empty otherwise.
+    /// ended; empty otherwise.
     Q_PROPERTY(QVariantMap notice READ notice NOTIFY changed FINAL)
     /// The countdown's length, in seconds.
     Q_PROPERTY(int countdownSeconds READ countdownSeconds CONSTANT FINAL)
@@ -65,6 +65,9 @@ public:
 
 signals:
     void changed();
+    /// The next episode was asked for while this one plays on, and cannot
+    /// play: `notice` says why, as the property does at the end.
+    void heldBack(const QVariantMap& notice);
     /// The next episode has no source to play by itself: its sources sheet
     /// should open for `subject`, in place of the player.
     void sourcesNeeded(const QVariantMap& subject);
@@ -100,6 +103,8 @@ private:
     bool countsDownNext_ = false;
     QVariantMap notice_;
     bool counting_ = false;
+    /// The episode stands at its end.
+    bool ended_ = false;
     /// The episode ended before its follower was known: count down once it is.
     bool endedWaiting_ = false;
     int secondsLeft_ = kCountdownSeconds;
