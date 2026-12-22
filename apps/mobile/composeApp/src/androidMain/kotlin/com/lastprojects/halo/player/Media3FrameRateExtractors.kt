@@ -2,6 +2,7 @@ package com.lastprojects.halo.player
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
@@ -19,9 +20,8 @@ import androidx.media3.extractor.text.SubtitleParser
  * with it. Read here as the header is parsed, before a frame is decoded.
  */
 
-/** Matroska's `TrackEntry` element, and its video track type. */
+/** Matroska's `TrackEntry` element. */
 private const val TrackEntryId = 0xAE
-private const val VideoTrackType = 1
 
 /** The frame rate a frame lasting [durationNs] gives, snapped to a standard rate; null for none. */
 internal fun frameRateOfDuration(durationNs: Long): Double? {
@@ -41,7 +41,8 @@ private class FrameRateMatroskaExtractor(
     override fun endMasterElement(id: Int) {
         if (id == TrackEntryId && !reported) {
             val track = runCatching { getCurrentTrack(id) }.getOrNull()
-            if (track != null && track.type == VideoTrackType) {
+            // Media3 stores its own track type here, not Matroska's number (video 1, sound 2).
+            if (track != null && track.type == C.TRACK_TYPE_VIDEO) {
                 frameRateOfDuration(track.defaultSampleDurationNs.toLong())?.let { rate ->
                     reported = true
                     onRate(rate)
