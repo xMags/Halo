@@ -11,6 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -525,6 +527,9 @@ internal class Fixture(
     val store: MemoryDeviceStore = MemoryDeviceStore(),
 ) {
     val calls = mutableListOf<String>()
+
+    // Several addons are asked at once, each on a thread of its own.
+    private val callsLock = Mutex()
     private val table = mapOf(
         CatalogAddon to manifestJson(
             manifest(
@@ -541,7 +546,7 @@ internal class Fixture(
     private val http = HttpClient(
         MockEngine { request ->
             val url = request.url.toString()
-            calls += url
+            callsLock.withLock { calls += url }
             when (val route = table[url]) {
                 null -> respond("not found", HttpStatusCode.NotFound)
                 Hang -> awaitCancellation()

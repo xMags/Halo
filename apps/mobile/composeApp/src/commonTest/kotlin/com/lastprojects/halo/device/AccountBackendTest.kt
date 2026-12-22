@@ -13,6 +13,8 @@ import io.ktor.http.headersOf
 import com.lastprojects.halo.api.HaloClient
 import com.lastprojects.halo.auth.EpochClock
 import com.lastprojects.halo.auth.TokenProvider
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -37,6 +39,9 @@ private val AddonList = """{"global":[{"id":"g1","manifest":${manifest("global")
 /** A server and the account's addons, answering by URL; every request is recorded. */
 private class Rig(serverSplits: Boolean = true, disabled: Set<String> = emptySet()) {
     val asked = mutableListOf<HttpRequestData>()
+
+    // The server and the addons are asked at once, each on a thread of its own.
+    private val askedLock = Mutex()
     val routes = mutableMapOf<String, Pair<Int, String>>()
     var addons = AddonList
 
@@ -46,7 +51,7 @@ private class Rig(serverSplits: Boolean = true, disabled: Set<String> = emptySet
     }
 
     private val engine = MockEngine { request ->
-        asked += request
+        askedLock.withLock { asked += request }
         val url = request.url.toString()
         val (status, body) = when {
             url == "$Server/addons" && request.method == HttpMethod.Get -> 200 to addons
