@@ -32,7 +32,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.PlatformDependencies
@@ -96,6 +99,7 @@ internal fun TvSignInScreen(
     var server by remember { mutableStateOf(serverUrl) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var submission by remember { mutableStateOf<Job?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // What the built-in or remembered server offers for signing in with a
@@ -143,6 +147,13 @@ internal fun TvSignInScreen(
         showForm = false
     }
 
+    /** How the server at [address] signs in, or null when it does not answer. */
+    suspend fun signInOf(address: String): AuthConfig? {
+        val config = runCatching { dependencies.authConfigSource.fetch(address) }.getOrNull()
+        currentCoroutineContext().ensureActive()
+        return config
+    }
+
     // A typed server that lets a phone approve the TV goes to its code:
     // straight away when only the address was given, or once it turns out
     // not to take a password.
@@ -155,9 +166,9 @@ internal fun TvSignInScreen(
         }
         busy = true
         error = null
-        scope.launch {
+        submission = scope.launch {
             if (username.isBlank() || password.isEmpty()) {
-                val config = runCatching { dependencies.authConfigSource.fetch(address) }.getOrNull()
+                val config = signInOf(address)
                 val offer = config?.let(::offerOf)
                 when {
                     offer != null -> usePhone(address, offer)
@@ -171,7 +182,7 @@ internal fun TvSignInScreen(
                     PasswordSignInOutcome.SignedIn -> Unit
                     is PasswordSignInOutcome.Failed -> error = outcome.message
                     PasswordSignInOutcome.NotPasswordServer -> {
-                        val offer = runCatching { dependencies.authConfigSource.fetch(address) }.getOrNull()?.let(::offerOf)
+                        val offer = signInOf(address)?.let(::offerOf)
                         if (offer != null) usePhone(address, offer) else error = TvWebSignInMessage
                     }
                 }
@@ -180,10 +191,14 @@ internal fun TvSignInScreen(
         }
     }
 
-    BackHandler(enabled = showForm) {
+    fun leaveForm() {
+        submission?.cancel()
+        busy = false
         showForm = false
         error = null
     }
+
+    BackHandler(enabled = showForm, onBack = ::leaveForm)
 
     Box(Modifier.fillMaxSize().background(HaloColors.Background)) {
         Row(
@@ -231,10 +246,7 @@ internal fun TvSignInScreen(
                         onUsername = { username = it; error = null },
                         onPassword = { password = it; error = null },
                         onSubmit = ::submit,
-                        onBack = {
-                            showForm = false
-                            error = null
-                        },
+                        onBack = ::leaveForm,
                     )
                 } else if (offerChecked) {
                     val offer = phoneOffer

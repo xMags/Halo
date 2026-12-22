@@ -190,6 +190,7 @@ internal fun SignInScreen(
     var formServer by remember { mutableStateOf(rememberedServerUrl?.takeIf { it != serverUrl }.orEmpty()) }
     var formUsername by remember { mutableStateOf("") }
     var formPassword by remember { mutableStateOf("") }
+    var formJob by remember { mutableStateOf<Job?>(null) }
     var formBusy by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var formSignedIn by remember { mutableStateOf(false) }
@@ -199,7 +200,7 @@ internal fun SignInScreen(
         if (formBusy) return
         formBusy = true
         formError = null
-        scope.launch {
+        formJob = scope.launch {
             when (val outcome = custom.beginSingleSignOn(formServer)) {
                 SingleSignOnOutcome.BrowserOpened -> Unit
                 is SingleSignOnOutcome.Failed -> formError = outcome.message
@@ -211,8 +212,10 @@ internal fun SignInScreen(
         }
     }
 
-    /** Leaves the browser wait for the form, for a sign-in the user closed without finishing. */
+    /** Gives up the form's sign-in, still being asked for or waiting in the browser. */
     fun stopWaiting() {
+        formJob?.cancel()
+        formBusy = false
         custom.editServerUrl(formServer)
         customState = custom.state
     }
@@ -221,7 +224,7 @@ internal fun SignInScreen(
         if (formBusy) return
         formBusy = true
         formError = null
-        scope.launch {
+        formJob = scope.launch {
             when (val outcome = custom.signInWithPassword(formServer, formUsername, formPassword)) {
                 PasswordSignInOutcome.SignedIn -> formSignedIn = true
                 is PasswordSignInOutcome.Failed -> formError = outcome.message
