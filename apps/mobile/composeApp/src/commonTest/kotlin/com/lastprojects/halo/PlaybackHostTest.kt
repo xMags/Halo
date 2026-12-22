@@ -38,6 +38,24 @@ class PlaybackHostTest {
     }
 
     @Test
+    fun aFileMovedBeforeItOpensStartsThereWithNothingLeftToLand() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+        host.play(current)
+
+        host.seekTo(30.0)
+        assertEquals(listOf(30.0), port.seeks)
+        assertEquals(PlaybackStatus.Loading, host.state.value.status)
+
+        host.onEvent(PlayerEvent.SeekSettled)
+        host.onEvent(PlayerEvent.PositionChanged(30.0))
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 60.0))
+        assertEquals(PlaybackStatus.Playing, host.state.value.status)
+        assertEquals(30.0, host.state.value.positionSeconds)
+        assertEquals(null, host.state.value.seekTargetSeconds)
+    }
+
+    @Test
     fun repeatedScreenEntryDoesNotReloadOrReplaceThePlayerCore() = runTest {
         val port = RecordingPlayerPort()
         val host = PlaybackHost(port)

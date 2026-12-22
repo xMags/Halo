@@ -958,6 +958,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
 internal class Media3PlayerPort(private val host: Media3PlayerHost) : PlayerPort {
     override suspend fun load(item: MediaItem) = host.load(item)
     override val opensAtStartPosition: Boolean get() = true
+    override val seeksBeforeOpen: Boolean get() = true
     override suspend fun load(item: MediaItem, startPositionSeconds: Double?) = host.load(item, startPositionSeconds)
     override suspend fun setPreferredAudioLanguages(codes: List<String>) = host.setPreferredAudioLanguages(codes)
     override suspend fun setPaused(paused: Boolean) = host.setPaused(paused)

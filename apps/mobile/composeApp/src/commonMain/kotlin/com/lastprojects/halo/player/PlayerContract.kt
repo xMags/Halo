@@ -174,6 +174,13 @@ interface PlayerPort {
     val opensAtStartPosition: Boolean get() = false
 
     /**
+     * True when the file being loaded takes [seekTo] before it is open, so
+     * its start can still be moved unseen. Read after [load]: it may depend
+     * on the file.
+     */
+    val seeksBeforeOpen: Boolean get() = false
+
+    /**
      * Loads [item] to start at [startPositionSeconds], or at its beginning
      * when null. Only called where [opensAtStartPosition]; otherwise a plain
      * [load].

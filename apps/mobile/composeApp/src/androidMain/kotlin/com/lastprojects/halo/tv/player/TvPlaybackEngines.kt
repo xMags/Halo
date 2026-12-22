@@ -143,6 +143,9 @@ internal class TvPlaybackEngines(
     // `start`, the second engine by the media item's start position.
     override val opensAtStartPosition: Boolean get() = true
 
+    // mpv refuses a seek until its file is open.
+    override val seeksBeforeOpen: Boolean get() = activeEngine.value == PlaybackEngine.Media3
+
     // Both engines say when a seek has landed.
     override val reportsSeekSettled: Boolean get() = true
 

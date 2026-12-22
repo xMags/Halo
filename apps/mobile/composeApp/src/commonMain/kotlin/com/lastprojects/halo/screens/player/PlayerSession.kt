@@ -13,8 +13,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 import com.lastprojects.halo.PlaybackHost
@@ -32,6 +35,7 @@ import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.api.VideoFitMode
+import com.lastprojects.halo.api.WatchState
 import com.lastprojects.halo.cache.QueryState
 import com.lastprojects.halo.player.MediaItem
 import com.lastprojects.halo.player.StatusVideoCopy
@@ -242,27 +246,12 @@ internal class PlayerSession internal constructor(
             // is not held for it: the cached place is used at once, and the
             // server is asked meanwhile, within a bound. Its answer moves the
             // video only when it differs and the viewer has not moved it
-            // since. A stream of unknown length opens with no duration, which
-            // resumePosition accepts.
+            // since.
             if (resuming) {
                 resumeSettled = false
                 launch {
                     try {
-                        val fresh = async { graph.watchStates.freshProgressFor(context.videoId, ResumeHistoryWaitMillis) }
-                        val opened = playback.state.first { it.current == item && it.opened }
-                        val placed = resumePosition(cached, opened.durationSeconds)
-                        // Opened there already, unless the place proved to be past the end.
-                        if (placed != startedAt) playback.seekTo(placed ?: 0.0)
-                        val placedAt = TimeSource.Monotonic.markNow()
-                        val answer = fresh.await() as? FreshProgress.Answered ?: return@launch
-                        val target = resumePosition(answer.state, opened.durationSeconds)
-                        if (target == placed) return@launch
-                        val now = playback.state.value
-                        if (now.current != item) return@launch
-                        if (!stillAtResumePoint(placed ?: 0.0, placedAt.elapsedNow().inWholeMilliseconds, now.positionSeconds, now.playbackRate)) {
-                            return@launch
-                        }
-                        playback.seekTo(target ?: 0.0)
+                        settleResume(cached, startedAt)
                     } finally {
                         resumeSettled = true
                     }
@@ -282,6 +271,49 @@ internal class PlayerSession internal constructor(
             onOpened()
         }
     }
+
+    /**
+     * Puts the loading file, opened at [startedAt] from the [cached] place,
+     * where the server says it was left. An answer that comes before the file
+     * opens moves it unseen where the engine can; moving it once it plays
+     * costs a stall. A stream of unknown length opens with no duration, which
+     * [resumePosition] accepts.
+     */
+    private suspend fun settleResume(cached: WatchState?, startedAt: Double?) = coroutineScope {
+        val fresh = async { graph.watchStates.freshProgressFor(context.videoId, ResumeHistoryWaitMillis) }
+        val opening = async { playback.state.first { it.current == item && it.opened } }
+        val early = if (playback.seeksBeforeOpen) answerBefore(opening, fresh) else null
+        val start = if (early != null) resumePosition(early.state, durationSeconds = null) else startedAt
+        if (start != startedAt) {
+            // The viewer moved it already, while it loads: their place stands.
+            if (playback.state.value.seekTargetSeconds != null) return@coroutineScope opening.cancel()
+            playback.seekTo(start ?: 0.0)
+        }
+
+        val opened = opening.await()
+        val placed = resumePosition(if (early != null) early.state else cached, opened.durationSeconds)
+        // Opened there already, unless the place proved to be past the end.
+        if (placed != start) playback.seekTo(placed ?: 0.0)
+        if (early != null) return@coroutineScope
+
+        val placedAt = TimeSource.Monotonic.markNow()
+        val answer = fresh.await() as? FreshProgress.Answered ?: return@coroutineScope
+        val target = resumePosition(answer.state, opened.durationSeconds)
+        if (target == placed) return@coroutineScope
+        val now = playback.state.value
+        if (now.current != item) return@coroutineScope
+        if (!stillAtResumePoint(placed ?: 0.0, placedAt.elapsedNow().inWholeMilliseconds, now.positionSeconds, now.playbackRate)) {
+            return@coroutineScope
+        }
+        playback.seekTo(target ?: 0.0)
+    }
+
+    /** The server's answer when it comes before the file is open; null once the file opens first, or with no answer. */
+    private suspend fun answerBefore(opening: Deferred<PlayerState>, fresh: Deferred<FreshProgress>): FreshProgress.Answered? =
+        select {
+            fresh.onAwait { it as? FreshProgress.Answered }
+            opening.onAwait { null }
+        }
 
     /**
      * Leaving is asynchronous on purpose, and every way out goes through here.

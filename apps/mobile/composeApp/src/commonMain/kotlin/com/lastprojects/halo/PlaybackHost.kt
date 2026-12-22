@@ -80,6 +80,9 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
     /** Whether [play] can open a file where it was left, with no seek after it opens. */
     val opensAtStartPosition: Boolean get() = playerPresenter.opensAtStartPosition
 
+    /** Whether [seekTo] moves the file loading before it opens, so nobody sees the move. */
+    val seeksBeforeOpen: Boolean get() = playerPresenter.seeksBeforeOpen
+
     suspend fun play(item: MediaItem, startPositionSeconds: Double? = null) {
         held = null
         // Published before the load is awaited, so a screen for the new item

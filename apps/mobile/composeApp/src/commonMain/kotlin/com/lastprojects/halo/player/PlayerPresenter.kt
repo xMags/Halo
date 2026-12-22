@@ -84,6 +84,9 @@ class PlayerPresenter(
     /** Whether [start] can open a file at a place ([PlayerPort.opensAtStartPosition]). */
     val opensAtStartPosition: Boolean get() = player.opensAtStartPosition
 
+    /** Whether the file loading can still be moved before it opens ([PlayerPort.seeksBeforeOpen]). */
+    val seeksBeforeOpen: Boolean get() = player.seeksBeforeOpen
+
     suspend fun start(item: MediaItem, startPositionSeconds: Double? = null, onLoading: () -> Unit = {}) {
         if (state.status == PlaybackStatus.Released) return
         forgetSeek()
