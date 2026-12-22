@@ -825,7 +825,7 @@ int main(int argc, char* argv[]) {
             return;
         }
         // mpv's position stops coming in once it starts shutting down.
-        playback.saveProgress();
+        playback.prepareToClose();
         QObject::connect(&quitTimeout, &QTimer::timeout, &quitTimeout, [code] {
             qWarning() << "Timed out waiting for mpv shutdown";
             QCoreApplication::exit(code);

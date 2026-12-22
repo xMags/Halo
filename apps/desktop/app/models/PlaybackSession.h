@@ -75,9 +75,9 @@ public:
     /// chosen card (its `url`).
     Q_INVOKABLE void start(const QVariantMap& subject, const QVariantMap& source);
     Q_INVOKABLE void stop();
-    /// Saves where the viewer is now, playback going on: for the app
-    /// closing, which ends playback without `stop`.
-    void saveProgress();
+    /// Saves where the viewer is now and gives up this screen's place, for
+    /// the app closing, which ends playback without `stop`.
+    void prepareToClose();
     /// Starts the last source again (after a not-ready clip). Nothing when
     /// nothing was started.
     Q_INVOKABLE void retry();

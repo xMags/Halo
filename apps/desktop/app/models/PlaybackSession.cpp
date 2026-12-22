@@ -322,10 +322,11 @@ void PlaybackSession::stage(bool final) {
     data_.outbox.stage({snapshot(final)});
 }
 
-void PlaybackSession::saveProgress() {
+void PlaybackSession::prepareToClose() {
     // Staged on this PC, which keeps it through the exit; it is sent at the
     // next report, at the latest when the app starts again.
     stage(false);
+    gate_.leave();
 }
 
 void PlaybackSession::stop() {

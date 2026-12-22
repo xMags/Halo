@@ -152,6 +152,20 @@ private slots:
         QVERIFY(player_->playbackError().isEmpty());
     }
 
+    // Else the account's other screens wait for this one to be given up on.
+    void closingTheAppGivesUpTheScreen() {
+        Rig rig;
+        QVERIFY(rig.ready());
+        rig.allows({{u"allowed"_s, true}});
+        rig.transport->hang(kLink);
+        PlaybackSession playback(rig.data, *player_, [] { return QStringList(); }, {});
+        playback.start({{u"videoId"_s, u"tt1"_s}, {u"itemId"_s, u"movie:tt1"_s}},
+                       {{u"url"_s, kLink}});
+        QTRY_VERIFY(rig.transport->calls.contains(kLink));
+        playback.prepareToClose();
+        QTRY_COMPARE(rig.reports().last().value(u"state"_s).toString(), u"stopped"_s);
+    }
+
     void aNextEpisodeThatIsHeldBackLeavesThisOnePlaying() {
         QTemporaryDir downloads;
         QFile episode(downloads.filePath(u"episode.wav"_s));
