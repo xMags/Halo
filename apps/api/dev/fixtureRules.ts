@@ -27,6 +27,10 @@ interface Notice {
   actions: { kind: string; label: string; screenId: string }[]
 }
 
+interface FixtureStream {
+  url?: string
+}
+
 type Handler = (request: Request) => Response | Promise<Response>
 
 /** `next` behind the rules; without any, `next` itself. */
@@ -77,6 +81,15 @@ export function withFixtureRules(rules: FixtureRules, next: Handler): Handler {
     }
   }
 
+  /** An episode the plan holds back is named, without a stream to play it from. */
+  const nextEpisode = (answer: Record<string, unknown>, playLinks: string): Record<string, unknown> => {
+    const titleId = (answer.video as { id?: string } | null)?.id ?? ''
+    const notice = playsNotice(titleId)
+    if (notice) return { ...answer, stream: null, notice }
+    const stream = answer.stream as FixtureStream | null
+    return { ...answer, stream: stream && throughPlayLink(stream, playLinks, titleId) }
+  }
+
   const playback = async (request: Request, playLinks: string) => {
     const body = (await request.json()) as { link: string; state: string; takeOver?: string; positionSec?: number }
     const verdict = (notice: Notice | null) =>
@@ -114,10 +127,7 @@ export function withFixtureRules(rules: FixtureRules, next: Handler): Handler {
       return mapJson(await next(request), (answer) => throughPlayLinks(answer, playLinks, titleId))
     }
     if (url.pathname === '/next-episode') {
-      return mapJson(await next(request), (answer) => ({
-        ...answer,
-        notice: playsNotice((answer.video as { id?: string } | null)?.id ?? ''),
-      }))
+      return mapJson(await next(request), (answer) => nextEpisode(answer, playLinks))
     }
     if (url.pathname === '/capabilities') {
       return mapJson(await next(request), (answer) => ({ ...answer, playbackRules: true, playLinks }))
@@ -140,12 +150,14 @@ async function mapJson(
 
 /** Every stream's address behind this server's own link, which counts the play. */
 function throughPlayLinks(answer: Record<string, unknown>, playLinks: string, titleId: string): Record<string, unknown> {
-  const results = (answer.results as { streams: { url?: string }[] }[]).map((group) => ({
+  const results = (answer.results as { streams: FixtureStream[] }[]).map((group) => ({
     ...group,
-    streams: group.streams.map((stream) =>
-      stream.url
-        ? { ...stream, url: `${playLinks}${encodeURIComponent(titleId)}/video?to=${encodeURIComponent(stream.url)}` }
-        : stream),
+    streams: group.streams.map((stream) => throughPlayLink(stream, playLinks, titleId)),
   }))
   return { ...answer, results }
+}
+
+function throughPlayLink(stream: FixtureStream, playLinks: string, titleId: string): FixtureStream {
+  if (!stream.url) return stream
+  return { ...stream, url: `${playLinks}${encodeURIComponent(titleId)}/video?to=${encodeURIComponent(stream.url)}` }
 }
