@@ -10,6 +10,7 @@ import { ensureAdminUser } from '../src/bootstrap'
 import { createDb, type Db } from '../src/db'
 import { globalAddons, libraryItems, userAddons, users, watchStates } from '../src/schema'
 import { FIXTURE_ADDONS, FIXTURE_TITLES, fixtureAddonFetch } from './fixtureAddons'
+import { withFixtureRules, type FixtureRules } from './fixtureRules'
 import { FIXTURE_TMDB_TOKEN, fixtureTmdbFetch, isFixtureTmdbUrl } from './fixtureTmdb'
 
 /**
@@ -24,6 +25,7 @@ import { FIXTURE_TMDB_TOKEN, fixtureTmdbFetch, isFixtureTmdbUrl } from './fixtur
  *   pnpm --filter @halo/api dev:fixtures [--port 18790] [--db ./data/dev.sqlite]
  *                                        [--media ./some-video.mp4]
  *                                        [--media-url http://127.0.0.1:18787/media/generated.bin?...]
+ *                                        [--plays 3] [--screens 1]
  *
  * Sign in as `admin` / `fixture-pass` in local mode. Storage is in memory by
  * default, so every restart is an identical clean slate — which is what makes
@@ -34,6 +36,10 @@ import { FIXTURE_TMDB_TOKEN, fixtureTmdbFetch, isFixtureTmdbUrl } from './fixtur
  * addon. It is served beside the API rather than through it: a player follows
  * the URL with no Authorization header, so the route must not be behind auth,
  * and keeping it outside `createApp` means it cannot alter the API under test.
+ *
+ * `--plays` and `--screens` limit what may play through the server's own
+ * sources, as a server with playback rules would (see `fixtureRules.ts`); the
+ * canned stream addon is then the server's rather than the user's own.
  *
  * The canned addons are also served over plain HTTP at
  * `/dev/addons/{catalogs,streams,subs,cloud}/manifest.json`, for a client that
@@ -131,9 +137,11 @@ function main(): void {
   ensureAdminUser(db, ADMIN_PASSWORD)
   const adminId = db.select({ id: users.id }).from(users).where(eq(users.username, 'admin')).get()?.id
   if (!adminId) throw new Error('admin user missing after bootstrap')
-  if (!options.passthrough) seedAddons(db, adminId, `http://127.0.0.1:${options.port}${ADDONS_PATH}`)
+  const isLimited = options.rules.plays !== null || options.rules.screens !== null
+  if (!options.passthrough) seedAddons(db, adminId, `http://127.0.0.1:${options.port}${ADDONS_PATH}`, isLimited)
   seedContent(db, adminId)
 
+  const api = withFixtureRules(options.rules, (request) => app.fetch(request))
   const handler = (request: Request): Response | Promise<Response> => {
     const url = new URL(request.url)
     if (mediaFile && url.pathname === MEDIA_PATH) return mediaResponse(request, mediaFile)
@@ -146,7 +154,7 @@ function main(): void {
     if (url.pathname.startsWith(`${ADDONS_PATH}/`)) {
       return requestOrigin.run(url.origin, () => hostedAddonResponse(url, localFixtureFetch))
     }
-    return requestOrigin.run(url.origin, () => app.fetch(request))
+    return requestOrigin.run(url.origin, () => api(request))
   }
 
   serve({ fetch: handler, port: options.port }, (info) => {
@@ -197,6 +205,7 @@ interface Options {
   mediaPath: string | null
   /** External fixture source. Never printed because a real source may contain credentials. */
   mediaUrl: string | null
+  rules: FixtureRules
 }
 
 function parseArgs(argv: string[]): Options {
@@ -206,6 +215,7 @@ function parseArgs(argv: string[]): Options {
     passthrough: false,
     mediaPath: null,
     mediaUrl: null,
+    rules: { plays: null, screens: null },
   }
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
@@ -214,8 +224,10 @@ function parseArgs(argv: string[]): Options {
     else if (flag === '--passthrough') options.passthrough = true
     else if (flag === '--media') options.mediaPath = argv[++index] ?? null
     else if (flag === '--media-url') options.mediaUrl = argv[++index] ?? null
+    else if (flag === '--plays') options.rules.plays = parseCount(flag, argv[++index])
+    else if (flag === '--screens') options.rules.screens = parseCount(flag, argv[++index])
     else throw new Error(
-      `unknown argument ${flag} (expected --port, --db, --passthrough, --media or --media-url)`,
+      `unknown argument ${flag} (expected --port, --db, --passthrough, --media, --media-url, --plays or --screens)`,
     )
   }
   if (!Number.isInteger(options.port) || options.port <= 0) throw new Error('--port must be a positive integer')
@@ -229,6 +241,12 @@ function parseArgs(argv: string[]): Options {
     }
   }
   return options
+}
+
+function parseCount(flag: string, text: string | undefined): number {
+  const count = Number(text)
+  if (!text || !Number.isInteger(count) || count < 0) throw new Error(`${flag} needs a whole number`)
+  return count
 }
 
 /**
@@ -304,7 +322,7 @@ function mediaType(file: string): string {
  * when it asks them itself; the global one keeps its fixture host, which only
  * the API asks.
  */
-function seedAddons(db: Db, userId: string, hosted: string): void {
+function seedAddons(db: Db, userId: string, hosted: string, serverOwnsStreams: boolean): void {
   const now = Date.now()
   const [catalogs, streams, subs, cloud] = FIXTURE_ADDONS
   db.insert(globalAddons)
@@ -318,17 +336,33 @@ function seedAddons(db: Db, userId: string, hosted: string): void {
     })
     .onConflictDoNothing()
     .run()
-  db.insert(userAddons)
-    .values([
-      {
-        userId,
-        transportUrl: `${hosted}/${hostedAddonName(streams!)}/manifest.json`,
+  if (serverOwnsStreams) {
+    db.insert(globalAddons)
+      .values({
+        transportUrl: `${streams!.base}/manifest.json`,
         id: streams!.entryId,
         manifest: streams!.manifest,
-        position: 0,
+        position: 1,
         hideCatalogs: false,
         addedAt: now,
-      },
+      })
+      .onConflictDoNothing()
+      .run()
+  }
+  const ownStreams = serverOwnsStreams ? [] : [
+    {
+      userId,
+      transportUrl: `${hosted}/${hostedAddonName(streams!)}/manifest.json`,
+      id: streams!.entryId,
+      manifest: streams!.manifest,
+      position: 0,
+      hideCatalogs: false,
+      addedAt: now,
+    },
+  ]
+  db.insert(userAddons)
+    .values([
+      ...ownStreams,
       {
         userId,
         transportUrl: `${hosted}/${hostedAddonName(subs!)}/manifest.json`,
