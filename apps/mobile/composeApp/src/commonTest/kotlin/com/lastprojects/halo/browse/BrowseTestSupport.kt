@@ -23,6 +23,8 @@ import com.lastprojects.halo.api.MetaPreview
 import com.lastprojects.halo.api.MetaVideo
 import com.lastprojects.halo.api.WatchState
 import com.lastprojects.halo.auth.TokenProvider
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private object StaticTokens : TokenProvider {
     override suspend fun accessToken(): String = "token"
@@ -38,13 +40,18 @@ private object StaticTokens : TokenProvider {
 internal class BrowseApi(private val reply: (HttpRequestData) -> Pair<HttpStatusCode, String>) {
     val requests = mutableListOf<HttpRequestData>()
 
+    // Requests come in at once, each on a thread of its own, and [reply] may keep state too.
+    private val lock = Mutex()
+
     val client: HaloClient = HaloClient(
         baseUrl = "https://halo.test",
         tokens = StaticTokens,
         httpClient = HttpClient(
             MockEngine { request ->
-                requests += request
-                val (status, body) = reply(request)
+                val (status, body) = lock.withLock {
+                    requests += request
+                    reply(request)
+                }
                 respond(
                     content = body,
                     status = status,

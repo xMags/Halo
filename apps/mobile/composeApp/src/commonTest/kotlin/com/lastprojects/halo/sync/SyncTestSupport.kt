@@ -13,6 +13,8 @@ import com.lastprojects.halo.api.HaloClient
 import com.lastprojects.halo.auth.EpochClock
 import com.lastprojects.halo.auth.TokenProvider
 import com.lastprojects.halo.storage.KeyValueStore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal class FakeStore : KeyValueStore {
     val values = mutableMapOf<String, String>()
@@ -45,14 +47,20 @@ private object StaticTokens : TokenProvider {
 internal class RecordingApi(private val reply: (HttpRequestData) -> String) {
     val requests = mutableListOf<HttpRequestData>()
 
+    // Requests come in at once, each on a thread of its own, and [reply] may keep state too.
+    private val lock = Mutex()
+
     val client: HaloClient = HaloClient(
         baseUrl = "https://halo.test",
         tokens = StaticTokens,
         httpClient = HttpClient(
             MockEngine { request ->
-                requests += request
+                val body = lock.withLock {
+                    requests += request
+                    reply(request)
+                }
                 respond(
-                    content = reply(request),
+                    content = body,
                     status = HttpStatusCode.OK,
                     headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                 )

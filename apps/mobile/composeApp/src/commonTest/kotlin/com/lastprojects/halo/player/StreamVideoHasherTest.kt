@@ -12,6 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -96,11 +98,14 @@ class StreamVideoHasherTest {
         assertEquals(0, calls.size)
     }
 
+    // The two chunks are asked for at once, each on a thread of its own.
+    private val callsLock = Mutex()
+
     private fun client(calls: MutableList<String>) = HttpClient(
         MockEngine { request ->
             if (request.method == HttpMethod.Head) {
                 // Like ElfHosted: HEAD on a good link describes its placeholder.
-                calls += "HEAD"
+                callsLock.withLock { calls += "HEAD" }
                 return@MockEngine respond(
                     content = ByteArray(0),
                     headers = headersOf(HttpHeaders.ContentLength, "300"),
@@ -109,7 +114,7 @@ class StreamVideoHasherTest {
             val range = request.headers[HttpHeaders.Range] ?: return@MockEngine respondError(
                 HttpStatusCode.BadRequest,
             )
-            calls += "GET $range"
+            callsLock.withLock { calls += "GET $range" }
             val spec = range.removePrefix("bytes=").split('-')
             val from = spec[0].toLong()
             val to = spec[1].toLong()
