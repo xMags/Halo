@@ -72,7 +72,9 @@ internal class AddonDownloadSubtitles(
         // The second language stands in when nothing speaks the first, as when playing.
         val secondary = stored.secondarySubtitleLang?.takeIf { it.isNotBlank() }
 
-        val fingerprint = media.fingerprint() ?: hasher.fingerprint(media.sourceUrl, media.videoSize)
+        // Read as the download it is: opening the link as offered would count as playing it.
+        val address = media.transferUrl.ifEmpty { media.sourceUrl }
+        val fingerprint = media.fingerprint() ?: hasher.fingerprint(address, media.videoSize)
         val results = client.getSubtitles(
             type = media.type,
             videoId = media.videoId,

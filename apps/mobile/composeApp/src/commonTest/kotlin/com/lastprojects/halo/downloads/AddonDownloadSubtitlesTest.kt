@@ -65,6 +65,22 @@ class AddonDownloadSubtitlesTest {
     }
 
     @Test
+    fun theHashIsReadFromTheAddressTheFileIsFetchedFrom() = runTest {
+        val world = subtitleWorld(preferredLang = "eng")
+
+        world.source.fetch(
+            media(videoId = "tt1").copy(
+                sourceUrl = "https://source.test/video",
+                transferUrl = "https://source.test/video?for=download",
+            ),
+        )
+
+        val reads = world.requests.filter { it.url.host == "source.test" }
+        assertTrue(reads.isNotEmpty())
+        assertTrue(reads.all { it.url.parameters["for"] == "download" })
+    }
+
+    @Test
     fun aDifferentLanguageIsNotKeptJustBecauseItWasOffered() = runTest {
         val world = subtitleWorld(preferredLang = "jpn")
 
