@@ -30,7 +30,7 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
       savedRoots_(std::move(savedRoots)),
       resumesSaved_(std::move(resumesSaved)),
       gate_(data, [this] {
-          return PlaybackGate::Moment{player_.paused(), player_.intendedPosition()};
+          return PlaybackGate::Moment{resting(), player_.intendedPosition()};
       }) {
     connect(&gate_, &PlaybackGate::takenOver, this, &PlaybackSession::onTakenOver);
     connect(&player_, &mpv::MpvPlayer::pausedChanged, &gate_, &PlaybackGate::report);
@@ -62,6 +62,11 @@ PlaybackSession::PlaybackSession(AppData& data, mpv::MpvPlayer& player, SavedRoo
             data_.reportWatchStates({});
         }
     });
+}
+
+bool PlaybackSession::resting() const {
+    return player_.paused() || !notReady_.isEmpty() || !refusal_.isEmpty() ||
+           !player_.playbackError().isEmpty();
 }
 
 // Picks up where the viewer left off, once: when the file is in and its

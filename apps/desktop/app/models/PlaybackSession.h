@@ -64,6 +64,10 @@ public:
     }
     [[nodiscard]] QVariantMap notReady() const { return notReady_; }
     [[nodiscard]] QVariantMap refusal() const { return refusal_; }
+    /// Nothing moves: paused, or a card ("not ready", refused, a failed load
+    /// or a stream cut short) stands in the video's place. mpv is not paused
+    /// behind those.
+    [[nodiscard]] bool resting() const;
     /// What the playing video was started with (empty when nothing plays).
     [[nodiscard]] const QVariantMap& subject() const noexcept { return subject_; }
 

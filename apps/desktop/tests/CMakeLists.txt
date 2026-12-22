@@ -256,8 +256,15 @@ if(HALO_MPV_LIBRARY OR LINUX)
     halo_add_test(tst_app_volume
         SOURCES app/tst_app_volume.cpp
         DEPENDS halo_app halo_player)
+
+    # A card in the video's place.
+    halo_add_test(tst_app_playback_session
+        SOURCES app/tst_playback_session.cpp
+        DEPENDS halo_app halo_appplugin halo_player)
+    target_include_directories(tst_app_playback_session PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
     if(HALO_MPV_LIBRARY)
-        set_property(TEST tst_mpv_player tst_ui_seek_bar tst_app_volume APPEND PROPERTY
+        set_property(TEST tst_mpv_player tst_ui_seek_bar tst_app_volume tst_app_playback_session
+            APPEND PROPERTY
             ENVIRONMENT "HALO_LIBMPV=${HALO_MPV_LIBRARY}")
     endif()
 endif()
