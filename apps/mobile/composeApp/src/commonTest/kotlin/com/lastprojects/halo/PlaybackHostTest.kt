@@ -9,6 +9,7 @@ import com.lastprojects.halo.player.PlaybackStatus
 import com.lastprojects.halo.player.PlayerEvent
 import com.lastprojects.halo.player.PlayerPort
 import com.lastprojects.halo.player.SubtitleStyle
+import com.lastprojects.halo.player.VideoFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -163,6 +164,26 @@ class PlaybackHostTest {
         assertEquals(1, host.seeksSinceLoad)
         host.play(next)
         assertEquals(0, host.seeksSinceLoad)
+    }
+
+    @Test
+    fun aHeldFilesFrameRateIsKnownBeforeItStarts() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+
+        val held = host.playHeld(current)
+        host.onEvent(PlayerEvent.VideoFormatChanged(VideoFormat(frameRate = 23.976)))
+        assertEquals(23.976, host.heldFrameRate.value)
+        assertEquals(null, host.state.value.videoFormat.frameRate)
+        host.startHeld(held)
+        assertEquals(null, host.heldFrameRate.value)
+        assertEquals(23.976, host.state.value.videoFormat.frameRate)
+
+        val dropped = host.playHeld(next)
+        host.onEvent(PlayerEvent.VideoFormatChanged(VideoFormat(frameRate = 50.0)))
+        host.dropHeld(dropped)
+        host.onEvent(PlayerEvent.VideoFormatChanged(VideoFormat(frameRate = 50.0)))
+        assertEquals(null, host.heldFrameRate.value)
     }
 
     @Test

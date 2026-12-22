@@ -172,8 +172,9 @@ internal fun TvPlayerScreen(
     val state = session.state
     val paused = state.status != PlaybackStatus.Playing
     // From whichever engine shows the file: both report the rate and the picture the same way.
+    val heldFrameRate by playback.heldFrameRate.collectAsState()
     TvFrameRateMatching(
-        frameRate = state.videoFormat.frameRate,
+        frameRate = heldFrameRate ?: state.videoFormat.frameRate,
         pictureShown = state.videoFormat.width > 0 && state.videoFormat.height > 0,
         enabled = preferences.matchFrameRate,
         hold = displayMode,

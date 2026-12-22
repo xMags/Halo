@@ -59,6 +59,15 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
 
     private var held: HeldStart? = null
 
+    private val _heldFrameRate = MutableStateFlow<Double?>(null)
+
+    /**
+     * The frame rate of the file being held, which [state] does not show yet.
+     * A display that has to change its mode for the file needs seconds for
+     * it, so it is told while the file waits and not once it starts.
+     */
+    val heldFrameRate: StateFlow<Double?> = _heldFrameRate.asStateFlow()
+
     /** How often the file loaded last was moved, by the viewer or for them; a held file is not moved. */
     var seeksSinceLoad = 0
         private set
@@ -68,6 +77,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
         if (hold != null && event != PlayerEvent.Teardown) {
             // The pause of the hold itself is nobody's choice.
             if (!hold.dropped && event !is PlayerEvent.PauseChanged) hold.events += event
+            if (!hold.dropped && event is PlayerEvent.VideoFormatChanged) _heldFrameRate.value = event.format.frameRate
             return
         }
         playerPresenter.onEvent(event)
@@ -89,6 +99,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
 
     suspend fun play(item: MediaItem, startPositionSeconds: Double? = null) {
         held = null
+        _heldFrameRate.value = null
         seeksSinceLoad = 0
         // Published before the load is awaited, so a screen for the new item
         // never reads the previous one's position, tracks or end as its own.
@@ -111,6 +122,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
     suspend fun playHeld(item: MediaItem, startPositionSeconds: Double? = null): HeldStart {
         val hold = HeldStart()
         held = hold
+        _heldFrameRate.value = null
         seeksSinceLoad = 0
         playerPresenter.setPaused(true)
         playerPresenter.start(item, onLoading = ::publish, startPositionSeconds = startPositionSeconds)
@@ -127,6 +139,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
         // Already paused, so the engine reports no change for this.
         if (hold.paused) playerPresenter.onEvent(PlayerEvent.PauseChanged(true))
         publish()
+        _heldFrameRate.value = null
         if (!hold.paused) playerPresenter.setPaused(false)
         publish()
     }
@@ -142,6 +155,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
     private fun discard(hold: HeldStart) {
         hold.dropped = true
         hold.events.clear()
+        _heldFrameRate.value = null
     }
 
     /**
