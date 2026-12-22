@@ -2,6 +2,7 @@
 
 #include "addons/AddonProtocol.h"
 #include "async/CallGroup.h"
+#include "net/CrossHostRequest.h"
 #include "rules/ActionEntries.h"
 #include "rules/NextVideo.h"
 
@@ -92,8 +93,9 @@ std::shared_ptr<HttpCall> getJson(const SharedPtr& shared, const QUrl& url, Json
     http.headers.append({QByteArrayLiteral("Accept"), QByteArrayLiteral("application/json")});
     http.maxBodyBytes = kMaxAnswerBytes;
     http.timeoutMilliseconds = shared->timeoutMilliseconds + kTransportGraceMilliseconds;
-    request->inner = shared->transport->send(
-        std::move(http), [request, reply = std::move(reply)](Result<HttpResponse> answer) {
+    request->inner = sendAcrossHosts(
+        shared->transport, std::move(http),
+        [request, reply = std::move(reply)](Result<HttpResponse> answer) {
             request->answered = true;
             if (!answer) {
                 reply(std::unexpected(AddonFetchError{request->timedOut ? AddonFailure::Timeout

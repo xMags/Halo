@@ -66,6 +66,23 @@ class AddonsTest : public QObject {
     Q_OBJECT
 
 private slots:
+    // Cinemeta sends every catalog on to a host of its own.
+    void anAnswerOnAnotherHostIsRead() {
+        Fixture fixture;
+        fixture.transport->redirect(u"https://cinemeta.test/catalog/movie/top.json"_s,
+                                    u"https://catalogs.test/top/catalog/movie/top.json"_s);
+        fixture.transport->json(u"https://catalogs.test/top/catalog/movie/top.json"_s,
+                                {{u"metas"_s, QJsonArray{QJsonObject{{u"id"_s, u"tt1"_s},
+                                                                     {u"type"_s, u"movie"_s},
+                                                                     {u"name"_s, u"Film"_s}}}}});
+        const auto catalog = run<QJsonObject>([&](auto reply) {
+            static_cast<void>(
+                fixture.resolver.fetchCatalog(kCinemeta, u"movie"_s, u"top"_s, {}, reply));
+        });
+        QVERIFY(catalog.has_value());
+        QCOMPARE(catalog->value(u"metas"_s).toArray().size(), 1);
+    }
+
     // Shaped as real add-ons send them: Cinemeta's catalogs once per type,
     // plus two that need an extra and are no rows; a stream add-on with a
     // type of its own; an add-on with no resources at all.

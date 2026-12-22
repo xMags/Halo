@@ -8,7 +8,7 @@
 namespace halo::core {
 
 /// `HttpTransport` over `QNetworkAccessManager`. Redirects are followed
-/// within the same scheme only, and every request has a total timeout.
+/// within the same origin only, and every request has a total timeout.
 /// GUI thread (the thread that owns the manager) only.
 class NetworkTransport final : public QObject, public HttpTransport {
     Q_OBJECT

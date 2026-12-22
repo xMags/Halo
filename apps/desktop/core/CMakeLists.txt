@@ -149,6 +149,8 @@ halo_add_library(halo_core
         downloads/Redirect.h
         error/Error.cpp
         error/Error.h
+        net/CrossHostRequest.cpp
+        net/CrossHostRequest.h
         net/HttpTransport.cpp
         net/HttpTransport.h
         net/NetworkTransport.cpp

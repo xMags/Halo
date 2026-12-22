@@ -31,7 +31,8 @@ struct HttpRequest {
     int timeoutMilliseconds = 0;
     /// When false, a redirect is not followed: it is the answer, status and
     /// `Location` header, for a caller that follows hops itself and decides
-    /// what each carries. The default follows redirects within the origin.
+    /// what each carries. The default follows redirects within the origin;
+    /// `sendAcrossHosts` follows them to other hosts.
     bool followRedirects = true;
 };
 

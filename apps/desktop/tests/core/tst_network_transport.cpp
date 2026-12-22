@@ -1,3 +1,4 @@
+#include "net/CrossHostRequest.h"
 #include "net/NetworkTransport.h"
 
 #include <QTcpServer>
@@ -27,6 +28,8 @@ public:
         return u"http://127.0.0.1:%1%2"_s.arg(server_.serverPort()).arg(path);
     }
     QByteArray lastRequest;
+    /// Where `/elsewhere` redirects to.
+    QString elsewhere;
 
 private:
     void answer(QTcpSocket* socket) {
@@ -50,6 +53,8 @@ private:
         QByteArray head = "HTTP/1.1 200 OK\r\n";
         if (path == u"/redirect"_s) {
             head = "HTTP/1.1 302 Found\r\nLocation: /ok\r\n";
+        } else if (path == u"/elsewhere"_s) {
+            head = "HTTP/1.1 307 Temporary Redirect\r\nLocation: " + elsewhere.toUtf8() + "\r\n";
         } else if (path == u"/missing"_s) {
             head = "HTTP/1.1 404 Not Found\r\n";
             body = "nope";
@@ -79,6 +84,17 @@ Result<HttpResponse> send(NetworkTransport& transport, HttpRequest request) {
     const auto call = transport.send(std::move(request), [&result](Result<HttpResponse> answer) {
         result.emplace(std::move(answer));
     });
+    static_cast<void>(QTest::qWaitFor([&result] { return result.has_value(); }, 5000));
+    return std::move(result).value();
+}
+
+Result<HttpResponse> sendAcross(HttpRequest request) {
+    const auto transport = std::make_shared<NetworkTransport>();
+    std::optional<Result<HttpResponse>> result;
+    const auto call =
+        sendAcrossHosts(transport, std::move(request), [&result](Result<HttpResponse> answer) {
+            result.emplace(std::move(answer));
+        });
     static_cast<void>(QTest::qWaitFor([&result] { return result.has_value(); }, 5000));
     return std::move(result).value();
 }
@@ -121,6 +137,72 @@ private slots:
         QVERIFY(answer.has_value());
         QCOMPARE(answer->status, 200);
         QCOMPARE(answer->finalUrl.path(), u"/ok"_s);
+    }
+
+    void anotherHostIsReachedOnlyWhenAskedForAndWithoutPrivateHeaders() {
+        TestServer first;
+        TestServer second;
+        QVERIFY(first.listen() && second.listen());
+        first.elsewhere = second.url(u"/ok"_s);
+        auto request = get(first.url(u"/elsewhere"_s));
+        request.headers = {{QByteArrayLiteral("Authorization"), QByteArrayLiteral("Bearer secret")},
+                           {QByteArrayLiteral("Range"), QByteArrayLiteral("bytes=0-0")}};
+
+        NetworkTransport transport;
+        const auto stopped = send(transport, request);
+        QVERIFY(stopped.has_value());
+        QCOMPARE(stopped->status, 307);
+        QVERIFY(second.lastRequest.isEmpty());
+
+        const auto answer = sendAcross(request);
+        QVERIFY(answer.has_value());
+        QCOMPARE(answer->body, QByteArray("hello"));
+        QCOMPARE(answer->finalUrl, QUrl(second.url(u"/ok"_s)));
+        QVERIFY(first.lastRequest.contains("Bearer secret"));
+        QVERIFY(second.lastRequest.contains("bytes=0-0"));
+        QVERIFY(!second.lastRequest.contains("secret"));
+    }
+
+    void hostsThatRedirectToEachOtherEndTheRequest() {
+        TestServer first;
+        TestServer second;
+        QVERIFY(first.listen() && second.listen());
+        first.elsewhere = second.url(u"/elsewhere"_s);
+        second.elsewhere = first.url(u"/elsewhere"_s);
+        const auto answer = sendAcross(get(first.url(u"/elsewhere"_s)));
+        QVERIFY(answer.has_value());
+        QCOMPARE(answer->status, 307);
+    }
+
+    void anAnsweredRequestAcrossHostsKeepsNothingAlive() {
+        TestServer server;
+        QVERIFY(server.listen());
+        const auto transport = std::make_shared<NetworkTransport>();
+        // As callers do: the callback keeps what holds the request.
+        auto owner = std::make_shared<std::shared_ptr<HttpCall>>();
+        const std::weak_ptr<std::shared_ptr<HttpCall>> watched = owner;
+        bool answered = false;
+        *owner = sendAcrossHosts(
+            transport, get(server.url(u"/ok"_s)),
+            [owner, &answered](const Result<HttpResponse>&) { answered = true; });
+        owner.reset();
+        QTRY_VERIFY(answered);
+        QTRY_VERIFY(watched.expired());
+    }
+
+    void aTransportThatGoesAwayTakesItsRequestAcrossHostsWithIt() {
+        TestServer server;
+        QVERIFY(server.listen());
+        auto transport = std::make_shared<NetworkTransport>();
+        bool answered = false;
+        const auto call =
+            sendAcrossHosts(transport, get(server.url(u"/ok"_s)),
+                            [&answered](const Result<HttpResponse>&) { answered = true; });
+        const std::weak_ptr<NetworkTransport> watched = transport;
+        transport.reset();
+        QVERIFY(watched.expired());
+        QTest::qWait(300);
+        QVERIFY(!answered);
     }
 
     void aBodyOverTheLimitFailsTheRequest() {

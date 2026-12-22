@@ -4,7 +4,7 @@
 #include "browse/DetailFacts.h"
 #include "browse/HomeRows.h"
 #include "models/NoticeMap.h"
-#include "net/HttpTransport.h"
+#include "net/CrossHostRequest.h"
 #include "rules/PlayableSource.h"
 #include "rules/PlayerRules.h"
 #include "rules/RequestHeaders.h"
@@ -245,8 +245,8 @@ void PlaybackSession::openUnlessNotReady(const Stream& stream) {
     request.headersOnly = true;
     request.timeoutMilliseconds = kStatusProbeMilliseconds;
     const quint64 generation = startGeneration_;
-    probe_ = transport->send(std::move(request), [this, generation, stream, bySize](
-                                                     core::Result<core::HttpResponse> answer) {
+    const auto onAnswer = [this, generation, stream,
+                           bySize](core::Result<core::HttpResponse> answer) {
         if (generation != startGeneration_ || !active_) {
             return;
         }
@@ -271,7 +271,9 @@ void PlaybackSession::openUnlessNotReady(const Stream& stream) {
             }
         }
         open(stream.url, stream.headerLines, stream.filename);
-    });
+    };
+    // The clip, like the file, is often on another host than the link.
+    probe_ = core::sendAcrossHosts(transport, std::move(request), onAnswer);
 }
 
 void PlaybackSession::open(const QString& url, const QStringList& headerLines,

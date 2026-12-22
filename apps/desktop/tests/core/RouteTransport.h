@@ -25,6 +25,8 @@ public:
         QByteArray body;
         /// Never answers until cancelled, as a stalled add-on.
         bool hang = false;
+        /// Where a redirect leads; the caller follows it, as this one never does.
+        QByteArray location;
     };
 
     QHash<QString, Route> routes;
@@ -37,6 +39,10 @@ public:
 
     void text(const QString& url, const QByteArray& body, int status = 200) {
         routes.insert(url, Route{status, body, false});
+    }
+
+    void redirect(const QString& url, const QString& to) {
+        routes.insert(url, Route{307, {}, false, to.toUtf8()});
     }
 
     void hang(const QString& url) { routes.insert(url, Route{0, {}, true}); }
@@ -80,6 +86,9 @@ public:
         } else {
             response.status = found->status;
             response.body = found->body;
+            if (!found->location.isEmpty()) {
+                response.headers.append({QByteArrayLiteral("Location"), found->location});
+            }
         }
         QTimer::singleShot(0, [call, response] { call->deliver(response); });
         return call;
