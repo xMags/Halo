@@ -10,6 +10,7 @@ import com.lastprojects.halo.auth.EpochClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -147,6 +148,64 @@ class QueryCacheTest {
         assertEquals(2, calls)
         assertTrue("v2" in seen)
         observer.cancel()
+    }
+
+    @Test
+    fun aRefetchOutlivesTheScreenThatAskedForIt() = runTest {
+        val cache = QueryCache(backgroundScope, TestClock())
+        val key = TestKey("a")
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        var latest = QueryState<String>()
+        val observer = launch {
+            cache.query(key, staleMs = HaloKey.Forever) {
+                calls++
+                if (calls == 2) gate.await()
+                "v$calls"
+            }.collect { latest = it }
+        }
+        testScheduler.runCurrent()
+        val screen = launch { cache.invalidate(key) }
+        testScheduler.runCurrent()
+        assertTrue(latest.isFetching)
+
+        screen.cancel()
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals("v2", latest.value)
+        assertFalse(latest.isFetching)
+        cache.invalidate(key)
+        testScheduler.runCurrent()
+        assertEquals("v3", latest.value)
+        observer.cancel()
+    }
+
+    @Test
+    fun aWriteIsSentThoughTheScreenThatMadeItCloses() = runTest {
+        val cache = QueryCache(backgroundScope, TestClock())
+        val key = TestKey("a")
+        val gate = CompletableDeferred<Unit>()
+        var sent: String? = null
+        val screen = launch {
+            cache.mutate<String>(
+                key,
+                optimistic = { "added" },
+                put = { value ->
+                    gate.await()
+                    sent = value
+                    "echo of $value"
+                },
+            )
+        }
+        testScheduler.runCurrent()
+
+        screen.cancel()
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals("added", sent)
+        assertEquals("echo of added", cache.peek<String>(key))
     }
 
     @Test

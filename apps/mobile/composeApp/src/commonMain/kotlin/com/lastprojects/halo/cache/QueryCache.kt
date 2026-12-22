@@ -133,7 +133,8 @@ class QueryCache(
     /**
      * Marks [key] stale and refetches it when something is observing. An
      * unobserved key is only marked, so a screen nobody is looking at does not
-     * generate traffic; it refetches when next observed.
+     * generate traffic; it refetches when next observed. The refetch goes on
+     * when the caller is cancelled: others may be waiting for it.
      */
     suspend fun invalidate(key: QueryKey) {
         val entry = entry(key)
@@ -141,7 +142,7 @@ class QueryCache(
             entry.fetchedAt = 0
             entry.fetcher != null && entry.state.subscriptionCount.value > 0
         }
-        if (shouldRefetch) revalidate(key, staleMs = 0, force = true)
+        if (shouldRefetch) scope.launch { revalidate(key, staleMs = 0, force = true) }.join()
     }
 
     /**
@@ -159,6 +160,9 @@ class QueryCache(
      * A failure does not restore a snapshot. Another write may already have
      * landed, and reinstating a pre-mutation value would discard it — the key
      * is marked stale so the next read takes server truth instead.
+     *
+     * Once applied, the write is sent even when the caller is cancelled:
+     * leaving a page must not undo what was just chosen on it.
      */
     @Suppress("UNCHECKED_CAST")
     suspend fun <T> mutate(
@@ -168,13 +172,25 @@ class QueryCache(
         resolve: (current: T?, echo: T) -> T = { _, echo -> echo },
     ): T {
         val entry = entry(key)
-        var seq: Long
+        val seq: Long
         val merged: T
         mutex.withLock {
             merged = optimistic(entry.state.value.value as T?)
             seq = ++entry.issued
             entry.state.value = QueryState(merged, isFetching = true, error = null)
         }
+        return scope.async { send(entry, seq, merged, put, resolve) }.await()
+    }
+
+    /** Sends the write [seq] and settles its key with the server's echo. */
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T> send(
+        entry: Entry,
+        seq: Long,
+        merged: T,
+        put: suspend (T) -> T,
+        resolve: (current: T?, echo: T) -> T,
+    ): T {
         val echo = try {
             put(merged)
         } catch (cancellation: CancellationException) {
