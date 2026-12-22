@@ -81,6 +81,90 @@ class PlaybackHostTest {
     }
 
     @Test
+    fun aHeldFileShowsNothingUntilItStarts() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+
+        val held = host.playHeld(current)
+        host.onEvent(PlayerEvent.PauseChanged(true))
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 60.0))
+        host.onEvent(PlayerEvent.PositionChanged(12.0))
+
+        assertEquals(listOf(current), port.loads)
+        assertEquals(PlaybackStatus.Loading, host.state.value.status)
+        assertEquals(null, host.state.value.durationSeconds)
+        assertEquals(setOf(true), port.pauses.toSet())
+
+        host.startHeld(held)
+
+        assertEquals(PlaybackStatus.Playing, host.state.value.status)
+        assertEquals(12.0, host.state.value.positionSeconds)
+        assertEquals(false, port.pauses.last())
+        host.onEvent(PlayerEvent.PositionChanged(13.0))
+        assertEquals(13.0, host.state.value.positionSeconds)
+    }
+
+    @Test
+    fun playAndPauseDuringTheHoldWaitForTheStart() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+
+        val held = host.playHeld(current)
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 60.0))
+        // Must not start a file that may not be the title.
+        host.setPaused(false)
+        assertEquals(setOf(true), port.pauses.toSet())
+        host.setPaused(true)
+        host.startHeld(held)
+
+        assertEquals(PlaybackStatus.Paused, host.state.value.status)
+        assertEquals(setOf(true), port.pauses.toSet())
+        host.setPaused(false)
+        assertEquals(false, port.pauses.last())
+    }
+
+    @Test
+    fun aDroppedFileNeverStartsAndTheNextOnePlays() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+
+        val held = host.playHeld(current)
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 9.0))
+        host.dropHeld(held)
+        host.onEvent(PlayerEvent.PositionChanged(3.0))
+        host.setPaused(false)
+        host.startHeld(held)
+
+        assertEquals(PlaybackStatus.Idle, host.state.value.status)
+        assertEquals(null, host.state.value.durationSeconds)
+        assertEquals(setOf(true), port.pauses.toSet())
+
+        host.play(next)
+        host.onEvent(PlayerEvent.Ready(durationSeconds = 60.0))
+        assertEquals(PlaybackStatus.Playing, host.state.value.status)
+        assertEquals(false, port.pauses.last())
+    }
+
+    @Test
+    fun aHeldFileLeftOrReplacedDoesNotStartLater() = runTest {
+        val port = RecordingPlayerPort()
+        val host = PlaybackHost(port)
+
+        val left = host.playHeld(current)
+        host.windDownForExit()
+        host.startHeld(left)
+        assertEquals(setOf(true), port.pauses.toSet())
+
+        val replaced = host.playHeld(current)
+        val latest = host.playHeld(next)
+        host.startHeld(replaced)
+        assertEquals(setOf(true), port.pauses.toSet())
+        host.startHeld(latest)
+        assertEquals(false, port.pauses.last())
+        assertEquals(next, host.state.value.current)
+    }
+
+    @Test
     fun leavingStillReleasesTheVideoWhenThePauseNeverAnswers() = runTest {
         val port = RecordingPlayerPort()
         val host = PlaybackHost(port)

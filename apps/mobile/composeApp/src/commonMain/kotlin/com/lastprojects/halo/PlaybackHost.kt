@@ -41,7 +41,31 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
         _state.value = playerPresenter.state
     }
 
+    /**
+     * A file opened by [playHeld] whose start is not decided yet. The engine
+     * has it, paused; what the engine says of it is kept here and shown to
+     * nobody, so no screen, progress report or watchdog acts on a file that
+     * may turn out not to be the title. Main thread only, like the events.
+     */
+    internal class HeldStart internal constructor() {
+        internal val events = mutableListOf<PlayerEvent>()
+
+        /** What the viewer asked for meanwhile; applied when the file starts. */
+        internal var paused = false
+
+        /** Decided against, or left: the file never starts, and nothing it says counts. */
+        internal var dropped = false
+    }
+
+    private var held: HeldStart? = null
+
     suspend fun onEvent(event: PlayerEvent) {
+        val hold = held
+        if (hold != null && event != PlayerEvent.Teardown) {
+            // The pause of the hold itself is nobody's choice.
+            if (!hold.dropped && event !is PlayerEvent.PauseChanged) hold.events += event
+            return
+        }
         playerPresenter.onEvent(event)
         publish()
     }
@@ -57,6 +81,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
     val opensAtStartPosition: Boolean get() = playerPresenter.opensAtStartPosition
 
     suspend fun play(item: MediaItem, startPositionSeconds: Double? = null) {
+        held = null
         // Published before the load is awaited, so a screen for the new item
         // never reads the previous one's position, tracks or end as its own.
         playerPresenter.start(item, onLoading = ::publish, startPositionSeconds = startPositionSeconds)
@@ -68,6 +93,46 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
         // unpaused.
         playerPresenter.setPaused(false)
         publish()
+    }
+
+    /**
+     * Opens [item] as [play] does, but paused and with the player still
+     * loading for everyone else, until [startHeld] or [dropHeld] decides. For
+     * a check that can run while the file opens instead of before it.
+     */
+    suspend fun playHeld(item: MediaItem, startPositionSeconds: Double? = null): HeldStart {
+        val hold = HeldStart()
+        held = hold
+        playerPresenter.setPaused(true)
+        playerPresenter.start(item, onLoading = ::publish, startPositionSeconds = startPositionSeconds)
+        // Again after the load: another engine may have taken the file, whose pause is its own.
+        if (held === hold) playerPresenter.setPaused(true)
+        return hold
+    }
+
+    /** Lets [hold]'s file start; nothing when another file or an exit came first. */
+    suspend fun startHeld(hold: HeldStart) {
+        if (held !== hold || hold.dropped) return
+        held = null
+        hold.events.forEach { playerPresenter.onEvent(it) }
+        // Already paused, so the engine reports no change for this.
+        if (hold.paused) playerPresenter.onEvent(PlayerEvent.PauseChanged(true))
+        publish()
+        if (!hold.paused) playerPresenter.setPaused(false)
+        publish()
+    }
+
+    /** [hold]'s file is not the title: it stays paused and unseen until the next [play]. */
+    fun dropHeld(hold: HeldStart) {
+        if (held !== hold || hold.dropped) return
+        discard(hold)
+        playerPresenter.dropLoad()
+        publish()
+    }
+
+    private fun discard(hold: HeldStart) {
+        hold.dropped = true
+        hold.events.clear()
     }
 
     /**
@@ -83,6 +148,10 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
      * itself would have to remember to.
      */
     suspend fun setPaused(paused: Boolean) {
+        held?.let {
+            it.paused = paused
+            return
+        }
         playerPresenter.setPaused(paused)
         publish()
     }
@@ -215,6 +284,7 @@ internal class PlaybackHost(private val playerPort: PlayerPort) {
      * having stopped responding.
      */
     suspend fun windDownForExit() {
+        held?.let(::discard)
         // Pausing is a courtesy on the way out; the release below is what the
         // exit needs, and it has its own bound. An engine that never answers
         // the pause (its command queue stuck) must not keep the viewer in the

@@ -202,22 +202,6 @@ internal class PlayerSession internal constructor(
     internal suspend fun CoroutineScope.openItem(onOpened: () -> Unit = {}) {
         openFollowUps?.cancel()
         notReady = null
-        // A debrid add-on with no file ready answers with a short clip that
-        // says so; ask first, so the clip is not played as the title. A pasted
-        // link may really be a short clip, so only add-on streams are judged
-        // by size. Fails open: any trouble just plays the link.
-        if (!context.isDownload && isWebAddress(context.url)) {
-            val kind = graph.statusVideoProbe.kindOf(
-                context.url,
-                context.requestHeaders,
-                bySize = context.recordsHistory,
-                declaredBytes = context.videoSize,
-            )
-            if (kind != null) {
-                notReady = NotReadySource(statusVideoCopy(kind), canRetry = kind != StatusVideoKind.Failed)
-                return
-            }
-        }
         val resuming = context.recordsHistory && resumes
         // Where the engine can open a file at a place, it opens at the cached
         // one (a cache read, no network), so the file is not started from the
@@ -225,7 +209,34 @@ internal class PlayerSession internal constructor(
         // it is, a place past the end is corrected below as before.
         val cached = if (resuming) graph.watchStates.progressFor(context.videoId) else null
         val startedAt = if (playback.opensAtStartPosition) resumePosition(cached, durationSeconds = null) else null
-        playback.play(item, startedAt)
+        // A debrid add-on with no file ready answers with a short clip that
+        // says so; that is asked while the file opens, held until the answer,
+        // so the clip is not played as the title and a good link is not kept
+        // waiting for the question. A pasted link may really be a short clip,
+        // so only add-on streams are judged by size. Fails open: any trouble
+        // just plays the link.
+        if (!context.isDownload && isWebAddress(context.url)) {
+            val check = async {
+                graph.statusVideoProbe.kindOf(
+                    context.url,
+                    context.requestHeaders,
+                    bySize = context.recordsHistory,
+                    declaredBytes = context.videoSize,
+                )
+            }
+            val held = playback.playHeld(item, startedAt)
+            val kind = check.await()
+            if (kind != null) {
+                playback.dropHeld(held)
+                notReady = NotReadySource(statusVideoCopy(kind), canRetry = kind != StatusVideoKind.Failed)
+                return
+            }
+            // The file may be open already, so its place counts as unsettled from the first event on.
+            if (resuming) resumeSettled = false
+            playback.startHeld(held)
+        } else {
+            playback.play(item, startedAt)
+        }
         openFollowUps = launch {
             // Back to where this video was left, once its file is open. Playback
             // is not held for it: the cached place is used at once, and the

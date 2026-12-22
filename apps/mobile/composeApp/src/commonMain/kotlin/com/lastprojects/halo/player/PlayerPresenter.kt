@@ -87,19 +87,7 @@ class PlayerPresenter(
     suspend fun start(item: MediaItem, startPositionSeconds: Double? = null, onLoading: () -> Unit = {}) {
         if (state.status == PlaybackStatus.Released) return
         forgetSeek()
-        state = PlayerState(
-            current = item,
-            status = PlaybackStatus.Loading,
-            // These are core properties, not file properties. libmpv retains
-            // them across loadfile, so the UI echoes must retain them too.
-            playbackRate = state.playbackRate,
-            videoFillsScreen = state.videoFillsScreen,
-            audioDelaySeconds = state.audioDelaySeconds,
-            subtitleDelaySeconds = state.subtitleDelaySeconds,
-            subtitleScale = state.subtitleScale,
-            subtitleFont = state.subtitleFont,
-            subtitleTrackStyling = state.subtitleTrackStyling,
-        )
+        state = freshState(item, PlaybackStatus.Loading)
         onLoading()
         if (startPositionSeconds != null && player.opensAtStartPosition) {
             player.load(item, startPositionSeconds)
@@ -107,6 +95,28 @@ class PlayerPresenter(
             player.load(item)
         }
     }
+
+    /** The item being loaded will not be played: nothing is loading, and nothing of its file is kept. */
+    fun dropLoad() {
+        val item = state.current ?: return
+        if (state.status == PlaybackStatus.Released) return
+        forgetSeek()
+        state = freshState(item, PlaybackStatus.Idle)
+    }
+
+    private fun freshState(item: MediaItem, status: PlaybackStatus) = PlayerState(
+        current = item,
+        status = status,
+        // These are core properties, not file properties. libmpv retains
+        // them across loadfile, so the UI echoes must retain them too.
+        playbackRate = state.playbackRate,
+        videoFillsScreen = state.videoFillsScreen,
+        audioDelaySeconds = state.audioDelaySeconds,
+        subtitleDelaySeconds = state.subtitleDelaySeconds,
+        subtitleScale = state.subtitleScale,
+        subtitleFont = state.subtitleFont,
+        subtitleTrackStyling = state.subtitleTrackStyling,
+    )
 
     suspend fun setPaused(paused: Boolean) {
         if (state.status == PlaybackStatus.Released) return
