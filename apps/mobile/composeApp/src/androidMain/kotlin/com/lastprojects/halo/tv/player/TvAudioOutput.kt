@@ -223,6 +223,7 @@ internal class TvAudioOutput(
             val kind = when (device.type) {
                 AudioDeviceInfo.TYPE_HDMI -> "hdmi"
                 AudioDeviceInfo.TYPE_HDMI_ARC -> "hdmi-arc"
+                AudioDeviceInfo.TYPE_HDMI_EARC -> "hdmi-earc"
                 else -> return@mapNotNull null
             }
             AudioOutputDevice(kind, device.productName?.toString().orEmpty())

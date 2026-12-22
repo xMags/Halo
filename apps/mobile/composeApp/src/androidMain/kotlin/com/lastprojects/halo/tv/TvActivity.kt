@@ -84,7 +84,7 @@ class TvActivity : ComponentActivity() {
         // The second engine asks the same output what it may send on untouched.
         secondEngine.soundPolicy = audioOutput.secondEngine
         // Its files start once the display has taken their rate and the sound output is back.
-        secondEngine.startHold = TvDisplaySettle(this, deviceStore, audioOutput)
+        secondEngine.startHold = TvDisplaySettle(this, deviceStore, audioOutput, lifecycleScope)
         // A file whose Dolby sound this output takes starts in the second
         // engine at once, rather than in mpv only to be handed over.
         // Its picture comes from the hardware decoder only, as in a hand-over.

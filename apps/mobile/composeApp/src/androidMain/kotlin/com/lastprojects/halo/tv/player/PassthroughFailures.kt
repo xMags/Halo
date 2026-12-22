@@ -16,7 +16,7 @@ internal const val PassthroughFailureExpiryMs = 7L * 24 * 60 * 60 * 1000
 
 /** One HDMI sound output, as far as it stays the same across a re-plug. */
 internal data class AudioOutputDevice(
-    /** "hdmi" or "hdmi-arc". */
+    /** "hdmi", "hdmi-arc" or "hdmi-earc". */
     val kind: String,
     /**
      * What the platform calls the device. Android falls back to the box's

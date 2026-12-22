@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import com.lastprojects.halo.player.frameRateOfDuration
+import com.lastprojects.halo.storage.RecordingStore
 
 class OutputSettleTest {
     @Test
@@ -34,6 +35,52 @@ class OutputSettleTest {
         assertFalse(settle.step(1_000, modeShown = true, outputReady = true))
         assertFalse(settle.step(4_000, modeShown = true, outputReady = true))
         assertTrue(settle.step(4_500, modeShown = true, outputReady = true))
+    }
+
+    private val dolby = setOf(PassthroughFormat.Ac3, PassthroughFormat.Eac3)
+
+    @Test
+    fun aListedOutputIsMissedWhileAwayOrTakingLess() {
+        val presence = OutputPresence("hdmi:AFTR", dolby)
+        assertTrue(presence.isThere("hdmi:AFTR", dolby))
+        assertFalse(presence.isThere(null, emptySet()))
+        // Back in the list before its formats are.
+        assertFalse(presence.isThere("hdmi:AFTR", emptySet()))
+        assertTrue(presence.isThere("hdmi:AFTR", dolby))
+    }
+
+    @Test
+    fun aTvThatListsNoOutputIsNotWaitedFor() {
+        val presence = OutputPresence(null, emptySet())
+        assertTrue(presence.isThere(null, emptySet()))
+        // Mid re-plug at first: once it is listed, it counts.
+        assertTrue(presence.isThere("hdmi:AFTR", dolby))
+        assertFalse(presence.isThere(null, emptySet()))
+    }
+
+    @Test
+    fun anOutputIsKnownToStayAfterTwoQuietSwitchesUntilItDrops() {
+        val store = RecordingStore()
+        val memory = DisplaySwitchMemory(store)
+        assertFalse(memory.stays("hdmi:Box"))
+        memory.recordStayed("hdmi:Box")
+        assertFalse(memory.stays("hdmi:Box"))
+        memory.recordStayed("hdmi:Box")
+        assertTrue(DisplaySwitchMemory(store).stays("hdmi:Box"))
+        assertFalse(memory.stays("hdmi-earc:Soundbar"))
+        assertFalse(memory.stays(null))
+        memory.recordDropped()
+        assertFalse(memory.stays("hdmi:Box"))
+    }
+
+    @Test
+    fun aTvsOwnSpeakersAreRememberedAndMalformedTextIsNot() {
+        val memory = DisplaySwitchMemory(RecordingStore())
+        repeat(2) { memory.recordStayed(null) }
+        assertTrue(memory.stays(null))
+        listOf("", "v2\nnone\n2", "v1\nnone", "v1\nnone\nmany").forEach { text ->
+            assertFalse(DisplaySwitchMemory(RecordingStore(mapOf(DisplaySwitchMemory.StoreKey to text))).stays(null), "accepted: $text")
+        }
     }
 
     @Test
