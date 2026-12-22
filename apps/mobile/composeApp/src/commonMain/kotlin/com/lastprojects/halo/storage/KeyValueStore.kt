@@ -45,6 +45,9 @@ object StorageKeys {
     /** Whether videos open where they were left. Not synced: see [PlaybackPreferencesStore]. */
     const val ResumePlayback = "halo.resumePlayback.v1"
 
+    /** Whether the player shows the picture's quality. Not synced: see [PlaybackPreferencesStore]. */
+    const val QualityBadge = "halo.qualityBadge.v1"
+
     /** The player's skip length in seconds. Not synced: see [PlaybackPreferencesStore]. */
     const val SeekStep = "halo.seekStep.v1"
 

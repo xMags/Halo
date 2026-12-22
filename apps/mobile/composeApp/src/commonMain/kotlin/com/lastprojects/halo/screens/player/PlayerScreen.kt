@@ -108,6 +108,7 @@ internal fun PlayerScreen(
     val preferences = graph.playbackPreferences
     val seekStep by preferences.seekStepSeconds.collectAsState()
     val seekStepSeconds = seekStep.toDouble()
+    val showsQualityBadge by preferences.qualityBadge.collectAsState()
     val session = rememberPlayerSession(
         graph = graph,
         playback = playback,
@@ -121,7 +122,8 @@ internal fun PlayerScreen(
     )
     val state = session.state
     val item = session.item
-    val qualityMedal = remember(state.videoFormat) { classifyVideoQuality(state.videoFormat) }
+    val pictureQuality = remember(state.videoFormat) { classifyVideoQuality(state.videoFormat) }
+    val qualityMedal = pictureQuality.takeIf { showsQualityBadge }
     val chapters = remember(state.chapters, state.durationSeconds) {
         usableChapters(state.chapters, state.durationSeconds)
     }

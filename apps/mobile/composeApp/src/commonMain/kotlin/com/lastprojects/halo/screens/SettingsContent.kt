@@ -63,12 +63,15 @@ internal enum class SettingsLanguageKind(
 
 /**
  * The playback choices kept on this device rather than in the account: whether
- * a video opens where it was left, and how far a skip jumps.
+ * a video opens where it was left, whether the player shows the picture's
+ * quality, and how far a skip jumps.
  */
 internal class DevicePlaybackSettings(
     val resume: Boolean = true,
+    val qualityBadge: Boolean = true,
     val seekStepSeconds: Int = 10,
     val onResumeChange: (Boolean) -> Unit = {},
+    val onQualityBadgeChange: (Boolean) -> Unit = {},
     val onOpenSeekStep: () -> Unit = {},
 )
 
@@ -353,6 +356,16 @@ private fun settingsBlocks(
                 busy = false,
                 onChange = devicePlayback.onResumeChange,
                 icon = HaloIcons.Resume,
+            )
+            SettingsDivider()
+            SettingSwitchRow(
+                label = "Quality badge",
+                detail = "Shows 4K, HDR and the like in the corner while a video plays",
+                checked = devicePlayback.qualityBadge,
+                interactive = true,
+                busy = false,
+                onChange = devicePlayback.onQualityBadgeChange,
+                icon = HaloIcons.Film,
             )
             SettingsDivider()
             SettingValueRow(

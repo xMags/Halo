@@ -50,6 +50,7 @@ internal fun SettingsScreen(
     val theme by themeChoice.choice.collectAsState()
     val playbackPreferences = graph.playbackPreferences
     val resumePlayback by playbackPreferences.resumePlayback.collectAsState()
+    val qualityBadge by playbackPreferences.qualityBadge.collectAsState()
     val seekStep by playbackPreferences.seekStepSeconds.collectAsState()
     var overlay by remember { mutableStateOf<SettingsOverlay?>(null) }
 
@@ -71,8 +72,10 @@ internal fun SettingsScreen(
                     onPreferredOnlyChange = session::updateSubtitlePreferredOnly,
                     devicePlayback = DevicePlaybackSettings(
                         resume = resumePlayback,
+                        qualityBadge = qualityBadge,
                         seekStepSeconds = seekStep,
                         onResumeChange = playbackPreferences::setResumePlayback,
+                        onQualityBadgeChange = playbackPreferences::setQualityBadge,
                         onOpenSeekStep = { overlay = SettingsOverlay.SeekStep },
                     ),
                     theme = theme,

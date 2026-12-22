@@ -383,6 +383,14 @@ internal fun LazyListScope.playbackPane(
             onCheckedChange = preferences::updateMatchFrameRate,
         )
     }
+    item(key = "quality-badge") {
+        TvSwitchRow(
+            title = "Quality badge",
+            hint = "Shows 4K, HDR and the like in the corner while a video plays.",
+            checked = preferences.qualityBadge,
+            onCheckedChange = preferences::updateQualityBadge,
+        )
+    }
     item(key = "surround") {
         TvChoiceRow(
             title = "Surround sound",

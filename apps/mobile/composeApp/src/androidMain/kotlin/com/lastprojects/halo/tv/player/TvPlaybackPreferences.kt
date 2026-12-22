@@ -39,6 +39,15 @@ internal class TvPlaybackPreferences(private val store: KeyValueStore) {
         store.write(ResumePlaybackKey, enabled.toString())
     }
 
+    /** Whether the player shows the picture's quality in its corner; lists and title pages keep theirs. */
+    var qualityBadge: Boolean by mutableStateOf(store.read(QualityBadgeKey) != "false")
+        private set
+
+    fun updateQualityBadge(enabled: Boolean) {
+        qualityBadge = enabled
+        store.write(QualityBadgeKey, enabled.toString())
+    }
+
     /**
      * Whether the TV's video chip decodes. Read when the app starts, because
      * the player is built with it then: a change applies from the next start.
@@ -73,6 +82,7 @@ internal class TvPlaybackPreferences(private val store: KeyValueStore) {
         private const val MatchFrameRateKey = "halo.tv.matchFrameRate"
         private const val SurroundSoundKey = "halo.tv.surroundSound"
         private const val ResumePlaybackKey = "halo.tv.resumePlayback"
+        private const val QualityBadgeKey = "halo.tv.qualityBadge"
         private const val HardwareDecodingKey = "halo.tv.hardwareDecoding"
 
         /** For the activity, which builds the player before any screen exists. */

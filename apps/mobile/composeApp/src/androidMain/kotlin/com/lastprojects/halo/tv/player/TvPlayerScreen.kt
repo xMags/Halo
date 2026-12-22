@@ -211,9 +211,10 @@ internal fun TvPlayerScreen(
     // previous file's lingers for a moment.
     val sourceInfo = remember(context) { context.sourceInfo() }
     val decodedFormat = if (session.ownState) state.videoFormat else VideoFormat()
-    val medal = remember(decodedFormat, sourceInfo) {
+    val pictureQuality = remember(decodedFormat, sourceInfo) {
         decodedFormat.takeIf { it.width > 0 && it.height > 0 }?.let { playerQualityMedal(it, sourceInfo) }
     }
+    val medal = pictureQuality.takeIf { preferences.qualityBadge }
     var panel by remember { mutableStateOf<TvPlayerPanel?>(null) }
     val seek = remember(session.item) { TvSeekTarget() }
     // The target shown in the bubble while a seek is built; mirrors [seek].

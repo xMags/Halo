@@ -7,10 +7,11 @@ import kotlin.test.assertTrue
 
 class PlaybackPreferencesStoreTest {
     @Test
-    fun resumingIsOnAndTheStepIsTenUntilChosen() {
+    fun resumingAndTheBadgeAreOnAndTheStepIsTenUntilChosen() {
         val store = PlaybackPreferencesStore(RecordingStore())
 
         assertTrue(store.resumePlayback.value)
+        assertTrue(store.qualityBadge.value)
         assertEquals(10, store.seekStepSeconds.value)
     }
 
@@ -19,11 +20,13 @@ class PlaybackPreferencesStoreTest {
         val backing = RecordingStore()
         PlaybackPreferencesStore(backing).apply {
             setResumePlayback(false)
+            setQualityBadge(false)
             setSeekStepSeconds(30)
         }
 
         val reopened = PlaybackPreferencesStore(backing)
         assertFalse(reopened.resumePlayback.value)
+        assertFalse(reopened.qualityBadge.value)
         assertEquals(30, reopened.seekStepSeconds.value)
     }
 
