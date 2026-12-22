@@ -15,13 +15,12 @@ import com.lastprojects.halo.player.Media3Encodings
 import com.lastprojects.halo.player.Media3SoundPolicy
 
 /**
- * Dolby surround through the second engine, on a TV output where mpv's own
- * pass-through was seen to fail ([TvAudioOutput.mpvFailedFormats]). It tells
- * the second engine what it may send on untouched for each file
- * ([Media3SoundPolicy]), decides whether a file playing in mpv goes there for
- * its sound ([handoverFormat]), and keeps the second engine's own results
- * ([SecondEngineSoundMemory]). A device where mpv's pass-through works never
- * gets here: it has no mpv failure to start from.
+ * Dolby surround through the second engine. It tells the second engine what
+ * it may send on untouched for each file ([Media3SoundPolicy]), decides which
+ * files start there for their sound ([startsFileHere]) and whether one already
+ * playing in mpv goes there ([handoverFormat], only where mpv's own
+ * pass-through failed), and keeps the second engine's own results
+ * ([SecondEngineSoundMemory]).
  *
  * [passthroughEncodings] runs on the main thread as a file loads (all its
  * reads are small: the system's last HDMI report, two settings, the memory);
@@ -108,32 +107,31 @@ internal class TvSecondEngineSound(
     /** Sound was seen to play sent on untouched as [encoding]. */
     fun passthroughWorked(encoding: Int) {
         val format = formatOf(encoding) ?: return
+        output.keepMpvFailure(format)
         if (memory.resultFor(format, output.outputIdentityNow()) == SoundResult.Works) return
         memory.record(format, SoundResult.Works, output.outputIdentityNow())
-        Log.i(LogTag, "second engine: pass-through of ${format.mpvName} proven on this output; such files start there")
+        Log.i(LogTag, "second engine: pass-through of ${format.mpvName} proven on this output")
     }
 
     /**
-     * True when the second engine has proven itself for [format] on this
-     * output: mpv's pass-through failed and the second engine's worked. An
-     * output away for a moment (an HDMI re-plug, which a display mode switch
-     * causes on some devices) reads as the one remembered.
+     * True when the second engine has sent [format] on untouched on this
+     * output before. An output away for a moment (an HDMI re-plug, which a
+     * display mode switch causes on some devices) reads as the one remembered.
      */
     private fun proven(format: PassthroughFormat, identity: String?): Boolean =
-        memory.resultFor(format, identity) == SoundResult.Works && format in output.mpvFailedFormats(identity)
+        memory.resultFor(format, identity) == SoundResult.Works
 
     /**
      * Whether a file whose sound is [format] starts in the second engine
-     * rather than in mpv, before it is opened: only where the second engine
-     * has proven itself for that format on this output, and everything else
-     * the sound needs still holds. Blocking, so off the main thread.
+     * rather than in mpv, before it is opened: wherever the output takes the
+     * format and the second engine has not failed with it there. Blocking, so
+     * off the main thread.
      */
     private fun startsHere(format: PassthroughFormat): Boolean {
         if (format !in SecondEngineSoundFormats || !output.secondPlayerAllowed()) return false
         val identity = output.outputIdentityNow()
-        if (!proven(format, identity)) return false
         // While the output is away its reading takes nothing; what it proved stands for it.
-        val takes = if (identity == null) setOf(format) else outputTakes()
+        val takes = if (identity == null && proven(format, null)) setOf(format) else outputTakes()
         return secondEngineMayPassThrough(factsFor(format, identity, takes))
     }
 
@@ -142,8 +140,8 @@ internal class TvSecondEngineSound(
      * before it is opened: its naming says Dolby ([hint], from
      * [sourceSoundHint]) or it was handed over for its sound before
      * ([sources]), it has not gone back to mpv in this run, and the second
-     * engine has proven itself here for that sound ([startsHere]). Blocking,
-     * so off the main thread.
+     * engine may send that sound on here ([startsHere]). Blocking, so off the
+     * main thread.
      */
     fun startsFileHere(url: String, hint: PassthroughFormat?): Boolean {
         if (url in keptWithMpv) return false

@@ -6,9 +6,8 @@ import com.lastprojects.halo.storage.KeyValueStore
 import com.lastprojects.halo.ui.languageMatches
 
 /*
- * Dolby surround sent on untouched by the second engine, on a TV output
- * where mpv's own pass-through was seen to fail. The pure rules here; the
- * TV's TvSecondEngineSound asks them with this device's facts.
+ * Dolby surround sent on untouched by the second engine. The pure rules
+ * here; the TV's TvSecondEngineSound asks them with this device's facts.
  */
 
 /** The formats this round passes through in the second engine: Dolby only. */
@@ -31,7 +30,7 @@ internal enum class SoundResult { Works, Fails }
 internal data class SecondEngineSoundFacts(
     /** The TV's Surround setting is Auto and the system's switch is not set to never. */
     val surroundAllowed: Boolean,
-    /** mpv's pass-through was seen to fail for it on this output. */
+    /** mpv's pass-through was seen to fail for it on this output; only a file already playing in mpv asks. */
     val mpvFailed: Boolean,
     /** The engine's own reading of the output says it takes the format. */
     val outputTakes: Boolean,
@@ -41,14 +40,19 @@ internal data class SecondEngineSoundFacts(
     val result: SoundResult?,
 )
 
-/** True when the second engine may send [facts]' format on untouched. */
+/**
+ * True when the second engine may send [facts]' format on untouched. Untried
+ * is enough: a start that brings no sound is decoded there instead, so a new
+ * TV needs no failure in mpv first.
+ */
 internal fun secondEngineMayPassThrough(facts: SecondEngineSoundFacts): Boolean =
-    facts.surroundAllowed && facts.mpvFailed && facts.outputTakes && facts.decoderFallback && facts.result != SoundResult.Fails
+    facts.surroundAllowed && facts.outputTakes && facts.decoderFallback && facts.result != SoundResult.Fails
 
 /**
  * Whether a file playing in mpv goes to the second engine for its sound:
- * the sound may pass through there ([soundFacts], for the selected track's
- * [format]), and nothing else about the file is lost on the way. The picture
+ * mpv could not send it on itself, the sound may pass through there
+ * ([soundFacts], for the selected track's [format]), and nothing else about
+ * the file is lost on the way. The picture
  * must come from a hardware decoder (mpv's direct path shows it), and the
  * selected subtitle, if any, must be one the app draws itself as text:
  * never trade a working picture subtitle or kept script styling for surround.
@@ -60,6 +64,7 @@ internal fun soundHandover(
     subtitleDrawnByApp: Boolean,
 ): Boolean {
     if (format == null || format !in SecondEngineSoundFormats || soundFacts == null) return false
+    if (!soundFacts.mpvFailed) return false
     return secondEngineMayPassThrough(soundFacts) && pictureFromHardware && subtitleDrawnByApp
 }
 

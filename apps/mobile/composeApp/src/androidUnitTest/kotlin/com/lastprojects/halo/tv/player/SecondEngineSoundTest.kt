@@ -21,7 +21,7 @@ class SecondEngineSoundTest {
         assertTrue(secondEngineMayPassThrough(all))
         assertTrue(secondEngineMayPassThrough(all.copy(result = SoundResult.Works)))
         assertFalse(secondEngineMayPassThrough(all.copy(surroundAllowed = false)), "Surround Off or the system set to never")
-        assertFalse(secondEngineMayPassThrough(all.copy(mpvFailed = false)), "mpv passes it through here: nothing to fix")
+        assertTrue(secondEngineMayPassThrough(all.copy(mpvFailed = false)), "a new TV needs no failure in mpv first")
         assertFalse(secondEngineMayPassThrough(all.copy(outputTakes = false)), "the output does not take it")
         assertFalse(secondEngineMayPassThrough(all.copy(decoderFallback = false)), "no decoder to fall back to")
         assertFalse(secondEngineMayPassThrough(all.copy(result = SoundResult.Fails)), "failed there before")
@@ -35,6 +35,10 @@ class SecondEngineSoundTest {
         // A picture subtitle or a script keeping its styling stays with mpv.
         assertFalse(soundHandover(PassthroughFormat.Eac3, all, pictureFromHardware = true, subtitleDrawnByApp = false))
         assertFalse(soundHandover(PassthroughFormat.Eac3, all.copy(result = SoundResult.Fails), pictureFromHardware = true, subtitleDrawnByApp = true))
+        assertFalse(
+            soundHandover(PassthroughFormat.Eac3, all.copy(mpvFailed = false), pictureFromHardware = true, subtitleDrawnByApp = true),
+            "mpv sends it on itself: a playing file is left alone",
+        )
         // Dolby only in this round.
         assertFalse(soundHandover(PassthroughFormat.Dts, all, pictureFromHardware = true, subtitleDrawnByApp = true))
         assertFalse(soundHandover(null, all, pictureFromHardware = true, subtitleDrawnByApp = true))

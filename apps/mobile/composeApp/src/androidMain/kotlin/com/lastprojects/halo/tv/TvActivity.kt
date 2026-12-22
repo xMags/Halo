@@ -85,8 +85,8 @@ class TvActivity : ComponentActivity() {
         secondEngine.soundPolicy = audioOutput.secondEngine
         // Its files start once the display has taken their rate and the sound output is back.
         secondEngine.startHold = TvDisplaySettle(this, deviceStore, audioOutput)
-        // A file mpv would only open to hand over for its sound starts in the
-        // second engine at once, where that engine has proven itself here.
+        // A file whose Dolby sound this output takes starts in the second
+        // engine at once, rather than in mpv only to be handed over.
         // Its picture comes from the hardware decoder only, as in a hand-over.
         if (hardwareDecoding) {
             engines.soundStart = object : SoundStart {

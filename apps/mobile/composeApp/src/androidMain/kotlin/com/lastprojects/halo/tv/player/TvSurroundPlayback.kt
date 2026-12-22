@@ -35,7 +35,7 @@ import com.lastprojects.halo.ui.languageMatches
  *   never switches engines;
  * - in the second engine, the sound sent on untouched must be seen to play
  *   ([watchPassthrough]) or it is decoded there instead, keeping the picture;
- * - a file whose sound the second engine has proven here starts there at
+ * - a file whose sound the output takes starts in the second engine at
  *   once, without mpv ([TvPlaybackEngines.soundStart]); once its tracks are
  *   known it goes back to mpv if it would lose anything there ([soundHandBack]);
  * - a file the second engine could not play for its sound goes back to mpv,

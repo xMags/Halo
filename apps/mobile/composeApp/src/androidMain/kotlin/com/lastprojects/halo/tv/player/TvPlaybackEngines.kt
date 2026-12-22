@@ -100,7 +100,7 @@ internal class TvPlaybackEngines(
 
     private class NextChoice(val url: String, val engine: PlaybackEngine, val reason: SecondEngineReason?, val frameRate: Double?)
 
-    /** Starts Dolby-sound files in the second engine where it has proven itself; set once by the TV activity. */
+    /** Starts Dolby-sound files in the second engine where the output takes that sound; set once by the TV activity. */
     @Volatile var soundStart: SoundStart? = null
 
     private class SoundHint(val url: String, val format: PassthroughFormat?)

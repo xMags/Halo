@@ -121,7 +121,7 @@ internal class TvAudioOutput(
     private val failures = PassthroughFailures(store)
     private val watchdog = TvPassthroughWatchdog(host, failures::record)
 
-    /** Dolby surround through the second engine where mpv's pass-through failed on this output. */
+    /** Dolby surround through the second engine on this output. */
     val secondEngine = TvSecondEngineSound(context, this, SecondEngineSoundMemory(store), SoundSourceMemory(store))
 
     /** What the file last loaded plays with; see [AudioPassthroughState]. */
@@ -202,6 +202,15 @@ internal class TvAudioOutput(
 
     /** The formats mpv's pass-through was seen to fail for on the output in use. */
     fun mpvFailedFormats(output: String?): Set<PassthroughFormat> = failures.failedOn(output)
+
+    /**
+     * Keeps mpv's failure for [format] from expiring while the second engine
+     * sends it on here: mpv trying again would only hold a film still for
+     * sound that already has a way out.
+     */
+    fun keepMpvFailure(format: PassthroughFormat) {
+        if (format in failures.failedOn(outputIdentityNow())) failures.record(setOf(format))
+    }
 
     /** The system's surround switch, where the device has one; null otherwise. */
     private fun encodedSurroundOutput(): Int? = runCatching {
