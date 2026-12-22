@@ -26,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.api.AddonEntry
 import com.lastprojects.halo.api.alwaysOn
@@ -63,25 +66,30 @@ internal fun TvAddonsScreen(graph: SessionGraph) {
     var justAdded by remember { mutableStateOf(false) }
     val currentSession by rememberUpdatedState(session)
 
-    // The page for a phone is served only while this screen is open, with a
-    // new token each time it opens: an old QR code photo stops working.
-    LaunchedEffect(Unit) {
-        val token = newPhoneAddonToken()
-        val host = withContext(Dispatchers.IO) { homeNetworkAddress() }
-        if (host == null) {
-            phoneLink = PhoneLink.NoNetwork
-            return@LaunchedEffect
-        }
-        try {
-            servePhoneAddonPage(
-                token = token,
-                onListening = { port -> phoneLink = PhoneLink.Ready("http://$host:$port/$token") },
-                onAdd = { url -> currentSession.addAddonSent(url).also { if (it == null) phoneAdds++ } },
-            )
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            phoneLink = PhoneLink.Failed
+    // The page for a phone is served only while this screen is in view, with a
+    // new token each time it comes up: an old QR code photo stops working, and
+    // pressing Home on the remote stops the page.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            phoneLink = PhoneLink.Starting
+            val token = newPhoneAddonToken()
+            val host = withContext(Dispatchers.IO) { homeNetworkAddress() }
+            if (host == null) {
+                phoneLink = PhoneLink.NoNetwork
+                return@repeatOnLifecycle
+            }
+            try {
+                servePhoneAddonPage(
+                    token = token,
+                    onListening = { port -> phoneLink = PhoneLink.Ready("http://$host:$port/$token") },
+                    onAdd = { url -> currentSession.addAddonSent(url).also { if (it == null) phoneAdds++ } },
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                phoneLink = PhoneLink.Failed
+            }
         }
     }
     // Says so on the TV too, for a while, when a phone adds one.
