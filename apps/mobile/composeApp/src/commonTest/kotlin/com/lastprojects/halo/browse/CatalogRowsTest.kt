@@ -1,6 +1,7 @@
 package com.lastprojects.halo.browse
 
 import com.lastprojects.halo.api.CatalogExtra
+import com.lastprojects.halo.api.ManifestCatalog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,9 +15,23 @@ class CatalogRowsTest {
         val files = addon("files", "Your files", listOf(catalog("movie", "files", "Videos")))
         val cinemeta = addon("meta", "Cinemeta", listOf(catalog("movie", "top", "Popular"), catalog("series", "top", "Popular")))
             .let { it.copy(manifest = it.manifest.copy(id = FeaturedAddonManifestId)) }
-        val addons = listOf(files, cinemeta)
 
-        assertEquals("meta/movie/top", featuredRow(addons, catalogRows(addons))?.key)
+        assertEquals("meta/movie/top", featuredRow(HomeAddons(listOf(files, cinemeta)))?.key)
+    }
+
+    @Test
+    fun aCinemetaAnotherAddonProvidesIsFeaturedOnlyWhenNoOtherIsInUse() {
+        val top = listOf(catalog("movie", "top", "Popular"))
+        fun cinemeta(id: String, catalogs: List<ManifestCatalog> = top) =
+            addon(id, "Cinemeta", catalogs).let { it.copy(manifest = it.manifest.copy(id = FeaturedAddonManifestId)) }
+        val files = addon("files", "Your files", listOf(catalog("movie", "files", "Videos")))
+        val copy = cinemeta("copy")
+
+        assertEquals("copy/movie/top", featuredRow(HomeAddons(listOf(files), listOf(copy)))?.key)
+        assertEquals("meta/movie/top", featuredRow(HomeAddons(listOf(files, cinemeta("meta")), listOf(copy)))?.key)
+        // Taken off Home, it features nothing, and no copy takes its place.
+        assertNull(featuredRow(HomeAddons(listOf(files, cinemeta("meta", emptyList())), listOf(copy))))
+        assertNull(featuredRow(HomeAddons(listOf(files), listOf(addon("other", "Cinemeta", top)))))
     }
 
     @Test
@@ -25,9 +40,8 @@ class CatalogRowsTest {
         // Cinemeta by name, or Cinemeta with its catalogs hidden, features nothing.
         val files = addon("files", "Cinemeta", listOf(catalog("movie", "files", "Videos")))
         val hidden = addon("meta", "Cinemeta").let { it.copy(manifest = it.manifest.copy(id = FeaturedAddonManifestId)) }
-        val addons = listOf(files, hidden)
 
-        assertNull(featuredRow(addons, catalogRows(addons)))
+        assertNull(featuredRow(HomeAddons(listOf(files, hidden))))
     }
 
     @Test

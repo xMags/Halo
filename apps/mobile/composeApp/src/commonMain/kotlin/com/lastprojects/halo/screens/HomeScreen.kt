@@ -119,7 +119,7 @@ internal fun HomeScreen(
 ) {
     val responsive = rememberResponsive()
 
-    val addons by remember(graph) { graph.addons.observeEffective() }.collectAsState(QueryState())
+    val addons by remember(graph) { graph.addons.observeForHome() }.collectAsState(QueryState())
     val watchStates by remember(graph) { graph.watchStates.observe() }.collectAsState(QueryState())
     // Tombstones included: the shelf derivation filters them itself, because it
     // also has to keep a removed entry from naming a watch-state row.
@@ -132,7 +132,7 @@ internal fun HomeScreen(
 
     // Every kind together, as on the desktop's Home: Search and Library are
     // where a list narrows to movies or series.
-    val rows = remember(addons.value) { catalogRows(addons.value.orEmpty()) }
+    val rows = remember(addons.value) { catalogRows(addons.value?.inUse.orEmpty()) }
     // A finished series moves on to its next episode once that is looked up.
     val nextEpisodes = rememberNextEpisodeAnswers(graph)
     val knownNextEpisodes = nextEpisodes.toMap()
@@ -146,7 +146,7 @@ internal fun HomeScreen(
     // meta of whichever is showing, for wide art and a rating. That catalog
     // request shares a cache key with the row below, so the strip costs one
     // fetch, and the meta costs one more per title actually reached.
-    val lead = remember(addons.value, rows) { featuredRow(addons.value.orEmpty(), rows) }
+    val lead = remember(addons.value) { addons.value?.let(::featuredRow) }
     val leadCatalog by remember(graph, lead?.key) {
         graph.browse.catalog(
             addonId = lead?.addonId.orEmpty(),

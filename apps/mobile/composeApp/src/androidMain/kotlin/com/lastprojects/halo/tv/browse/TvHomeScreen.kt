@@ -140,7 +140,7 @@ private val HeroLogoMaxWidth = 320.dp
 internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, menus: TitleMenus) {
     val memory = rememberTvFocusMemory()
     var retry by remember { mutableIntStateOf(0) }
-    val addons by remember(graph, retry) { graph.addons.observeEffective() }.collectAsState(QueryState())
+    val addons by remember(graph, retry) { graph.addons.observeForHome() }.collectAsState(QueryState())
     // A failed load stays on screen until one succeeds. The query drops its
     // error each time a fetch starts (another part of the screen subscribing
     // starts one), and showing the loading rows meanwhile would take the
@@ -157,7 +157,7 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
 
     // Every kind together, as on the desktop's Home: Search and Library are
     // where a list narrows to movies or series.
-    val rows = remember(addons.value) { catalogRows(addons.value.orEmpty()) }
+    val rows = remember(addons.value) { catalogRows(addons.value?.inUse.orEmpty()) }
     val personalReady = (watchStates.value != null || watchStates.error != null) &&
         (library.value != null || library.error != null)
     // A finished series moves on to its next episode once that is looked up.
@@ -172,7 +172,7 @@ internal fun TvHomeScreen(graph: SessionGraph, navigation: TvBrowseNavigation, m
     // Cinemeta's popular row (see [featuredRow]), wide art first, as the
     // phone's featured banner does. Continue watching has its own row below,
     // so it leads only when there is no Cinemeta row to feature.
-    val lead = remember(addons.value, rows) { featuredRow(addons.value.orEmpty(), rows) }
+    val lead = remember(addons.value) { addons.value?.let(::featuredRow) }
     val leadCatalog by remember(graph, lead?.key) {
         graph.browse.catalog(
             addonId = lead?.addonId.orEmpty(),

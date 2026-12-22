@@ -50,9 +50,21 @@ class AddonsRepository(
      * and then taking them away; settings that cannot be read at all turn none
      * off.
      */
-    fun observeEffective(): Flow<QueryState<List<AddonEntry>>> {
+    fun observeEffective(): Flow<QueryState<List<AddonEntry>>> = observeChosen { response, choices ->
+        response.effective(choices.hiddenGlobalCatalogs, choices.disabledAddons)
+    }
+
+    /** [observeEffective] with the copies it leaves out beside it, which only Home's featured titles read. */
+    fun observeForHome(): Flow<QueryState<HomeAddons>> = observeChosen { response, choices ->
+        HomeAddons(
+            inUse = response.effective(choices.hiddenGlobalCatalogs, choices.disabledAddons),
+            provided = response.user.filter { it.providedGlobally },
+        )
+    }
+
+    private fun <T> observeChosen(choose: (AddonsResponse, UserSettings) -> T): Flow<QueryState<T>> {
         val settings = settings ?: return observe().map { state ->
-            QueryState(state.value?.effective, state.isFetching, state.error)
+            QueryState(state.value?.let { choose(it, UserSettings.Empty) }, state.isFetching, state.error)
         }
         return combine(observe(), settings.observe()) { addons, preferences ->
             val response = addons.value
@@ -64,11 +76,7 @@ class AddonsRepository(
             when {
                 response == null -> QueryState(null, addons.isFetching, addons.error)
                 choices == null -> QueryState(null, isFetching = true, error = null)
-                else -> QueryState(
-                    response.effective(choices.hiddenGlobalCatalogs, choices.disabledAddons),
-                    addons.isFetching,
-                    addons.error,
-                )
+                else -> QueryState(choose(response, choices), addons.isFetching, addons.error)
             }
         }
     }

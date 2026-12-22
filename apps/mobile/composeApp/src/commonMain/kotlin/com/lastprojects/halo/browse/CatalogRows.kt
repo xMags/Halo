@@ -22,6 +22,14 @@ data class CatalogRowSpec(
     val supportsSkip: Boolean = false,
 )
 
+/** The add-ons Home draws from. */
+data class HomeAddons(
+    /** What makes Home's rows: [com.lastprojects.halo.api.AddonsResponse.effective]. */
+    val inUse: List<AddonEntry>,
+    /** The viewer's copies left out of [inUse] because another add-on stands in for them. */
+    val provided: List<AddonEntry> = emptyList(),
+)
+
 /**
  * Home's rows, in resolution order.
  *
@@ -65,15 +73,17 @@ fun catalogRows(addons: List<AddonEntry>): List<CatalogRowSpec> = addons.flatMap
 internal const val FeaturedAddonManifestId = "com.linvo.cinemeta"
 
 /**
- * The row Home's featured titles come from: Cinemeta's first catalog on Home,
- * its popular movies. Featured is only ever what Cinemeta ranks, never another
+ * The row Home's featured titles come from: Cinemeta's first catalog, its
+ * popular movies. Featured is only ever what Cinemeta ranks, never another
  * add-on's row, so a server's own files or a debrid list cannot lead Home just
- * by being listed first. Null when Cinemeta has no row (its catalogs hidden),
- * and Home then shows no featured titles.
+ * by being listed first. A copy left out of Home because another add-on
+ * provides it stands in when no other Cinemeta is in use. Null when Cinemeta
+ * has no row (its catalogs hidden), and Home then shows no featured titles.
  */
-fun featuredRow(addons: List<AddonEntry>, rows: List<CatalogRowSpec>): CatalogRowSpec? {
-    val cinemeta = addons.filter { it.manifest.id == FeaturedAddonManifestId }.map { it.id }.toSet()
-    return rows.firstOrNull { it.addonId in cinemeta }
+fun featuredRow(addons: HomeAddons): CatalogRowSpec? {
+    val inUse = addons.inUse.filter { it.manifest.id == FeaturedAddonManifestId }
+    val source = inUse.ifEmpty { addons.provided.filter { it.manifest.id == FeaturedAddonManifestId } }
+    return catalogRows(source).firstOrNull()
 }
 
 data class ShelfLabels(val title: String, val source: String)

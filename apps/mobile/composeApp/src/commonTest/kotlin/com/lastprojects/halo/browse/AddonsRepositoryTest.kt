@@ -48,6 +48,19 @@ class AddonsRepositoryTest {
     }
 
     @Test
+    fun homeIsToldOfTheCopiesItLeavesOut() = runTest {
+        val api = browseApi {
+            addonsJson(user = listOf(addon("cinemeta").copy(providedGlobally = true), addon("bundle")))
+        }
+        val repository = AddonsRepository(api.client, QueryCache(backgroundScope, FakeClock()))
+
+        val home = repository.observeForHome().first { it.value != null }.value
+
+        assertEquals(listOf("bundle"), home?.inUse?.map { it.id })
+        assertEquals(listOf("cinemeta"), home?.provided?.map { it.id })
+    }
+
+    @Test
     fun leavesOutTheCatalogsOfAddonsForEveryoneTheViewerTurnedOff() = runTest {
         val top = listOf(ManifestCatalog(type = "movie", id = "top"))
         val api = browseApi { request ->
