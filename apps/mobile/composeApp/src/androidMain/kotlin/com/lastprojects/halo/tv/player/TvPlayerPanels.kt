@@ -443,7 +443,7 @@ internal fun TvEpisodesPanel(
     LaunchedEffect(Unit) {
         if (currentIndex < 0) return@LaunchedEffect
         withTimeoutOrNull(EpisodeFocusClaimMs) {
-            while (!runCatching { playing.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) withFrameNanos { }
+            do withFrameNanos { } while (!runCatching { playing.requestFocus(FocusDirection.Enter) }.getOrDefault(false))
         }
     }
     TvSidePanel(
