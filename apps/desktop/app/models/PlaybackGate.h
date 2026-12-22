@@ -2,6 +2,7 @@
 
 #include "models/AppData.h"
 
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -16,13 +17,17 @@ namespace halo::app {
 /// playback goes on for as long as it wants to know, which is how it keeps
 /// an account to its number of screens. Add-ons' own links and saved files
 /// are never asked about. When the server cannot be reached the link just
-/// plays: opening it asks the server again. GUI thread only.
+/// plays: opening it asks the server again. What it says goes one at a time
+/// and in order: a late "stopped" must not end the screen that started after
+/// it. GUI thread only.
 class PlaybackGate : public QObject {
     Q_OBJECT
 
 public:
     /// How long a start waits for the answer before it goes ahead.
     static constexpr int kAskMilliseconds = 6000;
+    /// How long one report may hold up the ones behind it.
+    static constexpr int kSendMilliseconds = 10000;
 
     /// Where playback is, read at each report.
     struct Moment {
@@ -48,8 +53,19 @@ signals:
     void takenOver(const halo::core::PlaybackNotice& notice);
 
 private:
+    /// A report waiting for the ones before it.
+    struct Waiting {
+        core::PlaybackReport report;
+        core::Reply<core::PlaybackVerdict> reply;
+    };
+
     void send(core::PlaybackState state, const QString& takeOver,
               core::Reply<core::PlaybackVerdict> reply);
+    void sendNext();
+    /// The report of `turn` was answered or given up: the next one goes.
+    void endTurn(quint64 turn);
+    /// Drops what waits to be said about playback going on.
+    void dropProgress();
     void follow(const core::PlaybackVerdict& verdict);
     void forget();
 
@@ -61,6 +77,12 @@ private:
     bool entered_ = false;
     quint64 generation_ = 0;
     QTimer reportTimer_;
+    QList<Waiting> waiting_;
+    /// The report on its way; null while none is.
+    core::Call sending_;
+    /// Tells a report's own answer from one that comes after it was given up.
+    quint64 turn_ = 0;
+    QTimer sendTimer_;
 };
 
 }  // namespace halo::app

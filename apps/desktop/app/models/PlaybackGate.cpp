@@ -1,5 +1,6 @@
 #include "models/PlaybackGate.h"
 
+#include <QPointer>
 #include <QSysInfo>
 
 #include <chrono>
@@ -9,6 +10,15 @@ namespace halo::app {
 PlaybackGate::PlaybackGate(AppData& data, Now now, QObject* parent)
     : QObject(parent), data_(data), now_(std::move(now)) {
     connect(&reportTimer_, &QTimer::timeout, this, &PlaybackGate::report);
+    sendTimer_.setSingleShot(true);
+    sendTimer_.setInterval(kSendMilliseconds);
+    connect(&sendTimer_, &QTimer::timeout, this, [this] {
+        const core::Call hung = sending_;
+        endTurn(turn_);
+        if (hung) {
+            hung->cancel();
+        }
+    });
 }
 
 void PlaybackGate::enter(const QString& url, const QString& takeOver, Answer answer) {
@@ -72,6 +82,7 @@ void PlaybackGate::report() {
             return;
         }
         const core::PlaybackNotice notice = *verdict->notice;
+        dropProgress();
         forget();
         emit takenOver(notice);
     });
@@ -86,17 +97,56 @@ void PlaybackGate::leave() {
 
 void PlaybackGate::send(core::PlaybackState state, const QString& takeOver,
                         core::Reply<core::PlaybackVerdict> reply) {
-    core::HaloClient* const client = data_.client();
-    if (client == nullptr) {
-        return;
-    }
+    // Whatever is said now is newer than progress still waiting.
+    dropProgress();
     core::PlaybackReport report;
     report.link = link_;
     report.state = state;
     report.device = QSysInfo::machineHostName();
     report.takeOver = takeOver;
     report.positionSec = state == core::PlaybackState::Start ? 0.0 : now_().positionSec;
-    static_cast<void>(client->reportPlayback(report, std::move(reply)));
+    waiting_.append({std::move(report), std::move(reply)});
+    sendNext();
+}
+
+void PlaybackGate::sendNext() {
+    if (sending_ || waiting_.isEmpty()) {
+        return;
+    }
+    core::HaloClient* const client = data_.client();
+    if (client == nullptr) {
+        waiting_.clear();
+        return;
+    }
+    Waiting next = waiting_.takeFirst();
+    const quint64 turn = ++turn_;
+    sendTimer_.start();
+    sending_ = client->reportPlayback(
+        next.report, [self = QPointer(this), turn, reply = std::move(next.reply)](
+                         core::Result<core::PlaybackVerdict> verdict) {
+            // The last "stopped" can be answered after the app let go of this.
+            if (self.isNull()) {
+                return;
+            }
+            reply(std::move(verdict));
+            self->endTurn(turn);
+        });
+}
+
+void PlaybackGate::endTurn(quint64 turn) {
+    if (turn != turn_ || !sending_) {
+        return;
+    }
+    sendTimer_.stop();
+    sending_.reset();
+    sendNext();
+}
+
+void PlaybackGate::dropProgress() {
+    waiting_.removeIf([](const Waiting& waiting) {
+        return waiting.report.state == core::PlaybackState::Playing ||
+               waiting.report.state == core::PlaybackState::Paused;
+    });
 }
 
 void PlaybackGate::follow(const core::PlaybackVerdict& verdict) {

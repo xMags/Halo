@@ -1,71 +1,27 @@
-#include "FakeBrowser.h"
-#include "RouteTransport.h"
+#include "PlaybackRulesRig.h"
 #include "models/AllowanceModel.h"
-#include "models/AppData.h"
 #include "models/PlaybackGate.h"
 #include "models/SourcesModel.h"
-#include "sync/LocalPrefs.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QSettings>
 #include <QSignalSpy>
-#include <QTemporaryDir>
 #include <QTest>
-#include <QTimeZone>
 
 using halo::app::AllowanceModel;
-using halo::app::AppData;
 using halo::app::PlaybackGate;
 using halo::app::SourcesModel;
 using halo::core::PlaybackNotice;
-using halo::testing::FakeBrowser;
-using halo::testing::RouteTransport;
+using halo::testing::allowanceUrl;
+using halo::testing::elsewhere;
+using halo::testing::kLink;
+using halo::testing::kPlayLinks;
+using halo::testing::kServer;
+using halo::testing::playbackUrl;
+using halo::testing::Rig;
+using halo::testing::streamsUrl;
+using halo::testing::usedUp;
 using Qt::Literals::StringLiterals::operator""_s;
 
 namespace {
-
-const QString kServer = u"https://halo.test"_s;
-const QString kPlayLinks = kServer + u"/play/"_s;
-const QString kLink = kPlayLinks + u"abc/Film.mkv"_s;
-
-QString timeZone() {
-    return QString::fromLatin1(
-        QUrl::toPercentEncoding(QString::fromLatin1(QTimeZone::systemTimeZoneId())));
-}
-
-QString allowanceUrl(const QString& videoId) {
-    return kServer + u"/allowance?tz="_s + timeZone() +
-           (videoId.isEmpty() ? QString() : u"&videoId="_s + videoId);
-}
-
-QString playbackUrl() {
-    return kServer + u"/playback?tz="_s + timeZone();
-}
-
-QString streamsUrl(const QString& videoId) {
-    return kServer + u"/streams?type=movie&videoId="_s + videoId;
-}
-
-QJsonObject usedUp() {
-    return {{u"kind"_s, u"plays"_s},
-            {u"title"_s, u"All used"_s},
-            {u"text"_s, u"More at midnight"_s},
-            {u"label"_s, u"Back at midnight"_s},
-            {u"actions"_s, QJsonArray()}};
-}
-
-QJsonObject elsewhere() {
-    return {{u"kind"_s, u"screens"_s},
-            {u"title"_s, u"Now playing on Phone"_s},
-            {u"text"_s, u"Your place is saved"_s},
-            {u"label"_s, u"Playing elsewhere"_s},
-            {u"actions"_s,
-             QJsonArray{QJsonObject{{u"kind"_s, u"take_over"_s},
-                                    {u"label"_s, u"Watch here instead"_s},
-                                    {u"screenId"_s, u"s2"_s}},
-                        QJsonObject{{u"kind"_s, u"something_new"_s}, {u"label"_s, u"?"_s}}}}};
-}
 
 QJsonObject meter(int remaining) {
     return {{u"text"_s, u"%1 left"_s.arg(remaining)},
@@ -83,43 +39,6 @@ QJsonObject oneStream() {
              {u"streams"_s, QJsonArray{QJsonObject{{u"url"_s, kLink}, {u"name"_s, u"1080p"_s}}}}}}},
         {u"errors"_s, QJsonArray()}};
 }
-
-/// A signed-in app over a server with playback rules.
-struct Rig {
-    QTemporaryDir directory;
-    std::shared_ptr<RouteTransport> transport = std::make_shared<RouteTransport>();
-    FakeBrowser browser;
-    halo::core::SessionManager manager{
-        {kServer, transport, std::make_shared<halo::core::MemorySecretStore>(), &browser, {}}};
-    QSettings settings{directory.filePath(u"data.ini"_s), QSettings::IniFormat};
-    halo::core::LocalPrefs prefs{settings};
-    AppData data{manager, settings};
-
-    explicit Rig(bool hasRules = true) {
-        QJsonObject capabilities;
-        if (hasRules) {
-            capabilities = {{u"playbackRules"_s, true}, {u"playLinks"_s, kPlayLinks}};
-        }
-        transport->json(kServer + u"/capabilities"_s, capabilities);
-        manager.activate(halo::core::SessionManager::Kind::Local);
-    }
-
-    bool ready() {
-        return QTest::qWaitFor([this] { return data.capabilities.loaded(); }, 3000);
-    }
-
-    void allows(const QJsonObject& body) { transport->json(playbackUrl(), body); }
-
-    [[nodiscard]] QList<QJsonObject> reports() const {
-        QList<QJsonObject> bodies;
-        for (const halo::core::HttpRequest& request : transport->requests) {
-            if (request.url.path() == u"/playback"_s) {
-                bodies.append(QJsonDocument::fromJson(request.body).object());
-            }
-        }
-        return bodies;
-    }
-};
 
 }  // namespace
 
@@ -281,6 +200,58 @@ private slots:
         bool allowed = false;
         gate.enter(kLink, {}, [&](const auto& notice) { allowed = !notice.has_value(); });
         QTRY_VERIFY(allowed);
+    }
+
+    // A "stopped" that arrived after the next start would free the place of
+    // the screen that just started.
+    void whatIsSaidOfOneVideoArrivesBeforeTheNextStarts() {
+        Rig rig;
+        QVERIFY(rig.ready());
+        const QJsonObject yes{{u"allowed"_s, true}, {u"reportEverySeconds"_s, 20}};
+        rig.allows(yes);
+        PlaybackGate gate(rig.data, [] { return PlaybackGate::Moment{}; });
+        int starts = 0;
+        const auto started = [&](const auto& notice) { starts += notice.has_value() ? 0 : 1; };
+        gate.enter(kLink, {}, started);
+        QTRY_COMPARE(starts, 1);
+
+        rig.transport->hang(playbackUrl());
+        gate.report();
+        gate.report();
+        gate.enter(kPlayLinks + u"next/Film.mkv"_s, {}, started);
+        QTest::qWait(30);
+        // One on its way; the rest wait for its answer.
+        QCOMPARE(rig.reports().size(), 2);
+        rig.transport->answerHung(yes);
+        QTRY_COMPARE(rig.reports().size(), 3);
+        rig.transport->answerHung(yes);
+        QTRY_COMPARE(rig.reports().size(), 4);
+        rig.transport->answerHung(yes);
+        QTRY_COMPARE(starts, 2);
+
+        QStringList states;
+        for (const QJsonObject& report : rig.reports()) {
+            states.append(report.value(u"state"_s).toString());
+        }
+        // The second "playing" was overtaken before it went.
+        QCOMPARE(states, QStringList({u"start"_s, u"playing"_s, u"stopped"_s, u"start"_s}));
+    }
+
+    void aReportThatHangsHoldsUpTheRestOnlyForAWhile() {
+        Rig rig;
+        QVERIFY(rig.ready());
+        rig.allows({{u"allowed"_s, true}, {u"reportEverySeconds"_s, 60}});
+        PlaybackGate gate(rig.data, [] { return PlaybackGate::Moment{}; });
+        bool started = false;
+        gate.enter(kLink, {}, [&](const auto&) { started = true; });
+        QTRY_VERIFY(started);
+
+        rig.transport->hang(playbackUrl());
+        gate.report();
+        gate.leave();
+        QTRY_COMPARE_WITH_TIMEOUT(rig.reports().size(), 3,
+                                  PlaybackGate::kSendMilliseconds + 2000);
+        QCOMPARE(rig.reports().last().value(u"state"_s).toString(), u"stopped"_s);
     }
 };
 

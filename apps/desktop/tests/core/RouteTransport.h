@@ -9,6 +9,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace halo::testing {
@@ -40,6 +41,16 @@ public:
 
     void hang(const QString& url) { routes.insert(url, Route{0, {}, true}); }
 
+    /// Answers everything left hanging so far; what comes later still hangs.
+    void answerHung(const QJsonObject& body) {
+        halo::core::HttpResponse response;
+        response.status = 200;
+        response.body = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        for (const std::shared_ptr<Call>& call : std::exchange(hung_, {})) {
+            QTimer::singleShot(0, [call, response] { call->deliver(response); });
+        }
+    }
+
     /// How many of the recorded calls start with `prefix`.
     [[nodiscard]] int callsTo(const QString& prefix) const {
         int count = 0;
@@ -58,6 +69,7 @@ public:
         call->callback = std::move(callback);
         const auto found = routes.constFind(url);
         if (found != routes.constEnd() && found->hang) {
+            hung_.push_back(call);
             return call;
         }
         halo::core::HttpResponse response;
@@ -98,6 +110,8 @@ private:
 
         halo::core::HttpCallback callback;
     };
+
+    std::vector<std::shared_ptr<Call>> hung_;
 };
 
 }  // namespace halo::testing
