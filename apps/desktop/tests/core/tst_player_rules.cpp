@@ -65,6 +65,9 @@ private slots:
             3600.0);
         QCOMPARE(chapters, (QList<Chapter>{{0.0, u"Opening"_s}, {600.0, u"Act two"_s},
                                            {2400.0, u"Chapter 3"_s}}));
+        // mpv's stand-in for a missing name is no name.
+        QCOMPARE(usableChapters({{0.0, u"(unnamed)"_s}, {60.0, u"(unnamed)"_s}}, 3600.0),
+                 (QList<Chapter>{{0.0, u"Chapter 1"_s}, {60.0, u"Chapter 2"_s}}));
         // One chapter marks nothing.
         QVERIFY(usableChapters({{0.0, u"All"_s}}, 3600.0).isEmpty());
         // The length not known yet: none are dropped for it.

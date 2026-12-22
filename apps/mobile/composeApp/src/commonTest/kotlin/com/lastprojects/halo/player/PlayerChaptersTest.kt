@@ -26,6 +26,11 @@ class PlayerChaptersTest {
             listOf(PlayerChapter(0.0, "Opening"), PlayerChapter(600.0, "Act two"), PlayerChapter(2400.0, "Chapter 3")),
             chapters,
         )
+        // mpv's stand-in for a missing name is no name.
+        assertEquals(
+            listOf(PlayerChapter(0.0, "Chapter 1"), PlayerChapter(60.0, "Chapter 2")),
+            usableChapters(listOf(PlayerChapter(0.0, "(unnamed)"), PlayerChapter(60.0, "(unnamed)")), 3600.0),
+        )
         // One chapter marks nothing.
         assertTrue(usableChapters(listOf(PlayerChapter(0.0, "All")), 3600.0).isEmpty())
         // The length not known yet: none are dropped for it.

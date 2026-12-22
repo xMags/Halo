@@ -9,6 +9,9 @@ namespace halo::core {
 
 namespace {
 
+/// What mpv calls a Matroska chapter the file gives no name.
+constexpr QLatin1StringView kMpvUnnamed("(unnamed)");
+
 /// Chapters closer together than this are one mark to the eye.
 constexpr double kMinimumGapSeconds = 1.0;
 
@@ -27,6 +30,9 @@ QList<Chapter> usableChapters(QList<Chapter> chapters, double duration) {
             continue;
         }
         chapter.title = chapter.title.trimmed();
+        if (chapter.title == kMpvUnnamed) {
+            chapter.title.clear();
+        }
         kept.append(std::move(chapter));
     }
     if (kept.size() < 2) {

@@ -7,6 +7,9 @@ data class PlayerChapter(
     val title: String,
 )
 
+/** What mpv calls a Matroska chapter the file gives no name. */
+private const val MpvUnnamed = "(unnamed)"
+
 /** Chapters closer together than this are one mark to the eye. */
 private const val MinimumChapterGapSeconds = 1.0
 
@@ -27,7 +30,7 @@ internal fun usableChapters(chapters: List<PlayerChapter>, durationSeconds: Doub
     for (chapter in sorted) {
         val previous = kept.lastOrNull()
         if (previous != null && chapter.startSeconds - previous.startSeconds < MinimumChapterGapSeconds) continue
-        kept += chapter.copy(title = chapter.title.trim())
+        kept += chapter.copy(title = chapter.title.trim().takeUnless { it == MpvUnnamed }.orEmpty())
     }
     if (kept.size < 2) return emptyList()
     return kept.mapIndexed { index, chapter ->
