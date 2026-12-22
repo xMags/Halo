@@ -141,4 +141,12 @@ class PlayerFormatTest {
         // duration; a fraction over 1 would draw the played fill past the track.
         assertEquals(1f, progressFraction(120.0, 100.0))
     }
+
+    @Test
+    fun theChapterChipCountsFromOneAndGoesWithoutChapters() {
+        assertEquals("3 / 12", chapterChipValue(current = 2, count = 12))
+        // Before the first chapter starts.
+        assertEquals("1 / 12", chapterChipValue(current = -1, count = 12))
+        assertEquals(null, chapterChipValue(current = -1, count = 0))
+    }
 }

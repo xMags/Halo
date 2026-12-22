@@ -131,3 +131,7 @@ internal fun progressFraction(positionSeconds: Double, durationSeconds: Double?)
     if (!positionSeconds.isFinite()) return 0f
     return (positionSeconds / duration).coerceIn(0.0, 1.0).toFloat()
 }
+
+/** "3 / 12": the chapter playing (the first, before it starts) of how many; null without chapters. */
+internal fun chapterChipValue(current: Int, count: Int): String? =
+    if (count == 0) null else "${current.coerceAtLeast(0) + 1} / $count"

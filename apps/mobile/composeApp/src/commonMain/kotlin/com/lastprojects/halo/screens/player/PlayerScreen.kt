@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import com.lastprojects.halo.player.chapterAt
 import com.lastprojects.halo.player.usableChapters
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
@@ -126,6 +127,11 @@ internal fun PlayerScreen(
     val qualityMedal = pictureQuality.takeIf { showsQualityBadge }
     val chapters = remember(state.chapters, state.durationSeconds) {
         usableChapters(state.chapters, state.durationSeconds)
+    }
+    val currentChapter = chapterAt(chapters, state.positionSeconds)
+    // Another file, without chapters: the rail would be an empty panel.
+    LaunchedEffect(chapters.isEmpty()) {
+        if (chapters.isEmpty() && controller.rail == RailTab.Chapters) controller.closeRail()
     }
     // Held across the frames of one drag; null between gestures, and null
     // during one the platform could not give a starting value for.
@@ -385,6 +391,7 @@ internal fun PlayerScreen(
                         addonSubtitles = addonSubtitles,
                         selectedAddonId = controller.selectedAddonSubtitleId,
                     ),
+                    chapterChip = chapterChipValue(currentChapter, chapters.size),
                 ),
                 positionSeconds = state.positionSeconds,
                 durationSeconds = state.durationSeconds,
@@ -518,6 +525,12 @@ internal fun PlayerScreen(
                     scope.launch { playback.setAudioDelay(clampedDelay(seconds)) }
                 },
                 onPlaybackRateChange = { rate -> scope.launch { playback.setPlaybackRate(rate) } },
+                chapters = chapters,
+                currentChapter = currentChapter,
+                onSelectChapter = { chapter ->
+                    controller.closeRail()
+                    scope.launch { playback.seekTo(chapter.startSeconds) }
+                },
             )
         }
 
@@ -610,6 +623,8 @@ private fun playerChips(
     controller: PlayerScreenController,
     context: PlaybackContext,
     subtitleChip: SubtitleChipText,
+    /** Null for a video without chapters, which gets no chip. */
+    chapterChip: String?,
 ): List<PlayerChip> = listOfNotNull(
     PlayerChip(
         kicker = "SUBTITLES",
@@ -631,6 +646,14 @@ private fun playerChips(
         active = controller.rail == RailTab.Speed,
         onClick = { controller.openRail(RailTab.Speed) },
     ),
+    chapterChip?.let { value ->
+        PlayerChip(
+            kicker = "CHAPTERS",
+            value = value,
+            active = controller.rail == RailTab.Chapters,
+            onClick = { controller.openRail(RailTab.Chapters) },
+        )
+    },
     context.episodeTag?.let { tag ->
         PlayerChip(
             kicker = "EPISODES",

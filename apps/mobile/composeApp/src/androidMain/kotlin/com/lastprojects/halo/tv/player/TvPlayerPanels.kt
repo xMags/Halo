@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -45,11 +46,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.api.SubtitleOutline
+import com.lastprojects.halo.player.PlayerChapter
 import com.lastprojects.halo.player.PlayerTrack
 import com.lastprojects.halo.player.PlayerTracks
 import com.lastprojects.halo.screens.player.AddonSubtitleOption
 import com.lastprojects.halo.screens.player.defaultExpandedSubtitleLanguages
 import com.lastprojects.halo.screens.player.formatRate
+import com.lastprojects.halo.screens.player.formatTimecode
 import com.lastprojects.halo.screens.player.MaxSubtitleScalePercent
 import com.lastprojects.halo.screens.player.MinSubtitleScalePercent
 import com.lastprojects.halo.screens.player.PlaybackRates
@@ -75,7 +78,7 @@ import com.lastprojects.halo.ui.PlayerIcons
 import com.lastprojects.halo.ui.languageLabel
 
 /** The player's side panels. */
-internal enum class TvPlayerPanel { Audio, Subtitles, SubtitleStyle, Speed, Episodes }
+internal enum class TvPlayerPanel { Audio, Subtitles, SubtitleStyle, Speed, Chapters, Episodes }
 
 /** "English · EAC3 · 5.1": what tells two audio tracks apart. */
 internal fun audioTrackLabel(track: PlayerTrack): String {
@@ -421,6 +424,53 @@ internal fun TvSpeedPanel(rate: Double, onSelect: (Double) -> Unit, onDismiss: (
     }
 }
 
+/** The file's chapters; the one playing has focus as the panel opens, with the one before it in view. */
+@Composable
+internal fun TvChaptersPanel(
+    chapters: List<PlayerChapter>,
+    current: Int,
+    onSelect: (PlayerChapter) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // Where focus starts: it stays with the viewer when the next chapter begins.
+    val opened = remember { current.coerceAtLeast(0) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (opened - 1).coerceAtLeast(0))
+    val playing = remember { FocusRequester() }
+    ClaimPanelFocus(playing)
+    TvSidePanel(title = "Chapters", onDismiss = onDismiss) {
+        LazyColumn(
+            Modifier.weight(1f),
+            state = listState,
+            contentPadding = FocusRoom,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(chapters) { index, chapter ->
+                TvRowSurface(
+                    title = chapter.title,
+                    hint = formatTimecode(chapter.startSeconds),
+                    onClick = { onSelect(chapter) },
+                    modifier = if (index == opened) Modifier.focusRequester(playing) else Modifier,
+                    trailing = { Selected(index == current) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Moves focus to [target], a row further down an opening panel. The panel
+ * gives focus to its first row as it opens; the row takes it from there on a
+ * later frame, since a claim made before the panel's own is lost to it.
+ */
+@Composable
+private fun ClaimPanelFocus(target: FocusRequester) {
+    LaunchedEffect(Unit) {
+        withTimeoutOrNull(PanelFocusClaimMs) {
+            do withFrameNanos { } while (!runCatching { target.requestFocus(FocusDirection.Enter) }.getOrDefault(false))
+        }
+    }
+}
+
 /**
  * The season's episodes as cards: each still with its progress or watched
  * mark, then its number, name and status. The episode playing has focus when
@@ -438,14 +488,7 @@ internal fun TvEpisodesPanel(
     val currentIndex = remember(episodes, currentVideoId) { episodes.indexOfFirst { it.videoId == currentVideoId } }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0))
     val playing = remember { FocusRequester() }
-    // The panel moves focus to its first row as it opens; the playing row
-    // takes it from there once it is placed, a frame or two later.
-    LaunchedEffect(Unit) {
-        if (currentIndex < 0) return@LaunchedEffect
-        withTimeoutOrNull(EpisodeFocusClaimMs) {
-            do withFrameNanos { } while (!runCatching { playing.requestFocus(FocusDirection.Enter) }.getOrDefault(false))
-        }
-    }
+    if (currentIndex >= 0) ClaimPanelFocus(playing)
     TvSidePanel(
         title = showTitle,
         subtitle = episodesPanelSubtitle(episodes, currentVideoId),
@@ -573,7 +616,7 @@ private val StillWidth = 176.dp
 private val StillHeight = 99.dp
 
 /** How long the playing row keeps asking for focus while the panel lays out. */
-private const val EpisodeFocusClaimMs = 600L
+private const val PanelFocusClaimMs = 600L
 
 /** "+0.2 s", "0.0 s". */
 private fun formatDelay(seconds: Double): String {

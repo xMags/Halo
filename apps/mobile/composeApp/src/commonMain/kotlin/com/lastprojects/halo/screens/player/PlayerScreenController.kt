@@ -8,11 +8,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Which tab the right rail is showing, or null when it is closed. */
+/** What the right rail is showing. Chapters has the rail to itself; the others are its tabs. */
 internal enum class RailTab {
     Audio,
     Subtitles,
     Speed,
+    Chapters,
 }
 
 /**

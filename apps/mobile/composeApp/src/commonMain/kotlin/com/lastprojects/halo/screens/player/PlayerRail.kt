@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastprojects.halo.api.SubtitleOutline
+import com.lastprojects.halo.player.PlayerChapter
 import com.lastprojects.halo.player.PlayerTracks
 import com.lastprojects.halo.ui.HaloColors
 import com.lastprojects.halo.ui.PlayerIcons
@@ -65,9 +66,11 @@ private const val SubtitlesLabel = "Subtitles"
 private const val SpeedLabel = "Speed"
 private const val TracksLabel = "Tracks"
 private const val AppearanceLabel = "Appearance"
+private const val ChaptersLabel = "Chapters"
 
 /**
- * The one panel for audio, subtitles and speed.
+ * The one panel for audio, subtitles and speed, and for the chapters, which
+ * have it to themselves: a place to go to, not a playback setting.
  *
  * It replaces both of the old player's surfaces: a half-width side sheet for
  * track selection and a separate full-screen overlay for subtitle appearance.
@@ -125,6 +128,10 @@ internal fun PlayerRail(
     subtitlePreferredOnly: Boolean = false,
     showAllSubtitleLanguages: Boolean = false,
     onShowAllSubtitleLanguages: () -> Unit = {},
+    chapters: List<PlayerChapter> = emptyList(),
+    /** The place in [chapters] of the one playing; -1 before the first. */
+    currentChapter: Int = -1,
+    onSelectChapter: (PlayerChapter) -> Unit = {},
 ) {
     Box(modifier.fillMaxSize()) {
         // Tapping away closes, which is the fastest way out of a panel that
@@ -174,7 +181,18 @@ internal fun PlayerRail(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical),
                 ),
         ) {
-            RailHeader(onClose = onClose)
+            if (tab == RailTab.Chapters) {
+                RailHeader(title = ChaptersLabel, detail = null, onClose = onClose)
+                ChapterList(
+                    chapters = chapters,
+                    current = currentChapter,
+                    onSelect = onSelectChapter,
+                    modifier = Modifier.weight(1f),
+                )
+                return@Column
+            }
+
+            RailHeader(title = "Playback", detail = "Applies live, nothing reloads", onClose = onClose)
 
             Segmented(
                 options = listOf(AudioLabel, SubtitlesLabel, SpeedLabel),
@@ -255,6 +273,8 @@ internal fun PlayerRail(
                         rate = playbackRate,
                         onRateChange = onPlaybackRateChange,
                     )
+                    // Drawn above, without the tabs.
+                    RailTab.Chapters -> Unit
                 }
             }
         }
@@ -267,7 +287,7 @@ internal fun PlayerRail(
 }
 
 @Composable
-private fun RailHeader(onClose: () -> Unit) {
+private fun RailHeader(title: String, detail: String?, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -276,12 +296,8 @@ private fun RailHeader(onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Playback", color = HaloColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = "Applies live, nothing reloads",
-                color = HaloColors.TextDim,
-                fontSize = 11.5.sp,
-            )
+            Text(text = title, color = HaloColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            if (detail != null) Text(text = detail, color = HaloColors.TextDim, fontSize = 11.5.sp)
         }
         Box(
             modifier = Modifier
@@ -305,6 +321,7 @@ private fun RailTab.label(): String = when (this) {
     RailTab.Audio -> AudioLabel
     RailTab.Subtitles -> SubtitlesLabel
     RailTab.Speed -> SpeedLabel
+    RailTab.Chapters -> ChaptersLabel
 }
 
 private fun String.toRailTab(): RailTab = when (this) {

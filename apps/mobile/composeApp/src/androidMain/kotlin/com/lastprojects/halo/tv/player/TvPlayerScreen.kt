@@ -80,6 +80,8 @@ import com.lastprojects.halo.player.PlaybackStatus
 import com.lastprojects.halo.player.playerQualityMedal
 import com.lastprojects.halo.player.VideoFormat
 import com.lastprojects.halo.player.PlayerSystemPort
+import com.lastprojects.halo.player.chapterAt
+import com.lastprojects.halo.player.usableChapters
 import com.lastprojects.halo.screens.player.clampedDelay
 import com.lastprojects.halo.screens.player.EpisodeChoice
 import com.lastprojects.halo.screens.player.formatRate
@@ -216,6 +218,11 @@ internal fun TvPlayerScreen(
     }
     val medal = pictureQuality.takeIf { preferences.qualityBadge }
     var panel by remember { mutableStateOf<TvPlayerPanel?>(null) }
+    val chapters = remember(state.chapters, state.durationSeconds) { usableChapters(state.chapters, state.durationSeconds) }
+    // Another file, without chapters: the panel would be empty.
+    LaunchedEffect(chapters.isEmpty()) {
+        if (chapters.isEmpty() && panel == TvPlayerPanel.Chapters) panel = null
+    }
     val seek = remember(session.item) { TvSeekTarget() }
     // The target shown in the bubble while a seek is built; mirrors [seek].
     var seekShown by remember { mutableStateOf<Double?>(null) }
@@ -409,7 +416,9 @@ internal fun TvPlayerScreen(
                     )
                     Row(
                         Modifier.focusProperties { up = barFocus },
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        // Close enough for every button at once: an episode with
+                        // chapters, another to follow and a speed like 1.25×.
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TvIconButton(
@@ -440,12 +449,15 @@ internal fun TvPlayerScreen(
                                 contentDescription = if (state.videoFillsScreen) "Picture fills the screen" else "Picture fits the screen"
                             },
                         )
+                        if (chapters.isNotEmpty()) {
+                            TvButton("Chapters", onClick = { panel = TvPlayerPanel.Chapters })
+                        }
                         if (context.isEpisode && session.episodes.isNotEmpty()) {
                             TvButton("Episodes", onClick = { panel = TvPlayerPanel.Episodes })
                         }
                         Box(Modifier.weight(1f))
                         if (session.upNext != null) {
-                            TvButton("Next episode", onClick = { session.playNext() })
+                            TvButton("Next", onClick = { session.playNext() })
                         }
                     }
                 }
@@ -556,6 +568,15 @@ internal fun TvPlayerScreen(
                 onSelect = { rate ->
                     panel = null
                     scope.launch { playback.setPlaybackRate(rate) }
+                },
+                onDismiss = ::closePanel,
+            )
+            TvPlayerPanel.Chapters -> TvChaptersPanel(
+                chapters = chapters,
+                current = chapterAt(chapters, state.positionSeconds),
+                onSelect = { chapter ->
+                    panel = null
+                    scope.launch { playback.seekTo(chapter.startSeconds) }
                 },
                 onDismiss = ::closePanel,
             )

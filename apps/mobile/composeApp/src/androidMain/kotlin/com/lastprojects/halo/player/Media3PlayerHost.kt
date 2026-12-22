@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import androidx.media3.extractor.metadata.Chapter
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -607,6 +608,17 @@ internal class Media3PlayerHost(private val appContext: Context) {
         emit(state, PlayerEvent.TracksChanged(PlayerTracks(audio, subs, selectedAudio, selectedSub)))
     }
 
+    /** The file's chapters, which Media3 hangs on its tracks, on each of them alike. */
+    private fun chaptersOf(tracks: Tracks): List<PlayerChapter> =
+        tracks.groups.asSequence()
+            .flatMap { group -> (0 until group.length).asSequence().map { group.getTrackFormat(it).metadata } }
+            .filterNotNull()
+            .flatMap { it.getEntriesOfType(Chapter::class.java) }
+            .filterNot { it.isHidden }
+            .map { PlayerChapter(it.startTimeMs / 1000.0, it.title?.value.orEmpty()) }
+            .distinct()
+            .toList()
+
     /**
      * With the tracks known, a held start goes on: at the video track's own
      * rate (an MP4 states it there; a Matroska header has already said it), or
@@ -747,6 +759,7 @@ internal class Media3PlayerHost(private val appContext: Context) {
             checkVideoTrack(state, tracks)
             selectPendingSubtitle(state, tracks)
             reportTracks(state, tracks)
+            emit(state, PlayerEvent.ChaptersChanged(chaptersOf(tracks)))
             holdUntilRateKnown(state, tracks)
         }
 
