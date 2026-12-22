@@ -202,6 +202,15 @@ private slots:
         QVERIFY(!f.transport->calls.contains(streamB));
         QVERIFY(f.transport->calls.contains(homeStreams));
 
+        // A page holding the list from before may still ask it by id.
+        f.transport->json(u"https://stream-b.test/catalog/movie/top.json"_s,
+                          {{u"metas"_s, QJsonArray()}});
+        const auto catalog = run<QJsonObject>([&](auto reply) {
+            static_cast<void>(f.backend->getCatalog(listed->user.at(1).id, u"movie"_s, u"top"_s,
+                                                    {}, reply));
+        });
+        QVERIFY(catalog.has_value());
+
         // Turned off, the provider provides nothing, and the copy is back.
         const auto saved = run<SettingsPayload>([&](auto reply) {
             static_cast<void>(f.backend->putSettings(

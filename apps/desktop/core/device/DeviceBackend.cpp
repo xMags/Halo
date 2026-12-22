@@ -391,16 +391,20 @@ Call DeviceBackend::getCatalog(const QString& addonId, const QString& type, cons
     if (!problem.isEmpty()) {
         return failLater(std::move(reply), apiError(400, problem));
     }
-    Result<QList<addons::ResolvableAddon>> installed = resolvable();
+    // A copy another add-on provides still answers by id: its catalogs are no
+    // longer listed, but a page holding an older list may still ask.
+    Result<QList<StoredAddon>> installed = readAddons();
     if (!installed) {
         return failLater(std::move(reply), std::move(installed.error()));
     }
-    for (const addons::ResolvableAddon& addon : *installed) {
-        if (addon.id != addonId) {
+    const QSet<QString> off = turnedOffIds();
+    for (const StoredAddon& addon : *installed) {
+        if (addon.id != addonId || addons::isTurnedOff(addon.id, addon.manifest, off)) {
             continue;
         }
         return resolver_.fetchCatalog(
-            addon, type, id, extra, [reply = std::move(reply)](Result<QJsonObject> answer) {
+            {addon.id, addon.transportUrl, addon.manifest}, type, id, extra,
+            [reply = std::move(reply)](Result<QJsonObject> answer) {
                 if (answer) {
                     reply(std::move(answer));
                     return;
