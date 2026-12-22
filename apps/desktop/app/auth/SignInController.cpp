@@ -420,6 +420,11 @@ void SignInController::failedBrowser(const core::SignInFailure& failure) {
 }
 
 void SignInController::cancelBrowser() {
+    // Too late: the browser's answer signed in, and the page only waits for
+    // the account's name. Going back would leave it over a signed-in app.
+    if (session_.manager().state() == core::SessionManager::State::SignedIn) {
+        return;
+    }
     ++attempt_;
     if (call_ != nullptr) {
         call_->cancel();

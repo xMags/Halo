@@ -8,6 +8,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QUrlQuery>
 
 using halo::app::AppSession;
@@ -374,6 +375,43 @@ private slots:
         QTest::qWait(100);
         // The late cancellation does not move the page again.
         QCOMPARE(rig.controller.step(), Step::Browser);
+    }
+
+    // The browser's answer has signed in; only the account's name is awaited.
+    void cancellingOnceTheBrowserSignedInLetsTheAppOpen() {
+        Rig rig(path(u"late.ini"_s));
+        rig.answerConfig({{u"mode"_s, u"oidc"_s},
+                          {u"issuer"_s, u"https://idp.test/"_s},
+                          {u"clientId"_s, u"c"_s},
+                          {u"scopes"_s, QJsonArray{u"openid"_s}}});
+        QTRY_COMPARE_WITH_TIMEOUT(rig.controller.step(), Step::Browser, 3000);
+        rig.browser.script = [](const QUrl& link) -> std::optional<QString> {
+            return u"code=the-code&state="_s + QUrlQuery(link).queryItemValue(u"state"_s);
+        };
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"authorization_endpoint"_s, u"https://idp.test/authorize/"_s},
+                  {u"token_endpoint"_s, u"https://idp.test/token/"_s}}));
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"access_token"_s, u"at"_s}, {u"refresh_token"_s, u"rt"_s}, {u"expires_in"_s, 300}}));
+        rig.transport->queue.push_back(FakeTransport::json(200, me()));
+        rig.transport->queue.push_back(FakeTransport::json(
+            200, {{u"global"_s,
+                   QJsonArray{QJsonObject{{u"id"_s, u"lms-files"_s}, {u"manifest"_s, QJsonObject{}}}}},
+                  {u"user"_s, QJsonArray()}}));
+        bool cancelled = false;
+        connect(&rig.session.manager(), &SessionManager::stateChanged, &rig.controller, [&] {
+            if (rig.session.manager().state() == SessionManager::State::SignedIn) {
+                // Pressed while the page still says to check the browser.
+                QTimer::singleShot(0, &rig.controller, [&] {
+                    cancelled = rig.controller.step() == Step::WaitingBrowser;
+                    rig.controller.cancelBrowser();
+                });
+            }
+        });
+        rig.controller.startBrowser();
+        QTRY_VERIFY_WITH_TIMEOUT(rig.session.showApp(),
+                                 SignInController::kSignedInDwellMilliseconds + 5000);
+        QVERIFY(cancelled);
     }
 
     void aDeclinedBrowserSignInSaysSo() {
