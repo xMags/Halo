@@ -22,6 +22,8 @@ enum class ThemeChoice { System, Light, Dark };
 ///   measuredLineMbps       the fastest sustained download this machine has
 ///                          seen, in megabits (0 = never measured)
 ///   discordPresence        whether this machine's Discord shows what plays
+///   qualityBadge           whether the player shows the picture's quality
+///                          (4K DV) in its corner
 ///   fillPicture            the player crops to fill the window (`panscan`)
 ///   windowSize             the window's size after the person last resized
 ///                          it (empty until they do); this screen's choice
@@ -50,6 +52,7 @@ public:
     [[nodiscard]] bool subtitleTrackStyling() const noexcept { return subtitleTrackStyling_; }
     [[nodiscard]] double measuredLineMbps() const noexcept { return measuredLineMbps_; }
     [[nodiscard]] bool discordPresence() const noexcept { return discordPresence_; }
+    [[nodiscard]] bool qualityBadge() const noexcept { return qualityBadge_; }
     [[nodiscard]] bool fillPicture() const noexcept { return fillPicture_; }
     /// Empty until the person resizes the window.
     [[nodiscard]] QSize windowSize() const noexcept { return windowSize_; }
@@ -67,6 +70,7 @@ public:
     /// positive number is "never measured".
     void setMeasuredLineMbps(double value);
     void setDiscordPresence(bool value);
+    void setQualityBadge(bool value);
     void setFillPicture(bool value);
     /// A size outside `kMinWindowSide` .. `kMaxWindowSide` on either side is
     /// stored as empty.
@@ -101,6 +105,7 @@ private:
     bool subtitleTrackStyling_ = true;
     double measuredLineMbps_ = 0.0;
     bool discordPresence_ = true;
+    bool qualityBadge_ = true;
     bool fillPicture_ = false;
     QSize windowSize_;
     int seekStepSeconds_ = kDefaultSeekStep;

@@ -83,6 +83,7 @@ class SettingsModel : public QObject {
     Q_PROPERTY(bool subtitleTrackStyling READ subtitleTrackStyling NOTIFY changed FINAL)
     Q_PROPERTY(bool discordPresence READ discordPresence NOTIFY changed FINAL)
     Q_PROPERTY(bool resumePlayback READ resumePlayback NOTIFY changed FINAL)
+    Q_PROPERTY(bool qualityBadge READ qualityBadge NOTIFY changed FINAL)
     /// `{code, label}` for the language pickers, with "none" first.
     Q_PROPERTY(QVariantList languages READ languages CONSTANT FINAL)
     /// The account's add-ons, those for everyone first: `{id, name, url,
@@ -158,6 +159,7 @@ public:
     [[nodiscard]] bool subtitleTrackStyling() const { return prefs_.subtitleTrackStyling(); }
     [[nodiscard]] bool discordPresence() const { return prefs_.discordPresence(); }
     [[nodiscard]] bool resumePlayback() const { return prefs_.resumePlayback(); }
+    [[nodiscard]] bool qualityBadge() const { return prefs_.qualityBadge(); }
     [[nodiscard]] QVariantList languages() const;
     [[nodiscard]] QVariantList addons() const;
     [[nodiscard]] QString downloadFolder() const { return engine_.downloadRoot(); }
@@ -201,6 +203,7 @@ public:
     Q_INVOKABLE void retryHardwareDecoding();
     Q_INVOKABLE void setSubtitleTrackStyling(bool on);
     Q_INVOKABLE void setResumePlayback(bool on);
+    Q_INVOKABLE void setQualityBadge(bool on);
     Q_INVOKABLE void setDiscordPresence(bool on);
 
     /// Adds an add-on by its manifest address, at the end of the account's

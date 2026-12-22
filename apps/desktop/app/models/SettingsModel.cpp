@@ -491,6 +491,11 @@ void SettingsModel::setResumePlayback(bool on) {
     emit changed();
 }
 
+void SettingsModel::setQualityBadge(bool on) {
+    prefs_.setQualityBadge(on);
+    emit changed();
+}
+
 QStringList SettingsModel::ownUrls() const {
     // Every add-on installed for you, your copies of the ones installed for
     // everyone included: they are not in use, but they stay installed and

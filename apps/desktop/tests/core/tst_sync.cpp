@@ -275,6 +275,7 @@ private slots:
             QVERIFY(prefs.resumePlayback());
             QVERIFY(prefs.subtitleTrackStyling());
             QVERIFY(prefs.discordPresence());
+            QVERIFY(prefs.qualityBadge());
             QVERIFY(!prefs.fillPicture());
             QCOMPARE(prefs.measuredLineMbps(), 0.0);
 
@@ -282,9 +283,10 @@ private slots:
             prefs.setTheme(ThemeChoice::System);
             prefs.setTheme(ThemeChoice::System);
             prefs.setHardwareDecoding(false);
+            prefs.setQualityBadge(false);
             prefs.setMeasuredLineMbps(250.5);
             // A repeated value is no change.
-            QCOMPARE(changed.count(), 3);
+            QCOMPARE(changed.count(), 4);
             QCOMPARE(changed.at(0).at(0).toString(), u"theme"_s);
         }
         settings.sync();
@@ -292,6 +294,7 @@ private slots:
         const LocalPrefs prefs(reopened);
         QCOMPARE(prefs.theme(), ThemeChoice::System);
         QVERIFY(!prefs.hardwareDecoding());
+        QVERIFY(!prefs.qualityBadge());
         QCOMPARE(prefs.measuredLineMbps(), 250.5);
         QVERIFY(prefs.windowSize().isEmpty());
     }

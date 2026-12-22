@@ -111,6 +111,7 @@ LocalPrefs::LocalPrefs(QSettings& settings, QObject* parent)
     const double line = settings_.value(u"measuredLineMbps"_s).toDouble(&ok);
     measuredLineMbps_ = ok ? finiteLine(line) : 0.0;
     discordPresence_ = flag(u"discordPresence"_s, true);
+    qualityBadge_ = flag(u"qualityBadge"_s, true);
     fillPicture_ = flag(u"fillPicture"_s, false);
     windowSize_ = windowSizeFrom(settings_.value(u"windowSize"_s).toString());
     seekStepSeconds_ = usableSeekStep(settings_.value(u"seekStepSeconds"_s).toInt());
@@ -174,6 +175,9 @@ void LocalPrefs::setMeasuredLineMbps(double value) {
 }
 void LocalPrefs::setDiscordPresence(bool value) {
     assign(discordPresence_, value, "discordPresence");
+}
+void LocalPrefs::setQualityBadge(bool value) {
+    assign(qualityBadge_, value, "qualityBadge");
 }
 void LocalPrefs::setFillPicture(bool value) {
     assign(fillPicture_, value, "fillPicture");

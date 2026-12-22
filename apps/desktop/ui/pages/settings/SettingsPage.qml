@@ -952,6 +952,18 @@ Item {
                 }
 
                 Row2 {
+                    label: qsTr("Quality badge")
+                    iconName: "film"
+                    hint: qsTr("Shows 4K, HDR and the like in the corner while a video plays")
+
+                    Toggle {
+                        objectName: "qualityBadgeToggle"
+                        checked: root.model.qualityBadge
+                        onToggled: root.model.setQualityBadge(checked)
+                    }
+                }
+
+                Row2 {
                     label: qsTr("Arrow keys skip")
                     iconName: "keyboard"
                     hint: qsTr("Hold Shift to skip 3 seconds")

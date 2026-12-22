@@ -427,7 +427,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 24
         y: root.topInset + 18 + (36 - height) / 2
-        visible: root.quality.plate !== undefined
+        visible: root.settings.qualityBadge && root.quality.plate !== undefined
         plate: root.quality.plate || ""
         tag: root.quality.tag || ""
         finish: root.quality.finish || "plain"
