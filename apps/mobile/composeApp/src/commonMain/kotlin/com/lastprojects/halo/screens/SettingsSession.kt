@@ -344,6 +344,8 @@ internal fun rememberSettingsSession(
         }
     }
 
+    val allowance by remember(graph) { graph.allowance.observe(videoId = null) }.collectAsState(QueryState())
+
     val state = SettingsUiState(
         signedIn = graph.signedIn,
         addonsNotMoved = addonsNotMoved,
@@ -351,6 +353,7 @@ internal fun rememberSettingsSession(
         addons = addonsState.value,
         account = accountState.value,
         settings = settingsState.value,
+        playMeter = allowance.value?.meter,
         accountFetching = accountState.isFetching,
         settingsFetching = settingsState.isFetching,
         addonsError = addonsState.error != null,

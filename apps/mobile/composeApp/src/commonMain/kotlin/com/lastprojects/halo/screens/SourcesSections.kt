@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lastprojects.halo.api.PlayMeter
+import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.api.Stream
 import com.lastprojects.halo.api.StreamBehaviorHints
 import com.lastprojects.halo.browse.SourceEntry
@@ -82,7 +84,7 @@ internal class SourcesHeading(
 )
 
 @Composable
-internal fun SourcesHeader(heading: SourcesHeading, countLine: String?) {
+internal fun SourcesHeader(heading: SourcesHeading, countLine: String?, meter: PlayMeter? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -134,6 +136,7 @@ internal fun SourcesHeader(heading: SourcesHeading, countLine: String?) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            meter?.let { PlayMeterLine(it, Modifier.padding(top = 8.dp)) }
         }
     }
 }
@@ -584,6 +587,24 @@ internal fun RefusalNotice(text: String) {
             .border(1.dp, SourcesPalette.CardEdge, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     )
+}
+
+/** Why the server's own sources are missing from a list that still has others. */
+@Composable
+internal fun PlanNotice(notice: PlaybackNotice) {
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = HaloSpacing.Md)
+            .clip(shape)
+            .background(BannerFill)
+            .border(1.dp, BannerEdge, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(notice.title, color = HaloColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (notice.text.isNotEmpty()) Text(notice.text, color = HaloColors.TextDim, fontSize = 13.5.sp)
+    }
 }
 
 /**

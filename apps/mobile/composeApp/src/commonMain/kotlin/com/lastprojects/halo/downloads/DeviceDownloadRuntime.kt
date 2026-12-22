@@ -200,7 +200,7 @@ internal class DeviceDownloadRuntime(
             ?: DownloadPaths.videoFileName("${media.videoId}-${fingerprint.take(12)}", media.sourceUrl)
         val request = ProtectedDownloadRequest(
             jobId = jobId,
-            sourceUrl = media.sourceUrl,
+            sourceUrl = media.transferUrl.ifEmpty { media.sourceUrl },
             partFilePath = (root / "$fileName.part").toString(),
             targetFilePath = (root / fileName).toString(),
             resumeValidator = null,

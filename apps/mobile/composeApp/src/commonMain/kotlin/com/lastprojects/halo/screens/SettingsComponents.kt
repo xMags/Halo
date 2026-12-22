@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens
 
+import com.lastprojects.halo.api.PlayMeter
 import com.lastprojects.halo.ui.monoStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -281,6 +282,22 @@ internal fun StaticSettingRow(label: String, value: String, icon: ImageVector? =
             textAlign = TextAlign.End,
             modifier = Modifier.padding(start = HaloSpacing.Md).weight(1f),
         )
+    }
+}
+
+/** What the plan still plays, with when the count starts again. */
+@Composable
+internal fun PlayMeterSettingRow(meter: PlayMeter) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = HaloSpacing.Md, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingRowIcon(HaloIcons.Clock, enabled = true)
+        Column(Modifier.weight(1f)) {
+            Text(meter.text, color = HaloColors.Text, fontSize = 15.sp)
+            if (meter.detail.isNotEmpty()) Text(meter.detail, color = HaloColors.TextDim, fontSize = 13.sp)
+        }
+        PlayMeterBars(meter, Modifier.padding(start = HaloSpacing.Md))
     }
 }
 

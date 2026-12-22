@@ -45,11 +45,14 @@ import com.lastprojects.halo.api.AddonSource
 import com.lastprojects.halo.api.AddonStreams
 import com.lastprojects.halo.api.HaloApiException
 import com.lastprojects.halo.api.MalformedResponseException
+import com.lastprojects.halo.api.PlayMeter
+import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.api.SessionRejectedException
 import com.lastprojects.halo.api.Stream
 import com.lastprojects.halo.api.StreamBehaviorHints
 import com.lastprojects.halo.api.StreamsResult
 import com.lastprojects.halo.api.UserSettings
+import com.lastprojects.halo.api.downloadLink
 import com.lastprojects.halo.browse.RankingDevice
 import com.lastprojects.halo.browse.SourceDetails
 import com.lastprojects.halo.browse.SourceEntry
@@ -239,6 +242,7 @@ internal fun SourcesPicker(
         // The list ranks the answer itself, so a runtime that arrives later still counts.
         graph.browse.streams(type, videoId, StreamRankingInput(device.lineMbps, runtimeSeconds))
     }.collectAsState(QueryState())
+    val allowance = rememberPlayAllowance(graph, type, videoId, streams)
     val settings by remember(graph) { graph.settings.observe() }.collectAsState(QueryState())
     val scope = rememberCoroutineScope()
 
@@ -266,7 +270,9 @@ internal fun SourcesPicker(
     val save = { entry: SourceEntry ->
         val url = entry.stream.url
         if (url != null) {
-            val media = downloadMedia(entry.addon, entry.stream, url)
+            // One of the server's own links is told it is a download: that takes none of the account's screens.
+            val transferUrl = downloadLink(url, graph.capabilities.state.value.capabilities.playLinks)
+            val media = downloadMedia(entry.addon, entry.stream, url).copy(transferUrl = transferUrl)
             if (download != null && download.media.sourceFingerprint != sourceFingerprint(url)) {
                 pendingReplacement = media
             } else {
@@ -284,6 +290,7 @@ internal fun SourcesPicker(
         Box(modifier) {
             StreamsContent(
                 query = streams,
+                allowance = allowance,
                 onRetry = { scope.launch { graph.browse.retryStreams(type, videoId) } },
                 onPlay = onPlay,
                 heading = heading,
@@ -409,6 +416,9 @@ internal sealed interface StreamsContentState {
 
     data class NoSources(override val isFetching: Boolean) : StreamsContentState
 
+    /** The plan holds the server's sources back and no other addon has the video. */
+    data class HeldBack(override val isFetching: Boolean) : StreamsContentState
+
     data class Sources(
         val groups: List<AddonStreams>,
         val failures: List<AddonError>,
@@ -429,6 +439,7 @@ internal fun streamsContentState(query: QueryState<StreamsResult>): StreamsConte
             StreamsContentState.RequestFailure(safeStreamsRequestMessage(error), query.isFetching)
         }
     }
+    if (value.results.isEmpty() && value.notice != null) return StreamsContentState.HeldBack(query.isFetching)
     if (value.results.isEmpty() && value.errors.isNotEmpty()) {
         return StreamsContentState.AllAddonsFailed(value.errors, query.isFetching)
     }
@@ -462,6 +473,8 @@ internal fun StreamsContent(
     onRetry: () -> Unit,
     onPlay: (AddonSource, Stream) -> Unit,
     modifier: Modifier = Modifier,
+    /** What the account's plan says about this video. */
+    allowance: PlayAllowance = PlayAllowance.None,
     heading: SourcesHeading? = null,
     saveStateOf: (SourceEntry) -> SaveState = { SaveState.Unavailable },
     onSave: (SourceEntry) -> Unit = {},
@@ -514,6 +527,7 @@ internal fun StreamsContent(
                     is StreamsContentState.Sources -> resolve?.summary
                     else -> null
                 },
+                meter = allowance.meter.takeUnless { state is StreamsContentState.HeldBack },
             )
         }
         val body = Modifier.fillMaxWidth().weight(1f)
@@ -548,6 +562,9 @@ internal fun StreamsContent(
                 modifier = body,
             )
             is StreamsContentState.NoSources -> CenterMessage(NoSourcesMessage, body)
+            is StreamsContentState.HeldBack -> Box(body.padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
+                PlaysUsed(allowance)
+            }
             is StreamsContentState.Sources ->
                 if (resolve == null || resolve.pool.isEmpty()) {
                     CenterMessage(NoSourcesMessage, body)
@@ -561,6 +578,9 @@ internal fun StreamsContent(
                         magnet = magnet,
                         onPlayMagnet = onPlayMagnet,
                         refusal = refusal,
+                        notice = allowance.notice,
+                        // The rail's own header has no room for the counter.
+                        meter = allowance.meter.takeIf { heading == null },
                         onRetry = onRetry,
                         onPlay = { entry -> onPlay(entry.addon, entry.stream) },
                         saveStateOf = saveStateOf,
@@ -590,6 +610,10 @@ private fun ColumnScope.SourcesList(
     magnet: MagnetFile?,
     onPlayMagnet: (MagnetFile) -> Unit,
     refusal: String?,
+    /** Why the server's own sources are missing from the list. */
+    notice: PlaybackNotice?,
+    /** The plays left, when nothing above the list says it. */
+    meter: PlayMeter?,
     onRetry: () -> Unit,
     onPlay: (SourceEntry) -> Unit,
     saveStateOf: (SourceEntry) -> SaveState,
@@ -624,6 +648,12 @@ private fun ColumnScope.SourcesList(
         }
         magnet?.let { file ->
             item(key = "magnet") { MagnetSourceCard(file = file, onPlay = { onPlayMagnet(file) }) }
+        }
+        meter?.let { left ->
+            item(key = "plays-left") { PlayMeterLine(left, Modifier.padding(top = HaloSpacing.Md)) }
+        }
+        notice?.let { held ->
+            item(key = "plan-notice") { PlanNotice(held) }
         }
         if (refusal != null) {
             item(key = "download-refusal") { RefusalNotice(refusal) }

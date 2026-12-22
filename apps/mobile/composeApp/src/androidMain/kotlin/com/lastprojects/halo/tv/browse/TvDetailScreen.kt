@@ -75,9 +75,11 @@ import com.lastprojects.halo.browse.seasonLabel
 import com.lastprojects.halo.browse.seasonNumbers
 import com.lastprojects.halo.browse.summarizeAvailability
 import com.lastprojects.halo.cache.QueryState
+import com.lastprojects.halo.screens.PlayMeterLine
 import com.lastprojects.halo.screens.heroFacts
 import com.lastprojects.halo.screens.MetaRef
 import com.lastprojects.halo.screens.playTargetOf
+import com.lastprojects.halo.screens.rememberPlayAllowance
 import com.lastprojects.halo.screens.resumeStateOf
 import com.lastprojects.halo.screens.ShelfSnapshot
 import com.lastprojects.halo.screens.timeLeft
@@ -247,6 +249,8 @@ private fun DetailBody(
     val playTarget = playTargetOf(isSeries, targetVideo, resumeState, progress[targetVideoId])
 
     val streams by remember(graph, meta.type, targetVideoId) { graph.browse.streams(meta.type, targetVideoId) }.collectAsState(QueryState())
+    val allowance = rememberPlayAllowance(graph, meta.type, targetVideoId, streams)
+    val waitLabel = allowance.notice?.label?.takeIf { allowance.blocked }
     val availability = remember(streams.value) {
         streams.value?.let { result -> summarizeAvailability(result.results.flatMap { it.streams }.filter { it.isPlayable }) }
     }
@@ -305,12 +309,14 @@ private fun DetailBody(
                             Text("Directed by ${directors.joinToString(" and ")}", style = TvType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         playTarget.left?.let { left -> ResumeProgress(left, playTarget.progress) }
+                        allowance.meter?.let { PlayMeterLine(it, Modifier.padding(top = 4.dp)) }
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             TvButton(
-                                withEpisodeLabels(playTarget.label),
+                                // Still pressed when nothing plays now: the page behind it says why.
+                                waitLabel ?: withEpisodeLabels(playTarget.label),
                                 onClick = { openSources(targetVideo) },
-                                icon = HaloIcons.Play,
-                                style = TvButtonStyle.Primary,
+                                icon = if (waitLabel == null) HaloIcons.Play else HaloIcons.Clock,
+                                style = if (waitLabel == null) TvButtonStyle.Primary else TvButtonStyle.Secondary,
                                 enabled = playTarget.enabled,
                                 modifier = Modifier.defaultFocus(memory, "play"),
                             )

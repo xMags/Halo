@@ -213,38 +213,74 @@ private fun ImdbRating(rating: String) {
     }
 }
 
-/** The white play button, with the quality line under it. */
+/** The white play button, with the quality line and the plays left under it; when nothing plays now, why. */
 @Composable
-internal fun PlayBlock(target: PlayTarget, availability: Availability?, loading: Boolean, onPlay: () -> Unit) {
+internal fun PlayBlock(
+    target: PlayTarget,
+    availability: Availability?,
+    loading: Boolean,
+    allowance: PlayAllowance,
+    /** When the title can play again, in place of the button; null when it can now. */
+    waitLabel: String?,
+    onPlay: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (target.enabled) HaloColors.Primary else HaloColors.Primary.copy(alpha = 0.4f))
-                .clickable(enabled = target.enabled, role = Role.Button, onClick = onPlay),
-        ) {
-            Row(
-                Modifier.align(Alignment.Center),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(HaloIcons.Play, contentDescription = null, tint = HaloColors.OnPrimary, modifier = Modifier.size(20.dp))
-                Text(text = target.label, color = HaloColors.OnPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                target.left?.let { Text(text = it, style = monoStyle(12.sp, color = HaloColors.OnPrimary.copy(alpha = 0.6f))) }
-            }
-            target.progress?.let { fraction ->
-                Box(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
-                        .height(4.dp)
-                        .background(HaloColors.Accent),
-                )
-            }
+        if (waitLabel != null) WaitSlab(waitLabel) else PlaySlab(target, onPlay)
+        if (allowance.blocked) {
+            PlaysUsed(allowance, Modifier.fillMaxWidth().padding(top = 8.dp))
+            return@Column
         }
         QualityLine(availability, loading)
+        allowance.meter?.let { PlayMeterLine(it, Modifier.align(Alignment.CenterHorizontally)) }
+    }
+}
+
+/** Stands where the play button was, and does not press. */
+@Composable
+private fun WaitSlab(label: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(HaloColors.Glass)
+            .border(1.dp, HaloColors.GlassBorder, RoundedCornerShape(14.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(HaloIcons.Clock, contentDescription = null, tint = HaloColors.Text, modifier = Modifier.size(20.dp))
+        Text(text = label, color = HaloColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun PlaySlab(target: PlayTarget, onPlay: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (target.enabled) HaloColors.Primary else HaloColors.Primary.copy(alpha = 0.4f))
+            .clickable(enabled = target.enabled, role = Role.Button, onClick = onPlay),
+    ) {
+        Row(
+            Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(HaloIcons.Play, contentDescription = null, tint = HaloColors.OnPrimary, modifier = Modifier.size(20.dp))
+            Text(text = target.label, color = HaloColors.OnPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            target.left?.let { Text(text = it, style = monoStyle(12.sp, color = HaloColors.OnPrimary.copy(alpha = 0.6f))) }
+        }
+        target.progress?.let { fraction ->
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                    .height(4.dp)
+                    .background(HaloColors.Accent),
+            )
+        }
     }
 }
 

@@ -7,6 +7,7 @@ import com.lastprojects.halo.api.AddonSource
 import com.lastprojects.halo.api.AddonStreams
 import com.lastprojects.halo.api.MetaDetail
 import com.lastprojects.halo.api.MetaVideo
+import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.api.Stream
 import com.lastprojects.halo.api.WatchState
 import com.lastprojects.halo.player.PlayerState
@@ -225,19 +226,25 @@ internal suspend fun windDownAndLeave(
 private const val ExitReportTimeoutMillis = 2_000L
 
 /**
+ * What follows an episode: [context] ready to start, or null with nothing to
+ * autoplay. [notice] says so when the account's plan is what holds it back.
+ */
+internal data class NextEpisode(val context: PlaybackContext? = null, val notice: PlaybackNotice? = null)
+
+/**
  * What follows the episode playing, ready to start.
  *
  * The server answers with the next video and, when it can, a stream from the
- * same addon in the same binge group. Null here means there is nothing to
- * autoplay, and every reason for that is the same to the caller: a film, the
- * last episode of a season, an addon that offers nothing matching, or a lookup
- * that failed. Autoplay is a convenience, so none of those is worth an error
- * state on top of a picture that has just ended.
+ * same addon in the same binge group. No context means there is nothing to
+ * autoplay, and every reason for that but the plan's is the same to the
+ * caller: a film, the last episode of a season, an addon that offers nothing
+ * matching, or a lookup that failed. Autoplay is a convenience, so none of
+ * those is worth an error state on top of a picture that has just ended.
  */
 internal suspend fun nextEpisodePlayback(
     graph: SessionGraph,
     current: PlaybackContext,
-): PlaybackContext? {
+): NextEpisode {
     val result = try {
         graph.backend.getNextEpisode(
             type = current.type,
@@ -249,12 +256,12 @@ internal suspend fun nextEpisodePlayback(
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (_: Throwable) {
-        return null
+        return NextEpisode()
     }
 
-    val video = result.video ?: return null
-    val stream = result.stream ?: return null
-    return nextPlaybackContext(current, video, stream)
+    val video = result.video ?: return NextEpisode()
+    val stream = result.stream ?: return NextEpisode(notice = result.notice)
+    return NextEpisode(nextPlaybackContext(current, video, stream))
 }
 
 /**

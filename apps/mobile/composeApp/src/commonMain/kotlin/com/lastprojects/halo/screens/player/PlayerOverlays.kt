@@ -1,5 +1,6 @@
 package com.lastprojects.halo.screens.player
 
+import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.ui.HaloPalette
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -15,15 +16,19 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -75,6 +80,7 @@ private val ErrorRule = Color.White.copy(alpha = 0.07f)
  * of a line and stretch the primary action into a banner.
  */
 private val ErrorCardMaxWidth = 392.dp
+private val CardButtonHeight = 44.dp
 private val UpNextCardFill = HaloPlayerColors.DrawerFill.compositeOver(HaloPalette.Dark.background)
 private val UpNextCardBorder = Color.White.copy(alpha = 0.12f)
 private val CountdownTrack = Color.White.copy(alpha = 0.14f)
@@ -450,6 +456,68 @@ internal fun PlaybackErrorCard(
     /** Shown only when neither other button is, so the card always has a way on. */
     onBack: (() -> Unit)? = null,
 ) {
+    PlayerMessageCard(kicker = kicker, title = title, text = text, tone = tone, modifier = modifier) {
+        if (!engineMessage.isNullOrBlank()) {
+            Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(1.dp).background(ErrorRule))
+            Text(
+                text = engineMessage,
+                style = monoStyle(fontSize = 10.5.sp, color = HaloPlayerColors.DiagnosticText),
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+        CardButtons {
+            onRetry?.let { QuietCardButton("Retry", it) }
+            val back = onBack.takeIf { onRetry == null && onPickAnotherSource == null }
+            back?.let { MainCardButton("Back", it, Modifier.weight(1f)) }
+            onPickAnotherSource?.let { MainCardButton("Pick another source", it, Modifier.weight(1f)) }
+        }
+    }
+}
+
+/**
+ * Why the account's plan does not let this play here now, in the server's own
+ * words, with a button for every screen that could be stopped instead.
+ */
+@Composable
+internal fun PlanLimitCard(
+    notice: PlaybackNotice,
+    onTakeOver: (screenId: String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlayerMessageCard(
+        kicker = if (notice.kind == "screens") "SCREEN LIMIT" else "PLAY LIMIT",
+        title = notice.title,
+        text = notice.text,
+        tone = HaloColors.Gold,
+        modifier = modifier,
+    ) {
+        val first = notice.takeOvers.firstOrNull()
+        // Any further screens get a line of their own: device names are long.
+        notice.takeOvers.drop(1).forEach { other ->
+            CardButtons { MainCardButton(other.label, { onTakeOver(other.screenId) }, Modifier.weight(1f)) }
+        }
+        CardButtons {
+            if (first == null) {
+                MainCardButton("Back", onBack, Modifier.weight(1f))
+            } else {
+                QuietCardButton("Back", onBack)
+                MainCardButton(first.label, { onTakeOver(first.screenId) }, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** The frame of every card that stands in for the picture. */
+@Composable
+private fun PlayerMessageCard(
+    kicker: String,
+    title: String,
+    text: String,
+    tone: Color,
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -471,25 +539,7 @@ internal fun PlaybackErrorCard(
                 .border(1.dp, ErrorCardBorder, RoundedCornerShape(HaloRadius.Lg))
                 .padding(20.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(6.dp)
-                        .clip(RoundedCornerShape(HaloRadius.Pill))
-                        .background(tone),
-                )
-                Text(
-                    text = kicker,
-                    color = tone,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                )
-            }
-
+            CardKicker(kicker, tone)
             Text(
                 text = title,
                 color = HaloColors.Text,
@@ -504,66 +554,73 @@ internal fun PlaybackErrorCard(
                 fontSize = 12.5.sp,
                 modifier = Modifier.padding(top = 5.dp),
             )
-
-            if (!engineMessage.isNullOrBlank()) {
-                Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(1.dp).background(ErrorRule))
-                Text(
-                    text = engineMessage,
-                    style = monoStyle(fontSize = 10.5.sp, color = HaloPlayerColors.DiagnosticText),
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            }
-
-            Row(
-                modifier = Modifier.padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (onRetry != null) {
-                    Text(
-                        text = "Retry",
-                        color = HaloColors.Text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(HaloRadius.Md))
-                            .background(GlassFill)
-                            .border(1.dp, GlassBorder, RoundedCornerShape(HaloRadius.Md))
-                            .clickable(role = Role.Button, onClick = onRetry)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
-                val back = onBack.takeIf { onRetry == null && onPickAnotherSource == null }
-                if (back != null) {
-                    Text(
-                        text = "Back",
-                        color = HaloColors.OnPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(HaloRadius.Md))
-                            .background(HaloColors.Primary)
-                            .clickable(role = Role.Button, onClick = back)
-                            .padding(vertical = 10.dp),
-                    )
-                }
-                if (onPickAnotherSource != null) {
-                    Text(
-                        text = "Pick another source",
-                        color = HaloColors.OnPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(HaloRadius.Md))
-                            .background(HaloColors.Primary)
-                            .clickable(role = Role.Button, onClick = onPickAnotherSource)
-                            .padding(vertical = 10.dp),
-                    )
-                }
-            }
+            content()
         }
     }
+}
+
+@Composable
+private fun CardKicker(text: String, tone: Color) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(HaloRadius.Pill))
+                .background(tone),
+        )
+        Text(
+            text = text,
+            color = tone,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.2.sp,
+        )
+    }
+}
+
+@Composable
+private fun CardButtons(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.padding(top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun QuietCardButton(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = HaloColors.Text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(HaloRadius.Md))
+            .background(GlassFill)
+            .border(1.dp, GlassBorder, RoundedCornerShape(HaloRadius.Md))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = CardButtonHeight)
+            .padding(horizontal = 16.dp)
+            .wrapContentHeight(),
+    )
+}
+
+@Composable
+private fun MainCardButton(label: String, onClick: () -> Unit, modifier: Modifier) {
+    Text(
+        text = label,
+        color = HaloColors.OnPrimary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(HaloRadius.Md))
+            .background(HaloColors.Primary)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = CardButtonHeight)
+            .wrapContentHeight(),
+    )
 }

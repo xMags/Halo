@@ -179,6 +179,9 @@ internal fun DetailWideBody(
     progress: Map<String, WatchState>,
     resumeState: WatchState?,
     playTarget: PlayTarget,
+    allowance: PlayAllowance,
+    /** When the title can play again; null when it can now. */
+    waitLabel: String?,
     availability: Availability?,
     streamsLoading: Boolean,
     inLibrary: Boolean,
@@ -226,6 +229,8 @@ internal fun DetailWideBody(
                     meta = meta,
                     facts = heroFacts(meta, isSeries, seasons),
                     playTarget = playTarget,
+                    allowance = allowance,
+                    waitLabel = waitLabel,
                     availability = availability,
                     streamsLoading = streamsLoading,
                     inLibrary = inLibrary,
@@ -340,6 +345,8 @@ private fun WideHero(
     meta: MetaDetail,
     facts: List<String>,
     playTarget: PlayTarget,
+    allowance: PlayAllowance,
+    waitLabel: String?,
     availability: Availability?,
     streamsLoading: Boolean,
     inLibrary: Boolean,
@@ -391,7 +398,7 @@ private fun WideHero(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PlayPill(playTarget.label, playTarget.enabled, onClick = onPlay)
+                        PlayPill(playTarget.label, playTarget.enabled, waitLabel, onClick = onPlay)
                         RoundGlassButton(
                             icon = if (inLibrary) HaloIcons.StarFilled else HaloIcons.Star,
                             label = if (inLibrary) "In library" else "Add to library",
@@ -399,12 +406,14 @@ private fun WideHero(
                             onClick = onToggleLibrary,
                         )
                         // A download starts from the sources, where one is picked.
-                        RoundGlassButton(
-                            icon = if (downloaded) HaloIcons.Download else HaloIcons.Download,
-                            label = if (downloaded) "Downloaded" else "Download",
-                            on = downloaded,
-                            onClick = onPlay,
-                        )
+                        if (waitLabel == null) {
+                            RoundGlassButton(
+                                icon = HaloIcons.Download,
+                                label = if (downloaded) "Downloaded" else "Download",
+                                on = downloaded,
+                                onClick = onPlay,
+                            )
+                        }
                         trailer?.let { url ->
                             RoundGlassButton(HaloIcons.OpenInNew, "Watch the trailer on YouTube", on = false) {
                                 runCatching { uriHandler.openUri(url) }
@@ -435,10 +444,12 @@ private fun WideHero(
                             )
                         }
                     }
+                    // The panel at the side says it where there is room for one.
+                    if (!showWays) AllowanceLines(allowance, Modifier.padding(top = 12.dp))
                 }
             }
             if (showWays) {
-                WaysToWatchCard(availability, streamsLoading, glass, onPlay, Modifier.width(340.dp))
+                WaysToWatchCard(availability, streamsLoading, allowance, glass, onPlay, Modifier.width(340.dp))
             }
         }
     }
@@ -493,19 +504,40 @@ private fun HeroFacts(facts: List<String>, certificate: String?, rating: String?
 }
 
 @Composable
-private fun PlayPill(label: String, enabled: Boolean, small: Boolean = false, onClick: () -> Unit) {
+private fun PlayPill(
+    label: String,
+    enabled: Boolean,
+    /** When the title can play again: quiet glass that does not press. */
+    waitLabel: String?,
+    small: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val waiting = waitLabel != null
+    val shape = RoundedCornerShape(if (small) 9.dp else 10.dp)
+    val fill = when {
+        waiting -> DetailPalette.current.round
+        enabled -> Ink
+        else -> Ink.copy(alpha = 0.4f)
+    }
+    val content = if (waiting) Ink else InkOnLight
     Row(
         Modifier
             .height(if (small) 36.dp else 46.dp)
-            .clip(RoundedCornerShape(if (small) 9.dp else 10.dp))
-            .background(if (enabled) Ink else Ink.copy(alpha = 0.4f))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, if (waiting) GlassEdge else Color.Transparent, shape)
+            .clickable(enabled = enabled && !waiting, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (small) 18.dp else 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(HaloIcons.Play, contentDescription = null, tint = InkOnLight, modifier = Modifier.size(if (small) 14.dp else 16.dp))
-        Text(label, color = InkOnLight, fontSize = if (small) 14.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Icon(
+            if (waiting) HaloIcons.Clock else HaloIcons.Play,
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(if (small) 14.dp else 16.dp),
+        )
+        Text(waitLabel ?: label, color = content, fontSize = if (small) 14.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -530,6 +562,7 @@ private fun RoundGlassButton(icon: ImageVector, label: String, on: Boolean, onCl
 private fun WaysToWatchCard(
     availability: Availability?,
     loading: Boolean,
+    allowance: PlayAllowance,
     glass: HazeState,
     onBrowse: () -> Unit,
     modifier: Modifier,
@@ -538,6 +571,9 @@ private fun WaysToWatchCard(
     val most = groups.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
     Column(modifier.wideGlass(glass).padding(PanelPadding)) {
         Text("Ways to watch", color = ink(0.72f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+        AllowanceLines(allowance, Modifier.padding(top = 10.dp, bottom = 4.dp))
+        // Nothing here plays now, so there is nothing to browse.
+        if (allowance.blocked) return@Column
         if (loading) {
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(color = ink(0.55f), strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
@@ -588,6 +624,17 @@ private fun WaysToWatchCard(
             Text("Browse all sources", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
+}
+
+/** The plays left, or why nothing plays now, in the wide page's inks. */
+@Composable
+private fun AllowanceLines(allowance: PlayAllowance, modifier: Modifier) {
+    val spent = DetailPalette.current.barTrack
+    if (allowance.blocked) {
+        PlaysUsed(allowance, modifier, ink = Ink, quietInk = ink(0.72f), spent = spent)
+        return
+    }
+    allowance.meter?.let { PlayMeterLine(it, modifier, ink = Ink, spent = spent) }
 }
 
 /** A panel's heading, with its quiet count beside it. */
@@ -846,6 +893,8 @@ internal fun BoxScope.WideCompactBar(
     visible: Boolean,
     title: String,
     playTarget: PlayTarget?,
+    /** When the title can play again; null when it can now. */
+    waitLabel: String?,
     titleStart: Dp,
     endPadding: Dp,
     onPlay: () -> Unit,
@@ -870,7 +919,7 @@ internal fun BoxScope.WideCompactBar(
                 Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 playTarget?.let { target ->
                     target.left?.let { Text(it.lowercase(), color = ink(0.55f), fontSize = 13.sp, maxLines = 1) }
-                    PlayPill(target.label, target.enabled, small = true, onClick = onPlay)
+                    PlayPill(target.label, target.enabled, waitLabel, small = true, onClick = onPlay)
                 }
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(GlassEdge))

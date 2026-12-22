@@ -1,8 +1,15 @@
 package com.lastprojects.halo.tv.browse
 
+import com.lastprojects.halo.api.PlaybackNotice
+import com.lastprojects.halo.screens.PlanNotice
+import com.lastprojects.halo.screens.PlayAllowance
+import com.lastprojects.halo.screens.PlayMeterLine
+import com.lastprojects.halo.screens.PlaysUsed
 import com.lastprojects.halo.screens.TitleArt
+import com.lastprojects.halo.screens.rememberPlayAllowance
 import com.lastprojects.halo.ui.HaloPalette
 import android.util.Log
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import com.lastprojects.halo.browse.DetailChip
@@ -132,6 +139,7 @@ internal fun TvSourcesScreen(
     val query by remember(graph, route.type, route.videoId) {
         graph.browse.streams(route.type, route.videoId, StreamRankingInput(device.lineMbps, runtimeSeconds))
     }.collectAsState(QueryState())
+    val allowance = rememberPlayAllowance(graph, route.type, route.videoId, query)
     val state = streamsContentState(query)
     val answer = state as? StreamsContentState.Sources
     val adjusted = remember(answer?.groups, answer?.failures, runtimeSeconds, decoders, device, dolbyVision.revision) {
@@ -222,6 +230,7 @@ internal fun TvSourcesScreen(
                     SortPill(label = sort.label, onClick = { sortOpen = true }, modifier = Modifier.rememberFocus(memory, "sort"))
                 }
             }
+            allowance.meter?.takeUnless { state is StreamsContentState.HeldBack }?.let { PlayMeterLine(it, Modifier.padding(top = 4.dp)) }
             // The list keeps room round itself for focus rings; it reaches into the
             // panel's padding by that much, so its rows line up with the heading.
             Box(Modifier.weight(1f).padding(top = 16.dp).bleed(ListInset)) {
@@ -236,6 +245,7 @@ internal fun TvSourcesScreen(
                         retry,
                     )
                     is StreamsContentState.NoSources -> Failure(NoSourcesMessage, memory, retry)
+                    is StreamsContentState.HeldBack -> HeldBack(allowance, memory)
                     is StreamsContentState.Sources -> {
                         val result = resolve
                         if (result == null && decoders == null) {
@@ -267,6 +277,7 @@ internal fun TvSourcesScreen(
                                 empty = listing.empty,
                                 filter = filter,
                                 counts = counts,
+                                notice = allowance.notice,
                                 failureText = failureText,
                                 retrying = state.isFetching,
                                 memory = memory,
@@ -288,7 +299,7 @@ internal fun TvSourcesScreen(
                     }
                 }
             }
-            Text("Press select to play · Menu for file details", style = TvType.Caption, modifier = Modifier.padding(top = 8.dp))
+            if (state !is StreamsContentState.HeldBack) Text("Press select to play · Menu for file details", style = TvType.Caption, modifier = Modifier.padding(top = 8.dp))
         }
 
         details?.let { (entry, facts) ->
@@ -338,6 +349,16 @@ private fun PartialFailure(text: String, retrying: Boolean, onRetry: () -> Unit,
     }
 }
 
+/** Nothing to pick from until the plan allows it, so the only way on is back. */
+@Composable
+private fun HeldBack(allowance: PlayAllowance, memory: TvFocusMemory) {
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    Column(Modifier.padding(horizontal = ListInset, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        PlaysUsed(allowance)
+        TvButton("Back", onClick = { back?.onBackPressed() }, modifier = Modifier.defaultFocus(memory, "held-back"))
+    }
+}
+
 @Composable
 private fun Failure(message: String, memory: TvFocusMemory, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -353,6 +374,8 @@ private fun SourcesList(
     empty: Boolean,
     filter: SourceFilter,
     counts: Map<SourceFilter, Int>,
+    /** Why the server's own sources are missing from the list. */
+    notice: PlaybackNotice?,
     failureText: String?,
     retrying: Boolean,
     memory: TvFocusMemory,
@@ -368,6 +391,9 @@ private fun SourcesList(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp, start = ListInset, end = ListInset),
         ) {
+            notice?.let { held ->
+                item(key = "plan-notice") { PlanNotice(held) }
+            }
             failureText?.let { text ->
                 item(key = "failures") {
                     PartialFailure(text, retrying, onRetry, Modifier.rememberFocus(memory, "partial-retry"))

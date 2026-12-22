@@ -183,6 +183,7 @@ internal fun DetailScreen(
     val pageGutter = if (wide) wideDetailGutter(responsive) else responsive.gutter
     // What the wide page's compact bar plays, set while the title is shown.
     var compactPlay: PlayTarget? = null
+    var compactWait: String? = null
     var compactPlayAction: () -> Unit = {}
     val heroScrolledAway by remember(listState, barThresholdPx) {
         derivedStateOf {
@@ -225,6 +226,7 @@ internal fun DetailScreen(
                     val streams by remember(graph, type, targetVideoId) {
                         graph.browse.streams(type, targetVideoId)
                     }.collectAsState(QueryState())
+                    val allowance = rememberPlayAllowance(graph, type, targetVideoId, streams)
                     val availability = remember(streams.value) {
                         streams.value?.let { result -> summarizeAvailability(result.results.flatMap { it.streams }.filter { it.isPlayable }) }
                     }
@@ -270,7 +272,10 @@ internal fun DetailScreen(
                         progress[targetVideoId],
                         resumes = resumesPlayback,
                     )
+                    // A copy saved on this device plays whatever the plan says.
+                    val waitLabel = allowance.notice?.label?.takeIf { allowance.blocked && !downloaded }
                     compactPlay = playTarget
+                    compactWait = waitLabel
                     compactPlayAction = { openSources(targetVideo) }
                     if (wide) {
                         DetailWideBody(
@@ -288,6 +293,8 @@ internal fun DetailScreen(
                             progress = progress,
                             resumeState = resumeState,
                             playTarget = playTarget,
+                            allowance = allowance,
+                            waitLabel = waitLabel,
                             availability = availability,
                             streamsLoading = streams.value == null && streams.error == null,
                             inLibrary = inLibrary,
@@ -318,6 +325,8 @@ internal fun DetailScreen(
                         progress = progress,
                         resumeState = resumeState,
                         playTarget = playTarget,
+                        allowance = allowance,
+                        waitLabel = waitLabel,
                         availability = availability,
                         streamsLoading = streams.value == null && streams.error == null,
                         inLibrary = inLibrary,
@@ -377,6 +386,7 @@ internal fun DetailScreen(
                     visible = heroScrolledAway,
                     title = metaState.value?.name.orEmpty(),
                     playTarget = compactPlay,
+                    waitLabel = compactWait,
                     titleStart = responsive.contentInsetStart + pageGutter + 44.dp + HaloSpacing.Md,
                     endPadding = pageGutter,
                     onPlay = compactPlayAction,
@@ -432,6 +442,9 @@ private fun DetailBody(
     progress: Map<String, WatchState>,
     resumeState: WatchState?,
     playTarget: PlayTarget,
+    allowance: PlayAllowance,
+    /** When the title can play again; null when it can now. */
+    waitLabel: String?,
     availability: com.lastprojects.halo.browse.Availability?,
     streamsLoading: Boolean,
     inLibrary: Boolean,
@@ -489,7 +502,7 @@ private fun DetailBody(
                 measure.fillMaxWidth().padding(start = gutter, end = gutter, top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                PlayBlock(playTarget, availability, streamsLoading, onPlay)
+                PlayBlock(playTarget, availability, streamsLoading, allowance, waitLabel, onPlay)
                 ActionTiles(
                     listOfNotNull(
                         ActionTile(
@@ -504,7 +517,7 @@ private fun DetailBody(
                             icon = if (downloaded) HaloIcons.Download else HaloIcons.Download,
                             tint = if (downloaded) HaloColors.Success else HaloColors.Text,
                             onClick = onPlay,
-                        ),
+                        ).takeIf { waitLabel == null },
                         trailer?.let { url ->
                             ActionTile("Trailer", HaloIcons.OpenInNew, HaloColors.Text) { runCatching { uriHandler.openUri(url) } }
                         },

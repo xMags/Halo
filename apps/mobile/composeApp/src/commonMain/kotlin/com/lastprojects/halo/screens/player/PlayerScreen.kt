@@ -537,7 +537,7 @@ internal fun PlayerScreen(
         // A load in progress is not the same overlay as a stalled buffer: the
         // engine reports no cache figures until it has opened the source, so
         // there is no percentage to show yet.
-        if (state.status == PlaybackStatus.Loading) {
+        if (state.status == PlaybackStatus.Loading || session.asking) {
             CircularProgressIndicator(
                 color = HaloColors.Accent,
                 modifier = Modifier.align(Alignment.Center),
@@ -582,7 +582,10 @@ internal fun PlayerScreen(
         }
 
         val notReady = session.notReady
-        if (notReady != null) {
+        val refusal = session.refusal ?: session.nextRefusal
+        if (refusal != null) {
+            PlanLimitCard(notice = refusal, onTakeOver = session::takeOver, onBack = session::leave)
+        } else if (notReady != null) {
             PlaybackErrorCard(
                 engineMessage = null,
                 onRetry = if (notReady.canRetry) session::retry else null,

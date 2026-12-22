@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.lastprojects.halo.api.AddonsResponse
 import com.lastprojects.halo.screens.addons.addonCountsLine
 import com.lastprojects.halo.api.Me
+import com.lastprojects.halo.api.PlayMeter
 import com.lastprojects.halo.api.UserSettings
 import com.lastprojects.halo.browse.homeLanguageChoices
 import com.lastprojects.halo.ui.HaloColors
@@ -90,6 +91,8 @@ internal data class SettingsUiState(
     val addons: AddonsResponse? = null,
     val account: Me? = null,
     val settings: UserSettings? = null,
+    /** What the plan still plays, on a server that counts it. */
+    val playMeter: PlayMeter? = null,
     val accountFetching: Boolean = false,
     val settingsFetching: Boolean = false,
     val addonsError: Boolean = false,
@@ -427,6 +430,10 @@ private fun settingsBlocks(
             StaticSettingRow(label = "Latency", value = state.latencyMillis?.let { "$it ms" } ?: "...", icon = PlayerIcons.Speed)
             SettingsDivider()
             StatusRow(connected = connected, icon = HaloIcons.Globe)
+            state.playMeter?.let { meter ->
+                SettingsDivider()
+                PlayMeterSettingRow(meter)
+            }
         }
     }
 

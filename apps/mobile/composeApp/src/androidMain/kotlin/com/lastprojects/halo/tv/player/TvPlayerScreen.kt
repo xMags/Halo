@@ -11,6 +11,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,6 +72,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.api.AddonSource
+import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.api.Stream
 import com.lastprojects.halo.browse.Medal
 import com.lastprojects.halo.NativePlayerSurface
@@ -279,11 +281,16 @@ internal fun TvPlayerScreen(
         }
     }
 
+    // While a card says this may not play, nothing under it can be used.
+    val refusal = session.refusal ?: session.nextRefusal
+    val held = refusal != null
+    LaunchedEffect(held) { if (held) panel = null }
+
     // Focus follows the controls: the seek bar while they show, the screen
     // itself (which reads the remote directly) while they are hidden. Not
     // keyed on the panel: a closing panel hands focus back to its button.
-    LaunchedEffect(controller.chromeVisible, controller.upNextSecondsRemaining) {
-        if (panel != null || controller.upNextSecondsRemaining != null) return@LaunchedEffect
+    LaunchedEffect(controller.chromeVisible, controller.upNextSecondsRemaining, held) {
+        if (held || panel != null || controller.upNextSecondsRemaining != null) return@LaunchedEffect
         val target = if (controller.chromeVisible) barFocus else rootFocus
         // The controls fade in, and the bar can be placed a frame or two after
         // this runs; a request made before then fails without a word.
@@ -335,6 +342,7 @@ internal fun TvPlayerScreen(
     BackHandler(enabled = true) {
         when {
             session.leaving -> Unit
+            held -> session.leave()
             controller.upNextSecondsRemaining != null -> controller.dismissUpNext()
             seek.target != null -> {
                 pendingSeek?.cancel()
@@ -371,12 +379,12 @@ internal fun TvPlayerScreen(
                 .focusRequester(rootFocus)
                 // Only while the controls are hidden; otherwise a move from
                 // the seek bar could land on it instead of on a button.
-                .focusProperties { canFocus = !controller.chromeVisible }
+                .focusProperties { canFocus = !controller.chromeVisible && !held }
                 .onKeyEvent { event -> handleBareKey(event, scope, playback, controller, paused, ::nudge, ::commitSeek) }
                 .focusable(),
         )
 
-        AnimatedVisibility(visible = controller.chromeVisible, enter = fadeIn(tween(FadeMs)), exit = fadeOut(tween(FadeMs))) {
+        AnimatedVisibility(visible = controller.chromeVisible && !held, enter = fadeIn(tween(FadeMs)), exit = fadeOut(tween(FadeMs))) {
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier.fillMaxWidth().height(140.dp).background(
@@ -473,7 +481,7 @@ internal fun TvPlayerScreen(
 
         when {
             switchingSource || (pictureUnsupported && !unsupportedCard) -> StatusPill(SwitchingSourceNotice, Modifier.align(Alignment.Center))
-            state.status == PlaybackStatus.Loading -> StatusPill("Loading…", Modifier.align(Alignment.Center))
+            state.status == PlaybackStatus.Loading || session.asking -> StatusPill("Loading…", Modifier.align(Alignment.Center))
             state.buffering != null -> StatusPill("Buffering ${state.buffering?.percent ?: 0}%", Modifier.align(Alignment.Center))
         }
 
@@ -491,7 +499,14 @@ internal fun TvPlayerScreen(
             )
         }
 
-        if (pictureUnsupported) {
+        if (refusal != null) {
+            PlanLimitCard(
+                notice = refusal,
+                onTakeOver = session::takeOver,
+                onBack = session::leave,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else if (pictureUnsupported) {
             if (unsupportedCard) {
                 UnsupportedVideoCard(
                     onPickAnotherSource = onPickAnotherSource?.let { pick -> { session.leaveTo(pick) } },
@@ -874,6 +889,48 @@ private fun ErrorCard(
                 )
             }
             back?.let { TvButton("Back", onClick = it, style = TvButtonStyle.Primary, modifier = Modifier.focusRequester(first)) }
+        }
+    }
+}
+
+/**
+ * Why the account's plan does not let this play here now, in the server's own
+ * words, with a button for every screen that could be stopped instead.
+ */
+@Composable
+private fun PlanLimitCard(
+    notice: PlaybackNotice,
+    onTakeOver: (screenId: String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(notice) { runCatching { first.requestFocus() } }
+    Column(
+        modifier
+            .width(520.dp)
+            .background(HaloColors.Surface, RoundedCornerShape(20.dp))
+            .padding(28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(notice.title, style = TvType.Title)
+        Text(notice.text, style = TvType.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            notice.takeOvers.forEachIndexed { index, screen ->
+                TvButton(
+                    screen.label,
+                    onClick = { onTakeOver(screen.screenId) },
+                    style = if (index == 0) TvButtonStyle.Primary else TvButtonStyle.Secondary,
+                    modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
+                )
+            }
+            val onlyBack = notice.takeOvers.isEmpty()
+            TvButton(
+                "Back",
+                onClick = onBack,
+                style = if (onlyBack) TvButtonStyle.Primary else TvButtonStyle.Secondary,
+                modifier = if (onlyBack) Modifier.focusRequester(first) else Modifier,
+            )
         }
     }
 }

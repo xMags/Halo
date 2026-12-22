@@ -66,6 +66,9 @@ internal data class DownloadMedia(
      */
     @Transient
     val sourceUrl: String = "",
+    /** The address the file is fetched from, when it is not [sourceUrl] as offered. Never kept, like it. */
+    @Transient
+    val transferUrl: String = "",
     /** The addon that offered the source, for asking the same one what follows. */
     val addonId: String,
     val bingeGroup: String? = null,

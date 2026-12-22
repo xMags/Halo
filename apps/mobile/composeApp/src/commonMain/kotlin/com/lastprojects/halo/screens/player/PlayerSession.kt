@@ -31,6 +31,7 @@ import com.lastprojects.halo.PlaybackHost
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.api.AddonSubtitles
 import com.lastprojects.halo.api.MetaDetail
+import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.api.SubtitleColor
 import com.lastprojects.halo.api.SubtitleOutline
 import com.lastprojects.halo.api.UserSettings
@@ -138,6 +139,22 @@ internal class PlayerSession internal constructor(
     var notReady by mutableStateOf<NotReadySource?>(null)
         private set
 
+    /** Waiting for the server to say whether its link may play here; nothing is loading yet. */
+    var asking by mutableStateOf(false)
+        private set
+
+    /** Why this may not play here now, or no longer does: the plan's limit, or another screen took over. */
+    var refusal by mutableStateOf<PlaybackNotice?>(null)
+        private set
+
+    /** The episode ended and the plan holds the next one back. */
+    var nextRefusal by mutableStateOf<PlaybackNotice?>(null)
+        internal set
+
+    /** Where another screen took over, for playing on from there; null otherwise. */
+    private var takenOverAt: Double? = null
+    private var screenWatch: Job? = null
+
     /** What follows this episode, once looked up; null when nothing does. */
     var upNext by mutableStateOf<PlaybackContext?>(null)
         internal set
@@ -202,24 +219,34 @@ internal class PlayerSession internal constructor(
      *
      * The follow-ups are launched into the caller's scope so that they never
      * hold up what the caller does next.
+     *
+     * [takeOver] names another of the account's screens to stop first, and
+     * [resumeAt] a place to open at whatever the history says.
      */
-    internal suspend fun CoroutineScope.openItem(onOpened: () -> Unit = {}) {
+    internal suspend fun CoroutineScope.openItem(
+        takeOver: String? = null,
+        resumeAt: Double? = null,
+        onOpened: () -> Unit = {},
+    ) {
         openFollowUps?.cancel()
         notReady = null
-        val resuming = context.recordsHistory && resumes
+        val streams = !context.isDownload && isWebAddress(context.url)
+        // Asked first: opening one of the server's own links is what counts as a play.
+        if (streams && !mayPlayHere(takeOver)) return
+        val resuming = context.recordsHistory && resumes && resumeAt == null
         // Where the engine can open a file at a place, it opens at the cached
         // one (a cache read, no network), so the file is not started from the
         // top and then started again there. The length is not known yet; once
         // it is, a place past the end is corrected below as before.
         val cached = if (resuming) graph.watchStates.progressFor(context.videoId) else null
-        val startedAt = if (playback.opensAtStartPosition) resumePosition(cached, durationSeconds = null) else null
+        val startedAt = if (playback.opensAtStartPosition) resumeAt ?: resumePosition(cached, durationSeconds = null) else null
         // A debrid add-on with no file ready answers with a short clip that
         // says so; that is asked while the file opens, held until the answer,
         // so the clip is not played as the title and a good link is not kept
         // waiting for the question. A pasted link may really be a short clip,
         // so only add-on streams are judged by size. Fails open: any trouble
         // just plays the link.
-        if (!context.isDownload && isWebAddress(context.url)) {
+        if (streams) {
             val check = async {
                 graph.statusVideoProbe.kindOf(
                     context.url,
@@ -238,6 +265,7 @@ internal class PlayerSession internal constructor(
             // The file may be open already, so its place counts as unsettled from the first event on.
             if (resuming) resumeSettled = false
             playback.startHeld(held)
+            screenWatch = launch { watchForTakeOver() }
         } else {
             playback.play(item, startedAt)
         }
@@ -264,12 +292,47 @@ internal class PlayerSession internal constructor(
             // playing mid-load), because mpv refuses a subtitle while a load is
             // pending and nothing reports that refusal.
             playback.state.first { it.current == item && it.opened }
+            if (resumeAt != null && startedAt == null) playback.seekTo(resumeAt)
             context.localSubtitlePath?.let { path ->
                 playback.addSubtitle(path, title = DownloadedSubtitleTitle, lang = context.localSubtitleLang)
             }
             savedSubtitleSent = true
             onOpened()
         }
+    }
+
+    /** Whether the server lets its link play here; [refusal] says why when it does not. */
+    private suspend fun mayPlayHere(takeOver: String?): Boolean {
+        screenWatch?.cancel()
+        refusal = null
+        asking = true
+        try {
+            refusal = graph.playbackGate.enter(context.url, takeOver)
+        } finally {
+            asking = false
+        }
+        return refusal == null && !leaving
+    }
+
+    /** Tells the server how this screen plays, and stops here once another one has taken over. */
+    private suspend fun watchForTakeOver() {
+        val notice = graph.playbackGate.takenOver(
+            link = context.url,
+            resting = playback.state.map { it.status != PlaybackStatus.Playing && it.status != PlaybackStatus.Loading },
+            positionSeconds = { playback.state.value.intendedPositionSeconds },
+        )
+        takenOverAt = playback.state.value.intendedPositionSeconds.takeIf { it > 0.0 }
+        refusal = notice
+        playback.setPaused(true)
+    }
+
+    /** Stops the screen named by a [refusal]'s button and plays here, from where this one was. */
+    fun takeOver(screenId: String) = reopen(takeOver = screenId, resumeAt = takenOverAt)
+
+    /** This screen no longer plays; the server may give its place to another at once. */
+    internal fun leaveScreen() {
+        screenWatch?.cancel()
+        graph.playbackGate.leave(context.url, playback.state.value.intendedPositionSeconds)
     }
 
     /**
@@ -337,6 +400,7 @@ internal class PlayerSession internal constructor(
     fun leaveTo(destination: () -> Unit) {
         if (leaving) return
         leaving = true
+        leaveScreen()
         scope.launch {
             // Before the wind-down: pausing moves nothing, but the state
             // read has to happen while the position is still the one the
@@ -454,7 +518,9 @@ internal class PlayerSession internal constructor(
     }
 
     /** The error card's retry: the same open as the first one, from the top. */
-    fun retry() {
+    fun retry() = reopen()
+
+    private fun reopen(takeOver: String? = null, resumeAt: Double? = null) {
         // The reload drops every subtitle the failed one had, so
         // whatever was being added or shown from an addon is over.
         externalSubtitleSelection.supersede()
@@ -463,6 +529,8 @@ internal class PlayerSession internal constructor(
         controller.selectAddonSubtitle(null)
         scope.launch {
             openItem(
+                takeOver = takeOver,
+                resumeAt = resumeAt,
                 // Handed back only once the file is open again: the
                 // addon results are already in, so a claim handed
                 // back at once would choose while the load is
@@ -766,6 +834,9 @@ internal fun rememberPlayerSession(
         }
     }
 
+    // The plan may have held the next episode back when it was looked up.
+    var nextHeldBack by remember(item) { mutableStateOf(false) }
+
     // What follows this episode, looked up while it is still playing so the
     // card has something to offer the moment it ends. Null covers every "there
     // is nothing to autoplay" case at once: films, the last episode, and a
@@ -775,7 +846,9 @@ internal fun rememberPlayerSession(
         // A download plays with no network, and the next episode found by the
         // lookup would stream; so a download offers nothing to follow it.
         if (context.isDownload) return@LaunchedEffect
-        session.upNext = nextEpisodePlayback(graph, context)
+        val next = nextEpisodePlayback(graph, context)
+        nextHeldBack = next.notice != null
+        session.upNext = next.context
     }
 
     // The engine reaching the end is what raises the card; the countdown, both
@@ -784,18 +857,35 @@ internal fun rememberPlayerSession(
     // Leaving the end (a seek back) withdraws the card and lets a later end
     // raise it again.
     var wasEnded by remember(item) { mutableStateOf(false) }
-    LaunchedEffect(ownState, state.status, session.upNext) {
+    LaunchedEffect(ownState, state.status, session.upNext, nextHeldBack) {
         if (!ownState) return@LaunchedEffect
         val ended = state.status == PlaybackStatus.Ended
-        if (wasEnded && !ended) controller.onLeftEnd()
+        if (wasEnded && !ended) {
+            controller.onLeftEnd()
+            session.nextRefusal = null
+        }
         wasEnded = ended
-        val next = session.upNext ?: return@LaunchedEffect
         if (!ended) return@LaunchedEffect
+        val next = session.upNext
+        if (next == null) {
+            if (!nextHeldBack) return@LaunchedEffect
+            // Asked again: a new day may have begun since. An episode found runs this effect again.
+            val answer = nextEpisodePlayback(graph, context)
+            session.upNext = answer.context
+            session.nextRefusal = answer.notice
+            return@LaunchedEffect
+        }
         controller.showUpNext { session.leaveTo { onSelectEpisode(EpisodeChoice.Resolved(next)) } }
+    }
+
+    // The system's own controls could play on behind the card that says it may not.
+    LaunchedEffect(session.refusal, state.status) {
+        if (session.refusal != null && state.status == PlaybackStatus.Playing) playback.setPaused(true)
     }
 
     DisposableEffect(item) {
         onDispose {
+            session.leaveScreen()
             session.externalSubtitleJob?.cancel()
             session.externalSubtitleSelection.supersede()
         }
