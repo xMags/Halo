@@ -137,6 +137,9 @@ public:
     /// The finished copy of a video, as the sources sheet's card shows it:
     /// `{jobId, plate, tag, finish, meta}`; empty when none is saved.
     Q_INVOKABLE QVariantMap copyOf(const QString& videoId) const;
+    /// What plays the finished copy of a video: `{url, subtitle}`; empty when
+    /// none is saved or its file is gone.
+    [[nodiscard]] QVariantMap savedSourceOf(const QString& videoId);
     /// What a sources-sheet Save button says for one source of a video:
     /// `{state, label}`, `state` being `ready`, `saving` or `saved`. Only the
     /// source the video's download came from wears that download's state,

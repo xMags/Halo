@@ -184,7 +184,7 @@ private slots:
         const QString root = QDir(downloads.path()).canonicalPath();
         PlaybackSession playback(rig.data, *player_, [root] { return QStringList{root}; }, {});
         SourcesModel sources(rig.data, rig.prefs);
-        NextEpisode next(rig.data, playback, sources, *player_);
+        NextEpisode next(rig.data, playback, sources, *player_, {});
         QSignalSpy heldBack(&next, &NextEpisode::heldBack);
         playback.start({{u"type"_s, u"series"_s},
                         {u"videoId"_s, u"tt1:1:1"_s},
@@ -209,6 +209,50 @@ private slots:
         QCOMPARE(heldBack.size(), 1);
         player_->seekAbsolute(1.0);
         QTRY_VERIFY(next.notice().isEmpty());
+    }
+
+    // Even where the server holds its streams back: a download needs none.
+    void aDownloadedNextEpisodePlaysFromItsFile() {
+        QTemporaryDir downloads;
+        const QString root = QDir(downloads.path()).canonicalPath();
+        const QString first = root + u"/first.wav"_s;
+        const QString second = root + u"/second.wav"_s;
+        for (const QString& path : {first, second}) {
+            QFile episode(path);
+            QVERIFY(episode.open(QIODevice::WriteOnly));
+            episode.write(silence(kEpisodeSeconds));
+        }
+
+        Rig rig;
+        QVERIFY(rig.ready());
+        rig.transport->json(
+            kServer + u"/next-episode?type=series&metaId=tt1&videoId=tt1%3A1%3A1"_s,
+            {{u"video"_s,
+              QJsonObject{{u"id"_s, u"tt1:1:2"_s}, {u"season"_s, 1}, {u"episode"_s, 2}}},
+             {u"notice"_s, usedUp()}});
+        const QString streams = streamsUrl(u"tt1:1:2"_s, u"series"_s);
+        rig.transport->json(streams, {{u"notice"_s, usedUp()}}, 403);
+        PlaybackSession playback(rig.data, *player_, [root] { return QStringList{root}; }, {});
+        SourcesModel sources(rig.data, rig.prefs);
+        NextEpisode next(rig.data, playback, sources, *player_, [second](const QString& videoId) {
+            return videoId == u"tt1:1:2"_s ? QVariantMap{{u"url"_s, second}} : QVariantMap();
+        });
+        QSignalSpy opened(&playback, &PlaybackSession::opened);
+        playback.start({{u"type"_s, u"series"_s},
+                        {u"videoId"_s, u"tt1:1:1"_s},
+                        {u"itemId"_s, u"series:tt1"_s}},
+                       {{u"url"_s, first}});
+        QTRY_VERIFY(next.available());
+        QTRY_VERIFY(player_->position() > 0.2);
+
+        player_->seekAbsolute(kEpisodeSeconds - 0.5);
+        QTRY_VERIFY_WITH_TIMEOUT(next.counting(), 10000);
+        next.playNow();
+        QCOMPARE(opened.size(), 2);
+        QCOMPARE(opened.last().at(1).toString(), u"tt1:1:2"_s);
+        QCOMPARE(opened.last().at(2).toString(), second);
+        QCOMPARE(playback.subject().value(u"episodeLabel"_s).toString(), u"S01E02"_s);
+        QVERIFY(!rig.transport->calls.contains(streams));
     }
 };
 

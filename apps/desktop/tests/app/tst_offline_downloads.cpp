@@ -185,6 +185,9 @@ private slots:
         QCOMPARE(downloads.data(row, DownloadsModel::JobIdRole).toString(), jobId);
         QVERIFY(downloads.data(row, DownloadsModel::CanPlayRole).toBool());
         QVERIFY(!downloads.fileOf(jobId).isEmpty());
+        QCOMPARE(downloads.savedSourceOf(u"tt1"_s).value(u"url"_s).toString(),
+                 downloads.fileOf(jobId));
+        QVERIFY(downloads.savedSourceOf(u"tt9"_s).isEmpty());
 
         // Another account's finished download never plays here, not even by
         // its id (an older notification may carry one).
@@ -220,6 +223,7 @@ private slots:
         QVERIFY(downloads.fileOf(theirJob).isEmpty());
         QVERIFY(downloads.subjectOf(theirJob).isEmpty());
         QVERIFY(downloads.subtitleOf(theirJob).isEmpty());
+        QVERIFY(downloads.savedSourceOf(u"tt2"_s).isEmpty());
         QVERIFY(!downloads.fileOf(jobId).isEmpty());
 
         // A title whose details cannot be had (offline here) is asked for

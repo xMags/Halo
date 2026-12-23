@@ -21,8 +21,12 @@ std::optional<int> numberOf(const QJsonValue& value) {
 }  // namespace
 
 NextEpisode::NextEpisode(AppData& data, PlaybackSession& playback, SourcesModel& sources,
-                         mpv::MpvPlayer& player, QObject* parent)
-    : QObject(parent), data_(data), playback_(playback), sources_(sources) {
+                         mpv::MpvPlayer& player, SavedSource savedSource, QObject* parent)
+    : QObject(parent),
+      data_(data),
+      playback_(playback),
+      sources_(sources),
+      savedSource_(std::move(savedSource)) {
     countdown_.setInterval(1000);
     connect(&countdown_, &QTimer::timeout, this, &NextEpisode::tick);
     connect(&player, &mpv::MpvPlayer::endReached, this, &NextEpisode::onEnded);
@@ -150,7 +154,8 @@ void NextEpisode::onEnded() {
         }
         return;
     }
-    if (held_) {
+    // A download plays whatever the server says about streams.
+    if (held_ && savedNext().isEmpty()) {
         // Another add-on may still have it, or a new day have begun.
         countsDownNext_ = true;
         awaitSources();
@@ -208,7 +213,17 @@ void NextEpisode::playNow() {
         emit changed();
     }
     countsDownNext_ = false;
+    if (const QVariantMap saved = savedNext(); !saved.isEmpty()) {
+        // A copy: starting stops this episode first, which clears `next_`.
+        const QVariantMap subject = next_;
+        playback_.start(subject, saved);
+        return;
+    }
     awaitSources();
+}
+
+QVariantMap NextEpisode::savedNext() const {
+    return savedSource_ ? savedSource_(next_.value(u"videoId"_s).toString()) : QVariantMap();
 }
 
 void NextEpisode::awaitSources() {

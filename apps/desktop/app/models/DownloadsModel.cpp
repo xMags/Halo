@@ -804,6 +804,15 @@ QVariantMap DownloadsModel::copyOf(const QString& videoId) const {
     return {};
 }
 
+QVariantMap DownloadsModel::savedSourceOf(const QString& videoId) {
+    const QString jobId = copyOf(videoId).value(u"jobId"_s).toString();
+    const QString file = jobId.isEmpty() ? QString() : fileOf(jobId);
+    if (file.isEmpty()) {
+        return {};
+    }
+    return {{u"url"_s, file}, {u"subtitle"_s, subtitleOf(jobId)}};
+}
+
 QVariantMap DownloadsModel::saveStateOf(const QString& videoId, const QString& releaseFile) const {
     // The video's download: its finished copy when there is one, else the
     // first that is under way.

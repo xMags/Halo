@@ -10,15 +10,17 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <functional>
+
 namespace halo::app {
 
 /// The episode that follows the one playing. It is asked for as soon as a
 /// series episode starts, so the player can show what comes next ("Up next").
 /// When the episode ends, and the account has not turned autoplay off, a
-/// countdown runs and then the next episode plays from the first source the
-/// ranking offers; a next episode with no sources opens its sources sheet
-/// instead. Nothing starts if the viewer left the video or started another in
-/// the meantime. GUI thread only.
+/// countdown runs and then the next episode plays: its download when it has
+/// one, else the first source the ranking offers; a next episode with no
+/// sources opens its sources sheet instead. Nothing starts if the viewer left
+/// the video or started another in the meantime. GUI thread only.
 class NextEpisode : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -45,9 +47,13 @@ class NextEpisode : public QObject {
 public:
     static constexpr int kCountdownSeconds = 8;
 
-    /// All of these outlive this object.
+    /// The source (`url`, `subtitle`) that plays a video's finished download;
+    /// empty when it has none.
+    using SavedSource = std::function<QVariantMap(const QString& videoId)>;
+
+    /// All of these outlive this object, and what `savedSource` uses does too.
     NextEpisode(AppData& data, PlaybackSession& playback, SourcesModel& sources,
-                mpv::MpvPlayer& player, QObject* parent = nullptr);
+                mpv::MpvPlayer& player, SavedSource savedSource, QObject* parent = nullptr);
 
     [[nodiscard]] bool available() const noexcept { return !next_.isEmpty(); }
     [[nodiscard]] QString tag() const;
@@ -79,6 +85,8 @@ private:
     void onEndLeft();
     void onSourcesChanged();
     void ask(const QVariantMap& subject);
+    /// The next episode's download as a source; empty when it has none.
+    [[nodiscard]] QVariantMap savedNext() const;
     /// Asks for the next episode's sources; `onSourcesChanged` goes on.
     void awaitSources();
     void startCountdown();
@@ -88,6 +96,7 @@ private:
     AppData& data_;
     PlaybackSession& playback_;
     SourcesModel& sources_;
+    SavedSource savedSource_;
     quint64 generation_ = 0;
     /// The video the next episode was asked for, so a restart is not asked twice.
     QString askedFor_;

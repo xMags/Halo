@@ -627,7 +627,10 @@ int main(int argc, char* argv[]) {
                              availabilityModel.allowance()->refresh();
                          }
                      });
-    halo::app::NextEpisode nextEpisode(appData, playback, sourcesModel, player);
+    halo::app::NextEpisode nextEpisode(
+        appData, playback, sourcesModel, player, [&downloadsModel](const QString& videoId) {
+            return downloadsModel.savedSourceOf(videoId);
+        });
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);
     // Measures the line while streams play, for the sources sheet's ranking.
