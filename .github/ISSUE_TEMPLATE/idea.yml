@@ -1,0 +1,29 @@
+name: Suggest an idea
+description: Something you would like Halo to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe what is missing or awkward today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Where would you use it?
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - Android
+        - Android TV or Fire TV
+        - iOS
+        - Halo's own server

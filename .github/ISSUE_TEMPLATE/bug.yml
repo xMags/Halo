@@ -1,0 +1,55 @@
+name: Report a problem
+description: Something in Halo is broken, slow or confusing.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Before you post, remove addon addresses, debrid keys, passwords and sign-in tokens from your text, logs and screenshots. Many addon addresses contain your account.
+
+        Found a security problem? Email [info@lastprojects.com](mailto:info@lastprojects.com) instead.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Where are you using Halo?
+      options:
+        - Windows
+        - Windows on ARM
+        - Linux
+        - Android
+        - Android TV or Fire TV
+        - iOS, built from source
+        - Halo's own server
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Halo version
+      description: On Windows and Linux it is in Settings, under About. On Android, hold Halo's icon and open App info.
+      placeholder: 2.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Say what happened and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: List the steps. If it only happens sometimes, say how often.
+      placeholder: |
+        1. Open a series
+        2. Play an episode
+        3. Skip forward twice
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Your device or system version, screenshots, or whether it worked in an earlier version.
