@@ -136,7 +136,7 @@ internal fun PlayMeterLine(
     }
 }
 
-/** The counter across a whole row: its words at the start and its line on to the far edge. */
+/** The counter across a whole row: its words at the far edge, and its line from the start up to them. */
 @Composable
 internal fun PlayMeterRow(meter: PlayMeter, modifier: Modifier = Modifier) {
     Row(
@@ -144,8 +144,8 @@ internal fun PlayMeterRow(meter: PlayMeter, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PlayMeterText(meter)
         PlayMeterTrack(meter, Modifier.weight(1f), lit = HaloColors.Text)
+        PlayMeterText(meter)
     }
 }
 
