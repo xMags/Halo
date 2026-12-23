@@ -55,6 +55,7 @@ Halo 2.0.0 is available for Windows, Linux, Android and Android TV.
 | Platform | Download | Requirements |
 | --- | --- | --- |
 | Windows | [Halo_2.0.0_x64-setup.exe](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_x64-setup.exe) | Windows 10 or 11, 64-bit Intel or AMD |
+| Windows on ARM | [Halo_2.0.0_arm64-setup.exe](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_arm64-setup.exe) | Windows 11 on ARM. Not tested on an ARM device |
 | Linux | [Halo_2.0.0_x86_64.AppImage](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_x86_64.AppImage) | Most 64-bit Intel or AMD distributions since 2022 (glibc 2.35 or newer) |
 | Android | [Halo_2.0.0_android-arm64.apk](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_android-arm64.apk) | Android 8.0 or newer, arm64 |
 | Android TV and Fire TV | [Halo_2.0.0_android-tv.apk](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_android-tv.apk) | Android 8.0 or newer |
@@ -63,7 +64,7 @@ Release notes, checksums and every earlier version are on the [releases page](ht
 
 - **Windows:** the installer is not code-signed, so SmartScreen may warn before it runs. Choose "More info", then "Run anyway". It installs for your user only and updates itself. Video plays through mpv's official `libmpv` build ([source](https://github.com/shinchiro/mpv-winbuild-cmake)), GPL like Halo itself.
 - **Coming from Windows 1.1.0:** Halo 2.0.0 is a rebuilt app that installs beside it, then offers to remove it. Removing it also deletes the videos it downloaded.
-- **Windows on ARM:** there is no 2.0.0 build yet. [Halo 1.1.0](https://github.com/xMags/Halo/releases/download/v1.1.0/Halo_1.1.0_arm64-setup.exe) stays available, without further updates.
+- **Windows on ARM:** this build has not been tested on an ARM device. If it doesn't work for you, [Halo 1.1.0](https://github.com/xMags/Halo/releases/download/v1.1.0/Halo_1.1.0_arm64-setup.exe) stays available, without further updates.
 - **Linux:** allow the AppImage to run as a program, then open it. It adds itself to your app list and updates itself. This is the first Linux release, so expect rough edges.
 - **Android:** open the APK and allow installs from your browser or file manager when asked. It is signed with Halo's own key, not distributed through a store. Halo 2.0.0 installs as a new app: sign in to it, then uninstall the old one. Downloads don't carry over, and without an account neither do your library and addons.
 - **Android TV and Fire TV:** use the TV APK. The TV app is an early alpha.
