@@ -16,7 +16,7 @@
   </p>
 
   <p>
-    Halo is a self-hosted media center with native apps for Windows, Android, Android TV and iOS. Bring your own addons, download for later, and pick up on any device: your server keeps the library and watch progress in sync, while video goes straight from your provider to the screen.
+    Halo is a media center with native apps for Windows, Android, Android TV and iOS. Bring your own addons, watch or download for later, and keep everything on your device: no server or account needed. Running a home lab? Connect a server of your own to play your files and pick up on any device.
   </p>
 
   <p>
@@ -24,7 +24,7 @@
     <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20iOS%20%7C%20Windows-0A84FF?style=for-the-badge&labelColor=20232a">
     <img alt="Addon protocol" src="https://img.shields.io/badge/addons-Stremio%20protocol-8B5CF6?style=for-the-badge&labelColor=20232a">
     <img alt="Playback" src="https://img.shields.io/badge/playback-libmpv-16A34A?style=for-the-badge&labelColor=20232a">
-    <img alt="Backend" src="https://img.shields.io/badge/backend-self--hosted-F97316?style=for-the-badge&labelColor=20232a">
+    <img alt="Server" src="https://img.shields.io/badge/server-optional-F97316?style=for-the-badge&labelColor=20232a">
     <img alt="Status" src="https://img.shields.io/badge/status-active%20development-EAB308?style=for-the-badge&labelColor=20232a">
   </p>
 
@@ -32,6 +32,7 @@
     <a href="https://halo.lastprojects.com">Website</a> ·
     <a href="https://lastprojects.com/docs/halo">Guides</a> ·
     <a href="#download">Download</a> ·
+    <a href="#do-you-need-a-server">Do You Need a Server?</a> ·
     <a href="#why-halo">Why Halo</a> ·
     <a href="#features">Features</a> ·
     <a href="#project-status">Project Status</a> ·
@@ -65,10 +66,32 @@ Release notes, checksums and every earlier version are on the [releases page](ht
 - **Android TV:** the TV app is part of the Android APK, as an early alpha.
 - **iOS:** there is no packaged build, because I don't have an Apple device to build and test it on. You can build it yourself; see [Client Development](#client-development).
 
-The released apps sign in with a Magneto account, and also work without one, keeping your addons, library and history on the device. To use them with a server of your own, build from source as described under [Client Development](#client-development).
+To start right away, open Halo and choose **Continue without an account**. You can also sign in with a Magneto account, or to [a server of your own](#do-you-need-a-server).
 
 > [!IMPORTANT]
 > Halo is under active development. The API between the apps and the server is not yet promised to stay stable across versions.
+
+## Do You Need a Server?
+
+**Not for personal use.** Without an account, Halo runs entirely on your device: it asks your addons itself, and keeps your library, watch history and downloads there. There is nothing to host or set up.
+
+What to use depends on what you want:
+
+| You want to | Use |
+| --- | --- |
+| Watch on your own device | Just the app |
+| Play your own films and TV from a home lab, and share them with your household | [Last Media Server](https://github.com/xMags/last-media-server) |
+| Only sync addons, library and progress between devices | Halo's own server, in this repository: see [Quick Start](#quick-start) |
+
+### Last Media Server for a home lab
+
+[Last Media Server](https://github.com/xMags/last-media-server) is a separate open-source project that runs as one Docker container. Point it at your media folders and your own files show up in Halo as sources. It is managed from a browser, and gives each person an account that keeps their library, progress and settings in sync.
+
+- **Add it as an addon:** create a Halo key in its console and paste the address into Halo's addons. This works without an account, in Halo 1.1.0 too.
+- **Sign in to it:** choose **Use your own server** in Halo and enter your server's address followed by `/halo`. This needs Halo 2.0.0, the next release.
+
+> [!WARNING]
+> Last Media Server is an early alpha and its security has not been tested. Be careful about opening it to the internet.
 
 ## Credits
 
@@ -90,9 +113,9 @@ He's too busy these days, so [xMags](https://github.com/xMags) is continuing to 
 One library for everything you watch, across every screen, filled by the addons you choose.
 
 - **Bring your own addons.** Catalogs, streams and subtitles come from addons that implement the [Stremio addon protocol](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/protocol.md), so the addons you already use work as they are.
-- **Seamless across devices.** Library, watch progress, addon order and playback preferences follow you, so a film paused on the phone resumes on the PC.
-- **No account required.** Use Halo entirely on one device, or sign in to your server when you want sync.
-- **A server that stays small.** It holds accounts, addons and progress, and never stores or relays video, so it runs comfortably on modest hardware.
+- **Seamless across devices.** Signed in, your library, watch progress, addon order and playback preferences follow you, so a film paused on the phone resumes on the PC.
+- **No account or server required.** Use Halo entirely on one device, and sign in only when you want sync.
+- **A server that stays small, if you want one.** Halo's own holds accounts, addons and progress, and never stores or relays video, so it runs comfortably on modest hardware.
 
 ## Features
 
@@ -119,7 +142,7 @@ One library for everything you watch, across every screen, filled by the addons 
 - The mobile app adapts to phones and tablets, in either orientation.
 - Android TV and Fire TV, with the remote alone; sign in by scanning a QR code with your phone. Early alpha.
 
-### Your own server
+### Halo's own server (optional)
 
 - Local accounts, or sign-in through your OpenID Connect provider.
 - Administrators can install addons for everyone without revealing their addresses.
@@ -136,7 +159,7 @@ One library for everything you watch, across every screen, filled by the addons 
 | `apps/mobile` | The mobile app for Android and iOS, on phones and tablets: browsing, playback, sync, settings and offline downloads. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
 | Android TV | Early alpha. The TV app for Android TV and Fire TV, in the same APK as the mobile app. | Kotlin, Compose Multiplatform, libmpv |
 | `apps/desktop` | The new desktop app, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads and an installer are in place, with or without an account. It ships first for Windows; a Linux app is coming next. | Qt 6, QML, C++, libmpv |
-| `apps/api` | The self-hosted server: local or OpenID Connect sign-in, SQLite storage, addon resolution and per-user sync. | Node.js 22, Hono, Drizzle ORM, SQLite |
+| `apps/api` | The optional self-hosted server: local or OpenID Connect sign-in, SQLite storage, addon resolution and per-user sync. | Node.js 22, Hono, Drizzle ORM, SQLite |
 | `packages/core` | Shared addon protocol types, addon client, subtitle tools and the TypeScript API client. | TypeScript |
 
 The apps need Android 8.0 (API 26) or iOS 15.1 or newer. The desktop app ships first for Windows; a Linux app is coming next.
@@ -146,7 +169,7 @@ The apps need Android 8.0 (API 26) or iOS 15.1 or newer. The desktop app ships f
 ```mermaid
 flowchart LR
     addons["Stremio-compatible addons<br/>catalogs, metadata, streams, subtitles"]
-    api["Halo API<br/>authentication + addon resolution + sync"]
+    api["Halo API, optional<br/>authentication + addon resolution + sync"]
     db[("SQLite<br/>users + library + watch state + settings")]
     mobile["Native mobile client<br/>Android + iOS"]
     desktop["Desktop client<br/>Windows, Linux next"]
@@ -160,7 +183,7 @@ flowchart LR
     desktop -->|play| provider
 ```
 
-The API resolves installed addons and returns normalized results to authenticated clients. Once a stream is selected, playback and downloads use the provider URL directly. Only account and synchronization data are persisted by Halo.
+The API resolves installed addons and returns normalized results to authenticated clients. Without an account there is no API in between: the app asks the addons itself and keeps everything on the device. Either way, once a stream is selected, playback and downloads use the provider URL directly. Only account and synchronization data are persisted by Halo.
 
 ### Repository layout
 
@@ -172,6 +195,8 @@ packages/core/        Shared TypeScript addon and API contracts
 ```
 
 ## Quick Start
+
+This sets up Halo's own server, for syncing between devices. To just use Halo, [download an app](#download) and continue without an account.
 
 The fastest local path is the Node.js API in local-account mode.
 
