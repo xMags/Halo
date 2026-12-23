@@ -43,10 +43,10 @@
 </div>
 
 <p align="center">
-  <img src=".github/screenshots/desktop-home-qt.png" alt="The Halo desktop app on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
+  <img src=".github/screenshots/halo-tv-desktop-phone.webp" alt="Halo on a TV, a desktop and a phone: the TV and phone show Home, the desktop shows a series page with its episodes and sources" width="900">
 </p>
 
-<p align="center"><sub>The Halo desktop app on Windows, shown with the fixture server's sample data.</sub></p>
+<p align="center"><sub>Halo on Android TV, Windows and Android, shown with sample data.</sub></p>
 
 ## Download
 
