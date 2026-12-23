@@ -1,10 +1,9 @@
 #include "protect/KeyringProtector.h"
 
-#include <QEventLoop>
 #include <QLoggingCategory>
-#include <QPointer>
+#include <QMetaObject>
 #include <QRandomGenerator>
-#include <QTimer>
+#include <QSemaphore>
 
 #include <algorithm>
 #include <functional>
@@ -22,40 +21,29 @@ using Qt::Literals::StringLiterals::operator""_s;
 /// Random bytes of the name a secret is filed under.
 constexpr int kNameBytes = 16;
 
-/// Runs one store call and waits for its answer on this thread, at most
-/// `timeoutMilliseconds`. Nothing on a timeout. The answer may arrive at
-/// once or from the event loop; one arriving after the wait gave up is
-/// dropped, since the state it writes to is shared, not on this stack.
+/// What one store call answered. Shared with the store's thread, so an answer
+/// arriving after the wait gave up still has somewhere to go.
 template <typename T>
-std::optional<core::Result<T>> waitFor(int timeoutMilliseconds,
-                                       const std::function<void(core::Reply<T>)>& start) {
-    struct State {
-        std::optional<core::Result<T>> answer;
-        QPointer<QEventLoop> loop;
-    };
-    const auto state = std::make_shared<State>();
-    start([state](core::Result<T> answer) {
-        state->answer = std::move(answer);
-        if (state->loop) {
-            state->loop->quit();
-        }
-    });
-    if (state->answer.has_value()) {
-        return std::move(state->answer);
-    }
-    QEventLoop loop;
-    state->loop = &loop;
-    QTimer::singleShot(timeoutMilliseconds, &loop, &QEventLoop::quit);
-    loop.exec();
-    state->loop = nullptr;
-    return std::move(state->answer);
-}
+struct Answer {
+    QSemaphore arrived;
+    std::optional<core::Result<T>> result;
+    bool persistent = true;
+};
 
 }  // namespace
 
 KeyringProtector::KeyringProtector(std::unique_ptr<core::SecretStore> store,
                                    int timeoutMilliseconds)
-    : store_(std::move(store)), timeoutMilliseconds_(timeoutMilliseconds) {}
+    : store_(std::move(store)), timeoutMilliseconds_(timeoutMilliseconds) {
+    anchor_.moveToThread(&thread_);
+    thread_.setObjectName(u"halo-keyring"_s);
+    thread_.start();
+}
+
+KeyringProtector::~KeyringProtector() {
+    thread_.quit();
+    thread_.wait();
+}
 
 QString KeyringProtector::keyOf(QByteArrayView sealed) {
     if (!sealed.startsWith(kPrefix)) {
@@ -72,11 +60,34 @@ QString KeyringProtector::keyOf(QByteArrayView sealed) {
     return u"vault/"_s + QString::fromLatin1(name);
 }
 
-void KeyringProtector::noteIfNotPersistent() const {
-    if (warned_ || store_->persistent()) {
+template <typename T>
+std::optional<core::Result<T>> KeyringProtector::ask(
+    std::function<void(core::SecretStore&, core::Reply<T>)> start) const {
+    const auto answer = std::make_shared<Answer<T>>();
+    QMetaObject::invokeMethod(
+        &anchor_,
+        [this, start = std::move(start), answer] {
+            start(*store_, [this, answer](core::Result<T> result) {
+                answer->result = std::move(result);
+                answer->persistent = store_->persistent();
+                answer->arrived.release();
+            });
+        },
+        Qt::QueuedConnection);
+
+    if (!answer->arrived.tryAcquire(1, timeoutMilliseconds_)) {
+        return std::nullopt;
+    }
+    if (!answer->persistent) {
+        noteNotPersistent();
+    }
+    return std::move(answer->result);
+}
+
+void KeyringProtector::noteNotPersistent() const {
+    if (std::exchange(warned_, true)) {
         return;
     }
-    warned_ = true;
     qCWarning(lcKeyring) << "No credential service: download requests are kept in memory, so an"
                             " interrupted download cannot resume after Halo restarts.";
 }
@@ -91,11 +102,10 @@ std::optional<QByteArray> KeyringProtector::protect(QByteArrayView plain) const 
     const QByteArray sealed = kPrefix.toByteArray() + name;
     const QString key = keyOf(sealed);
     const QByteArray value = plain.toByteArray();
-    const auto answer = waitFor<std::monostate>(
-        timeoutMilliseconds_, [this, &key, &value](core::Reply<std::monostate> reply) {
-            store_->write(key, value, std::move(reply));
+    const auto answer = ask<std::monostate>(
+        [key, value](core::SecretStore& store, core::Reply<std::monostate> reply) {
+            store.write(key, value, std::move(reply));
         });
-    noteIfNotPersistent();
     if (!answer.has_value() || !answer->has_value()) {
         qCWarning(lcKeyring) << "a download request could not be stored"
                              << (answer.has_value() ? answer->error().message : u"(timed out)"_s);
@@ -109,11 +119,10 @@ std::optional<QByteArray> KeyringProtector::unprotect(QByteArrayView sealed) con
     if (key.isEmpty()) {
         return std::nullopt;
     }
-    const auto answer = waitFor<std::optional<QByteArray>>(
-        timeoutMilliseconds_, [this, &key](core::Reply<std::optional<QByteArray>> reply) {
-            store_->read(key, std::move(reply));
+    const auto answer = ask<std::optional<QByteArray>>(
+        [key](core::SecretStore& store, core::Reply<std::optional<QByteArray>> reply) {
+            store.read(key, std::move(reply));
         });
-    noteIfNotPersistent();
     if (!answer.has_value() || !answer->has_value()) {
         return std::nullopt;
     }
@@ -125,9 +134,9 @@ void KeyringProtector::forget(QByteArrayView sealed) const {
     if (key.isEmpty()) {
         return;
     }
-    const auto answer = waitFor<std::monostate>(
-        timeoutMilliseconds_, [this, &key](core::Reply<std::monostate> reply) {
-            store_->remove(key, std::move(reply));
+    const auto answer =
+        ask<std::monostate>([key](core::SecretStore& store, core::Reply<std::monostate> reply) {
+            store.remove(key, std::move(reply));
         });
     if (!answer.has_value() || !answer->has_value()) {
         qCWarning(lcKeyring) << "a download request could not be removed from the keyring";

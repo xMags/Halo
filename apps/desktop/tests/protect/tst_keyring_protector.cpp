@@ -113,6 +113,20 @@ private slots:
                  std::nullopt);
     }
 
+    // The download engine is in the middle of a call of its own: a timer or a
+    // queued call running then would start another transfer inside this one.
+    void nothingElseRunsOnTheCallingThreadWhileItWaits() {
+        const KeyringProtector protector(std::make_unique<LaterStore>());
+        bool ranMeanwhile = false;
+        QTimer::singleShot(0, this, [&ranMeanwhile] { ranMeanwhile = true; });
+        const auto sealed = protector.protect("request");
+        QVERIFY(sealed.has_value());
+        QCOMPARE(protector.unprotect(*sealed), std::optional<QByteArray>("request"));
+        protector.forget(*sealed);
+        QVERIFY(!ranMeanwhile);
+        QTRY_VERIFY(ranMeanwhile);
+    }
+
     void withoutAKeyringRequestsLiveInMemoryAndStillWork() {
         // A memory store is what the keychain store falls back to.
         const KeyringProtector protector(std::make_unique<MemorySecretStore>());
