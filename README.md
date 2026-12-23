@@ -16,12 +16,12 @@
   </p>
 
   <p>
-    Halo is a media center with native apps for Windows, Android, Android TV and iOS. Bring your own addons, watch or download for later, and keep everything on your device: no server or account needed. Running a home lab? Connect a server of your own to play your files and pick up on any device.
+    Halo is a media center with native apps for Windows, Linux, Android, Android TV and iOS. Bring your own addons, watch or download for later, and keep everything on your device: no server or account needed. Running a home lab? Connect a server of your own to play your files and pick up on any device.
   </p>
 
   <p>
     <a href="https://github.com/xMags/Halo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xMags/Halo?style=for-the-badge&labelColor=20232a&color=0A84FF&label=release"></a>
-    <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20iOS%20%7C%20Windows-0A84FF?style=for-the-badge&labelColor=20232a">
+    <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows-0A84FF?style=for-the-badge&labelColor=20232a">
     <img alt="Addon protocol" src="https://img.shields.io/badge/addons-Stremio%20protocol-8B5CF6?style=for-the-badge&labelColor=20232a">
     <img alt="Playback" src="https://img.shields.io/badge/playback-libmpv-16A34A?style=for-the-badge&labelColor=20232a">
     <img alt="Server" src="https://img.shields.io/badge/server-optional-F97316?style=for-the-badge&labelColor=20232a">
@@ -43,27 +43,30 @@
 </div>
 
 <p align="center">
-  <img src=".github/screenshots/desktop-home-qt.png" alt="The new Halo desktop app on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
+  <img src=".github/screenshots/desktop-home-qt.png" alt="The Halo desktop app on Windows: the Home page with a featured title, Continue watching and Recently watched" width="900">
 </p>
 
-<p align="center"><sub>The new Halo desktop app on Windows, in development, shown with the fixture server's sample data.</sub></p>
+<p align="center"><sub>The Halo desktop app on Windows, shown with the fixture server's sample data.</sub></p>
 
 ## Download
 
-Halo 1.1.0 is available for Windows (x64 and ARM) and Android.
+Halo 2.0.0 is available for Windows, Linux, Android and Android TV.
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
-| Windows | [Halo_1.1.0_x64-setup.exe](https://github.com/xMags/Halo/releases/download/v1.1.0/Halo_1.1.0_x64-setup.exe) | Windows 10 or 11, 64-bit Intel or AMD |
-| Windows on ARM | [Halo_1.1.0_arm64-setup.exe](https://github.com/xMags/Halo/releases/download/v1.1.0/Halo_1.1.0_arm64-setup.exe) | Windows 11 on ARM, for example Snapdragon laptops |
-| Android | [Halo_1.1.0_android-arm64.apk](https://github.com/xMags/Halo/releases/download/v1.1.0/Halo_1.1.0_android-arm64.apk) | Android 8.0 or newer, arm64 |
+| Windows | [Halo_2.0.0_x64-setup.exe](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_x64-setup.exe) | Windows 10 or 11, 64-bit Intel or AMD |
+| Linux | [Halo_2.0.0_x86_64.AppImage](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_x86_64.AppImage) | Most 64-bit Intel or AMD distributions since 2022 (glibc 2.35 or newer) |
+| Android | [Halo_2.0.0_android-arm64.apk](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_android-arm64.apk) | Android 8.0 or newer, arm64 |
+| Android TV and Fire TV | [Halo_2.0.0_android-tv.apk](https://github.com/xMags/Halo/releases/download/v2.0.0/Halo_2.0.0_android-tv.apk) | Android 8.0 or newer |
 
 Release notes, checksums and every earlier version are on the [releases page](https://github.com/xMags/Halo/releases); the newest one is always at [releases/latest](https://github.com/xMags/Halo/releases/latest).
 
-- **Windows:** the installer is not code-signed, so SmartScreen may warn before it runs. Choose "More info", then "Run anyway". It installs for all users, so Windows asks for permission. Video plays through mpv's official `libmpv` build ([source](https://github.com/shinchiro/mpv-winbuild-cmake)), GPL like Halo itself.
-- **Windows 1.1.0 is the last of the old desktop app.** It stays available, but it gets no more updates or fixes, and its code has left this repository. The next Windows release is the new Qt desktop app shown above.
-- **Android:** open the APK and allow installs from your browser or file manager when asked. It is signed with Halo's own key, not distributed through a store.
-- **Android TV:** the TV app is part of the Android APK, as an early alpha.
+- **Windows:** the installer is not code-signed, so SmartScreen may warn before it runs. Choose "More info", then "Run anyway". It installs for your user only and updates itself. Video plays through mpv's official `libmpv` build ([source](https://github.com/shinchiro/mpv-winbuild-cmake)), GPL like Halo itself.
+- **Coming from Windows 1.1.0:** Halo 2.0.0 is a rebuilt app that installs beside it, then offers to remove it. Removing it also deletes the videos it downloaded.
+- **Windows on ARM:** there is no 2.0.0 build yet. [Halo 1.1.0](https://github.com/xMags/Halo/releases/download/v1.1.0/Halo_1.1.0_arm64-setup.exe) stays available, without further updates.
+- **Linux:** allow the AppImage to run as a program, then open it. It adds itself to your app list and updates itself. This is the first Linux release, so expect rough edges.
+- **Android:** open the APK and allow installs from your browser or file manager when asked. It is signed with Halo's own key, not distributed through a store. Halo 2.0.0 installs as a new app: sign in to it, then uninstall the old one. Downloads don't carry over, and without an account neither do your library and addons.
+- **Android TV and Fire TV:** use the TV APK. The TV app is an early alpha.
 - **iOS:** there is no packaged build, because I don't have an Apple device to build and test it on. You can build it yourself; see [Client Development](#client-development).
 
 To start right away, open Halo and choose **Continue without an account**. You can also sign in with a Magneto account, or to [a server of your own](#do-you-need-a-server).
@@ -87,8 +90,8 @@ What to use depends on what you want:
 
 [Last Media Server](https://github.com/xMags/last-media-server) is a separate open-source project that runs as one Docker container. Point it at your media folders and your own files show up in Halo as sources. It is managed from a browser, and gives each person an account that keeps their library, progress and settings in sync.
 
-- **Add it as an addon:** create a Halo key in its console and paste the address into Halo's addons. This works without an account, in Halo 1.1.0 too.
-- **Sign in to it:** choose **Use your own server** in Halo and enter your server's address followed by `/halo`. This needs Halo 2.0.0, the next release.
+- **Add it as an addon:** create a Halo key in its console and paste the address into Halo's addons. This works without an account.
+- **Sign in to it:** choose **Use your own server** in Halo and enter your server's address followed by `/halo`. This needs Halo 2.0.0 or newer, and an address with https unless the server is on the same PC.
 
 > [!WARNING]
 > Last Media Server is an early alpha and its security has not been tested. Be careful about opening it to the internet.
@@ -134,8 +137,8 @@ One library for everything you watch, across every screen, filled by the addons 
 
 ### Downloads
 
-- Download to Windows, Android or iOS. Transfers continue in the background and resume after a restart.
-- On Windows, each title gets its own folder, with its logo and art saved beside the video, so downloads look right offline.
+- Download to Windows, Linux, Android or iOS. Transfers continue in the background and resume after a restart.
+- On the desktop, each title gets its own folder, with its logo and art saved beside the video, so downloads look right offline.
 
 ### Every screen
 
@@ -158,11 +161,11 @@ One library for everything you watch, across every screen, filled by the addons 
 | --- | --- | --- |
 | `apps/mobile` | The mobile app for Android and iOS, on phones and tablets: browsing, playback, sync, settings and offline downloads. | Kotlin Multiplatform, Compose Multiplatform, Ktor, libmpv |
 | Android TV | Early alpha. The TV app for Android TV and Fire TV, in the same APK as the mobile app. | Kotlin, Compose Multiplatform, libmpv |
-| `apps/desktop` | The new desktop app, in development: browsing, search, people, playback with HDR, sync, settings, offline downloads and an installer are in place, with or without an account. It ships first for Windows; a Linux app is coming next. | Qt 6, QML, C++, libmpv |
+| `apps/desktop` | The desktop app for Windows and Linux: browsing, search, people, playback (HDR on Windows), sync, settings and offline downloads, with or without an account. | Qt 6, QML, C++, libmpv |
 | `apps/api` | The optional self-hosted server: local or OpenID Connect sign-in, SQLite storage, addon resolution and per-user sync. | Node.js 22, Hono, Drizzle ORM, SQLite |
 | `packages/core` | Shared addon protocol types, addon client, subtitle tools and the TypeScript API client. | TypeScript |
 
-The apps need Android 8.0 (API 26) or iOS 15.1 or newer. The desktop app ships first for Windows; a Linux app is coming next.
+The mobile apps need Android 8.0 (API 26) or iOS 15.1 or newer.
 
 ## Architecture
 
@@ -172,7 +175,7 @@ flowchart LR
     api["Halo API, optional<br/>authentication + addon resolution + sync"]
     db[("SQLite<br/>users + library + watch state + settings")]
     mobile["Native mobile client<br/>Android + iOS"]
-    desktop["Desktop client<br/>Windows, Linux next"]
+    desktop["Desktop client<br/>Windows + Linux"]
     provider["Media provider<br/>direct stream or download"]
 
     mobile <--> api
@@ -180,7 +183,7 @@ flowchart LR
     api <--> db
     api <--> addons
     mobile -->|play or download| provider
-    desktop -->|play| provider
+    desktop -->|play or download| provider
 ```
 
 The API resolves installed addons and returns normalized results to authenticated clients. Without an account there is no API in between: the app asks the addons itself and keeps everything on the device. Either way, once a stream is selected, playback and downloads use the provider URL directly. Only account and synchronization data are persisted by Halo.
