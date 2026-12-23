@@ -289,7 +289,11 @@ on first use; needs the .NET SDK). It publishes nothing. `build\package\releases
 then holds what a GitHub release carries: `Halo-win-Setup.exe`, the full
 package, a delta from the newest published release (`-NoDelta` skips it), the
 feed `releases.win.json` and a portable zip; `build\package\Halo_<version>_x64-setup.exe`
-is the installer under the name the product site links.
+is the installer under the name the product site links. The app's folder
+carries the licences of everything in it in `licenses/`:
+`packaging/licenses/NOTICE.txt` lists the parts and their sources, Qt's come
+from the kit, and libmpv's and its libraries' are in
+`packaging/windows/licenses`.
 
 The installer is one click and needs no administrator rights: it installs
 for the person running it, into `%LOCALAPPDATA%\Halo`, with desktop and

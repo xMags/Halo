@@ -1,0 +1,8 @@
+libmodplug
+https://github.com/Konstanty/libmodplug.git
+
+========================================================================
+COPYING
+========================================================================
+
+ModPlug-XMMS and libmodplug are now in the public domain.

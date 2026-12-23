@@ -46,6 +46,13 @@ if (-not (Test-Path (Join-Path $stage "bin\libmpv-2.dll"))) {
     throw "libmpv-2.dll is not in the installed folder. Set HALO_MPV_LIBRARY when configuring; no release was built."
 }
 
+# So must the licences of everything in it (packaging\licenses\NOTICE.txt).
+foreach ($license in "halo\LICENSE", "halo\NOTICE.txt", "libmpv\mpv.txt", "qt\qtbase\LICENSES") {
+    if (-not (Test-Path (Join-Path $stage "bin\licenses\$license"))) {
+        throw "licenses\$license is not in the installed folder. Qt's come with the kit: run scripts\build-qt.ps1 again. No release was built."
+    }
+}
+
 $version = (Select-String -Path (Join-Path $root "CMakeLists.txt") -Pattern 'project\(Halo VERSION ([0-9.]+)').Matches[0].Groups[1].Value
 
 # A delta is made against the newest published release, when there is one.

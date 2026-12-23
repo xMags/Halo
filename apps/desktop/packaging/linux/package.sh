@@ -111,13 +111,12 @@ for library in "${system_libraries[@]}"; do
     fi
 done
 
-# The licences of what the AppImage carries: Halo's own, and those of the
-# libraries built from source in the image (Qt, libmpv and its libraries).
+# The licences of the libraries built from source in the image (Qt, libmpv
+# and its libraries), beside Halo's own, which `cmake --install` put there.
 # linuxdeploy has already put each bundled system library's copyright file
 # in usr/share/doc.
 licenses="$appdir/usr/share/licenses"
-mkdir -p "$licenses/halo" "$licenses/qt"
-cp /src/LICENSE "$licenses/halo/LICENSE"
+mkdir -p "$licenses/qt"
 cp -r /opt/qt/licenses/. "$licenses/qt/"
 cp -r /opt/mpv/share/licenses/. "$licenses/"
 

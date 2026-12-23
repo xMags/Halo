@@ -194,6 +194,13 @@ endif()
 # the executable.
 include(GNUInstallDirs)
 if(WIN32)
+    set(_halo_licenses "${CMAKE_INSTALL_BINDIR}/licenses")
+    # libmpv's and its libraries' are kept here, Qt's in the kit
+    # (scripts/build-qt.ps1); on Linux the build image holds both.
+    install(DIRECTORY "${PROJECT_SOURCE_DIR}/packaging/windows/licenses/"
+            DESTINATION "${_halo_licenses}")
+    install(DIRECTORY "${QT6_INSTALL_PREFIX}/licenses/"
+            DESTINATION "${_halo_licenses}/qt" OPTIONAL)
     # The C++ runtime the executable was built against, so a clean machine runs it.
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
     include(InstallRequiredSystemLibraries)
@@ -222,6 +229,7 @@ if(WIN32)
         ")
     endif()
 else()
+    set(_halo_licenses "${CMAKE_INSTALL_DATADIR}/licenses")
     install(TARGETS halo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"
             DESTINATION ${CMAKE_INSTALL_BINDIR}
@@ -236,3 +244,14 @@ else()
                 RENAME LastProjects.Halo.png)
     endforeach()
 endif()
+
+# The licences of Halo and of what is compiled into it; NOTICE.txt says what
+# a package carries and where its source is.
+install(FILES "${PROJECT_SOURCE_DIR}/../../LICENSE"
+              "${PROJECT_SOURCE_DIR}/packaging/licenses/NOTICE.txt"
+              "${PROJECT_SOURCE_DIR}/packaging/licenses/velopack.txt"
+        DESTINATION "${_halo_licenses}/halo")
+install(FILES "${qtkeychain_SOURCE_DIR}/COPYING"
+        DESTINATION "${_halo_licenses}/halo" RENAME qtkeychain.txt)
+install(FILES "${PROJECT_SOURCE_DIR}/ui/icons/fluent/LICENSE"
+        DESTINATION "${_halo_licenses}/halo" RENAME fluent-icons.txt)

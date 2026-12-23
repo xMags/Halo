@@ -1,0 +1,48 @@
+Halo and what it carries
+========================
+
+Halo is free software under the GNU General Public License, version 3. The
+text is in LICENSE, beside this file. The source of each release is at
+https://github.com/xMags/Halo, under the tag named after its version.
+
+This package also carries other people's work, each part under its own
+licence:
+
+Qt 6.10.3
+    GNU LGPL version 3 or GNU GPL version 3. Licences: the "qt" folder.
+    Source: https://code.qt.io, tag v6.10.3. On Windows it is built with the
+    changes in apps/desktop/third_party/qt/patches of Halo's source.
+
+libmpv, with FFmpeg, libass, libplacebo and the libraries they use
+    GNU GPL version 3, as built here. Licences: the "libmpv" folder on
+    Windows, one file per library with its source; a folder per library on
+    Linux.
+    Source on Windows: release 20261111 of
+    https://github.com/shinchiro/mpv-winbuild-cmake, whose recipes fetch and
+    build every library. On Linux: the commits named in
+    apps/desktop/packaging/linux/build-mpv.sh of Halo's source.
+
+Velopack, the installer and updates
+    MIT licence: velopack.txt. Source: https://github.com/velopack/velopack
+
+QtKeychain, for the system's password store
+    BSD licence: qtkeychain.txt. Source:
+    https://github.com/frankosterfeld/qtkeychain, built with the change in
+    apps/desktop/third_party/qtkeychain of Halo's source.
+
+Fluent UI System Icons
+    MIT licence: fluent-icons.txt. Source:
+    https://github.com/microsoft/fluentui-system-icons
+
+Inter, JetBrains Mono and Source Serif 4
+    SIL Open Font License 1.1. Licences: beside the fonts, in the "fonts"
+    folder next to the program.
+
+The picture behind the subtitle preview in Settings
+    A still from the open movie Sintel, cropped and scaled.
+    (c) copyright Blender Foundation | durian.blender.org
+    Creative Commons Attribution 3.0:
+    https://creativecommons.org/licenses/by/3.0/
+
+Microsoft Visual C++ runtime (Windows only)
+    Passed on under Microsoft's terms for its redistributable files.

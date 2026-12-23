@@ -58,6 +58,26 @@ function Invoke-Logged([string]$log, [scriptblock]$block) {
     if ($LASTEXITCODE -ne 0) { throw "Failed (exit $LASTEXITCODE); see $log" }
 }
 
+# Keeps a module's licence and notice files in the kit, in their own folders,
+# for the installer to carry (as packaging\linux\build-qt.sh does).
+function Copy-QtLicenses([string]$module) {
+    $src = Join-Path $WorkDir "src\$module"
+    $files = Get-ChildItem -Path $src -Recurse -File |
+        Where-Object {
+            $_.FullName -notmatch "\\(tests|examples)\\" -and
+            ($_.Name -match "^(LICEN[CS]E|COPYING|NOTICE)" -or $_.Directory.Name -eq "LICENSES" -or
+             $_.Name -in "Copyright", "qt_attribution.json")
+        }
+    if (-not $files) { throw "No licence files found in $src" }
+
+    foreach ($file in $files) {
+        $relative = [IO.Path]::GetRelativePath($src, $file.FullName)
+        $target = Join-Path $Prefix "licenses\$module\$relative"
+        New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
+        Copy-Item -Force $file.FullName $target
+    }
+}
+
 foreach ($m in $modules) {
     $src = Join-Path $WorkDir "src\$m"
     $bld = Join-Path $WorkDir "build\$m"
@@ -119,6 +139,9 @@ foreach ($m in $modules) {
     Set-Content -Path $stamp -Value $want -NoNewline
     Write-Host ("$m : done in {0:N0} min" -f ((Get-Date) - $start).TotalMinutes)
 }
+
+# The build's own tools (qttools) are not shipped.
+$modules | Where-Object { $_ -ne "qttools" } | ForEach-Object { Copy-QtLicenses $_ }
 
 # check.ps1 reads this to tell a current kit from a stale or unpatched one.
 $lines = @("patches $fingerprint", "config $HaloQtConfig") + (Get-ChildItem -Path $patchDir -Recurse -File -Filter *.patch |

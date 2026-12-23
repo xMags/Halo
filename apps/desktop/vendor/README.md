@@ -20,6 +20,11 @@ From `mpv-dev-x86_64-<date>-git-<rev>.7z`: the baseline x86-64 build, not the
 Last known-good: `mpv-dev-x86_64-20261111-git-bcde6b93cc.7z`
 (archive SHA-256 `273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452`).
 
+The installer carries the licences of the libraries in it, from
+`packaging/windows/licenses/libmpv`. After moving to another release, collect
+them again with `packaging/windows/collect-libmpv-licenses.py` and change the
+release named in `packaging/licenses/NOTICE.txt`.
+
 ## `mpv-arm64/` (ARM64)
 
 There is no ARM64 build of the Qt app yet. These are the files the 1.1.0
