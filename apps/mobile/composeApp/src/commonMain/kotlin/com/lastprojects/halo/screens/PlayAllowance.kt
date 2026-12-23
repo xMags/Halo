@@ -117,7 +117,7 @@ internal fun PlayMeterText(meter: PlayMeter, ink: Color = HaloColors.Text) {
     Text(meter.text, color = if (meter.tone == MeterTone.Low) HaloColors.Gold else ink, fontSize = 14.sp)
 }
 
-/** The counter in one row: its line and its words. */
+/** The counter in one row: its line and its words. The line gives way on a narrow screen, so the words stay on one row. */
 @Composable
 internal fun PlayMeterLine(
     meter: PlayMeter,
@@ -131,8 +131,21 @@ internal fun PlayMeterLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PlayMeterTrack(meter, Modifier.width(trackWidth), lit = ink, spent = spent)
+        PlayMeterTrack(meter, Modifier.weight(1f, fill = false).width(trackWidth), lit = ink, spent = spent)
         PlayMeterText(meter, ink)
+    }
+}
+
+/** The counter across a whole row: its words at the start and its line on to the far edge. */
+@Composable
+internal fun PlayMeterRow(meter: PlayMeter, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PlayMeterText(meter)
+        PlayMeterTrack(meter, Modifier.weight(1f), lit = HaloColors.Text)
     }
 }
 

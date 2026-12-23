@@ -231,7 +231,7 @@ internal fun PlayBlock(
             return@Column
         }
         QualityLine(availability, loading)
-        allowance.meter?.let { PlayMeterLine(it, Modifier.align(Alignment.CenterHorizontally)) }
+        allowance.meter?.let { PlayMeterRow(it) }
     }
 }
 

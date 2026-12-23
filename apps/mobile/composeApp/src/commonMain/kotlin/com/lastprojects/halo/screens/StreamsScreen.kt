@@ -650,7 +650,7 @@ private fun ColumnScope.SourcesList(
             item(key = "magnet") { MagnetSourceCard(file = file, onPlay = { onPlayMagnet(file) }) }
         }
         meter?.let { left ->
-            item(key = "plays-left") { PlayMeterLine(left, Modifier.padding(top = HaloSpacing.Md)) }
+            item(key = "plays-left") { PlayMeterRow(left, Modifier.padding(top = HaloSpacing.Md)) }
         }
         notice?.let { held ->
             item(key = "plan-notice") { PlanNotice(held) }

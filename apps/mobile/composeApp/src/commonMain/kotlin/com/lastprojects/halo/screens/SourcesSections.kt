@@ -85,59 +85,62 @@ internal class SourcesHeading(
 
 @Composable
 internal fun SourcesHeader(heading: SourcesHeading, countLine: String?, meter: PlayMeter? = null) {
-    Row(
-        modifier = Modifier
+    Column(
+        Modifier
             .fillMaxWidth()
             // The pushed screen runs edge to edge; its heading clears the status bar.
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = HaloSpacing.Md, end = HaloSpacing.Md, top = HaloSpacing.Sm, bottom = HaloSpacing.Xs),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(SourcesPalette.ControlShape)
-                .background(SourcesPalette.ButtonFill)
-                .border(1.dp, SourcesPalette.CardEdge, SourcesPalette.ControlShape)
-                .clickable(role = Role.Button, onClick = heading.onBack),
-            contentAlignment = Alignment.Center,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Icon(HaloIcons.Back, contentDescription = "Back", tint = HaloColors.Text, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            heading.kicker?.let {
-                Text(
-                    text = it,
-                    color = HaloColors.TextDim,
-                    fontSize = 12.5.sp,
-                    letterSpacing = 0.75.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(SourcesPalette.ControlShape)
+                    .background(SourcesPalette.ButtonFill)
+                    .border(1.dp, SourcesPalette.CardEdge, SourcesPalette.ControlShape)
+                    .clickable(role = Role.Button, onClick = heading.onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(HaloIcons.Back, contentDescription = "Back", tint = HaloColors.Text, modifier = Modifier.size(22.dp))
             }
-            Text(
-                text = heading.title,
-                color = HaloColors.Text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 26.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = if (heading.kicker == null) 0.dp else 4.dp),
-            )
-            countLine?.let {
+            Column(Modifier.weight(1f)) {
+                heading.kicker?.let {
+                    Text(
+                        text = it,
+                        color = HaloColors.TextDim,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.75.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
-                    text = it,
-                    color = HaloColors.TextDim,
-                    fontSize = 13.5.sp,
-                    maxLines = 1,
+                    text = heading.title,
+                    color = HaloColors.Text,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 26.sp,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = if (heading.kicker == null) 0.dp else 4.dp),
                 )
+                countLine?.let {
+                    Text(
+                        text = it,
+                        color = HaloColors.TextDim,
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
-            meter?.let { PlayMeterLine(it, Modifier.padding(top = 8.dp)) }
         }
+        meter?.let { PlayMeterRow(it, Modifier.padding(top = HaloSpacing.Md)) }
     }
 }
 
