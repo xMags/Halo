@@ -158,6 +158,11 @@ internal class MpvCore private constructor(
     private var settleTask: Runnable? = null
     private var settleToken = 0L
 
+    // The look at the file's end after a seek ([checkEndSoon]). The main
+    // looper only times it; it is taken on the executor.
+    private val endHandler = Handler(Looper.getMainLooper())
+    private var endTask: Runnable? = null
+
     // The line measurement of the file playing now ([PlaybackLineSampler]),
     // null while nothing is measured: no file, a file played from disk, or no
     // store to keep a reading in. The main looper only times the one-second
@@ -338,6 +343,7 @@ internal class MpvCore private constructor(
             MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> onFileLoaded()
             MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
                 listener?.onSeekSettled()
+                checkEndSoon()
                 lineSampler?.playbackStarted()
                 // A picture is up by now on whatever path the file is on.
                 judgeDolbyVisionProcessing()
@@ -704,9 +710,31 @@ internal class MpvCore private constructor(
         destroyed = true
         listener = null
         cancelSubtitleSettle()
+        endTask?.let(endHandler::removeCallbacks)
         runCatching { mpv.removeObserver(eventObserver) }
         runCatching { mpv.removeLogObserver(logObserver) }
         runCatching { mpv.destroy() }
+    }
+
+    /**
+     * Looks at the file's end once the seek that just landed has settled.
+     *
+     * A keyframe seek past the last keyframe lands on no picture, so mpv
+     * pauses and goes back for the last one. It reports a change of
+     * `eof-reached` only while it is not paused, so that end is never
+     * reported, and without this look no next episode would be offered.
+     */
+    private fun checkEndSoon() {
+        endTask?.let(endHandler::removeCallbacks)
+        val generation = loadGeneration
+        val task = Runnable { dispatch { if (generation == loadGeneration) checkEnd() } }
+        endTask = task
+        endHandler.postDelayed(task, EndCheckDelayMs)
+    }
+
+    private fun checkEnd() {
+        val ended = mpv.getPropertyBoolean("eof-reached") ?: return
+        handleProperty("eof-reached", ended)
     }
 
     /**
@@ -1346,6 +1374,9 @@ internal fun endedShortOfDuration(positionSeconds: Double?, durationSeconds: Dou
     val allowance = maxOf(EndAllowanceSeconds, durationSeconds * EndAllowanceFraction)
     return durationSeconds - positionSeconds > allowance
 }
+
+/** Long enough for mpv to fetch the last picture and mark the end after it. */
+private const val EndCheckDelayMs = 150L
 
 private const val EndAllowanceSeconds = 30.0
 private const val EndAllowanceFraction = 0.02
