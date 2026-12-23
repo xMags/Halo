@@ -17,6 +17,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import com.lastprojects.halo.downloads.downloadFileSystem
 import com.lastprojects.halo.storage.AndroidPreferencesStore
+import com.lastprojects.halo.ui.warmUpWebpDecoder
 
 /** Process-wide owner required by both WorkManager and the visible activity. */
 class HaloApplication : Application() {
@@ -35,6 +36,8 @@ class HaloApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First: nothing below, and no screen, may decode a picture before it.
+        warmUpWebpDecoder()
         registerActivityLifecycleCallbacks(
             object : ActivityLifecycleCallbacks {
                 override fun onActivityStarted(activity: Activity) {
