@@ -148,6 +148,20 @@ class PlayerRouteTest {
     }
 
     @Test
+    fun anotherEpisodesDownloadKeepsItsFileAndSubtitle() {
+        val player = episode.playerRoute(addon, stream, stream.url!!)
+        val saved = player.playbackContext().copy(
+            url = "/downloads/two.mkv",
+            videoId = "tt0944947:1:2",
+            isDownload = true,
+            localSubtitlePath = "/downloads/two.srt",
+            localSubtitleLang = "eng",
+        )
+
+        assertEquals(saved, player.withContext(saved).playbackContext())
+    }
+
+    @Test
     fun theSourcePickersHeaderNamesTheEpisodeItIsPickingFor() {
         assertEquals("Game of Thrones · S01E01", episode.displayTitle)
     }

@@ -95,6 +95,13 @@ class SeasonsTest {
     }
 
     @Test
+    fun theFollowingTagCountsUpWithinTheSeason() {
+        assertEquals("S01E03", followingEpisodeTag("S01E02"))
+        assertEquals("S10E100", followingEpisodeTag("S10E99"))
+        assertNull(followingEpisodeTag("A special"))
+    }
+
+    @Test
     fun fallsBackToTheVideoTitleWhenItIsNotNumbered() {
         assertEquals("A special", episodeTag(video("id", title = "A special")))
         assertEquals("id", episodeTag(video("id")))

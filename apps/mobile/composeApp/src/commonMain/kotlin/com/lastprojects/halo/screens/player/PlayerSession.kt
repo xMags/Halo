@@ -555,7 +555,9 @@ internal class PlayerSession internal constructor(
     /** Plays the next episode now, as the up-next card does; false when nothing follows. */
     fun playNext(): Boolean {
         val next = upNext ?: return false
-        leaveTo { onSelectEpisode(EpisodeChoice.Resolved(next)) }
+        // Its download may have finished since it was looked up.
+        val source = graph.downloads.savedPlayback(next.videoId) ?: next
+        leaveTo { onSelectEpisode(EpisodeChoice.Resolved(source)) }
         return true
     }
 
@@ -852,9 +854,6 @@ internal fun rememberPlayerSession(
     // lookup that failed.
     LaunchedEffect(item) {
         if (!context.isEpisode) return@LaunchedEffect
-        // A download plays with no network, and the next episode found by the
-        // lookup would stream; so a download offers nothing to follow it.
-        if (context.isDownload) return@LaunchedEffect
         val next = nextEpisodePlayback(graph, context)
         nextHeldBack = next.notice != null
         session.upNext = next.context
@@ -875,16 +874,16 @@ internal fun rememberPlayerSession(
         }
         wasEnded = ended
         if (!ended) return@LaunchedEffect
-        val next = session.upNext
-        if (next == null) {
-            if (!nextHeldBack) return@LaunchedEffect
-            // Asked again: a new day may have begun since. An episode found runs this effect again.
+        if (session.upNext == null) {
+            if (!nextHeldBack && !context.isDownload) return@LaunchedEffect
+            // Asked again: a new day may have begun since, or the next download
+            // have finished. An episode found runs this effect again.
             val answer = nextEpisodePlayback(graph, context)
             session.upNext = answer.context
             session.nextRefusal = answer.notice
             return@LaunchedEffect
         }
-        controller.showUpNext { session.leaveTo { onSelectEpisode(EpisodeChoice.Resolved(next)) } }
+        controller.showUpNext { session.playNext() }
     }
 
     // The system's own controls could play on behind the card that says it may not.

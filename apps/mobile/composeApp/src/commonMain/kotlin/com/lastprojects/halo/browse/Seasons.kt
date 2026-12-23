@@ -67,4 +67,13 @@ fun episodeTag(video: MetaVideo): String {
     return "S${season.pad()}E${episode.pad()}"
 }
 
+/** The tag of the episode numbered right after [tag] ("S01E02") in its season, or null when [tag] is not numbered. */
+internal fun followingEpisodeTag(tag: String): String? {
+    val (season, episode) = NumberedEpisodeTag.matchEntire(tag)?.destructured ?: return null
+    val following = episode.toIntOrNull()?.plus(1) ?: return null
+    return "S${season}E${following.pad()}"
+}
+
+private val NumberedEpisodeTag = Regex("""S(\d+)E(\d+)""")
+
 private fun Int.pad(): String = toString().padStart(2, '0')

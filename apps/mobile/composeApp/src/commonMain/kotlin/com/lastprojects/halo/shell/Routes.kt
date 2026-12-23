@@ -396,6 +396,9 @@ internal fun PlayerRoute.withContext(context: PlaybackContext): PlayerRoute = Pl
     streamName = context.streamName,
     streamTitle = context.streamTitle,
     requestHeaders = encodeRequestHeaders(context.requestHeaders),
+    isDownload = context.isDownload,
+    localSubtitlePath = context.localSubtitlePath,
+    localSubtitleLang = context.localSubtitleLang,
     recordsHistory = context.recordsHistory,
 )
 

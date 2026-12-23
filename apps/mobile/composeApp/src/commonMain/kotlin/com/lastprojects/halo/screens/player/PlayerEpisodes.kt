@@ -7,6 +7,7 @@ import com.lastprojects.halo.api.AddonSource
 import com.lastprojects.halo.api.AddonStreams
 import com.lastprojects.halo.api.MetaDetail
 import com.lastprojects.halo.api.MetaVideo
+import com.lastprojects.halo.api.NextEpisodeResult
 import com.lastprojects.halo.api.PlaybackNotice
 import com.lastprojects.halo.api.Stream
 import com.lastprojects.halo.api.WatchState
@@ -15,6 +16,7 @@ import com.lastprojects.halo.player.playbackHeaders
 import com.lastprojects.halo.browse.episodeTag
 import com.lastprojects.halo.browse.episodesIn
 import com.lastprojects.halo.browse.seasonLabel
+import com.lastprojects.halo.downloads.DeviceDownloadRuntime
 
 /**
  * One episode as the drawer draws it.
@@ -232,7 +234,8 @@ private const val ExitReportTimeoutMillis = 2_000L
 internal data class NextEpisode(val context: PlaybackContext? = null, val notice: PlaybackNotice? = null)
 
 /**
- * What follows the episode playing, ready to start.
+ * What follows the episode playing, ready to start: its download when it has
+ * one, or a stream.
  *
  * The server answers with the next video and, when it can, a stream from the
  * same addon in the same binge group. No context means there is nothing to
@@ -245,7 +248,7 @@ internal suspend fun nextEpisodePlayback(
     graph: SessionGraph,
     current: PlaybackContext,
 ): NextEpisode {
-    val result = try {
+    val answer = try {
         graph.backend.getNextEpisode(
             type = current.type,
             metaId = current.metaId,
@@ -256,11 +259,30 @@ internal suspend fun nextEpisodePlayback(
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (_: Throwable) {
-        return NextEpisode()
+        null
     }
 
-    val video = result.video ?: return NextEpisode()
-    val stream = result.stream ?: return NextEpisode(notice = result.notice)
+    return nextEpisode(current, answer, graph.downloads)
+}
+
+/** How the episode in [answer] plays; a null [answer] is a lookup that failed. */
+internal fun nextEpisode(
+    current: PlaybackContext,
+    answer: NextEpisodeResult?,
+    downloads: DeviceDownloadRuntime,
+): NextEpisode {
+    // With no network to ask, the downloads can still hold what follows.
+    if (answer == null) return NextEpisode(downloads.savedPlaybackAfter(current))
+    val video = answer.video ?: return NextEpisode()
+
+    // A download plays whatever the plan says about streams.
+    downloads.savedPlayback(video.id)?.let { saved -> return NextEpisode(saved) }
+
+    // Someone watching a download may be saving their data, so no stream
+    // ever follows one by itself.
+    if (current.isDownload) return NextEpisode()
+
+    val stream = answer.stream ?: return NextEpisode(notice = answer.notice)
     return NextEpisode(nextPlaybackContext(current, video, stream))
 }
 
