@@ -1,12 +1,12 @@
 # Halo (Qt)
 
-Qt 6 / QML / C++ desktop client, the successor to the retired Tauri client
-(Windows 1.1.0, whose code has left the repository). Not released yet. It
-works signed in, or without an account: then the add-on list (its links
-sealed with the system's data protection), library, watch history and
-settings live in the app's local data folder (`device/`), add-ons are asked
-directly, and people search uses the viewer's own TMDB key. Signing in moves
-all of it, downloads included, into the account.
+Qt 6 / QML / C++ desktop client, released from Halo 2.0.0 on for Windows x64
+and Linux x86_64. It replaced the Tauri client (Windows 1.1.0, whose code has
+left the repository). It works signed in, or without an account: then the
+add-on list (its links sealed with the system's data protection), library,
+watch history and settings live in the app's local data folder (`device/`),
+add-ons are asked directly, and people search uses the viewer's own TMDB key.
+Signing in moves all of it, downloads included, into the account.
 
 It covers Home, title pages, "See all", people pages, the sources sheet,
 the player (controls, audio and subtitle tracks, subtitles from the add-ons
@@ -16,7 +16,7 @@ playback), Library, History, Search (the reveal-once results board, library
 matches, recent searches, pasted links, ids and magnets), Settings (account,
 theme, playback, add-ons, download folder), Discord presence, the three ways
 of signing in (OIDC, local accounts, sign-in add-ons) and an installer that
-updates the app. Windows x64 first; Linux builds as best effort.
+updates the app.
 
 ## How video is shown
 
