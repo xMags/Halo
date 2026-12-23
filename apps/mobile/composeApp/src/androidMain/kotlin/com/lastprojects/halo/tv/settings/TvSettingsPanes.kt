@@ -39,7 +39,7 @@ import com.lastprojects.halo.people.TmdbKeyStatus
 import com.lastprojects.halo.screens.AccountAvatar
 import com.lastprojects.halo.api.isTurnedOff
 import com.lastprojects.halo.screens.AddonOwnership
-import com.lastprojects.halo.screens.PlayMeterBars
+import com.lastprojects.halo.screens.PlayMeterTrack
 import com.lastprojects.halo.screens.SettingsLanguageKind
 import com.lastprojects.halo.screens.SettingsSession
 import com.lastprojects.halo.screens.SettingsUiState
@@ -143,7 +143,7 @@ internal fun LazyListScope.accountPane(
                     Text(meter.text, style = TvType.Label)
                     if (meter.detail.isNotEmpty()) Text(meter.detail, style = TvType.Meta)
                 }
-                PlayMeterBars(meter)
+                PlayMeterTrack(meter)
             }
         }
     }

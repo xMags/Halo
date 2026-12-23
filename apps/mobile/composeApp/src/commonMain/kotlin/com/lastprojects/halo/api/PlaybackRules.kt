@@ -29,8 +29,8 @@ data class PlayMeter(
     val text: String,
     /** A second line, such as when the counter starts again. */
     val detail: String = "",
-    /** Drawn as this many bars with [remaining] of them lit; no bars at 0. */
-    val segments: Int = 0,
+    /** Drawn as a line filled by the share of it that is [remaining]; no line at 0. */
+    val limit: Int = 0,
     val remaining: Int = 0,
     val tone: MeterTone = MeterTone.Normal,
 )
@@ -154,12 +154,12 @@ object PlaybackNoticeSerializer : KSerializer<PlaybackNotice?> {
 private fun readMeter(value: JsonElement?): PlayMeter? {
     val meter = value as? JsonObject ?: return null
     val text = meter.text("text").ifEmpty { return null }
-    val segments = meter.smallCount("segments")
+    val limit = meter.count("limit")
     return PlayMeter(
         text = text,
         detail = meter.text("detail"),
-        segments = segments,
-        remaining = meter.smallCount("remaining").coerceAtMost(segments),
+        limit = limit,
+        remaining = meter.count("remaining").coerceAtMost(limit),
         tone = when (meter.text("tone")) {
             "low" -> MeterTone.Low
             "empty" -> MeterTone.Empty
@@ -181,10 +181,7 @@ private fun JsonObject.text(name: String): String =
 private fun JsonObject.number(name: String): Double? =
     (this[name] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
 
-private fun JsonObject.smallCount(name: String): Int = number(name)?.toInt()?.coerceIn(0, MaxSegments) ?: 0
-
-/** The most bars that still read as a count at a glance. */
-private const val MaxSegments = 10
+private fun JsonObject.count(name: String): Int = number(name)?.toInt()?.coerceAtLeast(0) ?: 0
 
 /** Reports more often than this would be a mistake; rarer ones are useless. */
 private const val MinReportSeconds = 5

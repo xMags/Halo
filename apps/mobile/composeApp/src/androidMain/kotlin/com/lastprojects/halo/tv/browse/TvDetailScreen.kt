@@ -309,7 +309,7 @@ private fun DetailBody(
                             Text("Directed by ${directors.joinToString(" and ")}", style = TvType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         playTarget.left?.let { left -> ResumeProgress(left, playTarget.progress) }
-                        allowance.meter?.let { PlayMeterLine(it, Modifier.padding(top = 4.dp)) }
+                        allowance.meter?.let { PlayMeterLine(it, Modifier.padding(top = 4.dp), trackWidth = ResumeBarWidth) }
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             TvButton(
                                 // Still pressed when nothing plays now: the page behind it says why.

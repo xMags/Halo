@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -88,25 +89,40 @@ internal fun playAllowanceOf(meter: PlayMeter?, notice: PlaybackNotice?, streams
     )
 }
 
-/** The counter of plays as thin bars: one per play, the ones left lit, amber when few are. None for a count without bars. */
+/**
+ * The counter of plays as one line, filled by the share of the plan's plays
+ * that is left: amber when few are. One look for every plan, however many
+ * plays it has. None for a count without a limit.
+ */
 @Composable
-internal fun PlayMeterBars(
+internal fun PlayMeterTrack(
     meter: PlayMeter,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.width(DefaultTrackWidth),
     lit: Color = HaloColors.AccentInk,
     spent: Color = HaloColors.wash(0.16f),
 ) {
-    if (meter.segments == 0) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(BarGap)) {
-        MeterBars(meter, lit, spent) { Modifier.width(22.dp) }
+    if (meter.limit == 0) return
+    Box(modifier.height(TrackHeight).background(spent, TrackShape)) {
+        if (meter.remaining == 0) return@Box
+        val left = if (meter.tone == MeterTone.Low) HaloColors.Gold else lit
+        val shareLeft = meter.remaining.toFloat() / meter.limit
+        // Never shorter than a dot: one play of many still shows.
+        Box(Modifier.widthIn(min = TrackHeight).fillMaxWidth(shareLeft).height(TrackHeight).background(left, TrackShape))
     }
 }
 
-/** The counter in one line: its bars and its words. */
+/** The counter's words, amber when few plays are left. */
+@Composable
+internal fun PlayMeterText(meter: PlayMeter, ink: Color = HaloColors.Text) {
+    Text(meter.text, color = if (meter.tone == MeterTone.Low) HaloColors.Gold else ink, fontSize = 14.sp)
+}
+
+/** The counter in one row: its line and its words. */
 @Composable
 internal fun PlayMeterLine(
     meter: PlayMeter,
     modifier: Modifier = Modifier,
+    trackWidth: Dp = DefaultTrackWidth,
     ink: Color = HaloColors.Text,
     spent: Color = HaloColors.wash(0.16f),
 ) {
@@ -115,8 +131,8 @@ internal fun PlayMeterLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PlayMeterBars(meter, lit = ink, spent = spent)
-        Text(meter.text, color = if (meter.tone == MeterTone.Low) HaloColors.Gold else ink, fontSize = 14.sp)
+        PlayMeterTrack(meter, Modifier.width(trackWidth), lit = ink, spent = spent)
+        PlayMeterText(meter, ink)
     }
 }
 
@@ -131,11 +147,7 @@ internal fun PlaysUsed(
 ) {
     val notice = allowance.notice ?: return
     Column(modifier) {
-        allowance.meter?.takeIf { it.segments > 0 }?.let { meter ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(BarGap)) {
-                MeterBars(meter, ink, spent) { Modifier.weight(1f) }
-            }
-        }
+        allowance.meter?.let { PlayMeterTrack(it, Modifier.fillMaxWidth().padding(bottom = 18.dp), ink, spent) }
         Text(notice.title, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         if (notice.text.isNotEmpty()) {
             Text(notice.text, color = quietInk, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
@@ -143,12 +155,6 @@ internal fun PlaysUsed(
     }
 }
 
-@Composable
-private fun RowScope.MeterBars(meter: PlayMeter, lit: Color, spent: Color, width: RowScope.() -> Modifier) {
-    val left = if (meter.tone == MeterTone.Low) HaloColors.Gold else lit
-    repeat(meter.segments) { index ->
-        Box(width().height(4.dp).background(if (index < meter.remaining) left else spent, RoundedCornerShape(2.dp)))
-    }
-}
-
-private val BarGap = 5.dp
+private val DefaultTrackWidth = 120.dp
+private val TrackHeight = 4.dp
+private val TrackShape = RoundedCornerShape(TrackHeight / 2)

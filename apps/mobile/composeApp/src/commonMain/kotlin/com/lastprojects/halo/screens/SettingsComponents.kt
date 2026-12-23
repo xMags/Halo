@@ -297,7 +297,7 @@ internal fun PlayMeterSettingRow(meter: PlayMeter) {
             Text(meter.text, color = HaloColors.Text, fontSize = 15.sp)
             if (meter.detail.isNotEmpty()) Text(meter.detail, color = HaloColors.TextDim, fontSize = 13.sp)
         }
-        PlayMeterBars(meter, Modifier.padding(start = HaloSpacing.Md))
+        PlayMeterTrack(meter, Modifier.padding(start = HaloSpacing.Md).width(72.dp))
     }
 }
 

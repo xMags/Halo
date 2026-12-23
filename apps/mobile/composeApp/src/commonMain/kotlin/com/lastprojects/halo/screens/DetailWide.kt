@@ -445,7 +445,7 @@ private fun WideHero(
                         }
                     }
                     // The panel at the side says it where there is room for one.
-                    if (!showWays) AllowanceLines(allowance, Modifier.padding(top = 12.dp))
+                    if (!showWays) AllowanceLines(allowance, Modifier.padding(top = 12.dp).widthIn(max = 340.dp))
                 }
             }
             if (showWays) {
@@ -634,7 +634,12 @@ private fun AllowanceLines(allowance: PlayAllowance, modifier: Modifier) {
         PlaysUsed(allowance, modifier, ink = Ink, quietInk = ink(0.72f), spent = spent)
         return
     }
-    allowance.meter?.let { PlayMeterLine(it, modifier, ink = Ink, spent = spent) }
+    allowance.meter?.let { meter ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            PlayMeterTrack(meter, Modifier.fillMaxWidth(), lit = Ink, spent = spent)
+            PlayMeterText(meter, Ink)
+        }
+    }
 }
 
 /** A panel's heading, with its quiet count beside it. */

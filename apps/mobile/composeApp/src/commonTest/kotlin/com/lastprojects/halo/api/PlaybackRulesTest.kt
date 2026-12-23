@@ -12,7 +12,7 @@ class PlaybackRulesTest {
     fun readsTheCounterAndTheNotice() {
         val answer = readAllowance(
             Json.parseToJsonElement(
-                """{"meter":{"text":"1 play left today","detail":"Back to 3 at midnight","segments":3,"remaining":1,"tone":"low"},
+                """{"meter":{"text":"1 play left today","detail":"Back to 3 at midnight","limit":3,"remaining":1,"tone":"low"},
                 "notice":{"kind":"plays","title":"No plays left today","text":"Back at midnight.","label":"Back at midnight","actions":[]},
                 "refreshAt":1798050600000}""",
             ),
@@ -26,10 +26,10 @@ class PlaybackRulesTest {
     @Test
     fun aCounterIsKeptWithinWhatCanBeDrawn() {
         val meter = readAllowance(
-            Json.parseToJsonElement("""{"meter":{"text":"Many","segments":500,"remaining":900,"tone":"sparkly"}}"""),
+            Json.parseToJsonElement("""{"meter":{"text":"Many","limit":100,"remaining":900,"tone":"sparkly"}}"""),
         ).meter
 
-        assertEquals(PlayMeter("Many", segments = 10, remaining = 10, tone = MeterTone.Normal), meter)
+        assertEquals(PlayMeter("Many", limit = 100, remaining = 100, tone = MeterTone.Normal), meter)
     }
 
     @Test
