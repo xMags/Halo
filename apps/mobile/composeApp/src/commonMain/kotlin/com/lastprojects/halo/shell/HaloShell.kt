@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -52,12 +53,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -168,6 +171,7 @@ internal fun HaloShell(
     val hazeState = rememberHazeState()
     val responsive = rememberResponsive()
 
+    CloseKeyboardOnNavigation(navController)
     LaunchedEffect(navController, openDownloadsEvents) {
         openDownloadsEvents.collect { navController.switchTab(DownloadsRoute) }
     }
@@ -442,6 +446,23 @@ internal fun HaloShell(
             }
             TitleMenuOverlays(titleMenus, Modifier.align(Alignment.BottomCenter))
         }
+    }
+}
+
+/**
+ * Puts the keyboard away as soon as another screen opens. The screen being left
+ * keeps its field focused until the slide ends, and an open keyboard takes the
+ * next Back for itself.
+ */
+@Composable
+private fun CloseKeyboardOnNavigation(navController: NavHostController) {
+    val focusManager = LocalFocusManager.current
+
+    DisposableEffect(navController, focusManager) {
+        val listener = NavController.OnDestinationChangedListener { _, _, _ -> focusManager.clearFocus() }
+        navController.addOnDestinationChangedListener(listener)
+
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
 }
 
