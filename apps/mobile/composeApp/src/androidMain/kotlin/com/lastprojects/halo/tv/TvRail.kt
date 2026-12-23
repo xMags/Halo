@@ -23,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,8 +77,11 @@ private val IconSize = 28.8.dp
 /** The current page's soft circle behind its icon. */
 private val HaloSize = 52.dp
 
+/** The circle while its row is focused: small enough to share the tile with the caption. */
+private val FocusedHaloSize = 40.dp
+
 /** How far a focused row's icon, and its circle, rise to make room for the caption. */
-private const val CaptionLiftDp = 9f
+private const val CaptionLiftDp = 8f
 
 // The circle's travel, the desktop's curves: the edge on the new row's side
 // runs ahead, accelerating, then the trailing edge catches up, decelerating.
@@ -126,8 +129,14 @@ internal fun TvRail(
     val haloTop = remember { Animatable(0f) }
     val haloBottom = remember { Animatable(0f) }
     var haloPlaced by remember { mutableStateOf(false) }
-    // How far the lit row's icon has risen for its caption; the lit row writes it.
-    var litLift by remember { mutableFloatStateOf(0f) }
+    var focusedIndex by remember { mutableIntStateOf(-1) }
+    // 0 to 1: how far the circle has made room for the lit row's caption. Its
+    // own animation, so it eases too when a focused row becomes the lit one.
+    val litReveal by animateFloatAsState(
+        if (litIndex >= 0 && focusedIndex == litIndex) 1f else 0f,
+        tween(CaptionRevealMs, easing = OutCubic),
+        label = "tv-rail-circle",
+    )
     val motionTimes = remember { TvRailItems.associateWith { Animatable(0f) } }
     val motionScope = rememberCoroutineScope()
 
@@ -220,11 +229,12 @@ internal fun TvRail(
             TvHaloMark(40.dp, Modifier.padding(bottom = 12.dp))
             Box(Modifier.fillMaxWidth()) {
                 if (litIndex >= 0 && haloPlaced) {
+                    val shrink = (HaloSize - FocusedHaloSize) * litReveal
                     Box(
                         Modifier
                             .align(Alignment.TopCenter)
-                            .offset(y = (haloTop.value - litLift).dp)
-                            .size(HaloSize, (haloBottom.value - haloTop.value).dp)
+                            .offset(y = (haloTop.value - CaptionLiftDp * litReveal).dp + shrink / 2)
+                            .size(HaloSize - shrink, (haloBottom.value - haloTop.value).dp - shrink)
                             .background(HaloColors.Accent.copy(alpha = 0.16f), CircleShape),
                     )
                 }
@@ -234,7 +244,9 @@ internal fun TvRail(
                             item = item,
                             lit = index == litIndex,
                             motionTime = motionTimes.getValue(item).value,
-                            onLift = { if (index == litIndex) litLift = it },
+                            onFocusChange = { focused ->
+                                if (focused) focusedIndex = index else if (focusedIndex == index) focusedIndex = -1
+                            },
                             modifier = Modifier.focusRequester(requesters.getValue(item)),
                             onClick = { onSelect(item) },
                         )
@@ -266,7 +278,7 @@ private fun RailSection(
     item: TvRailItem,
     lit: Boolean,
     motionTime: Float,
-    onLift: (Float) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -284,6 +296,7 @@ private fun RailSection(
             colors = TvSurfaceColors(rest = Color.Transparent, focused = if (lit) Color.Transparent else HaloColors.SurfaceHigh),
             focusScale = 1f,
             contentAlignment = Alignment.Center,
+            onFocusChange = onFocusChange,
         ) { focused ->
             val reveal by animateFloatAsState(
                 if (focused) 1f else 0f,
@@ -291,8 +304,6 @@ private fun RailSection(
                 label = "tv-rail-caption",
             )
             val lift = CaptionLiftDp * reveal
-            val currentOnLift by rememberUpdatedState(onLift)
-            LaunchedEffect(lift, lit) { if (lit) currentOnLift(lift) }
             val ink = when {
                 lit -> HaloColors.Accent
                 focused -> HaloColors.Text
@@ -317,7 +328,7 @@ private fun RailSection(
             )
             if (reveal > 0f) {
                 // Under the icon, or under the circle on the current page.
-                val below = 3f + (if (lit) HaloSize.value / 2f else IconSize.value / 2f)
+                val below = 3f + (if (lit) FocusedHaloSize.value / 2f else IconSize.value / 2f)
                 Text(
                     item.label,
                     color = ink,
