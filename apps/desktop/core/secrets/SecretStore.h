@@ -19,7 +19,8 @@ namespace halo::core {
 
 /// Keeps small secrets (a session, a refresh token) where the operating
 /// system keeps credentials. Keys are short names; values are bytes.
-/// Callbacks run on the calling thread from the event loop. GUI thread only.
+/// Callbacks run on the calling thread from the event loop. A store is used
+/// from one thread; stores on different threads may share a service.
 class SecretStore {
 public:
     SecretStore() = default;

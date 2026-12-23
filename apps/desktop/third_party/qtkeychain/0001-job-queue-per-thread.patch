@@ -1,0 +1,46 @@
+Subject: [PATCH] Keep one job queue for each thread
+
+diff --git a/keychain.cpp b/keychain.cpp
+index 90ee4eb..1d4f1af 100644
+--- a/keychain.cpp
++++ b/keychain.cpp
+@@ -181,12 +181,14 @@ void JobExecutor::jobFinished( Job* job ) {
+     startNextIfNoneRunning();
+ }
+ 
+-JobExecutor* JobExecutor::s_instance = 0;
+-
++// One queue for each thread that starts jobs. A queue shared by two would be
++// told of a job's end on the first thread, by a queued call: after the job had
++// deleted itself on its own, and never while the first thread waits.
+ JobExecutor* JobExecutor::instance() {
+-    if ( !s_instance )
+-        s_instance = new JobExecutor;
+-    return s_instance;
++    static QThreadStorage<JobExecutor*> executors;
++    if ( !executors.hasLocalData() )
++        executors.setLocalData( new JobExecutor );
++    return executors.localData();
+ }
+ 
+ ReadPasswordJobPrivate::ReadPasswordJobPrivate(const QString &service_, ReadPasswordJob *qq) :
+diff --git a/keychain_p.h b/keychain_p.h
+index a66cb42..1ad49f4 100644
+--- a/keychain_p.h
++++ b/keychain_p.h
+@@ -14,6 +14,7 @@
+ #include <QPointer>
+ #include <QSettings>
+ #include <QQueue>
++#include <QThreadStorage>
+ 
+ #if defined(KEYCHAIN_DBUS)
+ 
+@@ -157,7 +158,6 @@ private Q_SLOTS:
+     void jobDestroyed( QObject* object );
+ 
+ private:
+-    static JobExecutor* s_instance;
+     QQueue<QPointer<Job> > m_queue;
+     bool m_jobRunning;
+ };

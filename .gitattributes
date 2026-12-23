@@ -3,3 +3,6 @@ apps/desktop/**/*.h linguist-language=C++
 
 # Shell scripts run on Linux, so they keep LF endings in every checkout.
 *.sh text eol=lf
+
+# Applied on Linux too, where git takes a patch with CRLF names for other files.
+apps/desktop/third_party/qtkeychain/*.patch text eol=lf

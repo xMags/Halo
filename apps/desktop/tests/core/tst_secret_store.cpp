@@ -3,7 +3,10 @@
 
 #include <QCryptographicHash>
 #include <QTest>
+#include <QThread>
 #include <QUuid>
+
+#include <memory>
 
 using halo::core::ErrorKind;
 using halo::core::KeychainSecretStore;
@@ -237,6 +240,34 @@ private slots:
         if (!store.persistent()) {
             QSKIP("this machine has no credential service; the store fell back to memory");
         }
+    }
+
+    // On Linux the downloads' requests are kept there from a thread of their
+    // own, and the GUI thread, which asked before it, may be waiting for the
+    // download engine: those requests are answered all the same.
+    void aThreadIsAnsweredWhileAnotherThatAskedWaits() {
+        constexpr int kRequests = 3;
+        const QString service =
+            u"HaloTest-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        // Forgetting always reaches the service, also where it is missing.
+        const auto forget = [](KeychainSecretStore& store) {
+            return run<std::monostate>([&store](auto reply) { store.remove(u"session"_s, reply); })
+                .has_value();
+        };
+        KeychainSecretStore here(service);
+        QVERIFY(forget(here));
+
+        int answered = 0;
+        const std::unique_ptr<QThread> elsewhere(QThread::create([&service, &forget, &answered] {
+            KeychainSecretStore store(service);
+            while (answered < kRequests && forget(store)) {
+                ++answered;
+            }
+        }));
+        elsewhere->start();
+
+        QVERIFY(elsewhere->wait(20000));
+        QCOMPARE(answered, kRequests);
     }
 
     // One write the service refuses fails by itself: it is not reported as

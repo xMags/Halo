@@ -64,8 +64,9 @@ include what it does not link.
 | `app/` | `halo_app`, `halo` | Qt Quick | QML module `Halo.App` (C++ types for QML): `theme/` (palette, `ThemeContext`, the `HaloTheme` attached type, fonts), `icons/` (tinting image provider), `navigation/` (`Navigator`), `auth/` (`AppSession`, `SignInController`), `art/`, `models/` (what the pages read: home, detail, sources, playback, tracks, downloads, library, history, search, settings), `diagnostics/` (self-tests), `main.cpp` |
 | `ui/` | `halo_ui` | QML only | QML module `Halo.Ui`: `controls/` (buttons, fields, menus, dialog, ...), `components/` (art, poster card, medal, shelf, grid, `Breakpoints`), `shell/` (title bar, nav rail, glows), `pages/` (the gallery, sign-in, home, detail, catalog, sources, player, downloads, library, history, search, settings) |
 | `tests/` | `tst_*` | Qt Test | One folder per library |
-| `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` and `Velopack.cmake` (pinned fetches) |
+| `cmake/` | | | `HaloTargets.cmake` (`halo_add_library`, `halo_add_test`), `QtKeychain.cmake` and `Velopack.cmake` (pinned fetches), `ApplyPatch.cmake` |
 | `third_party/mpv/include` | | | mpv client API header, tag `v0.42.0` (ISC licence). libmpv itself is not vendored |
+| `third_party/qtkeychain` | | | The patch `cmake/QtKeychain.cmake` applies to QtKeychain: a job queue for each thread that asks, since on Linux the GUI and the downloads both do |
 
 Types from the lower libraries reach QML through `app/qml/ForeignTypes.h`;
 those libraries do not know QML exists.
