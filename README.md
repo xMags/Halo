@@ -124,9 +124,10 @@ One library for everything you watch, across every screen, filled by the addons 
 
 ### Playback
 
-- A real player, not a browser tab: every Halo app plays through libmpv, so the MKV and HEVC streams providers serve play as they are, with HDR on the desktop.
-- Choose the audio track, and use embedded or external subtitles with your own styling.
-- Playback picks up where it stopped, on whichever device you open next, and moves on to the next episode.
+- A real player, not a browser tab: every Halo app plays through libmpv, so the MKV and HEVC streams providers serve play as they are, with HDR on Windows.
+- Choose the audio track, set a first and second language for sound and subtitles, and style embedded or external subtitles your way.
+- Playback picks up where it stopped, on whichever device you open next, and moves on to the next episode, from your downloads when it is saved.
+- Jump between chapters when a video has them.
 - Every stream your addons find, grouped from 4K down, with filters.
 
 ### Explore
@@ -134,6 +135,7 @@ One library for everything you watch, across every screen, filled by the addons 
 - Search movies, series and people (actors, directors and writers), or paste a title's link to open it directly. Without an account, people search uses your own free TMDB key, kept on the device.
 - Play, save, download or watch the trailer from each title's page, and open anyone in the credits.
 - Your library of saved titles and watch history, sorted the way you like.
+- Preview an addon before you install it, and turn off any you don't want.
 
 ### Downloads
 
@@ -143,6 +145,7 @@ One library for everything you watch, across every screen, filled by the addons 
 ### Every screen
 
 - The mobile app adapts to phones and tablets, in either orientation.
+- Light and dark themes on phones, tablets, Windows and Linux.
 - Android TV and Fire TV, with the remote alone; sign in by scanning a QR code with your phone. Early alpha.
 
 ### Halo's own server (optional)
