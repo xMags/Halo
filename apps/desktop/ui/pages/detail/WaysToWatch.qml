@@ -46,24 +46,24 @@ Glass {
         }
 
         // How many plays the account has left, on a server that counts them.
-        Row {
+        Column {
             objectName: "playsLeft"
             visible: root.meter.text !== undefined && !root.availability.blocked
+            width: parent.width
             topPadding: 8
-            bottomPadding: 4
-            spacing: 14
+            bottomPadding: 10
+            spacing: 9
 
-            PlayMeterBars {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 2
+            PlayMeterLine {
+                width: parent.width
                 meter: root.meter
                 litColor: root.colors.ink
                 spentColor: root.colors.barTrack
             }
 
             AppText {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 2
+                width: parent.width
+                elide: Text.ElideRight
                 text: root.meter.text || ""
                 color: root.meter.tone === "low" ? HaloTheme.palette.caution : root.colors.ink
                 font.family: HaloTheme.sansFamily
@@ -75,24 +75,20 @@ Glass {
         // Nothing here plays now: the server's words stand where the
         // sources would, and there is nothing to browse.
         Column {
-            id: held
-
             objectName: "playsUsed"
             visible: root.availability.blocked
             width: parent.width
             topPadding: 10
 
-            PlayMeterBars {
-                bottomPadding: 18
+            PlayMeterLine {
+                width: parent.width
                 meter: root.meter
-                barWidth: (held.width - spacing * (count - 1)) / count
                 spentColor: root.colors.barTrack
-
-                readonly property int count: Math.max(1, root.meter.segments || 0)
             }
 
             AppText {
                 width: parent.width
+                topPadding: 18
                 wrapMode: Text.WordWrap
                 text: root.availability.notice.title || ""
                 color: root.colors.ink

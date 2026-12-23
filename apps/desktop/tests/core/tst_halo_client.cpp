@@ -347,14 +347,28 @@ private slots:
         QVERIFY(!readPlaybackVerdict({{u"allowed"_s, true}}).reportEverySeconds.has_value());
         const Allowance odd = readAllowance(
             {{u"meter"_s, QJsonObject{{u"text"_s, u"9 left"_s},
-                                      {u"segments"_s, 1e12},
+                                      {u"limit"_s, 1e12},
                                       {u"remaining"_s, -4},
                                       {u"tone"_s, u"purple"_s}}},
              {u"refreshAt"_s, u"soon"_s}});
-        QCOMPARE(odd.meter->segments, 0);
+        QCOMPARE(odd.meter->limit, 0);
         QCOMPARE(odd.meter->remaining, 0);
         QCOMPARE(odd.meter->tone, u"normal"_s);
         QVERIFY(!odd.refreshAt.has_value());
+    }
+
+    void aLargePlansCounterKeepsItsNumbers() {
+        const auto meterOf = [](int limit, int remaining) {
+            return halo::core::readAllowance(
+                       {{u"meter"_s, QJsonObject{{u"text"_s, u"left"_s},
+                                                 {u"limit"_s, limit},
+                                                 {u"remaining"_s, remaining}}}})
+                .meter;
+        };
+        QCOMPARE(meterOf(100, 98)->limit, 100);
+        QCOMPARE(meterOf(100, 98)->remaining, 98);
+        // Never a line longer than its track.
+        QCOMPARE(meterOf(3, 7)->remaining, 3);
     }
 
     void aCallCanBeCancelled() {

@@ -12,14 +12,12 @@ namespace {
 
 using Qt::Literals::StringLiterals::operator""_s;
 
-/// The most bars that still read as a count at a glance.
-constexpr int kMaxSegments = 10;
 /// Reports more often than this would be a mistake; rarer ones are useless.
 constexpr int kMinReportSeconds = 5;
 constexpr int kMaxReportSeconds = 600;
 
-int smallCount(const QJsonValue& value) {
-    return std::clamp(boundedCast<int>(value.toDouble()).value_or(0), 0, kMaxSegments);
+int countOf(const QJsonValue& value) {
+    return std::max(boundedCast<int>(value.toDouble()).value_or(0), 0);
 }
 
 std::optional<PlayMeter> readMeter(const QJsonValue& value) {
@@ -30,8 +28,8 @@ std::optional<PlayMeter> readMeter(const QJsonValue& value) {
         return std::nullopt;
     }
     meter.detail = object.value(u"detail"_s).toString();
-    meter.segments = smallCount(object.value(u"segments"_s));
-    meter.remaining = std::min(smallCount(object.value(u"remaining"_s)), meter.segments);
+    meter.limit = countOf(object.value(u"limit"_s));
+    meter.remaining = std::min(countOf(object.value(u"remaining"_s)), meter.limit);
     const QString tone = object.value(u"tone"_s).toString();
     meter.tone = tone == u"low"_s || tone == u"empty"_s ? tone : u"normal"_s;
     return meter;

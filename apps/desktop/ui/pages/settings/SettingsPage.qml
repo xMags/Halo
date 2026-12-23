@@ -507,9 +507,9 @@ Item {
                     iconName: "clock"
                     hint: root.model.allowance.meter.detail || ""
 
-                    PlayMeterBars {
+                    PlayMeterLine {
+                        width: 160
                         meter: root.model.allowance.meter
-                        barWidth: 34
                     }
                 }
 

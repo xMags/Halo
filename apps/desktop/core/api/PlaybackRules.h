@@ -18,8 +18,9 @@ struct PlayMeter {
     QString text;
     /// A second line, such as when the counter starts again.
     QString detail;
-    /// Drawn as `segments` bars with `remaining` of them lit; no bars at 0.
-    int segments = 0;
+    /// Drawn as a line filled by the share of `limit` that remains; no line
+    /// at 0.
+    int limit = 0;
     int remaining = 0;
     /// `normal`, `low` or `empty`; an unknown tone reads as `normal`.
     QString tone;

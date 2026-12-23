@@ -26,7 +26,7 @@ namespace {
 QJsonObject meter(int remaining) {
     return {{u"text"_s, u"%1 left"_s.arg(remaining)},
             {u"detail"_s, u"3 again at midnight"_s},
-            {u"segments"_s, 3},
+            {u"limit"_s, 3},
             {u"remaining"_s, remaining},
             {u"tone"_s, remaining == 0 ? u"empty"_s : u"normal"_s}};
 }
@@ -71,7 +71,7 @@ private slots:
         AllowanceModel allowance(rig.data);
         allowance.load();
         QTRY_COMPARE(allowance.meter().value(u"text"_s).toString(), u"2 left"_s);
-        QCOMPARE(allowance.meter().value(u"segments"_s).toInt(), 3);
+        QCOMPARE(allowance.meter().value(u"limit"_s).toInt(), 3);
         rig.manager.signOut();
         QTRY_VERIFY(allowance.meter().isEmpty());
     }

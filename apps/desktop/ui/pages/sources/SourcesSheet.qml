@@ -610,10 +610,9 @@ Item {
                         y: headText.y + headText.height - height
                         spacing: 10
 
-                        PlayMeterBars {
+                        PlayMeterLine {
                             anchors.verticalCenter: parent.verticalCenter
                             meter: playsLeft.meter
-                            barHeight: 3
                         }
 
                         AppText {

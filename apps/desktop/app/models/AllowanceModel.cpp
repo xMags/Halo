@@ -34,7 +34,7 @@ QVariantMap AllowanceModel::meter() const {
     const core::PlayMeter& meter = *allowance_.meter;
     return {{u"text"_s, meter.text},
             {u"detail"_s, meter.detail},
-            {u"segments"_s, meter.segments},
+            {u"limit"_s, meter.limit},
             {u"remaining"_s, meter.remaining},
             {u"tone"_s, meter.tone}};
 }

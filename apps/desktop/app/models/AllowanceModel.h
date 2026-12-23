@@ -21,7 +21,7 @@ class AllowanceModel : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("Created by the application")
 
-    /// `text`, `detail`, `segments`, `remaining` and `tone` (`normal`,
+    /// `text`, `detail`, `limit`, `remaining` and `tone` (`normal`,
     /// `low`, `empty`); empty when there is nothing to count.
     Q_PROPERTY(QVariantMap meter READ meter NOTIFY changed FINAL)
 
