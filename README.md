@@ -264,7 +264,9 @@ docker run --name halo-api --init --restart unless-stopped `
 
 ## Client Development
 
-The desktop app has its server built in when it is compiled, from `HALO_SERVER_URL` in the git-ignored `apps/desktop/.env.local` (copy [`apps/desktop/.env.example`](apps/desktop/.env.example)); an environment variable of the same name overrides it at run time. The native mobile client asks for the Halo server URL on first use. Use `http://localhost:8787` on the development machine, `http://10.0.2.2:8787` from the standard Android emulator, or the development machine's LAN address from a physical device.
+Each app has a default server built in when it is compiled, from `HALO_SERVER_URL` in its git-ignored `.env.local`: copy [`apps/desktop/.env.example`](apps/desktop/.env.example) or [`apps/mobile/.env.example`](apps/mobile/.env.example). It must be an https address, or http on the same machine. On the desktop, an environment variable of the same name overrides it at run time.
+
+To reach another server, choose **Use your own server** when signing in. For a development server on this machine that is `http://localhost:8787` on the desktop, or `http://10.0.2.2:8787` from the standard Android emulator. A physical device can sign in with a username and password at the machine's LAN address; single sign-on needs https.
 
 ### Android
 
