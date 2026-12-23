@@ -3,7 +3,7 @@
  * limits plays and simultaneous screens, so the apps' counters and cards can
  * be exercised. This API has no such rules of its own.
  *
- *   --plays <n>    different titles a day through the server's sources
+ *   --plays <n>    different titles a month through the server's sources
  *   --screens <n>  devices playing at once
  *
  * Another device is imitated with `POST /dev/other-screen` (`?stop` ends it).
@@ -43,9 +43,9 @@ export function withFixtureRules(rules: FixtureRules, next: Handler): Handler {
     if (rules.plays === null || played.has(titleId) || played.size < rules.plays) return null
     return {
       kind: 'plays',
-      title: `You've used today's ${rules.plays} plays`,
-      text: 'More at midnight. Anything you opened today still plays.',
-      label: 'Back at midnight',
+      title: `You've used this month's ${rules.plays} plays`,
+      text: `More on ${nextMonthStart().label}. Anything you opened this month still plays.`,
+      label: `Back on ${nextMonthStart().label}`,
       actions: [],
     }
   }
@@ -65,19 +65,17 @@ export function withFixtureRules(rules: FixtureRules, next: Handler): Handler {
 
   const allowance = (titleId: string | null) => {
     const left = rules.plays === null ? 0 : Math.max(0, rules.plays - played.size)
-    const midnight = new Date()
-    midnight.setHours(24, 0, 0, 0)
+    const nextMonth = nextMonthStart()
     return {
       meter: rules.plays === null ? null : {
-        text: left === 1 ? 'Last play today' : `${left} plays left today`,
-        detail: `Back to ${rules.plays} at midnight`,
+        text: left === 0 ? `You've used this month's ${rules.plays} plays` : `${left} of ${rules.plays} plays left this month`,
+        detail: `More on ${nextMonth.label}`,
         limit: rules.plays,
         remaining: left,
-        segments: rules.plays <= 5 ? rules.plays : 0,
         tone: left === 0 ? 'empty' : left === 1 ? 'low' : 'normal',
       },
       notice: titleId === null ? null : playsNotice(titleId),
-      refreshAt: rules.plays === null ? null : midnight.getTime(),
+      refreshAt: rules.plays === null ? null : nextMonth.at,
     }
   }
 
@@ -134,6 +132,12 @@ export function withFixtureRules(rules: FixtureRules, next: Handler): Handler {
     }
     return next(request)
   }
+}
+
+function nextMonthStart(): { at: number; label: string } {
+  const today = new Date()
+  const start = new Date(today.getFullYear(), today.getMonth() + 1, 1)
+  return { at: start.getTime(), label: start.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) }
 }
 
 function titleOf(path: string): string {
