@@ -10,7 +10,8 @@ namespace halo::core {
 /// How the title page draws a title's logo, from
 /// the retired Tauri client's `src/browse/detail/heroLogoPolicy.ts`. On the light page a
 /// light logo would vanish, so it is drawn in the page's ink, or the name is
-/// shown instead when the logo is a picture rather than a mark.
+/// shown instead when the logo is a picture rather than a mark. On the dark
+/// page only a black logo would vanish, and takes the ink too.
 
 /// A logo larger than this is not judged (and the name is shown).
 inline constexpr qsizetype kHeroLogoMaxBytes = 4 * 1024 * 1024;
@@ -18,7 +19,10 @@ inline constexpr qsizetype kHeroLogoMaxBytes = 4 * 1024 * 1024;
 inline constexpr int kHeroLogoSampleWidth = 96;
 /// Above this mean luminance a logo is light.
 inline constexpr double kHeroLogoLightMaxLuminance = 0.55;
-/// A light logo covering more of its box than this is a picture, not a mark.
+/// Below this mean luminance a logo is black. Dark reds and black letters with
+/// a coloured outline, which read well on a dark page, start at 0.08.
+inline constexpr double kHeroLogoBlackMaxLuminance = 0.05;
+/// A logo covering more of its box than this is a picture, not a mark.
 inline constexpr double kHeroLogoInkMaxCoverage = 0.9;
 
 enum class HeroLogoTreatment { Original, Inked, Name };

@@ -19,6 +19,8 @@ qt_add_qml_module(halo_app
         art/SidecarPictures.h
         art/HeroLogoJudge.cpp
         art/HeroLogoJudge.h
+        art/LogoInk.cpp
+        art/LogoInk.h
         models/AppData.cpp
         models/DownloadAttentionPresenter.cpp
         models/DownloadAttentionPresenter.h

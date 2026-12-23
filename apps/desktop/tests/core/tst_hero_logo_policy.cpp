@@ -70,6 +70,16 @@ private slots:
         QCOMPARE(chooseHeroLogoTreatment(1.0, 0.3, false), HeroLogoTreatment::Original);
         QCOMPARE(chooseHeroLogoTreatment(std::nullopt, std::nullopt, false),
                  HeroLogoTreatment::Original);
+        // A dark red, and black letters in a red outline.
+        QCOMPARE(chooseHeroLogoTreatment(0.084, 0.3, false), HeroLogoTreatment::Original);
+        QCOMPARE(chooseHeroLogoTreatment(0.05, 0.3, false), HeroLogoTreatment::Original);
+    }
+
+    void theDarkThemeInksABlackLogoButNotABlackPicture() {
+        QCOMPARE(chooseHeroLogoTreatment(0.011, 0.17, false), HeroLogoTreatment::Inked);
+        QCOMPARE(chooseHeroLogoTreatment(0.0, 0.9, false), HeroLogoTreatment::Inked);
+        QCOMPARE(chooseHeroLogoTreatment(0.011, 0.95, false), HeroLogoTreatment::Original);
+        QCOMPARE(chooseHeroLogoTreatment(0.011, std::nullopt, false), HeroLogoTreatment::Original);
     }
 
     void theLightThemeKeepsDarkInksLightAndNamesTheRest() {

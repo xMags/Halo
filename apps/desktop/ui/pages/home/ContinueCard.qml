@@ -169,6 +169,9 @@ T.AbstractButton {
                 visible: drawn
                 source: control.logoSource
                 treatment: "original"
+                ink: "#ffffff"
+                // The picture's dark fade, or the placeholder of the dark theme.
+                darkGround: art.loaded || HaloTheme.dark
                 maxWidth: Math.min(control.width * 0.5, control.width - timeText.implicitWidth - 44)
                 maxHeight: control.artHeight * 0.26
                 shadow: true

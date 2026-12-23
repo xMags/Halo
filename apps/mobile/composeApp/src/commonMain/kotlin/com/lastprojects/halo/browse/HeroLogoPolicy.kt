@@ -1,11 +1,11 @@
 package com.lastprojects.halo.browse
 
 /**
- * How a title's logo is drawn on a light page, as the desktop app decides it
+ * How a title's logo is drawn, as the desktop app decides it
  * (`apps/desktop/core/browse/HeroLogoPolicy`). Logos are made for dark art, so
  * on the light page a light logo would vanish: it is drawn in the page's ink
  * instead, or, when it is a picture rather than a mark, the name is shown.
- * The dark page always shows a logo as drawn.
+ * On the dark page only a black logo would vanish, and takes the ink too.
  */
 enum class HeroLogoTreatment { Original, Inked, Name }
 
@@ -13,7 +13,13 @@ object HeroLogoPolicy {
     /** Above this mean luminance a logo is light. */
     const val LightMaxLuminance = 0.55
 
-    /** A light logo covering more of its box than this is a picture, not a mark. */
+    /**
+     * Below this mean luminance a logo is black. Dark reds and black letters
+     * with a coloured outline, which read well on a dark page, start at 0.08.
+     */
+    const val BlackMaxLuminance = 0.05
+
+    /** A logo covering more of its box than this is a picture, not a mark. */
     const val InkMaxCoverage = 0.9
 
     /** Below this share of visible pixels a logo is too faint to judge. */
@@ -51,11 +57,15 @@ object HeroLogoPolicy {
     }
 
     fun choose(luminance: Double?, coverage: Double?, lightTheme: Boolean): HeroLogoTreatment {
-        if (!lightTheme) return HeroLogoTreatment.Original
+        val isMark = coverage != null && coverage <= InkMaxCoverage
+        if (!lightTheme) {
+            val isBlack = luminance != null && luminance < BlackMaxLuminance
+            return if (isBlack && isMark) HeroLogoTreatment.Inked else HeroLogoTreatment.Original
+        }
+
         if (luminance == null) return HeroLogoTreatment.Name
         if (luminance <= LightMaxLuminance) return HeroLogoTreatment.Original
-        if (coverage != null && coverage <= InkMaxCoverage) return HeroLogoTreatment.Inked
-        return HeroLogoTreatment.Name
+        return if (isMark) HeroLogoTreatment.Inked else HeroLogoTreatment.Name
     }
 
     private fun alphaOf(pixel: Int): Double = (pixel ushr 24 and 0xFF) / 255.0

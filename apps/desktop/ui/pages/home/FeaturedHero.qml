@@ -376,7 +376,8 @@ Item {
             }
 
             // The title's logo, drawn as Halo Desktop's hero draws it: as
-            // drawn, with its shadow, on the dark theme. On the light theme
+            // drawn, with its shadow, on the dark theme, where only a black
+            // one takes the name's ink. On the light theme
             // a dark logo is drawn as is without the shadow (it would only
             // smudge on the pale side), a light one in the name's ink, and
             // a light picture or one that could not be judged gives way to
@@ -390,6 +391,7 @@ Item {
                 maxWidth: Math.min(380, body.width)
                 maxHeight: root.titleSize * 2.4
                 ink: HaloTheme.palette.textPrimary
+                darkGround: root.HaloTheme.dark
                 shadow: root.HaloTheme.dark
                 visible: drawn
             }

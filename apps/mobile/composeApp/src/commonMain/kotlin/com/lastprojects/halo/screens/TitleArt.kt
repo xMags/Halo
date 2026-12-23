@@ -128,9 +128,9 @@ internal fun TitleArt(
  * transparent margins, so fitting the whole file makes the art look small and
  * leaves it adrift from the line under it, by a different amount for every title.
  *
- * On a light page the logo is also judged ([HeroLogoPolicy]): a light one is
- * drawn in the page's ink, and one that is a picture rather than a mark gives
- * way to the name.
+ * The logo is also judged ([HeroLogoPolicy]): one too close to the page's own
+ * colour is drawn in the page's ink, and on a light page one that is a picture
+ * rather than a mark gives way to the name.
  */
 @Composable
 private fun LoadedLogo(painter: Painter, name: String, maxWidth: Dp, maxHeight: Dp, nameText: @Composable () -> Unit) {

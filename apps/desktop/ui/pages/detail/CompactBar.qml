@@ -77,6 +77,7 @@ Item {
             maxWidth: 220
             maxHeight: 28
             ink: root.colors.ink
+            darkGround: !root.colors.light
         }
 
         AppText {

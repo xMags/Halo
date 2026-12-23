@@ -63,9 +63,10 @@ Item {
             anchors.bottom: parent.bottom
             width: Math.min(560, inner.width - (watch.visible ? watch.width + 40 : 0))
 
-            // The logo art when the add-on has one, else the name. On the
-            // light page a light logo is drawn in the page's ink, and a light
-            // picture gives way to the name; nothing shows while it is judged.
+            // The logo art when the add-on has one, else the name. A logo too
+            // close to the page's own colour is drawn in the page's ink, and
+            // on the light page a light picture gives way to the name;
+            // nothing shows while it is judged.
             Item {
                 id: titleArt
 
@@ -84,6 +85,7 @@ Item {
                     maxWidth: Math.min(440, parent.width)
                     maxHeight: 120
                     ink: root.colors.ink
+                    darkGround: !root.colors.light
                     shadow: root.colors.shadowTitle
                     visible: titleArt.drawn
                 }

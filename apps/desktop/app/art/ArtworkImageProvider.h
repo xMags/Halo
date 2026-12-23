@@ -4,6 +4,7 @@
 #include "art/DeadLinks.h"
 #include "art/LocalPictures.h"
 
+#include <QColor>
 #include <QImage>
 #include <QPointer>
 #include <QQuickAsyncImageProvider>
@@ -37,7 +38,9 @@ namespace halo::app {
 /// for good earlier in the session (`DeadLinks`) fails again at once, so its
 /// card moves on to its fallback without waiting on the network. The size may end
 /// in `,<percent>`, where a taller picture is cut: `<w>x<h>,20/<url>` keeps
-/// the part a fifth of the way down rather than the middle.
+/// the part a fifth of the way down rather than the middle. In
+/// `,ink<rrggbb>` it names the ink a black logo is drawn in, for a dark ground
+/// (`readableOnDark`).
 class ArtworkImageProvider final : public QQuickAsyncImageProvider {
 public:
     static constexpr const char* kProviderId = "art";
@@ -58,13 +61,23 @@ private:
     std::shared_ptr<DeadLinks> dead_ = std::make_shared<DeadLinks>();
 };
 
+/// What an `image://art/` address asks for.
+struct ArtworkRequest {
+    QUrl url;
+    /// The frame in device pixels; 0 on a side for the picture's own.
+    QSize frame;
+    double alignY = 0.5;
+    /// Not valid for a picture drawn as it is.
+    QColor ink;
+};
+
 /// One picture on its way. Lives on the thread that asked for it.
 class ArtworkResponse final : public QQuickImageResponse {
     Q_OBJECT
 
 public:
     /// `dead` records the link when it fails for good; it may be null.
-    ArtworkResponse(const QUrl& url, QSize requested, double alignY, QNetworkAccessManager* network,
+    ArtworkResponse(ArtworkRequest request, QNetworkAccessManager* network,
                     std::shared_ptr<DeadLinks> dead);
 
     [[nodiscard]] QQuickTextureFactory* textureFactory() const override;
@@ -78,10 +91,8 @@ private:
     /// Ends the response once, with a picture or an error.
     void finish(QImage image, QString error);
 
-    QSize requested_;
-    double alignY_ = 0.5;
+    ArtworkRequest request_;
     QPointer<QNetworkReply> reply_;
-    QString link_;
     std::shared_ptr<DeadLinks> dead_;
     QImage image_;
     QString error_;

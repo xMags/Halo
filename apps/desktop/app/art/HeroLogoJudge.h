@@ -1,5 +1,7 @@
 #pragma once
 
+#include "art/LogoInk.h"
+
 #include <QByteArray>
 #include <QFutureWatcher>
 #include <QHash>
@@ -17,7 +19,8 @@
 namespace halo::app {
 
 /// Decides how the title page draws a title's logo (`useHeroLogo.ts`): as
-/// drawn on the dark page; on the light page it fetches the logo once,
+/// drawn on the dark page, where a black one is inked as it loads
+/// (`readableOnDark`); on the light page it fetches the logo once,
 /// judges how light it is from a 96 px wide copy, and says whether to draw
 /// it as is, in the page's ink, or to show the name instead
 /// (`core/browse/HeroLogoPolicy`). GUI thread only; the pictures are decoded
@@ -46,11 +49,6 @@ signals:
     void changed();
 
 private:
-    struct Judged {
-        std::optional<double> luminance;
-        std::optional<double> coverage;
-    };
-
     /// Fetches and judges `url` once; the answer is remembered, and settles
     /// `treatment` if `url` is still the current logo.
     void fetch(const QString& url);
@@ -59,24 +57,24 @@ private:
     void judgeBytes(const QString& url, QByteArray bytes);
     /// Runs on a pool thread: the picture's size is read before anything is
     /// decoded, so a picture too large is never decoded at all.
-    [[nodiscard]] static std::optional<Judged> judgedOf(const QByteArray& bytes);
-    void answer(const QString& url, const std::optional<Judged>& judged);
-    void settle(const QString& url, const std::optional<Judged>& judged);
+    [[nodiscard]] static std::optional<LogoMeasure> judgedOf(const QByteArray& bytes);
+    void answer(const QString& url, const std::optional<LogoMeasure>& judged);
+    void settle(const QString& url, const std::optional<LogoMeasure>& judged);
     void setTreatment(const QString& treatment);
-    void remember(const QString& url, const std::optional<Judged>& judged);
+    void remember(const QString& url, const std::optional<LogoMeasure>& judged);
 
     QNetworkAccessManager network_;
     QString treatment_ = QStringLiteral("name");
     /// The logo the current answer is for; a reply for another is dropped.
     QString current_;
     /// Logos judged recently; nothing for one that could not be judged.
-    QHash<QString, std::optional<Judged>> judged_;
+    QHash<QString, std::optional<LogoMeasure>> judged_;
     /// Oldest first, for letting the oldest go.
     QStringList order_;
     /// Logos being fetched, so one asked for twice is fetched once.
     QSet<QString> inFlight_;
     /// Logos being decoded, by address.
-    std::map<QString, std::unique_ptr<QFutureWatcher<std::optional<Judged>>>> decoding_;
+    std::map<QString, std::unique_ptr<QFutureWatcher<std::optional<LogoMeasure>>>> decoding_;
 };
 
 }  // namespace halo::app

@@ -6,6 +6,7 @@
 #include <QBuffer>
 #include <QFile>
 #include <QQuickImageResponse>
+#include <QQuickTextureFactory>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QUrl>
@@ -32,6 +33,33 @@ QImage strip(std::initializer_list<int> greys) {
 
 int greyAt(const QImage& image, int x, int y = 0) {
     return qRed(image.pixel(x, y));
+}
+
+/// Saves a 100x50 logo, its left half in `colour` and the rest clear, and
+/// returns its address as `image://art` takes it.
+QString saveLogo(const QTemporaryDir& dir, const QString& name, QRgb colour) {
+    QImage logo(100, 50, QImage::Format_ARGB32);
+    logo.fill(Qt::transparent);
+    for (int y = 0; y < logo.height(); ++y) {
+        for (int x = 0; x < logo.width() / 2; ++x) {
+            logo.setPixel(x, y, colour);
+        }
+    }
+    const QString path = dir.filePath(name);
+    return logo.save(path)
+               ? QString::fromLatin1(QUrl::toPercentEncoding(QUrl::fromLocalFile(path).toString()))
+               : QString();
+}
+
+/// The picture `provider` answers `id` with; null when it answers none.
+QImage load(halo::app::ArtworkImageProvider& provider, const QString& id) {
+    const std::unique_ptr<QQuickImageResponse> response(provider.requestImageResponse(id, {}));
+    QSignalSpy finished(response.get(), &QQuickImageResponse::finished);
+    if (!finished.wait(3000) || !response->errorString().isEmpty()) {
+        return {};
+    }
+    const std::unique_ptr<QQuickTextureFactory> texture(response->textureFactory());
+    return texture->image();
 }
 
 class AreaScaleTest : public QObject {
@@ -148,6 +176,25 @@ private slots:
         QVERIFY(qBlue(framed.pixel(107, 262)) > 150);
     }
 
+    // A black logo would vanish on a dark ground: asked for with an ink, it
+    // comes in that ink, its shape kept. Any other logo keeps its colours.
+    void aBlackLogoComesInTheInkAskedFor() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const halo::app::LocalPictures pictures([&dir] { return QStringList{dir.path()}; });
+        halo::app::ArtworkImageProvider provider(dir.filePath(QStringLiteral("cache")), pictures);
+        const QString black = saveLogo(dir, QStringLiteral("black.png"), qRgb(3, 3, 3));
+        const QString red = saveLogo(dir, QStringLiteral("red.png"), qRgb(120, 0, 0));
+
+        const QImage inked = load(provider, QStringLiteral("100x50,inkf5f5f7/") + black);
+        QCOMPARE(inked.pixel(10, 25), qRgb(0xf5, 0xf5, 0xf7));
+        QCOMPARE(qAlpha(inked.pixel(90, 25)), 0);
+
+        QCOMPARE(load(provider, QStringLiteral("100x50,inkf5f5f7/") + red).pixel(10, 25), qRgb(120, 0, 0));
+        QCOMPARE(load(provider, QStringLiteral("100x50/") + black).pixel(10, 25), qRgb(3, 3, 3));
+        QVERIFY(load(provider, QStringLiteral("100x50,inkzz/") + black).isNull());
+    }
+
     void bytesThatAreNoPictureSaySo() {
         QString error;
         QVERIFY(halo::app::decodeArtwork(QByteArray("not a picture"), QSize(10, 10), 0.5, &error).isNull());
@@ -234,5 +281,5 @@ private slots:
 
 }  // namespace
 
-QTEST_GUILESS_MAIN(AreaScaleTest)
+QTEST_MAIN(AreaScaleTest)
 #include "tst_area_scale.moc"

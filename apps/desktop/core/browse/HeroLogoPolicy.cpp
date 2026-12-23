@@ -63,8 +63,10 @@ std::optional<double> heroLogoCoverage(const QByteArray& rgba) {
 
 HeroLogoTreatment chooseHeroLogoTreatment(std::optional<double> luminance,
                                           std::optional<double> coverage, bool lightTheme) {
+    const bool isMark = coverage.has_value() && *coverage <= kHeroLogoInkMaxCoverage;
     if (!lightTheme) {
-        return HeroLogoTreatment::Original;
+        const bool isBlack = luminance.has_value() && *luminance < kHeroLogoBlackMaxLuminance;
+        return isBlack && isMark ? HeroLogoTreatment::Inked : HeroLogoTreatment::Original;
     }
     if (!luminance.has_value()) {
         return HeroLogoTreatment::Name;
@@ -72,10 +74,7 @@ HeroLogoTreatment chooseHeroLogoTreatment(std::optional<double> luminance,
     if (*luminance <= kHeroLogoLightMaxLuminance) {
         return HeroLogoTreatment::Original;
     }
-    if (coverage.has_value() && *coverage <= kHeroLogoInkMaxCoverage) {
-        return HeroLogoTreatment::Inked;
-    }
-    return HeroLogoTreatment::Name;
+    return isMark ? HeroLogoTreatment::Inked : HeroLogoTreatment::Name;
 }
 
 }  // namespace halo::core

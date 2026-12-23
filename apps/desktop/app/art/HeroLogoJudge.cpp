@@ -12,9 +12,6 @@
 #include <QPointer>
 #include <QUrl>
 
-#include <algorithm>
-#include <cmath>
-
 namespace halo::app {
 
 namespace {
@@ -118,16 +115,16 @@ void HeroLogoJudge::judgeBytes(const QString& url, QByteArray bytes) {
         answer(url, std::nullopt);
         return;
     }
-    auto promise = std::make_shared<QPromise<std::optional<Judged>>>();
-    auto watcher = std::make_unique<QFutureWatcher<std::optional<Judged>>>();
-    QFutureWatcher<std::optional<Judged>>* const watching = watcher.get();
+    auto promise = std::make_shared<QPromise<std::optional<LogoMeasure>>>();
+    auto watcher = std::make_unique<QFutureWatcher<std::optional<LogoMeasure>>>();
+    QFutureWatcher<std::optional<LogoMeasure>>* const watching = watcher.get();
     connect(watching, &QFutureWatcherBase::finished, this, [this, url, watching] {
         const auto found = decoding_.find(url);
         if (found == decoding_.end() || found->second.get() != watching) {
             return;
         }
-        const QFuture<std::optional<Judged>> future = watching->future();
-        const std::optional<Judged> judged =
+        const QFuture<std::optional<LogoMeasure>> future = watching->future();
+        const std::optional<LogoMeasure> judged =
             future.resultCount() > 0 ? future.result() : std::nullopt;
         // Not deleted inside its own signal.
         found->second.release()->deleteLater();
@@ -143,7 +140,7 @@ void HeroLogoJudge::judgeBytes(const QString& url, QByteArray bytes) {
     });
 }
 
-std::optional<HeroLogoJudge::Judged> HeroLogoJudge::judgedOf(const QByteArray& bytes) {
+std::optional<LogoMeasure> HeroLogoJudge::judgedOf(const QByteArray& bytes) {
     QBuffer buffer;
     buffer.setData(bytes);
     if (!buffer.open(QIODevice::ReadOnly)) {
@@ -160,23 +157,10 @@ std::optional<HeroLogoJudge::Judged> HeroLogoJudge::judgedOf(const QByteArray& b
     if (image.isNull() || image.width() > kMaxSide || image.height() > kMaxSide) {
         return std::nullopt;
     }
-    const int width = core::kHeroLogoSampleWidth;
-    const int height = std::max(
-        1, static_cast<int>(std::lround(static_cast<double>(image.height()) * width /
-                                        image.width())));
-    const QImage sample = image.scaled(width, height, Qt::IgnoreAspectRatio,
-                                       Qt::SmoothTransformation)
-                              .convertToFormat(QImage::Format_RGBA8888);
-    QByteArray rgba;
-    rgba.reserve(static_cast<qsizetype>(width) * height * 4);
-    for (int y = 0; y < sample.height(); ++y) {
-        rgba.append(
-            QByteArrayView(sample.constScanLine(y), static_cast<qsizetype>(width) * 4));
-    }
-    return Judged{core::heroLogoLuminance(rgba), core::heroLogoCoverage(rgba)};
+    return measureLogo(image);
 }
 
-void HeroLogoJudge::answer(const QString& url, const std::optional<Judged>& judged) {
+void HeroLogoJudge::answer(const QString& url, const std::optional<LogoMeasure>& judged) {
     inFlight_.remove(url);
     remember(url, judged);
     if (current_ == url) {
@@ -184,7 +168,7 @@ void HeroLogoJudge::answer(const QString& url, const std::optional<Judged>& judg
     }
 }
 
-void HeroLogoJudge::settle(const QString& url, const std::optional<Judged>& judged) {
+void HeroLogoJudge::settle(const QString& url, const std::optional<LogoMeasure>& judged) {
     if (url != current_) {
         return;
     }
@@ -204,7 +188,7 @@ void HeroLogoJudge::setTreatment(const QString& treatment) {
     emit changed();
 }
 
-void HeroLogoJudge::remember(const QString& url, const std::optional<Judged>& judged) {
+void HeroLogoJudge::remember(const QString& url, const std::optional<LogoMeasure>& judged) {
     order_.removeAll(url);
     order_.append(url);
     judged_.insert(url, judged);

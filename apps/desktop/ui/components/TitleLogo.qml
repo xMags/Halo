@@ -21,6 +21,9 @@ Item {
     property real maxWidth: 380
     property real maxHeight: 120
     property color ink: "black"
+    /// The logo lies on a dark ground: a black one, which would vanish there,
+    /// is drawn in `ink` as it loads.
+    property bool darkGround: false
     property bool shadow: false
     /// Drawn larger or smaller than its own pixels (a hover zoom around it):
     /// filtered then, as `ArtImage` is.
@@ -50,6 +53,7 @@ Item {
                                          maxHeight / Math.max(1, probe.implicitHeight))
     readonly property int deviceWidth: Math.max(1, Math.round(probe.implicitWidth * fit * pixelRatio))
     readonly property int deviceHeight: Math.max(1, Math.round(probe.implicitHeight * fit * pixelRatio))
+    readonly property string inkOption: darkGround ? ",ink" + ink.toString().slice(1) : ""
 
     implicitWidth: drawn ? deviceWidth / pixelRatio : 0
     implicitHeight: drawn ? deviceHeight / pixelRatio : 0
@@ -85,8 +89,8 @@ Item {
         anchors.fill: parent
         PixelAlign.enabled: true
         visible: root.drawn && root.treatment !== "inked" && status === Image.Ready
-        source: root.drawn ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + "/"
-                             + encodeURIComponent(root.source)
+        source: root.drawn ? "image://art/" + root.deviceWidth + "x" + root.deviceHeight + root.inkOption
+                             + "/" + encodeURIComponent(root.source)
                            : ""
         asynchronous: true
         retainWhileLoading: true

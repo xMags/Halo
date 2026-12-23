@@ -42,6 +42,17 @@ class HeroLogoPolicyTest {
     fun theDarkThemeShowsALogoAsDrawn() {
         assertEquals(HeroLogoTreatment.Original, HeroLogoPolicy.choose(1.0, 0.3, lightTheme = false))
         assertEquals(HeroLogoTreatment.Original, HeroLogoPolicy.choose(null, null, lightTheme = false))
+        // A dark red, and black letters in a red outline.
+        assertEquals(HeroLogoTreatment.Original, HeroLogoPolicy.choose(0.084, 0.3, lightTheme = false))
+        assertEquals(HeroLogoTreatment.Original, HeroLogoPolicy.choose(0.05, 0.3, lightTheme = false))
+    }
+
+    @Test
+    fun theDarkThemeInksABlackLogoButNotABlackPicture() {
+        assertEquals(HeroLogoTreatment.Inked, HeroLogoPolicy.choose(0.011, 0.17, lightTheme = false))
+        assertEquals(HeroLogoTreatment.Inked, HeroLogoPolicy.choose(0.0, 0.9, lightTheme = false))
+        assertEquals(HeroLogoTreatment.Original, HeroLogoPolicy.choose(0.011, 0.95, lightTheme = false))
+        assertEquals(HeroLogoTreatment.Original, HeroLogoPolicy.choose(0.011, null, lightTheme = false))
     }
 
     @Test

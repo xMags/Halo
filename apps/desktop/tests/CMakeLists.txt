@@ -313,7 +313,7 @@ halo_add_test(tst_window_picture
     SOURCES app/tst_window_picture.cpp
     DEPENDS halo_app)
 
-halo_add_test(tst_app_area_scale
+halo_add_test(tst_app_area_scale GUI
     SOURCES app/tst_area_scale.cpp
     DEPENDS halo_app)
 
