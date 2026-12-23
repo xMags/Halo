@@ -123,6 +123,7 @@ One library for everything you watch, across every screen, filled by the addons 
 
 - Local accounts, or sign-in through your OpenID Connect provider.
 - Administrators can install addons for everyone without revealing their addresses.
+- No admin page: shared addons and users are managed through the API (`/addons/global` and `/users`).
 - SQLite storage and a Docker image, with nothing else to run.
 
 > [!NOTE]
