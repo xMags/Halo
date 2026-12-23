@@ -5,8 +5,8 @@ import { assertSafeProxyTarget, isBlockedIp, ProxyTargetError } from './proxyGua
 const MAX_REDIRECTS = 5
 
 /**
- * Addon hosts that refuse this server's own address (AcmeStreams blocks cloud
- * IPs) are reached through a CONNECT-only forward proxy on another machine.
+ * Addon hosts that refuse this server's own address (some block cloud IPs)
+ * are reached through a CONNECT-only forward proxy on another machine.
  * Only the listed hosts take that route; every other request dials directly.
  */
 export interface AddonEgress {

@@ -40,7 +40,7 @@ data class HomeAddons(
  * flag, and the older parallel `extraRequired` list.
  *
  * Only movie and series catalogs make rows, as on the desktop app. Debrid
- * addons also publish catalogs of their own types (AcmeCloud's "other" lists the
+ * addons also publish catalogs of their own types (an "other" one lists the
  * account's raw torrents and downloads), which are file listings rather than
  * titles to browse and never belong on Home.
  *

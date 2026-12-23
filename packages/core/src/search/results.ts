@@ -126,7 +126,7 @@ export function titleIdentities(meta: Pick<MetaPreview, 'type' | 'id' | 'name' |
 
 /**
  * A title whose name carries its year, as "Doctor Strange (2016)" does on
- * entries an addon made from file names (AcmeLibrary's `mf…` ones): the name
+ * entries an addon made from file names (the `mf…` ones): the name
  * without it, and the year as the release line when there was none. That is
  * what lets such an entry be recognised as the copy of a real title it is.
  */
@@ -180,12 +180,12 @@ function isMetahubPoster(poster: string | undefined): boolean {
 /** The TMDB addon's link built from a missing image: `…/t/p/w500null`. */
 const TMDB_MISSING_IMAGE = /\/t\/p\/[a-z0-9]+null$/i
 /**
- * AcmeLibrary's poster for one of its own `mf…` entries: not artwork but a
+ * The poster an addon made for one of its own `mf…` entries: not artwork but a
  * card it draws with the entry's name on it, since it has no picture for a
  * title it only knows from a file name.
  */
 const GENERATED_POSTER = /\/poster\/[a-z]+\/mf\d+\.[a-z]+(\?.*)?$/i
-/** AcmeLibrary's id for an entry it made from a file name, which is all it has to draw that card from. */
+/** The id of an entry an addon made from a file name, which is all it has to draw that card from. */
 const FILE_NAME_ENTRY = /^mf\d+$/
 
 /**

@@ -82,7 +82,7 @@ class AcmeStreamsDecodeTest {
 
     @Test
     fun keepsMultilineAndNonAsciiLabelsIntact() {
-        // AcmeStreams packs quality, seeders, and flags into newline-separated
+        // Stream addons pack quality, seeders, and flags into newline-separated
         // labels with emoji; they decode verbatim and the UI must expect them.
         val stream = streams.first()
 

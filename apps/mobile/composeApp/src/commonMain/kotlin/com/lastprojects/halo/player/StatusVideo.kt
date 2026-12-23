@@ -36,10 +36,10 @@ internal data class PlaybackAnswer(
 internal const val StatusVideoMaxBytes = 8L * 1024 * 1024
 
 private const val ElfHostedSlateHost = "slate.elfhosted.com"
-private val AcmeStreamsStatus = Regex("^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\\d+\\.mp4$")
-private val AcmeLibraryStatus = Regex("^([a-z0-9_-]+)\\.mp4$")
-private val AcmeLibraryDownloading = setOf("torrent_downloading", "torrent_not_downloaded")
-private val AcmeLibraryLimits = setOf(
+private val VideosFolderStatus = Regex("^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\\d+\\.mp4$")
+private val ExceptionsFolderStatus = Regex("^([a-z0-9_-]+)\\.mp4$")
+private val ExceptionsFolderDownloading = setOf("torrent_downloading", "torrent_not_downloaded")
+private val ExceptionsFolderLimits = setOf(
     "daily_download_limit",
     "exceed_remote_traffic_limit",
     "queue_full",
@@ -79,7 +79,7 @@ internal fun statusVideoKind(answer: PlaybackAnswer, bySize: Boolean, declaredBy
     val folder = segments.getOrNull(segments.size - 2)?.lowercase().orEmpty()
 
     if (folder == "videos") {
-        AcmeStreamsStatus.find(file)?.let { match ->
+        VideosFolderStatus.find(file)?.let { match ->
             return when (match.groupValues[1]) {
                 "downloading" -> StatusVideoKind.Downloading
                 "limits_exceeded" -> StatusVideoKind.Limit
@@ -88,10 +88,10 @@ internal fun statusVideoKind(answer: PlaybackAnswer, bySize: Boolean, declaredBy
         }
     }
     if (folder == "exceptions" && segments.getOrNull(segments.size - 3)?.lowercase() == "static") {
-        AcmeLibraryStatus.find(file)?.let { match ->
+        ExceptionsFolderStatus.find(file)?.let { match ->
             return when (match.groupValues[1]) {
-                in AcmeLibraryDownloading -> StatusVideoKind.Downloading
-                in AcmeLibraryLimits -> StatusVideoKind.Limit
+                in ExceptionsFolderDownloading -> StatusVideoKind.Downloading
+                in ExceptionsFolderLimits -> StatusVideoKind.Limit
                 else -> StatusVideoKind.Failed
             }
         }

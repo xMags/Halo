@@ -106,8 +106,8 @@ enum class HomeFilter { All, Movie, Series };
                                                  int limit = kRecentlyWatchedLimit);
 
 /// Whether a catalog of this type belongs on Home. Only films and series do:
-/// add-ons also publish account listings under other types (AcmeCloud's torrent
-/// list is `other`), whose entries are raw release names and hashes with no
+/// add-ons also publish account listings under other types (a debrid
+/// service's file list is `other`), whose entries are raw release names and hashes with no
 /// artwork, not titles to browse.
 [[nodiscard]] bool isHomeCatalogType(const QString& type);
 

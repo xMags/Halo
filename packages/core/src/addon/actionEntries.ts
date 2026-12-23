@@ -4,8 +4,8 @@ import type { MetaPreview, Stream } from './types'
  * Addon entries that are actions, not titles or videos, and never reach a row.
  *
  * Some addons put destructive actions into their catalogs as fake items.
- * AcmeLibrary's watchlist rows open with "🗑️💩 Delete all files", id
- * `dl<service>` (`dlacmecloud`), whose one stream points at
+ * One opens its watchlist rows with "🗑️💩 Delete all files", id
+ * `dl<service>`, whose one stream points at
  * `/delete_all_watchlist` and deletes every file in the debrid account when
  * played. Halo is a player: no addon, now or later, gets to offer that as
  * something to watch. So both halves are dropped wherever addon data enters
@@ -14,7 +14,7 @@ import type { MetaPreview, Stream } from './types'
  * future addon disguise the entry well enough to pass the first check.
  */
 
-/** AcmeLibrary's action id shape: `dl` and letters, no colon. Real ids are IMDb `tt…` or `prefix:…`. */
+/** The id shape of such an action: `dl` and letters, no colon. Real ids are IMDb `tt…` or `prefix:…`. */
 const ACTION_ID = /^dl[a-z]+$/
 
 /**

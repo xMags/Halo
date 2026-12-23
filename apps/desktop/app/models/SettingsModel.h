@@ -229,7 +229,7 @@ public:
     /// when it has none or it could not be opened (said through
     /// `actionFinished("addonChange", ...)`).
     Q_INVOKABLE bool configureAddon(const QString& url);
-    /// The site an own add-on's settings page is on ("acmelibrary.example"),
+    /// The site an own add-on's settings page is on ("addon.example"),
     /// to name before leaving Halo for it; empty when it has none. Never the
     /// whole address: it often carries a key.
     [[nodiscard]] Q_INVOKABLE QString configureSite(const QString& url) const;

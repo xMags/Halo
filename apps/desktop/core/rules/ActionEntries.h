@@ -8,7 +8,7 @@ namespace halo::core {
 
 /// Add-on entries that are actions, not titles or videos, and never reach a
 /// row. Some add-ons put destructive actions into their catalogs as fake
-/// items (AcmeLibrary's "Delete all files", whose one stream deletes every
+/// items (such as "Delete all files", whose one stream deletes every
 /// file in the debrid account when played). Halo is a player: no add-on gets
 /// to offer that as something to watch. Both halves are dropped wherever
 /// add-on data enters the app: the catalog entry, and any stream that would

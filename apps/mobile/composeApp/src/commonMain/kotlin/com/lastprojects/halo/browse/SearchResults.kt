@@ -67,13 +67,13 @@ fun nameRelevance(name: String, query: String): Int {
 private val TmdbMissingImage = Regex("/t/p/[a-z0-9]+null$", RegexOption.IGNORE_CASE)
 
 /**
- * AcmeLibrary's poster for one of its own `mf…` entries: not artwork but a
+ * The poster an addon made for one of its own `mf…` entries: not artwork but a
  * card it draws with the entry's name on it, since it has no picture for a
  * title it only knows from a file name.
  */
 private val GeneratedPoster = Regex("/poster/[a-z]+/mf[0-9]+\\.[a-z]+(\\?.*)?$", RegexOption.IGNORE_CASE)
 
-/** AcmeLibrary's id for an entry it made from a file name, which is all it has to draw that card from. */
+/** The id of an entry an addon made from a file name, which is all it has to draw that card from. */
 private val FileNameEntry = Regex("""^mf[0-9]+$""")
 
 /**
@@ -103,7 +103,7 @@ private val YearInName = Regex("""^(.*${ScriptNonSpaceClass})${ScriptSpaceClass}
 
 /**
  * A title whose name carries its year, as "Doctor Strange (2016)" does on
- * entries an addon made from file names (AcmeLibrary's `mf…` ones): the name
+ * entries an addon made from file names (the `mf…` ones): the name
  * without it, and the year as the release line when there was none. That is
  * what lets such an entry be recognised as the copy of a real title it is.
  */

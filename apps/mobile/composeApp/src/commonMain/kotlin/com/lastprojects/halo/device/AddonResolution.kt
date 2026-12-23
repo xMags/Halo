@@ -144,7 +144,7 @@ internal class AddonResolver(
     /** One catalog from one addon. Throws when the addon fails; the caller decides what that means. */
     suspend fun catalog(addon: ResolvableAddon, type: String, id: String, extra: Map<String, String>): CatalogResponse {
         val json = fetch(resourceUrl(addon.transportUrl, "catalog", type, id, extra))
-        // Entries that are actions (AcmeLibrary's delete-all) are no titles.
+        // Entries that are actions (such as a delete-all) are no titles.
         return decode(json) { HaloJson.decodeFromJsonElement(CatalogResponse.serializer(), it) }.withoutActions()
     }
 

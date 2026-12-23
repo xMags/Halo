@@ -4,8 +4,8 @@ package com.lastprojects.halo.api
  * Addon entries that are actions, not titles or videos, and never reach a row.
  *
  * Some addons put destructive actions into their catalogs as fake items.
- * AcmeLibrary's watchlist rows open with "🗑️💩 Delete all files", id
- * `dl<service>` (`dlacmecloud`), whose one stream points at `/delete_all_watchlist`
+ * One opens its watchlist rows with "🗑️💩 Delete all files", id
+ * `dl<service>`, whose one stream points at `/delete_all_watchlist`
  * and deletes every file in the debrid account when played. Halo is a player:
  * no addon, now or later, gets to offer that as something to watch. So both
  * halves are dropped wherever addon data enters the app (the on-device
@@ -15,7 +15,7 @@ package com.lastprojects.halo.api
  * applies the same rules in @halo/core's `addon/actionEntries.ts`.
  */
 
-/** AcmeLibrary's action id shape: `dl` and letters, no colon. Real ids are IMDb `tt…` or `prefix:…`. */
+/** The id shape of such an action: `dl` and letters, no colon. Real ids are IMDb `tt…` or `prefix:…`. */
 private val ActionId = Regex("^dl[a-z]+$")
 
 /**

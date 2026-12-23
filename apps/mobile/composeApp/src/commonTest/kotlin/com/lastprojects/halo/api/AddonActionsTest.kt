@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class AddonActionsTest {
     @Test
-    fun acmeLibrarysDeleteAllEntryIsNotATitle() {
+    fun aDeleteAllEntryIsNotATitle() {
         assertTrue(isActionEntry("dlacmecloud", "🗑️💩 Delete all files"))
         assertTrue(isActionEntry("dlacmevault", "Anything"))
     }

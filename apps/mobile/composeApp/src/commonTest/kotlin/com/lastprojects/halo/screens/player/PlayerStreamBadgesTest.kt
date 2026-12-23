@@ -5,14 +5,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The naming below is verbatim from real addon responses (the AcmeStreams payload
+ * The naming below is verbatim from real addon responses (the stream payload
  * kept in `RealAddonPayloads`, and the dev fixture addon), because release
  * naming is exactly the kind of input that looks tidy until it is real.
  */
 class PlayerStreamBadgesTest {
 
     @Test
-    fun readsResolutionAndCodecFromARealAcmeStreamsResult() {
+    fun readsResolutionAndCodecFromARealResult() {
         val badges = streamBadges(
             filename = "Game of Thrones S01E01 MULTi VFI 2160p 10bit 4KLight HDR BluRay TrueHD Atmos 7.1 x265-QTZ.mkv",
             title = "Game of Thrones - Integrale MULTI HDTV 2160p x265 2011-2019",

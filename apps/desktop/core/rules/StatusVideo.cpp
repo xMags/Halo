@@ -11,13 +11,13 @@ namespace {
 
 using Qt::Literals::StringLiterals::operator""_s;
 
-const QRegularExpression& acmestreamsStatus() {
+const QRegularExpression& videosFolderStatus() {
     static const QRegularExpression pattern(
         u"^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\\d+\\.mp4\\z"_s);
     return pattern;
 }
 
-const QRegularExpression& acmeLibraryStatus() {
+const QRegularExpression& exceptionsFolderStatus() {
     static const QRegularExpression pattern(u"^([a-z0-9_-]+)\\.mp4\\z"_s);
     return pattern;
 }
@@ -51,8 +51,8 @@ std::optional<StatusVideoKind> statusVideoKind(const PlaybackAnswer& answer, boo
         segments.size() >= 2 ? segments.at(segments.size() - 2).toLower() : QString();
 
     if (folder == u"videos"_s) {
-        if (const auto acmestreams = acmestreamsStatus().match(file); acmestreams.hasMatch()) {
-            const QString status = acmestreams.captured(1);
+        if (const auto match = videosFolderStatus().match(file); match.hasMatch()) {
+            const QString status = match.captured(1);
             if (status == u"downloading"_s) {
                 return StatusVideoKind::Downloading;
             }
@@ -63,13 +63,13 @@ std::optional<StatusVideoKind> statusVideoKind(const PlaybackAnswer& answer, boo
 
     if (folder == u"exceptions"_s && segments.size() >= 3 &&
         segments.at(segments.size() - 3).toLower() == u"static"_s) {
-        if (const auto acmeLibrary = acmeLibraryStatus().match(file); acmeLibrary.hasMatch()) {
+        if (const auto match = exceptionsFolderStatus().match(file); match.hasMatch()) {
             static const QSet<QString> downloading{u"torrent_downloading"_s,
                                                    u"torrent_not_downloaded"_s};
             static const QSet<QString> limits{u"daily_download_limit"_s,
                                               u"exceed_remote_traffic_limit"_s, u"queue_full"_s,
                                               u"too_many_requests"_s, u"torrent_limit"_s};
-            const QString status = acmeLibrary.captured(1);
+            const QString status = match.captured(1);
             if (downloading.contains(status)) {
                 return StatusVideoKind::Downloading;
             }

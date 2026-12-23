@@ -24,7 +24,7 @@ import kotlinx.serialization.json.encodeToJsonElement
  *   per-catalog `genres`; its catalog responses carry `hasMore` and cache
  *   directives; its metas carry two dozen fields the protocol never documents.
  * - `coerceInputValues`: addons send explicit `null` for absent collections
- *   (Cinemeta emits `"director": null`, AcmeStreams `"idPrefixes": null`) where
+ *   (Cinemeta emits `"director": null`, others `"idPrefixes": null`) where
  *   the protocol implies omission.
  * - `isLenient`: numeric values arrive where strings are declared — ratings and
  *   release years are the common offenders, since JavaScript clients never had
@@ -55,7 +55,7 @@ val StrictJson: Json = Json
 /**
  * `resources` entries are either a bare resource name or an object that
  * additionally constrains types/id prefixes — both forms occur in the wild
- * (Cinemeta and OpenSubtitles use strings, AcmeStreams objects), so the two
+ * (Cinemeta and OpenSubtitles use strings, many others objects), so the two
  * collapse into one type here and the distinction is preserved only for
  * round-tripping.
  */

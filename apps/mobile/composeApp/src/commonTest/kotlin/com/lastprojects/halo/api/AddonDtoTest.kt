@@ -47,7 +47,7 @@ class AddonDtoTest {
 
     @Test
     fun coercesExplicitNullCollectionsToEmpty() {
-        // AcmeStreams sends "idPrefixes": null at the manifest level; Cinemeta
+        // Some addons send "idPrefixes": null at the manifest level; Cinemeta
         // sends "director": null on some metas. Both are explicit nulls where
         // the protocol implies omission.
         val acmestreams = HaloJson.decodeFromString<Manifest>(RealAddonPayloads.AcmeStreamsManifest)

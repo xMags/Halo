@@ -3,8 +3,8 @@ package com.lastprojects.halo.screens.player
 /**
  * Stream badges: what a source is, read out of what the addon called it.
  *
- * Addons name sources for a list, not for a player. A real AcmeStreams result is
- * `"[TB+] AcmeStreams\n4k HDR"` over four lines of release name, seeders, tracker
+ * Addons name sources for a list, not for a player. A real result reads
+ * `"[TB+] Addon name\n4k HDR"` over four lines of release name, seeders, tracker
  * and flags. The first line of it is the debrid service and the account
  * tier it was fetched with. None of that belongs on screen, so nothing here echoes the text it was handed: every badge is a constant from the
  * tables below, selected by matching a pattern against the source's naming. A

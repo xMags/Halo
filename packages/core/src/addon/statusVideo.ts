@@ -9,11 +9,11 @@
  * What is recognised, from each addon's own source:
  * - ElfHosted's instances redirect to their "slate" host
  *   (`slate.elfhosted.com/cache/<id>/playlist.m3u8`), whatever the reason.
- * - AcmeStreams redirects to `/videos/<status>_v<n>.mp4`
+ * - Some redirect to `/videos/<status>_v<n>.mp4`
  *   (`downloading_v3.mp4`, `failed_rar_v3.mp4`, `limits_exceeded_v2.mp4`...).
- * - AcmeLibrary redirects to `/static/exceptions/<status>.mp4`.
- * - AcmeClips, and anything else that serves its clip in place of the file,
- *   is caught by size: a video file of a few megabytes is never a film or
+ * - Others redirect to `/static/exceptions/<status>.mp4`.
+ * - Anything else that serves its clip in place of the file is caught by
+ *   size: a video file of a few megabytes is never a film or
  *   an episode. That holds for addon streams only; a link the viewer pasted
  *   may well be a short clip, so callers turn the size rule off for those.
  */
@@ -35,10 +35,10 @@ export interface PlaybackAnswer {
 export const STATUS_VIDEO_MAX_BYTES = 8 * 1024 * 1024
 
 const ELFHOSTED_SLATE_HOST = 'slate.elfhosted.com'
-const ACMESTREAMS_STATUS = /^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\d+\.mp4$/
-const ACMELIBRARY_STATUS = /^([a-z0-9_-]+)\.mp4$/
-const ACMELIBRARY_DOWNLOADING = new Set(['torrent_downloading', 'torrent_not_downloaded'])
-const ACMELIBRARY_LIMITS = new Set([
+const VIDEOS_FOLDER_STATUS = /^(downloading|download_failed|failed_[a-z_]+|limits_exceeded|blocked_access)_v\d+\.mp4$/
+const EXCEPTIONS_FOLDER_STATUS = /^([a-z0-9_-]+)\.mp4$/
+const EXCEPTIONS_FOLDER_DOWNLOADING = new Set(['torrent_downloading', 'torrent_not_downloaded'])
+const EXCEPTIONS_FOLDER_LIMITS = new Set([
   'daily_download_limit',
   'exceed_remote_traffic_limit',
   'queue_full',
@@ -73,19 +73,19 @@ export function statusVideoKind(answer: PlaybackAnswer, options: StatusVideoOpti
   const file = segments.at(-1)?.toLowerCase() ?? ''
   const folder = segments.at(-2)?.toLowerCase() ?? ''
 
-  const acmestreams = folder === 'videos' ? ACMESTREAMS_STATUS.exec(file) : null
-  if (acmestreams) {
-    const status = acmestreams[1] ?? ''
+  const videosMatch = folder === 'videos' ? VIDEOS_FOLDER_STATUS.exec(file) : null
+  if (videosMatch) {
+    const status = videosMatch[1] ?? ''
     if (status === 'downloading') return 'downloading'
     if (status === 'limits_exceeded') return 'limit'
     return 'failed'
   }
 
-  const acmeLibrary = folder === 'exceptions' && segments.at(-3)?.toLowerCase() === 'static' ? ACMELIBRARY_STATUS.exec(file) : null
-  if (acmeLibrary) {
-    const status = acmeLibrary[1] ?? ''
-    if (ACMELIBRARY_DOWNLOADING.has(status)) return 'downloading'
-    if (ACMELIBRARY_LIMITS.has(status)) return 'limit'
+  const exceptionsMatch = folder === 'exceptions' && segments.at(-3)?.toLowerCase() === 'static' ? EXCEPTIONS_FOLDER_STATUS.exec(file) : null
+  if (exceptionsMatch) {
+    const status = exceptionsMatch[1] ?? ''
+    if (EXCEPTIONS_FOLDER_DOWNLOADING.has(status)) return 'downloading'
+    if (EXCEPTIONS_FOLDER_LIMITS.has(status)) return 'limit'
     return 'failed'
   }
 

@@ -150,7 +150,7 @@ private:
     QVariantList providers_;
     QVariantList qualityMix_;
     QVariantList pickerRules_;
-    /// The first failure in words ("AcmeStreams did not answer in time"), the
+    /// The first failure in words ("Cinemeta did not answer in time"), the
     /// banner's title when it is the only one.
     QString firstFailure_;
     bool unreachable_ = false;

@@ -136,7 +136,7 @@ class CatalogRowsTest {
 
     @Test
     fun keepsOnlyMovieAndSeriesCatalogs() {
-        // AcmeCloud's "other" catalog lists the account's raw torrents, not titles.
+        // A debrid service's "other" catalog lists the account's raw torrents, not titles.
         val rows = catalogRows(
             listOf(
                 addon(

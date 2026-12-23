@@ -2,10 +2,10 @@ package com.lastprojects.halo.api
 
 /**
  * Verbatim payloads captured from the public Stremio addons Halo ships with,
- * plus AcmeStreams for the object form of manifest resources that neither
- * default addon emits. Decoding is tested against these rather than
- * hand-written JSON because the risk being covered is what addons actually
- * send, not what the protocol documents.
+ * plus a stream addon, renamed AcmeStreams, for the object form of manifest
+ * resources that neither default addon emits. Decoding is tested against these
+ * rather than hand-written JSON because the risk being covered is what addons
+ * actually send, not what the protocol documents.
  *
  * Sources (captured 2026-07-25, unmodified except where noted):
  *  - https://v3-cinemeta.strem.io/manifest.json
@@ -36,7 +36,7 @@ internal object RealAddonPayloads {
     """.trimIndent()
 
     /**
-     * AcmeStreams configured against a debrid provider, as stored by a live Halo
+     * The stream addon configured against a debrid provider, as stored by a live Halo
      * server, and its streams for one episode wrapped in the envelope the API
      * returns them in. This is the payload the app actually plays from: sizes
      * past 32 bits, per-torrent binge groups, and addon-supplied subtitle

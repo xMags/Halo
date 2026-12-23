@@ -230,8 +230,8 @@ bool hasNoPoster(const QJsonObject& meta) {
     // The TMDB add-on's link built from a missing image: `.../t/p/w500null`.
     static const QRegularExpression missingImage(u"/t/p/[a-z0-9]+null\\z"_s,
                                                  QRegularExpression::CaseInsensitiveOption);
-    // AcmeLibrary's poster for one of its own `mf...` entries: not artwork but
-    // a card it draws with the entry's name on it.
+    // The poster an add-on made for one of its own `mf...` entries: not artwork
+    // but a card it draws with the entry's name on it.
     static const QRegularExpression generated(u"/poster/[a-z]+/mf[0-9]+\\.[a-z]+(\\?.*)?\\z"_s,
                                               QRegularExpression::CaseInsensitiveOption);
     const std::optional<QString> id = json::optionalString(meta, u"id"_s);
