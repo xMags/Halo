@@ -56,6 +56,10 @@ public:
     int passFirst = 0;
     /// Accept requests and never answer the first `silentRequests` of them.
     int silentRequests = 0;
+    /// Serve the request of this number, counted from 1, only after `heldMs`;
+    /// 0 for none.
+    int heldRequest = 0;
+    int heldMs = 0;
     /// Stop sending after this many body bytes of a response but keep the
     /// connection open (once); 0 for never.
     qint64 stallAfter = 0;
@@ -156,6 +160,13 @@ private:
             head += "ETag: " + etag + "\r\n";
         }
         head += "Connection: close\r\n\r\n";
+        if (static_cast<int>(seen.size()) == heldRequest) {
+            QTimer::singleShot(heldMs, socket, [this, socket, head, slice] {
+                socket->write(head);
+                send(socket, slice);
+            });
+            return;
+        }
         socket->write(head);
         send(socket, slice);
     }

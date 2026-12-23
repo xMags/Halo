@@ -111,14 +111,16 @@ SegmentedRun::Connection* SegmentedRun::find(quint64 id, const QNetworkReply* re
     return found->second.get();
 }
 
-int SegmentedRun::answeredCount(quint64 except) const {
-    int count = 0;
-    for (const auto& [id, connection] : connections_) {
-        if (connection->id != except && connection->headersOk) {
-            ++count;
-        }
+bool SegmentedRun::mayBeConnectionLimit(const Connection& connection) const {
+    // Another connection still waiting for its answer counts as well: the
+    // refusal of one too many can arrive before the first one's answer.
+    if (connections_.size() > 1) {
+        return true;
     }
-    return count;
+    // On its own, on a link that has served this run: the host may still count
+    // a connection that has just closed. An expired link keeps refusing.
+    const Segment* const segment = table_.get(connection.key);
+    return rangesProven_ && segment != nullptr && segment->attempts < kSegmentAttempts;
 }
 
 int SegmentedRun::receivingCount(quint64 except) const {
@@ -252,11 +254,9 @@ void SegmentedRun::onHeaders(Connection& connection) {
         return;
     }
     const Classified verdict = classify(status);
-    // Some hosts turn away one connection too many with 403 or 404. While
-    // others still receive that is a limit, not an expired link; the last
-    // connection meeting it still ends the download.
+    // Some hosts turn away one connection too many with 403 or 404.
     if (verdict.verdict == Verdict::Permanent && (status == 403 || status == 404) &&
-        answeredCount(connection.id) > 0) {
+        mayBeConnectionLimit(connection)) {
         retryLater(connection, retryAfterSeconds(*reply), true);
         return;
     }

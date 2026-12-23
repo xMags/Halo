@@ -143,8 +143,8 @@ private:
     void stopAll();
     void noteProgress(bool force);
     [[nodiscard]] int receivingCount(quint64 except) const;
-    /// Connections other than `except` whose answer was accepted.
-    [[nodiscard]] int answeredCount(quint64 except) const;
+    /// Whether a refusal may mean one connection too many, not an expired link.
+    [[nodiscard]] bool mayBeConnectionLimit(const Connection& connection) const;
     /// A lane no open connection uses, made when every one is in use.
     [[nodiscard]] std::size_t freeLane();
 

@@ -10,6 +10,8 @@
 #include <QTest>
 
 #include <algorithm>
+#include <optional>
+#include <vector>
 
 using namespace halo::core::downloads;
 using halo::testing::TestHttpSource;
@@ -106,6 +108,33 @@ private:
         source.tickMs = 4;
     }
 
+    /// Fetches the whole file over one connection after another, never two at
+    /// once, and returns the failure it ended with; none when it completed.
+    std::optional<Failure> fetchOneAtATime(TestHttpSource& source, const QString& partPath) {
+        QFile part(partPath);
+        if (!part.open(QIODevice::ReadWrite | QIODevice::Truncate) || !part.resize(kFileSize)) {
+            return Failure::Unknown;
+        }
+        SegmentedConfig config;
+        config.url = QUrl(source.url());
+        config.validator = QString::fromLatin1(source.etag);
+        config.total = kFileSize;
+        config.partPath = partPath;
+        config.retryUnit = 5ms;
+        config.minSplitBytes = kFileSize;
+        SegmentedRun run(part, SegmentTable::contiguous(0, kFileSize), config);
+        QSignalSpy completed(&run, &SegmentedRun::completed);
+        QSignalSpy failed(&run, &SegmentedRun::failed);
+        run.start();
+        const bool ended =
+            QTest::qWaitFor([&] { return !completed.isEmpty() || !failed.isEmpty(); }, 10'000);
+        if (!ended) {
+            return Failure::Unknown;
+        }
+        return failed.isEmpty() ? std::nullopt
+                                : std::optional(failed.first().first().value<Failure>());
+    }
+
 private slots:
     void initTestCase() { QVERIFY(dir_.isValid()); }
 
@@ -162,6 +191,59 @@ private slots:
         QVERIFY(started.has_value());
         QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
         QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    // The refusal of one connection too many can come back before the first
+    // connection's own answer does.
+    void aRefusalThatOvertakesTheFirstAnswerIsALimitNotAnExpiredLink() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.passFirst = 2;
+        source.statuses = {403};
+        source.heldRequest = 2;
+        source.heldMs = 200;
+        DownloadEngine engine(options(u"refused-first"_s));
+        const auto started = startedOf(engine.start(request(source.url()), account_));
+        QVERIFY(started.has_value());
+        QVERIFY(waitForStatus(engine, started->jobId, Status::Done));
+        QCOMPARE(readAll(engine.find(started->jobId)->target()), source.body);
+    }
+
+    // A host can count a connection that has just closed for a moment longer
+    // and turn away the one that takes over from it.
+    void aLinkThatServedIsAskedAgainWhenItsNextConnectionIsTurnedAway() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.dropAfter = 1'000'000;
+        source.passFirst = 1;
+        source.statuses = {403, 403};
+        const QString part = dir_.filePath(u"asked-again.part"_s);
+        QCOMPARE(fetchOneAtATime(source, part), std::optional<Failure>());
+        QVERIFY(source.statuses.empty());
+        QCOMPARE(readAll(part), source.body);
+    }
+
+    void aLinkThatExpiresMidwayEndsTheDownloadAsExpired() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.dropAfter = 1'000'000;
+        source.passFirst = 1;
+        source.statuses = std::vector<int>(20, 403);
+        QCOMPARE(fetchOneAtATime(source, dir_.filePath(u"expired-midway.part"_s)),
+                 std::optional(Failure::SourceExpired));
+    }
+
+    void aLinkThatNeverServedIsExpiredAtOnce() {
+        TestHttpSource source;
+        QVERIFY(source.listen());
+        slow(source);
+        source.statuses = std::vector<int>(20, 403);
+        QCOMPARE(fetchOneAtATime(source, dir_.filePath(u"expired.part"_s)),
+                 std::optional(Failure::SourceExpired));
+        QCOMPARE(source.seen.size(), std::size_t{1});
     }
 
     void aBigFileArrivesWholeOverSeveralConnections() {
