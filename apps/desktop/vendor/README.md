@@ -6,8 +6,8 @@ https://github.com/shinchiro/mpv-winbuild-cmake/releases. Use the `mpv-dev-*`
 archive for the architecture, check its SHA-256 against the release's listed
 digest, and extract `libmpv-2.dll`.
 
-The build copies `mpv/libmpv-2.dll` beside the executable and into the
-installer when it is here (`HALO_MPV_LIBRARY` in `CMakeLists.txt` names
+The build copies `mpv/libmpv-2.dll` (or, for Windows on ARM, the two files in
+`mpv-arm64/`) beside the executable and into the installer when it is here (`HALO_MPV_LIBRARY` in `CMakeLists.txt` names
 another copy). Without one the app loads libmpv from the path in the
 `HALO_LIBMPV` environment variable, which is ignored when the app runs as
 administrator.
@@ -27,8 +27,7 @@ release named in `packaging/licenses/NOTICE.txt`.
 
 ## `mpv-arm64/` (ARM64)
 
-There is no ARM64 build of the Qt app yet. These are the files the 1.1.0
-ARM64 installer carried, kept for when there is one:
+What the ARM64 build of the app carries:
 
 - `libmpv-2.dll` from `mpv-dev-aarch64-<date>-git-<rev>.7z`. Last known-good:
   `mpv-dev-aarch64-20261111-git-bcde6b93cc.7z` (archive SHA-256

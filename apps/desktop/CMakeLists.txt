@@ -24,12 +24,22 @@ if(WIN32)
 endif()
 qt_standard_project_setup(REQUIRES 6.8)
 
+set(HALO_WINDOWS_ARM64 FALSE)
+if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|ARM64)$")
+    set(HALO_WINDOWS_ARM64 TRUE)
+endif()
+
 # A libmpv shared library to copy beside the executable after the build
-# (Windows: libmpv-2.dll). Defaults to vendor/mpv/libmpv-2.dll (see
-# vendor/README.md), when it is there. Without one the app loads libmpv from
-# the path in the HALO_LIBMPV environment variable (ignored when the app runs
-# as administrator), and outside Windows from the system search path.
-set(_halo_vendored_mpv "${CMAKE_CURRENT_SOURCE_DIR}/vendor/mpv/libmpv-2.dll")
+# (Windows: libmpv-2.dll). Defaults to the one in vendor/mpv, or in
+# vendor/mpv-arm64 for Windows on ARM (see vendor/README.md), when it is
+# there. Without one the app loads libmpv from the path in the HALO_LIBMPV
+# environment variable (ignored when the app runs as administrator), and
+# outside Windows from the system search path.
+set(_halo_vendored_mpv_dir "${CMAKE_CURRENT_SOURCE_DIR}/vendor/mpv")
+if(HALO_WINDOWS_ARM64)
+    string(APPEND _halo_vendored_mpv_dir "-arm64")
+endif()
+set(_halo_vendored_mpv "${_halo_vendored_mpv_dir}/libmpv-2.dll")
 if(WIN32 AND EXISTS "${_halo_vendored_mpv}")
     set(_halo_default_mpv "${_halo_vendored_mpv}")
 else()
@@ -37,6 +47,15 @@ else()
 endif()
 set(HALO_MPV_LIBRARY "${_halo_default_mpv}" CACHE FILEPATH
     "libmpv shared library to copy beside the executable")
+
+# libmpv loads the Vulkan loader at start-up. The graphics driver provides it
+# on x64; Windows on ARM does not reliably have one, so it goes along.
+set(_halo_default_vulkan "")
+if(HALO_WINDOWS_ARM64 AND EXISTS "${_halo_vendored_mpv_dir}/vulkan-1.dll")
+    set(_halo_default_vulkan "${_halo_vendored_mpv_dir}/vulkan-1.dll")
+endif()
+set(HALO_VULKAN_LIBRARY "${_halo_default_vulkan}" CACHE FILEPATH
+    "Vulkan loader to copy beside the executable (Windows on ARM)")
 
 # The Halo server this build signs in to. Defaults to HALO_SERVER_URL in the
 # git-ignored .env.local (from .env.example), when that file is there; the

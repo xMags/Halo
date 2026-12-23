@@ -12,6 +12,10 @@ Qt and none of this.
 scripts\build-qt.ps1    # under an hour on a fast machine; sources and build trees in %LOCALAPPDATA%\HaloQt
 ```
 
+`scripts\build-qt.ps1 -Arch arm64` builds the same Qt for Windows on ARM into
+`C:\Qt\6.10.3-halotext-arm64`, release only. It is cross-compiled with the x64
+kit's tools (`moc`, `qsb`, ...), so that kit comes first.
+
 The build writes `halo-qt-patches.txt` into the kit: a fingerprint of the
 patches it was built from. `check.ps1` stops when that fingerprint does not
 match `patches/`, and warns when a kit has none (an unpatched kit).

@@ -22,6 +22,10 @@ libmpv, with FFmpeg, libass, libplacebo and the libraries they use
     build every library. On Linux: the commits named in
     apps/desktop/packaging/linux/build-mpv.sh of Halo's source.
 
+Vulkan loader (Windows on ARM only)
+    Apache licence 2.0: vulkan.txt, in the "libmpv" folder. Source: tag
+    vulkan-sdk-1.4.357.0 of https://github.com/KhronosGroup/Vulkan-Loader
+
 Velopack, the installer and updates
     MIT licence: velopack.txt. Source: https://github.com/velopack/velopack
 

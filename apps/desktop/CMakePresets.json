@@ -31,6 +31,13 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     },
     {
+      "name": "windows-msvc-arm64-release",
+      "displayName": "Windows on ARM, MSVC, release (built on x64)",
+      "inherits": "windows-msvc",
+      "toolchainFile": "$penv{HALO_QT_DIR}/lib/cmake/Qt6/qt.toolchain.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
       "name": "linux-gcc",
       "hidden": true,
       "inherits": "base",
@@ -53,6 +60,11 @@
   "buildPresets": [
     { "name": "windows-msvc-debug", "configurePreset": "windows-msvc-debug" },
     { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" },
+    {
+      "name": "windows-msvc-arm64-release",
+      "configurePreset": "windows-msvc-arm64-release",
+      "targets": [ "halo" ]
+    },
     { "name": "linux-gcc-debug", "configurePreset": "linux-gcc-debug" },
     { "name": "linux-gcc-release", "configurePreset": "linux-gcc-release" }
   ],

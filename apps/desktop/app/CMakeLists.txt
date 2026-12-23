@@ -182,10 +182,11 @@ if(WIN32)
     set_target_properties(halo PROPERTIES OUTPUT_NAME HaloPlayer)
 endif()
 
-if(HALO_MPV_LIBRARY)
+set(_halo_player_libraries ${HALO_MPV_LIBRARY} ${HALO_VULKAN_LIBRARY})
+if(_halo_player_libraries)
     add_custom_command(TARGET halo POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${HALO_MPV_LIBRARY}" "$<TARGET_FILE_DIR:halo>"
+                ${_halo_player_libraries} "$<TARGET_FILE_DIR:halo>"
         VERBATIM)
 endif()
 
@@ -207,8 +208,8 @@ if(WIN32)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
     include(InstallRequiredSystemLibraries)
     install(TARGETS halo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-    if(HALO_MPV_LIBRARY)
-        install(FILES "${HALO_MPV_LIBRARY}" DESTINATION ${CMAKE_INSTALL_BINDIR})
+    if(_halo_player_libraries)
+        install(FILES ${_halo_player_libraries} DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
     # Subtitle fonts for libass, found beside the executable (`bin/fonts`).
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts"

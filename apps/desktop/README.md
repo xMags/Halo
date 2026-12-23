@@ -94,6 +94,17 @@ the subtitle fonts and the C++ runtime. `HALO_QT_DIR` names another kit; an
 unpatched one builds, with a warning, but its text does not look like Halo's,
 and a shared one is deployed beside the executable by windeployqt.
 
+**Windows on ARM** is built on an x64 PC (Visual Studio also needs the ARM64
+C++ tools, and `vendor/mpv-arm64` its two files):
+
+```powershell
+scripts\build-qt.ps1 -Arch arm64    # once, after the x64 kit, whose tools it uses
+scripts\check.ps1 -Arch arm64       # the app alone, in build\windows-msvc-arm64-release
+```
+
+An x64 PC cannot run the result, so no test covers it: run the x64 checks for
+the shared code, and try the app on a real ARM PC.
+
 Tests never show a window. `tst_app_window_win`, which checks the real
 window's steps into and out of fullscreen, needs one, so it skips itself
 unless `HALO_DESKTOP_TESTS=1` is set.
@@ -295,6 +306,11 @@ carries the licences of everything in it in `licenses/`:
 from the kit, and libmpv's and its libraries' are in
 `packaging/windows/licenses`.
 
+`scripts\package.ps1 -Arch arm64` makes the release for Windows on ARM in
+`build\package-arm64`, after the x64 checks. It is packed in the channel
+`win-arm64` (`releases.win-arm64.json`, `Halo-win-arm64-Setup.exe`), so an
+installed app is only offered builds for its own kind of PC.
+
 The installer is one click and needs no administrator rights: it installs
 for the person running it, into `%LOCALAPPDATA%\Halo`, with desktop and
 Start menu shortcuts and an entry in Apps & features. The installed app checks the
@@ -317,12 +333,15 @@ Publishing a release uploads `build\package\releases` to a GitHub release
 the app finds its updates in the ten newest releases that carry the feed, so
 a release with only the Android app does not hide them.
 
-A release carries both channels under one tag: upload Windows first, as
-above (a draft unless `--publish`), then add Linux to the same release with
+A release carries every channel under one tag: upload Windows first, as
+above (a draft unless `--publish`), then add Windows on ARM (`--outputDir
+build\package-arm64\releases --channel win-arm64 --merge`) and Linux to the
+same release, the latter with
 `vpk upload github --repoUrl https://github.com/xMags/Halo --outputDir build/package-linux/releases --channel linux --token <token> --tag v<version> --merge`
 (from the build image, or any machine with vpk at the library's version),
-and attach the two versioned files for the product site
-(`Halo_<version>_x64-setup.exe`, `Halo_<version>_x86_64.AppImage`). Merging
+and attach the versioned files for the product site
+(`Halo_<version>_x64-setup.exe`, `Halo_<version>_arm64-setup.exe`,
+`Halo_<version>_x86_64.AppImage`). Merging
 into a draft has not been tried yet: if vpk does not find the draft, publish
 the Windows upload first.
 
