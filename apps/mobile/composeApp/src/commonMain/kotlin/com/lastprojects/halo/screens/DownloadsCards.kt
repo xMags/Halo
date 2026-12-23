@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -168,52 +170,40 @@ internal fun DownloadQueueRow(
 
 /**
  * The tag, the title and the episode's own name. On one line where there is
- * width for it, which is the design's; on a phone the episode's name takes a
- * second line instead of being cut to nothing.
+ * width for it, which is the design's. On a phone the title has the first line
+ * to itself, so a long word in it fits, and the tag and name stand under it.
  */
 @Composable
 private fun QueueRowTitleLine(entry: DownloadEntry, compact: Boolean) {
     val titles = queueRowTitles(entry)
-    val queued = entry.status == DownloadStatus.Queued
-    val titleColor = if (queued) HaloColors.TextMeta else HaloColors.Text
-    val subtitle: @Composable (Modifier) -> Unit = { modifier ->
-        titles.subtitle?.let {
-            Text(
-                text = it,
-                color = HaloColors.TextDim,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = modifier,
-            )
-        }
-    }
+    val titleStyle = LocalTextStyle.current.copy(
+        color = if (entry.status == DownloadStatus.Queued) HaloColors.TextMeta else HaloColors.Text,
+        fontSize = if (compact) 15.sp else 16.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm)) {
-            titles.tag?.let {
-                Text(
-                    text = it,
-                    style = monoStyle(fontSize = 13.sp, color = HaloColors.TextDim),
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
-                )
-            }
-            Text(
-                text = titles.title,
-                color = titleColor,
-                fontSize = if (compact) 15.sp else 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                // A phone gives a long title a second line rather than cutting
-                // it to a few characters beside the row's two controls.
-                maxLines = if (compact) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                // Unweighted, so the title takes what it needs first and the
-                // episode's name gets what is left, down to nothing.
-                modifier = Modifier.alignByBaseline(),
-            )
-            if (!compact) subtitle(Modifier.alignByBaseline().weight(1f))
+        if (compact) {
+            // A long title takes a second line rather than being cut to a few
+            // characters beside the row's two controls.
+            Text(titles.title, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (compact) subtitle(Modifier)
+        if (!compact || entry.media.isEpisode) {
+            Row(horizontalArrangement = Arrangement.spacedBy(HaloSpacing.Sm)) {
+                titles.tag?.let { QueueRowTag(it) }
+                if (!compact) {
+                    // Unweighted, so the title takes what it needs first and the
+                    // episode's name gets what is left, down to nothing.
+                    Text(
+                        text = titles.title,
+                        style = titleStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
+                titles.subtitle?.let { QueueRowSubtitle(it) }
+            }
+        }
         queueRowCaption(entry)?.let { caption ->
             Text(
                 text = caption.uppercase(),
@@ -222,6 +212,30 @@ private fun QueueRowTitleLine(entry: DownloadEntry, compact: Boolean) {
             )
         }
     }
+}
+
+/** The episode's number, `S01E02`. */
+@Composable
+private fun RowScope.QueueRowTag(tag: String) {
+    Text(
+        text = tag,
+        style = monoStyle(fontSize = 13.sp, color = HaloColors.TextDim),
+        maxLines = 1,
+        modifier = Modifier.alignByBaseline(),
+    )
+}
+
+/** The episode's own name, in the width its row has left. */
+@Composable
+private fun RowScope.QueueRowSubtitle(name: String) {
+    Text(
+        text = name,
+        color = HaloColors.TextDim,
+        fontSize = 14.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.alignByBaseline().weight(1f),
+    )
 }
 
 /** The bar, the figures under it, and for a failure what failed. Queued rows have none of these. */
