@@ -26,7 +26,7 @@ public:
         /// Never answers until cancelled, as a stalled add-on.
         bool hang = false;
         /// Where a redirect leads; the caller follows it, as this one never does.
-        QByteArray location;
+        QByteArray location{};
     };
 
     QHash<QString, Route> routes;
