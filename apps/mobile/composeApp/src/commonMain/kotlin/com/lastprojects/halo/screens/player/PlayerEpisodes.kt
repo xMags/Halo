@@ -5,6 +5,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.lastprojects.halo.SessionGraph
 import com.lastprojects.halo.api.AddonSource
 import com.lastprojects.halo.api.AddonStreams
+import com.lastprojects.halo.api.HaloBackend
 import com.lastprojects.halo.api.MetaDetail
 import com.lastprojects.halo.api.MetaVideo
 import com.lastprojects.halo.api.NextEpisodeResult
@@ -42,6 +43,7 @@ internal fun playerEpisodes(
     meta: MetaDetail?,
     currentVideoId: String,
     watchStates: List<WatchState>?,
+    savedVideoIds: Set<String> = emptySet(),
 ): List<PlayerEpisode> {
     val videos = meta?.videos.orEmpty()
     if (videos.isEmpty()) return emptyList()
@@ -56,9 +58,7 @@ internal fun playerEpisodes(
             name = video.displayTitle ?: episodeTag(video),
             thumbnail = video.thumbnail,
             progress = progressOf(progressByVideo[video.id]),
-            // Nothing on this platform downloads yet, and a tick that always
-            // showed would be a claim about the device that is not true.
-            downloaded = false,
+            downloaded = video.id in savedVideoIds,
             season = video.season,
             episode = video.episode,
         )
@@ -115,8 +115,9 @@ internal fun nextEpisodeAfter(videos: List<MetaVideo>, currentVideoId: String): 
  * What choosing another episode leads to.
  *
  * Two outcomes rather than one, because only one of them can happen without
- * asking: an episode with the same release available plays straight away, and
- * anything else is a genuine choice between files that belongs to the viewer.
+ * asking: a downloaded episode or one with the same release available plays
+ * straight away, and anything else is a genuine choice between files that
+ * belongs to the viewer.
  */
 internal sealed interface EpisodeChoice {
     data class Resolved(val context: PlaybackContext) : EpisodeChoice
@@ -129,24 +130,27 @@ internal sealed interface EpisodeChoice {
 }
 
 /**
- * Looks for the same release of [video] and, failing that, says the viewer has
- * to pick.
+ * Plays the download of [video] when it has one. Otherwise looks for the same
+ * release and, failing that, says the viewer has to pick.
  *
  * A failed lookup is deliberately not an error state: the picker is a perfectly
  * good answer to "we could not find the same release", and it is the same
  * screen a viewer would have reached by choosing the episode from the title.
  */
 internal suspend fun resolveEpisodePlayback(
-    graph: SessionGraph,
+    backend: HaloBackend,
+    downloads: DeviceDownloadRuntime,
     current: PlaybackContext,
     video: MetaVideo,
 ): EpisodeChoice {
+    downloads.savedPlayback(video.id)?.let { saved -> return EpisodeChoice.Resolved(saved) }
+
     val tag = episodeTag(video)
     val name = video.displayTitle?.takeIf { it != tag }
     val needsSource = EpisodeChoice.NeedsSource(video.id, tag, name, video.thumbnail)
 
     val results = try {
-        graph.backend.getStreams(current.type, video.id).results
+        backend.getStreams(current.type, video.id).results
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (_: Throwable) {
@@ -322,5 +326,9 @@ internal fun episodePlaybackContext(
         streamName = stream.name,
         streamTitle = stream.title ?: stream.description,
         requestHeaders = playbackHeaders(hints?.proxyHeaders?.request),
+        // The episode before may have been a download; this one streams.
+        isDownload = false,
+        localSubtitlePath = null,
+        localSubtitleLang = null,
     )
 }

@@ -569,7 +569,7 @@ internal class PlayerSession internal constructor(
         // engine's own position, and a second tap while it is in
         // flight is absorbed by the exit's single claim.
         scope.launch {
-            val choice = resolveEpisodePlayback(graph, context, video)
+            val choice = resolveEpisodePlayback(graph.backend, graph.downloads, context, video)
             leaveTo { onSelectEpisode(choice) }
         }
     }
@@ -818,8 +818,9 @@ internal fun rememberPlayerSession(
         graph.browse.meta(context.type, context.metaId, enabled = context.isEpisode)
     }.collectAsState(QueryState())
     val watchStateList by remember(graph) { graph.watchStates.observe() }.collectAsState(QueryState())
-    val episodes = remember(metaState.value, watchStateList.value, context.videoId) {
-        playerEpisodes(metaState.value, context.videoId, watchStateList.value)
+    val savedVideoIds by remember(graph) { graph.downloads.savedVideoIds() }.collectAsState(emptySet())
+    val episodes = remember(metaState.value, watchStateList.value, context.videoId, savedVideoIds) {
+        playerEpisodes(metaState.value, context.videoId, watchStateList.value, savedVideoIds)
     }
     session.meta = metaState.value
     session.episodes = episodes
