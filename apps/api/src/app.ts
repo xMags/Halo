@@ -47,6 +47,7 @@ import { logAddonFailure, type AddonFailureLogger } from './addonResolution'
 import { ProxyTargetError } from './proxyGuard'
 import { DEVICE_CODE_TTL_MS, DEVICE_POLL_INTERVAL_SEC, DeviceSignInStore, formatUserCode, normalizeUserCode } from './deviceSignIn'
 import { DEVICE_PAGE_HEADERS, approvalPage, resultPage } from './deviceSignInPage'
+import { limitAnswers } from './limitAnswers'
 import { WindowRateLimiter } from './rateLimit'
 import { safeFetch } from './safeFetch'
 
@@ -73,6 +74,18 @@ export interface AppConfig {
 
 /** People and lookup requests one account may make a minute, together: each can cost several TMDB calls on the shared token. */
 const PEOPLE_REQUESTS_PER_MINUTE = 60
+
+/** The most one addon answer or proxied file may hold. Large catalogues come to a few hundred KB. */
+const MAX_ANSWER_BYTES = 4 * 1024 * 1024
+
+/** Manifests have a lower limit, because an account can have a whole list of them read at once. */
+const MAX_MANIFEST_BYTES = 1024 * 1024
+
+/** Files one account may fetch through /addon-proxy a minute. The apps use it for a title's subtitles. */
+const PROXIED_FILES_PER_MINUTE = 120
+
+/** For a whole proxied file, so one sent slowly on purpose can't hold a connection open. */
+const PROXIED_FILE_TIMEOUT_MS = 30_000
 
 // Constant scrypt work on unknown usernames too, so a missing user can't be
 // distinguished from a wrong password by response timing.
@@ -231,7 +244,8 @@ function latestAcceptedTimestamp(): number {
 
 export function createApp(config: AppConfig) {
   const { db } = config
-  const doSafeFetch = config.safeFetch ?? safeFetch
+  const unlimitedFetch = config.safeFetch ?? safeFetch
+  const doSafeFetch = limitAnswers(unlimitedFetch, MAX_ANSWER_BYTES)
   const writeAddonFailure: AddonFailureLogger = config.addonFailureLogger ?? ((event) => console.warn('[addon-resolution]', event))
   const resolveContext: ResolveContext = {
     fetch: doSafeFetch,
@@ -240,7 +254,7 @@ export function createApp(config: AppConfig) {
   }
   // Bounded like every other addon request: without a budget, one URL that
   // accepts the connection and never answers holds the save open for good.
-  const manifestFetch = { fetch: doSafeFetch, timeoutMs: RESOLVE_TIMEOUT_MS }
+  const manifestFetch = { fetch: limitAnswers(unlimitedFetch, MAX_MANIFEST_BYTES), timeoutMs: RESOLVE_TIMEOUT_MS }
 
   /**
    * The shared half of both addon-list saves: fetches the manifests of the
@@ -273,6 +287,7 @@ export function createApp(config: AppConfig) {
     ? createTmdbClient({ credential: { kind: 'readToken', value: config.tmdbReadToken }, fetch: doSafeFetch })
     : null
   const peopleLimiter = new WindowRateLimiter(PEOPLE_REQUESTS_PER_MINUTE, 60_000)
+  const proxiedFileLimiter = new WindowRateLimiter(PROXIED_FILES_PER_MINUTE, 60_000)
   const logUpstream = (where: string, failure: string): void => console.warn(`[halo-upstream] ${where}: ${failure}`)
   const app = new Hono()
 
@@ -746,8 +761,13 @@ export function createApp(config: AppConfig) {
   authed.get('/addon-proxy', async (c) => {
     const target = c.req.query('url')
     if (!target) return c.json({ error: 'url query param required' }, 400)
+    const retryAfter = proxiedFileLimiter.take(c.get('user').id)
+    if (retryAfter !== null) {
+      c.header('Retry-After', String(retryAfter))
+      return c.json({ error: 'rate_limited', retryAfter }, 429)
+    }
     try {
-      return await doSafeFetch(target)
+      return await doSafeFetch(target, { signal: AbortSignal.timeout(PROXIED_FILE_TIMEOUT_MS) })
     } catch (err) {
       if (err instanceof ProxyTargetError) return c.json({ error: err.message }, 400)
       return c.json({ error: 'upstream fetch failed' }, 502)

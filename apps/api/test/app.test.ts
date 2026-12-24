@@ -107,6 +107,30 @@ describe('auth', () => {
     expect(await response.text()).toBe('fixture caption')
     expect(calls).toEqual([target])
   })
+
+  it('limits the files one account fetches through the addon proxy, in number, size and time', async () => {
+    const signals: Array<AbortSignal | null | undefined> = []
+    const safeFetch: typeof fetch = async (input, init) => {
+      signals.push(init?.signal)
+      const size = String(input).endsWith('/huge.srt') ? 5 * 1024 * 1024 : 100
+      return new Response(new Uint8Array(size))
+    }
+    const configured = makeApp({ safeFetch }).app
+    const fetchFile = async (name: string, token: string) =>
+      configured.request(`/addon-proxy?url=${encodeURIComponent(`https://subs.test/${name}`)}`, authed(token))
+
+    const mine = await adminToken()
+    await expect((await fetchFile('huge.srt', mine)).arrayBuffer()).rejects.toThrow('too large')
+    for (let i = 0; i < 119; i++) expect((await fetchFile('en.srt', mine)).status).toBe(200)
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true)
+
+    const refused = await fetchFile('en.srt', mine)
+    expect(refused.status).toBe(429)
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(signals).toHaveLength(120)
+    // Nobody else is held up by it.
+    expect((await fetchFile('en.srt', await userToken('bob'))).status).toBe(200)
+  })
 })
 
 describe('timestamps from a clock that runs ahead', () => {
