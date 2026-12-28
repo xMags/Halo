@@ -224,6 +224,10 @@ halo_add_test(tst_core_crash_log
     SOURCES core/tst_crash_log.cpp
     DEPENDS halo_core)
 
+halo_add_test(tst_halo_link
+    SOURCES core/tst_halo_link.cpp
+    DEPENDS halo_core)
+
 halo_add_test(tst_scrub_frame
     SOURCES core/tst_scrub_frame.cpp
     DEPENDS halo_player)
@@ -366,11 +370,22 @@ if(WIN32)
     halo_add_test(tst_old_install
         SOURCES update/tst_old_install.cpp
         DEPENDS halo_platform_update)
+
+    # The registration of `halo:` links, in a registry folder of its own.
+    halo_add_test(tst_link_scheme
+        SOURCES update/tst_link_scheme.cpp
+        DEPENDS halo_platform_update)
 endif()
 
 halo_add_test(tst_app_navigator
     SOURCES app/tst_navigator.cpp
     DEPENDS halo_app)
+
+# Links from other apps: read, waited for, followed and played.
+halo_add_test(tst_app_link_opener
+    SOURCES app/tst_link_opener.cpp
+    DEPENDS halo_app halo_appplugin)
+target_include_directories(tst_app_link_opener PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
 
 halo_add_test(tst_app_initial_window_size
     SOURCES app/tst_initial_window_size.cpp

@@ -1,3 +1,4 @@
+#include "update/LinkScheme.h"
 #include "update/Updater.h"
 
 #include <QDir>
@@ -152,10 +153,13 @@ std::unique_ptr<Updater> makeUpdater(const QString& feed) {
 }
 
 void runInstallerHooks() {
-    // No hooks of its own: the installer's shortcuts and uninstall entry are
-    // all the app needs. A release downloaded earlier is applied here, before
-    // the app starts.
-    Velopack::VelopackApp::Build().SetLogger(logFromVelopack, nullptr).Run();
+    // The installer's shortcuts and uninstall entry are all the app needs,
+    // but for the links it registered itself. A release downloaded earlier is
+    // applied here, before the app starts.
+    Velopack::VelopackApp::Build()
+        .SetLogger(logFromVelopack, nullptr)
+        .OnBeforeUninstall([](void* /*userData*/, const char* /*version*/) { removeLinkScheme(); })
+        .Run();
 }
 
 }  // namespace halo::platform

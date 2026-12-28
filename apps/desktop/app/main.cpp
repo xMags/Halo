@@ -48,6 +48,7 @@
 #include "models/SourcesModel.h"
 #include "mpv/DecoderMemory.h"
 #include "mpv/MpvPlayer.h"
+#include "navigation/LinkOpener.h"
 #include "navigation/Navigator.h"
 #include "net/NetworkTransport.h"
 #include "process/ProcessHardening.h"
@@ -60,6 +61,7 @@
 #include "theme/Fonts.h"
 #include "theme/ThemeContext.h"
 #include "update/AppImageEntry.h"
+#include "update/LinkScheme.h"
 #include "update/OldAppData.h"
 #include "update/OldAppNotice.h"
 #include "update/OldInstall.h"
@@ -301,7 +303,10 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption autoplay(
         QStringLiteral("autoplay"),
         QStringLiteral("With --open-sheet: play its first source as soon as the list is in."));
-    parser.addOptions({checkAction, windowSize, autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
+    const QCommandLineOption followLink(
+        QStringLiteral("link"),
+        QStringLiteral("Follow <link>, a halo: link another app opened."), QStringLiteral("link"));
+    parser.addOptions({followLink, checkAction, windowSize, autoplay, searchFor, systemMenuCheck, openSheet, openTitle, smoke, selfTest,
                        pacing, subtitle, gallery, themeChoice, playerMode, snapshot,
                        snapshotAfter, restarted});
     // Read once before the application exists, for what must be settled by
@@ -387,7 +392,8 @@ int main(int argc, char* argv[]) {
                                                    ? halo::platform::InstanceGuard::kRestartWait
                                                    : std::chrono::milliseconds{0});
         if (claim == halo::platform::InstanceGuard::Claim::HeldElsewhere) {
-            static_cast<void>(halo::platform::ActivationServer::notify(instanceName));
+            static_cast<void>(halo::platform::ActivationServer::notify(
+                instanceName, parser.value(followLink)));
             return 0;
         }
         if (claim == halo::platform::InstanceGuard::Claim::Owned) {
@@ -589,6 +595,10 @@ int main(int argc, char* argv[]) {
     QObject::connect(&settingsModel, &halo::app::SettingsModel::restartRequested, appWindow.get(),
                      [&appWindow] {
                          QStringList arguments = QCoreApplication::arguments().mid(1);
+                         // Already followed: the new Halo must not play it again.
+                         arguments.removeIf([](const QString& argument) {
+                             return argument.startsWith(QStringLiteral("--link="));
+                         });
                          if (!arguments.contains(QStringLiteral("--restarted"))) {
                              arguments.append(QStringLiteral("--restarted"));
                          }
@@ -631,6 +641,16 @@ int main(int argc, char* argv[]) {
         appData, playback, sourcesModel, player, [&downloadsModel](const QString& videoId) {
             return downloadsModel.savedSourceOf(videoId);
         });
+    halo::app::LinkOpener linkOpener(
+        appSession, appData, navigator, sourcesModel,
+        {[&playback](const QVariantMap& subject, const QVariantMap& source) {
+             playback.start(subject, source);
+         },
+         [&playback] {
+             if (playback.active()) {
+                 playback.stop();
+             }
+         }});
     halo::app::PresenceBridge presence(prefs, playback, player);
     halo::app::AppVolume appVolume(player);
     // Measures the line while streams play, for the sources sheet's ranking.
@@ -682,6 +702,11 @@ int main(int argc, char* argv[]) {
                                    : QStringLiteral(HALO_UPDATE_FEED);
     halo::app::UpdateController updates(
         scripted ? nullptr : halo::platform::makeUpdater(updateFeed), {});
+    // The installed Halo answers `halo:` links; a build folder's copy, which
+    // is never updated either, leaves them to it.
+    if (updates.state() != halo::app::UpdateController::State::Unavailable) {
+        halo::platform::registerLinkScheme(QCoreApplication::applicationFilePath());
+    }
     // Started from an AppImage (Linux), the app puts itself in the desktop's
     // menu, as an installer would: a few small files, written only when they
     // changed (the AppImage moved, or brought new icons).
@@ -817,7 +842,12 @@ int main(int argc, char* argv[]) {
     if (activation.has_value()) {
         // A second launch asks this one to come forward.
         QObject::connect(&*activation, &halo::platform::ActivationServer::activationRequested,
-                         interfaceWindow, [&appWindow] { appWindow->bringForward(); });
+                         interfaceWindow, [&appWindow, &linkOpener](const QString& link) {
+                             appWindow->bringForward();
+                             if (!link.isEmpty()) {
+                                 linkOpener.open(link);
+                             }
+                         });
     }
     // Keep the event loop and render thread running while mpv unloads. The
     // first close owns the exit code, including a failed scripted check.
@@ -925,6 +955,9 @@ int main(int argc, char* argv[]) {
     if (parser.isSet(searchFor)) {
         navigator.setRoot(QStringLiteral("search"));
         searchModel.submit(parser.value(searchFor));
+    }
+    if (parser.isSet(followLink)) {
+        linkOpener.open(parser.value(followLink));
     }
     if (needsServer) {
         appSession.restore();

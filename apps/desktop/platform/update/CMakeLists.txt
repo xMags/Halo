@@ -7,9 +7,10 @@ else()
     set(_halo_update_sources generic/NoUpdater.cpp)
 endif()
 if(WIN32)
-    list(APPEND _halo_update_sources win/OldInstallWin.cpp)
+    list(APPEND _halo_update_sources win/LinkSchemeWin.cpp win/OldInstallWin.cpp)
 else()
-    list(APPEND _halo_update_sources generic/OldInstallGeneric.cpp)
+    list(APPEND _halo_update_sources
+        generic/LinkSchemeGeneric.cpp generic/OldInstallGeneric.cpp)
 endif()
 
 halo_add_library(halo_platform_update
@@ -20,6 +21,7 @@ halo_add_library(halo_platform_update
         Updater.h
         AppImageEntry.h
         AppImageEntry.cpp
+        LinkScheme.h
         OldInstall.h
         OldInstall.cpp
         OldAppData.h

@@ -171,6 +171,8 @@ halo_add_library(halo_core
         rules/Ranking.h
         rules/SearchResults.cpp
         rules/SearchResults.h
+        links/HaloLink.cpp
+        links/HaloLink.h
         rules/PlayableSource.cpp
         rules/PlayableSource.h
         rules/Chapters.cpp

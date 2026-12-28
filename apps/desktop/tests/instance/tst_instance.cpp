@@ -63,10 +63,37 @@ private slots:
         QTRY_COMPARE(spy.count(), 1);
         thread.join();
         QVERIFY(sent);
+        QVERIFY(spy.first().first().toString().isEmpty());
+    }
+
+    void aSecondLaunchHandsItsLinkOver() {
+        const QString name = uniqueName(u"link"_s);
+        ActivationServer server(name);
+        QVERIFY(server.listen());
+        QSignalSpy spy(&server, &ActivationServer::activationRequested);
+        const QString link = u"halo://open/movie/tt0111161"_s;
+        bool sent = false;
+        std::thread thread([&] { sent = ActivationServer::notify(name, link); });
+        QTRY_COMPARE(spy.count(), 1);
+        thread.join();
+        QVERIFY(sent);
+        QCOMPARE(spy.first().first().toString(), link);
+    }
+
+    void aMessageIsCutAtItsLimit() {
+        const QString name = uniqueName(u"long"_s);
+        ActivationServer server(name);
+        QVERIFY(server.listen());
+        QSignalSpy spy(&server, &ActivationServer::activationRequested);
+        const QString endless(4 * ActivationServer::kLongestMessage, u'a');
+        std::thread thread([&] { static_cast<void>(ActivationServer::notify(name, endless)); });
+        QTRY_COMPARE(spy.count(), 1);
+        thread.join();
+        QCOMPARE(spy.first().first().toString().size(), ActivationServer::kLongestMessage);
     }
 
     void noticeToNobodyFailsQuickly() {
-        QVERIFY(!ActivationServer::notify(uniqueName(u"nobody"_s), 300));
+        QVERIFY(!ActivationServer::notify(uniqueName(u"nobody"_s), {}, 300));
     }
 };
 

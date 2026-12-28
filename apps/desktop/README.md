@@ -164,6 +164,15 @@ itself is kept in the Secret Service and the file only names it
 memory, so an interrupted download cannot resume after a restart (logged once
 under `halo.downloads.keyring`).
 
+**Links**: the installed app answers `halo:` links on Windows, so another app
+can open a title (`halo://open/movie/<id>`, `halo://open/series/<id>`) or play a
+file one of the account's add-ons serves
+(`halo://play/movie/<id>?file=<file id>`,
+`halo://play/series/<id>?video=<episode id>&file=<file id>`). The file is the
+source whose address has the file's id in its path; when none does, the sources
+sheet stays open to choose from. `--link=<link>` follows one by hand
+(`core/links/HaloLink.h`).
+
 Check runs (`--smoke`, `--selftest`, `--snapshot`, `--open`, `--open-sheet`,
 `--search`, `--gallery`, `--player`) keep all of that under `Halo-check`
 instead, so a test sign-in never becomes what a normal launch restores.

@@ -105,6 +105,8 @@ qt_add_qml_module(halo_app
         layout/WindowScale.h
         layout/ScrollHover.cpp
         layout/ScrollHover.h
+        navigation/LinkOpener.cpp
+        navigation/LinkOpener.h
         navigation/Navigator.cpp
         navigation/Navigator.h
         qml/ForeignTypes.h
