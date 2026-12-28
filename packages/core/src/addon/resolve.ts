@@ -1,6 +1,7 @@
 import { withoutActionEntries } from './actionEntries'
 import type { AddonError, NextEpisodeResult, StreamsResult, SubtitlesResult } from '../api/types'
 import { addonSupportsResource, getCatalog, getMeta, getStreams, getSubtitles, transportBase } from './client'
+import { withWholeWords } from './descriptions'
 import { parseManifest } from './manifest'
 import { nextVideo } from './nextVideo'
 import { addonError, normalizeStreamsResponse, normalizeSubtitlesResponse, safeAddonName } from './normalize'
@@ -84,7 +85,7 @@ export async function fetchCatalog(
   ctx: ResolveContext,
 ): Promise<CatalogResponse> {
   const response = await getCatalog(addon.transportUrl, type, id, extra, { fetch: ctx.fetch, signal: requestSignal(ctx) })
-  return { ...response, metas: withoutActionEntries(response.metas) }
+  return { ...response, metas: withoutActionEntries(response.metas).map(withWholeWords) }
 }
 
 /** First addon that can describe this type/id wins; null if none can. */
@@ -98,7 +99,7 @@ export async function resolveMeta(
     if (!addonSupportsResource(addon.manifest, 'meta', type, id)) continue
     try {
       const res = await getMeta(addon.transportUrl, type, id, { fetch: ctx.fetch, signal: requestSignal(ctx) })
-      if (describesTitle(res)) return res
+      if (describesTitle(res)) return { ...res, meta: withWholeWords(res.meta) }
     } catch {
       // Try the next addon that can describe this id.
     }

@@ -4,6 +4,7 @@
 #include "async/CallGroup.h"
 #include "net/CrossHostRequest.h"
 #include "rules/ActionEntries.h"
+#include "rules/Descriptions.h"
 #include "rules/NextVideo.h"
 
 #include <QDateTime>
@@ -175,7 +176,10 @@ void resolveMetaFrom(const SharedPtr& shared, const std::shared_ptr<CallGroup>& 
         shared, resourceUrl(addon.transportUrl, u"meta"_s, type, id),
         [shared, group, addons, index, type, id, done](JsonAnswer answer) mutable {
             if (answer && describesTitle(*answer)) {
-                done(answer->toObject());
+                QJsonObject response = answer->toObject();
+                response.insert(u"meta"_s,
+                                withWholeWords(response.value(u"meta"_s).toObject()));
+                done(std::move(response));
                 return;
             }
             // Try the next add-on that can describe this id.
@@ -316,7 +320,7 @@ Call AddonResolver::fetchCatalog(const ResolvableAddon& addon, const QString& ty
                                                          : std::nullopt)) {
                     continue;
                 }
-                kept.append(value);
+                kept.append(value.isObject() ? QJsonValue(withWholeWords(meta)) : value);
             }
             catalog.insert(u"metas"_s, kept);
             reply(std::move(catalog));

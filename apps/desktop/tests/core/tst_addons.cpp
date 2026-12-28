@@ -83,6 +83,34 @@ private slots:
         QCOMPARE(catalog->value(u"metas"_s).toArray().size(), 1);
     }
 
+    void cutOffDescriptionsEndAtAWholeWord() {
+        const QString whole = u"word "_s.repeated(45);
+        const QString cutOff = whole + u"terri..."_s;
+        const QString ended = whole.trimmed() + u"\u2026"_s;
+        const QJsonObject film{
+            {u"id"_s, u"tt1"_s}, {u"name"_s, u"Film"_s}, {u"description"_s, cutOff}};
+        Fixture f;
+        f.transport->json(u"https://cinemeta.test/catalog/movie/top.json"_s,
+                          {{u"metas"_s, QJsonArray{film}}});
+        f.transport->json(u"https://cinemeta.test/meta/movie/tt1.json"_s, {{u"meta"_s, film}});
+
+        const auto catalog = run<QJsonObject>([&](auto reply) {
+            static_cast<void>(
+                f.resolver.fetchCatalog(kCinemeta, u"movie"_s, u"top"_s, {}, reply));
+        });
+        QVERIFY(catalog.has_value());
+        const QJsonObject listed = catalog->value(u"metas"_s).toArray().first().toObject();
+        QCOMPARE(listed.value(u"description"_s).toString(), ended);
+
+        const auto title = run<std::optional<QJsonObject>>([&](auto reply) {
+            static_cast<void>(
+                f.resolver.resolveMetaWithCast({kCinemeta}, u"movie"_s, u"tt1"_s, reply));
+        });
+        QVERIFY(title.has_value() && title->has_value());
+        const QJsonObject shown = (*title)->value(u"meta"_s).toObject();
+        QCOMPARE(shown.value(u"description"_s).toString(), ended);
+    }
+
     // Shaped as real add-ons send them: Cinemeta's catalogs once per type,
     // plus two that need an extra and are no rows; a stream add-on with a
     // type of its own; an add-on with no resources at all.

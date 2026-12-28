@@ -145,7 +145,9 @@ internal class AddonResolver(
     suspend fun catalog(addon: ResolvableAddon, type: String, id: String, extra: Map<String, String>): CatalogResponse {
         val json = fetch(resourceUrl(addon.transportUrl, "catalog", type, id, extra))
         // Entries that are actions (such as a delete-all) are no titles.
-        return decode(json) { HaloJson.decodeFromJsonElement(CatalogResponse.serializer(), it) }.withoutActions()
+        return decode(json) { HaloJson.decodeFromJsonElement(CatalogResponse.serializer(), it) }
+            .withoutActions()
+            .withWholeWords()
     }
 
     /**
@@ -158,7 +160,7 @@ internal class AddonResolver(
             if (!addon.manifest.supportsResource("meta", type, id)) continue
             try {
                 val json = fetch(resourceUrl(addon.transportUrl, "meta", type, id))
-                return decode(json) { HaloJson.decodeFromJsonElement(MetaResponse.serializer(), it) }
+                return decode(json) { HaloJson.decodeFromJsonElement(MetaResponse.serializer(), it) }.withWholeWords()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {

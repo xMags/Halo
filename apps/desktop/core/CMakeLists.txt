@@ -210,6 +210,8 @@ halo_add_library(halo_core
         sync/WatchOutbox.h
         rules/ActionEntries.cpp
         rules/ActionEntries.h
+        rules/Descriptions.cpp
+        rules/Descriptions.h
 )
 # Built here so a break in the pinned dependency shows up at once; the secret
 # store that uses it is part of this library.
