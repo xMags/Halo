@@ -53,9 +53,10 @@ Kind kindLabels(const QString& type) {
     return {word, word};
 }
 
-/// Words that already say what kind a catalog holds, so the kind is not added twice.
+/// Words that already say what kind a catalog holds, so the kind is not added twice. A server
+/// lists home videos as movies; "video" alone is left out: it is often part of a service's name.
 bool saysKind(const QString& name, const QString& type) {
-    static const QRegularExpression movie(u"\\b(movies?|films?|cinema)\\b"_s,
+    static const QRegularExpression movie(u"\\b(movies?|films?|cinema|videos)\\b"_s,
                                           QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression series(u"\\b(series|shows?|tv)\\b"_s,
                                            QRegularExpression::CaseInsensitiveOption);

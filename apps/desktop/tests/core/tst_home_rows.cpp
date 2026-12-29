@@ -200,6 +200,8 @@ private slots:
         QCOMPARE(catalogShelfLabels(u"Trending Movies"_s, u"movie"_s, u"TMDB"_s).title,
                  u"Trending Movies"_s);
         QCOMPARE(catalogShelfLabels(u"Top Films"_s, u"movie"_s, u"TMDB"_s).title, u"Top Films"_s);
+        QCOMPARE(catalogShelfLabels(u"Your Videos"_s, u"movie"_s, u"Home Server"_s).title,
+                 u"Your Videos"_s);
         QCOMPARE(catalogShelfLabels(u"Popular TV Shows"_s, u"series"_s, u"TMDB"_s).title,
                  u"Popular TV Shows"_s);
         QCOMPARE(catalogShelfLabels(u"Anime Series"_s, u"series"_s, u"Kitsu"_s).title,
@@ -207,6 +209,9 @@ private slots:
         // "Showcase" holds "show" but does not say the catalog is of shows.
         QCOMPARE(catalogShelfLabels(u"Showcase"_s, u"series"_s, u"Addon"_s).title,
                  u"Showcase Series"_s);
+        // "Video" alone may be a service's name.
+        QCOMPARE(catalogShelfLabels(u"Example Video"_s, u"movie"_s, u"Addon"_s).title,
+                 u"Example Video Movies"_s);
     }
 
     void aCatalogWithNoNameIsTitledByItsKind() {

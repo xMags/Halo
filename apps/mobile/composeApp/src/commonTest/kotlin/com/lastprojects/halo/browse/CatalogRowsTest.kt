@@ -167,6 +167,7 @@ class CatalogRowsTest {
     fun aCatalogNameThatAlreadySaysItsKindIsNotDoubled() {
         assertEquals("Trending Movies", catalogShelfLabels("Trending Movies", "movie", "TMDB").title)
         assertEquals("Top Films", catalogShelfLabels("Top Films", "movie", "TMDB").title)
+        assertEquals("Your Videos", catalogShelfLabels("Your Videos", "movie", "Home Server").title)
         assertEquals("Popular TV Shows", catalogShelfLabels("Popular TV Shows", "series", "TMDB").title)
         assertEquals("Anime Series", catalogShelfLabels("Anime Series", "series", "Kitsu").title)
     }
@@ -175,6 +176,8 @@ class CatalogRowsTest {
     fun aWordThatOnlyContainsAKindWordStillGetsTheKind() {
         // "Showcase" holds "show" but does not say the catalog is of shows.
         assertEquals("Showcase Series", catalogShelfLabels("Showcase", "series", "Addon").title)
+        // "Video" alone may be a service's name.
+        assertEquals("Example Video Movies", catalogShelfLabels("Example Video", "movie", "Addon").title)
     }
 
     @Test

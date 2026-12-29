@@ -88,9 +88,12 @@ fun featuredRow(addons: HomeAddons): CatalogRowSpec? {
 
 data class ShelfLabels(val title: String, val source: String)
 
-/** Words that already say what kind a catalog holds, so the kind is not added twice. */
+/**
+ * Words that already say what kind a catalog holds, so the kind is not added twice. A server
+ * lists home videos as movies; "video" alone is left out: it is often part of a service's name.
+ */
 private val KindWords = mapOf(
-    "movie" to Regex("\\b(movies?|films?|cinema)\\b", RegexOption.IGNORE_CASE),
+    "movie" to Regex("\\b(movies?|films?|cinema|videos)\\b", RegexOption.IGNORE_CASE),
     "series" to Regex("\\b(series|shows?|tv)\\b", RegexOption.IGNORE_CASE),
 )
 
