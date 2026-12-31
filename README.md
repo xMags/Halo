@@ -70,7 +70,7 @@ Release notes, checksums and every earlier version are on the [releases page](ht
 - **Android TV and Fire TV:** use the TV APK. The TV app is an early alpha.
 - **iOS:** there is no packaged build, because I don't have an Apple device to build and test it on. You can build it yourself; see [Client Development](#client-development).
 
-To start right away, open Halo and choose **Continue without an account**. You can also sign in with a Magneto account, or to [a server of your own](#do-you-need-a-server).
+To start right away, open Halo and choose **Continue without an account**. You can also sign in with a Magneto Account, or to [a server of your own](#do-you-need-a-server).
 
 > [!IMPORTANT]
 > Halo is under active development. The API between the apps and the server is not yet promised to stay stable across versions.
